@@ -81,6 +81,8 @@ permissions:
 env:
   # De scrapers lezen datums in Nederlandse tijd.
   TZ: Europe/Amsterdam
+  # Regiobronnen draaien als eigen job (data/regio); gemeenten halen alleen eigen bronnen op.
+  NHANP_APART: "1"
 
 jobs:
   plan:
@@ -228,6 +230,8 @@ jobs:
         run: |
           git config user.name "nieuwsaggregator-bot"
           git config user.email "actions@users.noreply.github.com"
+          # De website leest hieruit welke datamappen er zijn.
+          ls -d data/*/ | xargs -n1 basename | jq -R . | jq -cs . > data/mappen.json
           git add -A data
           git diff --quiet --cached || git commit -m "NH-ANP: $(TZ='Europe/Amsterdam' date '+%Y-%m-%d %H:%M') (${{ needs.plan.outputs.aantal }} gemeente(n))"
           # "Bron toevoegen" of een andere workflow kan tussentijds hebben gepusht: eerst rebasen, bij een
