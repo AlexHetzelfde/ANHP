@@ -34,7 +34,7 @@ const GEBRUIKERSAGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
 const TZ = "Europe/Amsterdam";
-const MAX_LEEFTIJD_DAGEN = 1;
+const MAX_LEEFTIJD_DAGEN = 9;
 
 function debugDatum() {
   const v = process.env.DEBUG_DATUM;
