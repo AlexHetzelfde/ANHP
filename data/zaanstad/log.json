@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-08T11:57:59.813Z",
+  "gegenereerdOp": "2026-12-08T15:26:48.719Z",
   "uitleg": "Per run per onderdeel: tellers (optellend), waarden (meting van die run), voorbeelden en regels. De laatste 24 runs hebben voorbeelden en regels; 'dagen' telt de tellers per dag op.",
   "runs": [
     {
@@ -1162,11 +1162,368 @@
           "regels": []
         }
       }
+    },
+    {
+      "tijd": "2026-12-08T15:26:48.719Z",
+      "duurMs": 170168,
+      "onderdelen": {
+        "spelling": {
+          "tellers": {},
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": [
+            "Nederlands woordenboek geladen."
+          ]
+        },
+        "ai": {
+          "tellers": {},
+          "waarden": {
+            "modellenBeschikbaar": [
+              "gemini-2.5-flash",
+              "gemini-2.5-flash-lite",
+              "gemini-2.5-pro",
+              "gemini-3-flash-preview",
+              "gemini-3.1-flash-lite",
+              "gemini-3.1-flash-lite-preview",
+              "gemini-3.1-pro-preview",
+              "gemini-3.1-pro-preview-customtools",
+              "gemini-3.5-flash",
+              "gemini-3.5-flash-lite",
+              "gemini-3.6-flash",
+              "gemini-3.7-flash",
+              "gemini-3.8-flash",
+              "gemini-flash-latest",
+              "gemini-flash-lite-latest",
+              "gemini-pro-latest",
+              "nano-banana-pro-preview"
+            ],
+            "perModelVandaag": {
+              "gemini-flash-lite-latest": 17,
+              "gemini-flash-latest": 0,
+              "gemini-3.6-flash": 2
+            }
+          },
+          "voorbeelden": [],
+          "regels": [
+            "Google kent 50 modellen; Flash/Pro: gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-3.1-flash-lite-preview, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.…"
+          ]
+        },
+        "bronnen": {
+          "tellers": {
+            "nieuwePoging": 2,
+            "nieuwePogingGelukt": 0,
+            "gescrapet": 11,
+            "fout": 1,
+            "leegZonderFout": 2
+          },
+          "waarden": {
+            "leegZonderFoutLijst": [
+              "zaanstad-schriftelijke-vragen",
+              "zaanstad-camera"
+            ],
+            "lijstGezien": {
+              "ibabs-collegeberichten": 100,
+              "ibabs-ingekomen-stukken": 100,
+              "zaanstad-moties": 0,
+              "zaanstad-schriftelijke-vragen": 300,
+              "zaanstad-camera": 87
+            },
+            "bronstatus": {
+              "totaal": 11,
+              "gezond": 10,
+              "letOp": 1,
+              "stuk": 0,
+              "onbekend": 0
+            }
+          },
+          "voorbeelden": [
+            {
+              "bron": "zaanstad-moties",
+              "bericht": "Lijst ophalen mislukt: This operation was aborted",
+              "duurSec": null,
+              "opeenvolgendFout": 1
+            }
+          ],
+          "regels": [
+            "Nieuwe poging na een tijdelijke fout: 0 van 2 bron(nen) leverden nu wel iets op.",
+            "[zaanstad-moties] scrapen mislukt (1x achter elkaar): Lijst ophalen mislukt: This operation was aborted"
+          ]
+        },
+        "tekst": {
+          "tellers": {
+            "aangeboden": 11,
+            "geschreven": 9,
+            "teOudOvergeslagen": 0,
+            "leegOvergeslagen": 0,
+            "rommelRegelsWeg": 1,
+            "alineasHerleid": 2,
+            "titelHerhalingWeg": 0,
+            "methode-agenda": 2,
+            "methode-run": 2,
+            "methode-artikel": 7,
+            "oudeBestandenOvergezet": 0,
+            "dagbestandenVerwijderd": 0,
+            "bytesVerwijderd": 0
+          },
+          "waarden": {
+            "oudsteDagbestand": "2026-12-07",
+            "dekkingPct": 100,
+            "berichtenZonderTekst": 0,
+            "dekkingPerBron": {
+              "stroomstoringkaart": {
+                "berichten": 5,
+                "metTekst": 5,
+                "pct": 100,
+                "gemTekens": 344
+              },
+              "zaanstad-schriftelijke-vragen": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 10782
+              },
+              "DeOrkaan": {
+                "berichten": 18,
+                "metTekst": 18,
+                "pct": 100,
+                "gemTekens": 2701
+              },
+              "bekendmakingen": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 449
+              },
+              "vervoerregio-overzichten": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 2465
+              },
+              "nh-actueel": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 1795
+              },
+              "omgevingsdienstnoordzeekanaal": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 5566
+              },
+              "ibabs-collegeberichten": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 7916
+              },
+              "ibabs-ingekomen-stukken": {
+                "berichten": 3,
+                "metTekst": 3,
+                "pct": 100,
+                "gemTekens": 2858
+              }
+            }
+          },
+          "voorbeelden": [
+            {
+              "bron": "De Orkaan",
+              "methode": "agenda",
+              "kop": "Megabatterij Wijdewormer: miljoen euro voor Neck, tijdsdruk bij landschapscompensatie",
+              "tekensVoor": 6859,
+              "tekensNa": 6872,
+              "alineas": 14,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": true,
+              "begin": "Initiatiefnemer S4 Energy heeft een miljoen euro toegezegd aan een buurtfonds voor Neck. Ondertussen blijkt dat een harde deadline tussen het bedrijf en netbeheerder TenneT een rol heeft gespeeld bij het beëindigen van d",
+              "eind": "n het geplande batterijpark in de Wijdewormer. De definitieve technische uitvoering kan nog afwijken. Beeld: Eelerwoude."
+            },
+            {
+              "bron": "DeOrkaan",
+              "methode": "run",
+              "kop": "Na 26 jaar wordt Fluxus NOOR, BRAK en LOCC (geen MU)",
+              "tekensVoor": 5854,
+              "tekensNa": 5854,
+              "alineas": 30,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": false,
+              "begin": "Vanaf januari 2027 maakt de naam ‘Fluxus’ plaats voor ‘Cultuurbedrijf Zaanstad’, met drie nieuwe labels: NOOR, BRAK en LOCC. Het Zaanse centrum voor de kunsten gaat verder als netwerkorganisatie. Voor een zelfstandige mu",
+              "eind": "je René Tuijn (PvdA).\n\nDoor Merel Kan, op basis van het persbericht van ‘Cultuurbedrijf Zaanstad’ en het Orkaan-archief."
+            },
+            {
+              "bron": "waarheen-deorkaan-agenda",
+              "methode": "artikel",
+              "kop": "Kerststukjes maken bij De Bovenkruier",
+              "tekensVoor": 799,
+              "tekensNa": 799,
+              "alineas": 29,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": false,
+              "begin": "Sociaal\n\nDinsdag 15 december 2026\n\nBuurtcentrum De Bovenkruier, Drielse Wetering, Zaandam, Nederland\n\n14:00\n\n€ 10,00\n\nWebsite van het evenement\n\nKerstgeur, groen en gezelligheid\n\nKom helemaal in de kerststemming tijdens ",
+              "eind": "Muziek\n\n11 dec\n\nLichtjesfeest Rooswijk\n\nRooswijkplein 10, Zaandijk, Nederland\n\n18:15\n\ngratis\n\nBekijk de volledige agenda"
+            },
+            {
+              "bron": "zaanstad-kalender",
+              "methode": "artikel",
+              "kop": "Is cultuur een kostenpost of motor voor de ontwikkeling van de stad?",
+              "tekensVoor": 184,
+              "tekensNa": 184,
+              "alineas": 7,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": false,
+              "begin": "dinsdag 15 december 2026\n\n20:00\n\nLocatie\n\nDe Bullekerk, Westzijde 75, Zaandam\n\nAgenda documenten\n\n• is cultuur kostenpost of motor van ontwikkeling 64 KB\n\n• Save the date griffie 79 KB",
+              "eind": "e 75, Zaandam\n\nAgenda documenten\n\n• is cultuur kostenpost of motor van ontwikkeling 64 KB\n\n• Save the date griffie 79 KB"
+            }
+          ],
+          "regels": [
+            "Dekking volledige tekst: 35/35 berichten (100%)."
+          ]
+        },
+        "agenda-stap": {
+          "tellers": {},
+          "waarden": {
+            "nieuw": 3,
+            "metSignaal": 2,
+            "zonderSignaal": 1,
+            "wachtendVooraf": 0,
+            "aanAI": 2,
+            "klaar": 2,
+            "punten": 3,
+            "verledenGefilterd": 0,
+            "teruggezet": 0,
+            "fouten": 0,
+            "mislukt": 0,
+            "geenTekst": 0,
+            "verlopen": 0,
+            "aiReden": null,
+            "nogOpen": 0
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "jubileum": {
+          "tellers": {
+            "nieuwsRood": 0,
+            "agendaRood": 0,
+            "uitgesloten": 0,
+            "alRoodDoorPrioriteit": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "bronRood": {
+          "tellers": {
+            "rood": 0,
+            "alRood": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "samengesteld": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "stukken": 39,
+              "groepen": 2,
+              "nieuw": 0,
+              "bijgewerkt": 0,
+              "ongewijzigd": 0,
+              "afgewezenEerder": 0,
+              "aiGevraagd": 0,
+              "aiNee": 0,
+              "afgekeurd": 0,
+              "uitgesteld": 2,
+              "geenAI": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "besluitenlijst": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 1,
+              "gecontroleerd": 0,
+              "besluitenlijstGevonden": 0,
+              "aiGevraagd": 0,
+              "alineasAI": 0,
+              "alineasCode": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "verslag": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 1,
+              "gecontroleerd": 0,
+              "verslagGevonden": 0,
+              "aiGevraagd": 0,
+              "onderwerpen": 0,
+              "berichten": 0,
+              "overgeslagen": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "dossiers": {
+          "tellers": {
+            "stubsNieuw": 0,
+            "stubsVerlopen": 0,
+            "aiControles": 0,
+            "aiJa": 0,
+            "aiNee": 0,
+            "aiFout": 0,
+            "nieuweDossiers": 0,
+            "itemsToegevoegd": 0,
+            "dossiersVerlopen": 0
+          },
+          "waarden": {
+            "kandidatenDezeRun": [],
+            "stubsTotaal": 17,
+            "verhalen": 17,
+            "kandidaten": 0,
+            "dossiersActief": 0,
+            "modus": "log",
+            "dossiers": []
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "run": {
+          "tellers": {},
+          "waarden": {
+            "berichten": 35,
+            "agendaItems": 144,
+            "aiVerzoeken": 4,
+            "geminiDagGebruikt": "19/26",
+            "duurSeconden": 170
+          },
+          "voorbeelden": [],
+          "regels": []
+        }
+      }
     }
   ],
   "dagen": {
     "2026-12-08": {
-      "runs": 3,
+      "runs": 4,
       "tellers": {
         "spelling": {
           "gecontroleerd": 12,
@@ -1174,25 +1531,25 @@
         },
         "ai": {},
         "bronnen": {
-          "gescrapet": 51,
-          "fout": 0,
-          "leegZonderFout": 10,
+          "gescrapet": 62,
+          "fout": 1,
+          "leegZonderFout": 12,
           "statusOpgeruimd": 9,
-          "nieuwePoging": 1,
+          "nieuwePoging": 3,
           "nieuwePogingGelukt": 0
         },
         "tekst": {
-          "aangeboden": 184,
-          "geschreven": 182,
+          "aangeboden": 195,
+          "geschreven": 191,
           "teOudOvergeslagen": 0,
           "leegOvergeslagen": 0,
-          "rommelRegelsWeg": 3,
-          "alineasHerleid": 23,
+          "rommelRegelsWeg": 4,
+          "alineasHerleid": 25,
           "titelHerhalingWeg": 7,
-          "methode-agenda": 8,
+          "methode-agenda": 10,
           "methode-lijst": 11,
-          "methode-run": 23,
-          "methode-artikel": 138,
+          "methode-run": 25,
+          "methode-artikel": 145,
           "methode-pagina": 4,
           "oudeBestandenOvergezet": 0,
           "dagbestandenVerwijderd": 0,

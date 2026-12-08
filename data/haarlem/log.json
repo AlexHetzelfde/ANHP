@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-08T11:58:01.716Z",
+  "gegenereerdOp": "2026-12-08T15:26:50.130Z",
   "uitleg": "Per run per onderdeel: tellers (optellend), waarden (meting van die run), voorbeelden en regels. De laatste 24 runs hebben voorbeelden en regels; 'dagen' telt de tellers per dag op.",
   "runs": [
     {
@@ -1228,26 +1228,316 @@
           "regels": []
         }
       }
+    },
+    {
+      "tijd": "2026-12-08T15:26:50.130Z",
+      "duurMs": 38965,
+      "onderdelen": {
+        "spelling": {
+          "tellers": {
+            "gecontroleerd": 1,
+            "terugval": 1
+          },
+          "waarden": {},
+          "voorbeelden": [
+            {
+              "status": "terugval",
+              "voor": "Gemeente Haarlem roept op tot inleveren van overige kinderfietsen voor goed doel",
+              "na": "Help een kind aan een fiets",
+              "fouten": [
+                {
+                  "woord": "kinderfietsen",
+                  "suggestie": null
+                }
+              ]
+            }
+          ],
+          "regels": [
+            "Nederlands woordenboek geladen.",
+            "Kop teruggevallen op brontitel: \"Gemeente Haarlem roept op tot inleveren van overige kinderfietsen voor\" (onbekend: kinderfietsen)"
+          ]
+        },
+        "ai": {
+          "tellers": {},
+          "waarden": {
+            "modellenBeschikbaar": [
+              "gemini-2.5-flash",
+              "gemini-2.5-flash-lite",
+              "gemini-2.5-pro",
+              "gemini-3-flash-preview",
+              "gemini-3.1-flash-lite",
+              "gemini-3.1-flash-lite-preview",
+              "gemini-3.1-pro-preview",
+              "gemini-3.1-pro-preview-customtools",
+              "gemini-3.5-flash",
+              "gemini-3.5-flash-lite",
+              "gemini-3.6-flash",
+              "gemini-3.7-flash",
+              "gemini-3.8-flash",
+              "gemini-flash-latest",
+              "gemini-flash-lite-latest",
+              "gemini-pro-latest",
+              "nano-banana-pro-preview"
+            ],
+            "perModelVandaag": {
+              "gemini-flash-lite-latest": 9,
+              "gemini-3.1-flash-lite": 2
+            }
+          },
+          "voorbeelden": [],
+          "regels": [
+            "Google kent 50 modellen; Flash/Pro: gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-3.1-flash-lite-preview, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.…"
+          ]
+        },
+        "bronnen": {
+          "tellers": {
+            "gescrapet": 2,
+            "fout": 0,
+            "leegZonderFout": 0
+          },
+          "waarden": {
+            "leegZonderFoutLijst": [],
+            "lijstGezien": {},
+            "bronstatus": {
+              "totaal": 2,
+              "gezond": 2,
+              "letOp": 0,
+              "stuk": 0,
+              "onbekend": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "agenda-stap": {
+          "tellers": {},
+          "waarden": {
+            "nieuw": 1,
+            "metSignaal": 0,
+            "zonderSignaal": 1,
+            "wachtendVooraf": 0,
+            "aanAI": 0,
+            "klaar": 0,
+            "punten": 0,
+            "verledenGefilterd": 0,
+            "teruggezet": 0,
+            "fouten": 0,
+            "mislukt": 0,
+            "geenTekst": 0,
+            "verlopen": 3,
+            "aiReden": null,
+            "nogOpen": 0
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "tekst": {
+          "tellers": {
+            "aangeboden": 1,
+            "geschreven": 1,
+            "teOudOvergeslagen": 0,
+            "leegOvergeslagen": 0,
+            "rommelRegelsWeg": 0,
+            "alineasHerleid": 0,
+            "titelHerhalingWeg": 0,
+            "methode-run": 1,
+            "oudeBestandenOvergezet": 0,
+            "dagbestandenVerwijderd": 0,
+            "bytesVerwijderd": 0
+          },
+          "waarden": {
+            "oudsteDagbestand": "2026-11-30",
+            "dekkingPct": 100,
+            "berichtenZonderTekst": 0,
+            "dekkingPerBron": {
+              "haarlem-nieuws-en-mededelingen": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 1226
+              },
+              "stroomstoringkaart": {
+                "berichten": 5,
+                "metTekst": 5,
+                "pct": 100,
+                "gemTekens": 344
+              },
+              "vervoerregio-overzichten": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 2597
+              },
+              "nh-actueel": {
+                "berichten": 11,
+                "metTekst": 11,
+                "pct": 100,
+                "gemTekens": 2266
+              },
+              "omgevingsdienstnoordzeekanaal": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 5566
+              }
+            }
+          },
+          "voorbeelden": [
+            {
+              "bron": "haarlem-nieuws-en-mededelingen",
+              "methode": "run",
+              "kop": "Help een kind aan een fiets",
+              "tekensVoor": 1371,
+              "tekensNa": 1371,
+              "alineas": 10,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": false,
+              "begin": "Hebt u een kinderfiets over? Lever hem in! Zo helpen we zoveel mogelijk kinderen in Haarlem aan een eigen fiets.\n\nNiet iedereen kan een eigen fiets betalen. Daarom kunnen kinderen uit gezinnen met weinig geld in Haarlem ",
+              "eind": "n.\n\nWilt u iedere week het laatste nieuws, mooie verhalen en tips over Haarlem lezen? Schrijf u in voor onze nieuwsbrief"
+            }
+          ],
+          "regels": [
+            "Dekking volledige tekst: 21/21 berichten (100%)."
+          ]
+        },
+        "jubileum": {
+          "tellers": {
+            "nieuwsRood": 0,
+            "agendaRood": 0,
+            "uitgesloten": 0,
+            "alRoodDoorPrioriteit": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "bronRood": {
+          "tellers": {
+            "rood": 0,
+            "alRood": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "samengesteld": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "stukken": 0,
+              "groepen": 0,
+              "nieuw": 0,
+              "bijgewerkt": 0,
+              "ongewijzigd": 0,
+              "afgewezenEerder": 0,
+              "aiGevraagd": 0,
+              "aiNee": 0,
+              "afgekeurd": 0,
+              "uitgesteld": 0,
+              "geenAI": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "besluitenlijst": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 0,
+              "gecontroleerd": 0,
+              "besluitenlijstGevonden": 0,
+              "aiGevraagd": 0,
+              "alineasAI": 0,
+              "alineasCode": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "verslag": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 0,
+              "gecontroleerd": 0,
+              "verslagGevonden": 0,
+              "aiGevraagd": 0,
+              "onderwerpen": 0,
+              "berichten": 0,
+              "overgeslagen": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "dossiers": {
+          "tellers": {
+            "stubsNieuw": 1,
+            "stubsVerlopen": 0,
+            "aiControles": 0,
+            "aiJa": 0,
+            "aiNee": 0,
+            "aiFout": 0,
+            "nieuweDossiers": 0,
+            "itemsToegevoegd": 0,
+            "dossiersVerlopen": 0
+          },
+          "waarden": {
+            "kandidatenDezeRun": [],
+            "stubsTotaal": 32,
+            "verhalen": 32,
+            "kandidaten": 0,
+            "dossiersActief": 0,
+            "modus": "log",
+            "dossiers": []
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "run": {
+          "tellers": {},
+          "waarden": {
+            "berichten": 21,
+            "agendaItems": 7,
+            "aiVerzoeken": 1,
+            "geminiDagGebruikt": "11/26",
+            "duurSeconden": 39
+          },
+          "voorbeelden": [],
+          "regels": []
+        }
+      }
     }
   ],
   "dagen": {
     "2026-12-08": {
-      "runs": 4,
+      "runs": 5,
       "tellers": {
         "spelling": {
-          "gecontroleerd": 24,
-          "ok": 24
+          "gecontroleerd": 25,
+          "ok": 24,
+          "terugval": 1
         },
         "ai": {},
         "bronnen": {
-          "gescrapet": 34,
+          "gescrapet": 36,
           "fout": 0,
           "leegZonderFout": 3,
           "statusOpgeruimd": 9
         },
         "tekst": {
-          "aangeboden": 48,
-          "geschreven": 48,
+          "aangeboden": 49,
+          "geschreven": 49,
           "teOudOvergeslagen": 0,
           "leegOvergeslagen": 0,
           "rommelRegelsWeg": 43,
@@ -1255,7 +1545,7 @@
           "titelHerhalingWeg": 7,
           "methode-agenda": 10,
           "methode-lijst": 8,
-          "methode-run": 22,
+          "methode-run": 23,
           "methode-artikel": 8,
           "dagbestandenVerwijderd": 0,
           "bytesVerwijderd": 0,
@@ -1276,7 +1566,7 @@
         "besluitenlijst": {},
         "verslag": {},
         "dossiers": {
-          "stubsNieuw": 31,
+          "stubsNieuw": 32,
           "stubsVerlopen": 0,
           "aiControles": 0,
           "aiJa": 0,

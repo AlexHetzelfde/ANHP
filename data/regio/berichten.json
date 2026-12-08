@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-08T11:58:01.111Z",
+  "gegenereerdOp": "2026-12-08T15:26:49.839Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -52,144 +52,43 @@
   "cameraReeksen": [],
   "berichten": [
     {
-      "id": "41f091e340-v1",
-      "groepId": "41f091e340",
-      "versie": 1,
-      "url": "https://www.stroomstoringkaart.nl/storing/2026/middenbeemster-2026-12-08-a6d60a",
-      "kop": "Stroomstoring in Middenbeemster",
+      "id": "049ad0f0d4-v2",
+      "groepId": "049ad0f0d4",
+      "versie": 2,
+      "url": "https://vervoerregio.bestuurlijkeinformatie.nl/Reports/Item/d7200b55-370c-46d5-b9ad-2b3a23ae6807",
+      "kop": "Vragen over prioritering EBS-buslijnen tijdens stakingen in Zaanstreek-Waterland",
       "tekst": null,
-      "rubriek": "112",
-      "tagBron": "bron",
-      "herkomst": "signaal",
+      "rubriek": "VER",
+      "tagBron": "ai",
+      "herkomst": "officieel",
       "prio": 3,
-      "tijd": "2026-12-08T11:36:00.000Z",
+      "tijd": "2026-12-08T15:26:49.839Z",
       "heeftTijd": true,
-      "woorden": 44,
+      "woorden": 690,
       "afgekapt": false,
-      "bronId": "stroomstoringkaart",
-      "bronNaam": "Stroomstoringkaart: stroomstoringen Zaanstreek-Waterland",
-      "ai": false,
-      "controle": "geen-ai",
-      "eerstGezienOp": "2026-12-08T11:58:01.111Z",
-      "gecontroleerdOp": "2026-12-08T11:58:01.111Z",
-      "bronTitel": "Stroomstoring in Middenbeemster",
-      "bronLengte": 344,
-      "huishoudens": 25,
-      "ernst": {
-        "huishoudens": 25,
-        "piek": 50,
-        "percentage": 50
-      }
-    },
-    {
-      "id": "d976521f8c-v1",
-      "groepId": "d976521f8c",
-      "versie": 1,
-      "url": "https://www.stroomstoringkaart.nl/storing/2026/krommenie-2026-12-08-03fabf",
-      "kop": "Stroomstoring in Krommenie",
-      "tekst": null,
-      "rubriek": "112",
-      "tagBron": "bron",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-08T09:42:00.000Z",
-      "heeftTijd": true,
-      "woorden": 51,
-      "afgekapt": false,
-      "bronId": "stroomstoringkaart",
-      "bronNaam": "Stroomstoringkaart: stroomstoringen Zaanstreek-Waterland",
-      "ai": false,
-      "controle": "geen-ai",
-      "eerstGezienOp": "2026-12-08T11:58:01.111Z",
-      "gecontroleerdOp": "2026-12-08T11:58:01.111Z",
-      "bronTitel": "Stroomstoring in Krommenie",
-      "bronLengte": 394,
-      "huishoudens": 50,
-      "ernst": {
-        "huishoudens": 50,
-        "piek": 50,
-        "percentage": 100
+      "bronId": "vervoerregio-overzichten",
+      "bronNaam": "Vervoerregio: Overzichten (iBabs)",
+      "ai": true,
+      "controle": "cijfers-ok",
+      "eerstGezienOp": "2026-12-08T15:26:49.839Z",
+      "gecontroleerdOp": "2026-12-08T15:26:49.839Z",
+      "bronTitel": "Prioritering EBS van buslijnen tijdens stakingen",
+      "bronLengte": 4744,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
       },
-      "rood": {
-        "sinds": "2026-12-08T11:58:01.111Z",
-        "score": 1,
-        "route": "stroom-ernst",
-        "reden": "Stroomstoring in Zaanstreek-Waterland: 50 huishoudens, 100% van de grootste storing (50)",
-        "label": "stroomstoring"
-      }
-    },
-    {
-      "id": "4ae06f737d-v1",
-      "groepId": "4ae06f737d",
-      "versie": 1,
-      "url": "https://www.stroomstoringkaart.nl/storing/2026/krommenie-2026-12-08-62a511",
-      "kop": "Stroomstoring in Krommenie",
-      "tekst": null,
-      "rubriek": "112",
-      "tagBron": "bron",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-08T09:41:00.000Z",
-      "heeftTijd": true,
-      "woorden": 47,
-      "afgekapt": false,
-      "bronId": "stroomstoringkaart",
-      "bronNaam": "Stroomstoringkaart: stroomstoringen Zaanstreek-Waterland",
-      "ai": false,
-      "controle": "geen-ai",
-      "eerstGezienOp": "2026-12-08T11:58:01.111Z",
-      "gecontroleerdOp": "2026-12-08T11:58:01.111Z",
-      "bronTitel": "Stroomstoring in Krommenie",
-      "bronLengte": 358,
-      "huishoudens": 50,
-      "ernst": {
-        "huishoudens": 50,
-        "piek": 50,
-        "percentage": 100
-      },
-      "rood": {
-        "sinds": "2026-12-08T11:58:01.111Z",
-        "score": 1,
-        "route": "stroom-ernst",
-        "reden": "Stroomstoring in Zaanstreek-Waterland: 50 huishoudens, 100% van de grootste storing (50)",
-        "label": "stroomstoring"
-      }
-    },
-    {
-      "id": "7937c41f57-v1",
-      "groepId": "7937c41f57",
-      "versie": 1,
-      "url": "https://www.stroomstoringkaart.nl/storing/2026/watergang-2026-12-08-fffced",
-      "kop": "Stroomstoring in Watergang",
-      "tekst": null,
-      "rubriek": "112",
-      "tagBron": "bron",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-08T09:35:00.000Z",
-      "heeftTijd": true,
-      "woorden": 47,
-      "afgekapt": false,
-      "bronId": "stroomstoringkaart",
-      "bronNaam": "Stroomstoringkaart: stroomstoringen Zaanstreek-Waterland",
-      "ai": false,
-      "controle": "geen-ai",
-      "eerstGezienOp": "2026-12-08T11:58:01.111Z",
-      "gecontroleerdOp": "2026-12-08T11:58:01.111Z",
-      "bronTitel": "Stroomstoring in Watergang",
-      "bronLengte": 332,
-      "huishoudens": 50,
-      "ernst": {
-        "huishoudens": 50,
-        "piek": 50,
-        "percentage": 100
-      },
-      "rood": {
-        "sinds": "2026-12-08T11:58:01.111Z",
-        "score": 1,
-        "route": "stroom-ernst",
-        "reden": "Stroomstoring in Zaanstreek-Waterland: 50 huishoudens, de grootste storing tot nu toe",
-        "label": "stroomstoring"
+      "checklistBron": "ai",
+      "persType": {
+        "soort": "overig"
       }
     },
     {
@@ -212,7 +111,7 @@
       "ai": false,
       "controle": "geen-ai",
       "eerstGezienOp": "2026-12-08T11:58:01.111Z",
-      "gecontroleerdOp": "2026-12-08T11:58:01.111Z",
+      "gecontroleerdOp": "2026-12-08T15:26:49.839Z",
       "bronTitel": "Stroomstoring in Zaandam",
       "bronLengte": 312,
       "huishoudens": 25,
@@ -220,7 +119,8 @@
         "huishoudens": 25,
         "piek": 50,
         "percentage": 50
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "9b0de9a109-v1",
@@ -242,7 +142,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-08T11:58:01.111Z",
-      "gecontroleerdOp": "2026-12-08T11:58:01.111Z",
+      "gecontroleerdOp": "2026-12-08T15:26:49.839Z",
       "bronTitel": "Status initiatiefvoorstel Gastvrije stations en haltes",
       "bronLengte": 3094,
       "checklist": {
@@ -260,7 +160,8 @@
       "checklistBron": "ai",
       "persType": {
         "soort": "overig"
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "049ad0f0d4-v1",
@@ -297,7 +198,8 @@
         "banen": null,
         "inRegio": false
       },
-      "checklistBron": "patroon"
+      "checklistBron": "patroon",
+      "tagVersie": 2
     },
     {
       "id": "ad7746c129-v1",
@@ -319,7 +221,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-08T11:58:01.111Z",
-      "gecontroleerdOp": "2026-12-08T11:58:01.111Z",
+      "gecontroleerdOp": "2026-12-08T15:26:49.839Z",
       "bronTitel": "Technische vragen 2e bestuursrapportage 2026",
       "bronLengte": 2460,
       "checklist": {
@@ -349,16 +251,17 @@
         }
       ],
       "agendapuntenBron": "ai",
+      "agendaIds": [
+        "212505dd32"
+      ],
+      "tagVersie": 2,
       "alert": {
         "niveau": "oranje",
         "categorie": "economie",
         "reden": "bedrag van 29.2 miljoen euro (officiële bron)",
         "aangemaaktOp": "2026-12-08T11:58:01.111Z",
         "tot": "2026-12-09T11:58:01.111Z"
-      },
-      "agendaIds": [
-        "212505dd32"
-      ]
+      }
     },
     {
       "id": "bba18c423d-v1",
@@ -380,7 +283,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-08T11:58:01.111Z",
-      "gecontroleerdOp": "2026-12-08T11:58:01.111Z",
+      "gecontroleerdOp": "2026-12-08T15:26:49.839Z",
       "bronTitel": "De weelde van Welgelegen; nieuw boek Paviljoen Welgelegen",
       "bronLengte": 2005,
       "checklist": {
@@ -398,7 +301,8 @@
       "checklistBron": "ai",
       "persType": {
         "soort": "overig"
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "4e79377f7a-v1",
@@ -420,7 +324,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-08T11:58:01.111Z",
-      "gecontroleerdOp": "2026-12-08T11:58:01.111Z",
+      "gecontroleerdOp": "2026-12-08T15:26:49.839Z",
       "bronTitel": "Van rioolslib naar stadionwarmte: achter de vergunning van een duurzame innovatie",
       "bronLengte": 5556,
       "checklist": {
@@ -439,7 +343,8 @@
       "persType": {
         "soort": "uitkomst",
         "zin": "Voor deze installatie was een vergunning nodig van de Omgevingsdienst Noordzeekanaalgebied."
-      }
+      },
+      "tagVersie": 2
     }
   ]
 }
