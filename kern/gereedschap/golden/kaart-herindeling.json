@@ -1,0 +1,44 @@
+{
+  "_uitleg": "Hernoemkaart voor de herindeling ZANP -> NH-ANP. Afgeleid uit basis/oude-namen.js. Gebruik: golden.js draai --transformeer <dit bestand> en golden.js vergelijk --kaart <dit bestand>.",
+  "bestanden": {
+    "zanp-agenda-voortgang.json": "agenda-voortgang.json",
+    "zanp-besluitenlijsten.json": "besluitenlijsten.json",
+    "zanp-bronstatus.json": "bronstatus.json",
+    "zanp-dossiers.json": "dossiers.json",
+    "zanp-log.json": "log.json",
+    "zanp-samengesteld.json": "samengesteld.json",
+    "zanp-status.json": "status.json",
+    "zanp-stroom-piek.json": "stroom-piek.json",
+    "zanp-stubs.json": "stubs.json",
+    "zanp-verslagen.json": "verslagen.json",
+    "zanp-camera": "camera",
+    "zanp-prioriteit": "prioriteit",
+    "zanp-teksten": "teksten"
+  },
+  "tekst": [
+    {
+      "regex": "zanp\\.js",
+      "naar": "nh-anp.js"
+    },
+    {
+      "regex": "zanp-run\\.yml",
+      "naar": "nh-anp-run.yml"
+    },
+    {
+      "regex": "zanp-(agenda-voortgang|besluitenlijsten|samengesteld|stroom-piek|bronstatus|prioriteit|verslagen|dossiers|teksten|status|camera|stubs|log)(?![A-Za-z0-9_])",
+      "naar": "$1"
+    },
+    {
+      "regex": "ZANP_",
+      "naar": "NHANP_"
+    },
+    {
+      "regex": "_ZANP\\b",
+      "naar": "_NHANP"
+    },
+    {
+      "regex": "ZANP",
+      "naar": "NH-ANP"
+    }
+  ]
+}

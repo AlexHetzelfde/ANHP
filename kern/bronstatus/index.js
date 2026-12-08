@@ -1,0 +1,86 @@
+// bronstatus/index.js
+//
+// De signaleringsdienst voor bronnen: doen ze het nog? nh-anp.js roept bouwBronstatus() aan
+// aan het eind van elke run en schrijft het resultaat naar data/<gemeente>/bronstatus.json.
+// De website (tab "Bronstatus") en melding.js (samenvatting en GitHub-issues) lezen dat bestand.
+//
+// Er wordt hier niets opgehaald: de scrape zelf is de test. Dit bestand beoordeelt alleen
+// wat nh-anp.js al weet. De tellers blijven in status.json staan; dit bestand is de
+// uitleg erbij (status, reden, voorbeeld, wat je ermee kunt).
+
+const { beoordeelBron } = require("./beoordeel");
+const { voorbeeldUitRecords } = require("./voorbeeld");
+
+// Bronnen waar automatisch herstellen (opnieuw ontdekken) niets kan doen: de eigen scrapers
+// staan in gemeenten.EIGEN_SCRAPER_TYPES, dit zijn de gewone brontypes die niet herstelbaar zijn.
+const NIET_HERSTELBAAR = new Set(["ibabs"]);
+
+function standaardKan(bron) {
+  let eigen = false;
+  try {
+    eigen = require("../basis/gemeenten").EIGEN_SCRAPER_TYPES.has(bron.type);
+  } catch {
+    // zonder bronbestanden geen oordeel: voorzichtig, dus niets toestaan
+    return { herstellen: false, verwijderen: false, uitleg: "onbekend" };
+  }
+  let verwijderen = false;
+  let uitleg = null;
+  try {
+    const b = require("../gereedschap/bron-verwijderbaar").beoordeel(bron.id);
+    verwijderen = b.gevonden && !b.reden;
+    if (!verwijderen) uitleg = b.reden;
+  } catch (fout) {
+    uitleg = `niet te beoordelen: ${fout.message}`;
+  }
+  const herstellen = !eigen && !NIET_HERSTELBAAR.has(bron.type);
+  return { herstellen, verwijderen, ...(uitleg ? { uitleg } : {}) };
+}
+
+// bronnen: lijst bronnen uit de bronbestanden ({ id, naam, type, soort, url, rustig }).
+// status: wat nh-anp.js bijhoudt ({ bronnen: { [id]: tellers } }).
+// vorige: het vorige bronstatus.json (of null), om te weten sinds wanneer een status geldt.
+// records: de definitieve berichten, als terugval voor het voorbeeld.
+function bouwBronstatus({ bronnen, status, vorige, records, nu, kan = standaardKan }) {
+  const tijdstip = (nu || new Date()).toISOString();
+  const uit = {};
+  const teller = { totaal: 0, gezond: 0, letOp: 0, stuk: 0, onbekend: 0 };
+  for (const bron of bronnen || []) {
+    const tellers = status && status.bronnen && status.bronnen[bron.id];
+    if (!tellers) continue; // nog nooit opgehaald (bijvoorbeeld landelijke bronnen)
+    const { status: oordeel, reden } = beoordeelBron({ tellers, bron });
+    const vorig = vorige && vorige.bronnen && vorige.bronnen[bron.id];
+    const sinds = vorig && vorig.status === oordeel && vorig.sinds ? vorig.sinds : tijdstip;
+    uit[bron.id] = {
+      id: bron.id,
+      naam: bron.naam || bron.id,
+      type: bron.type || null,
+      soort: bron.soort || "nieuws",
+      url: bron.url || null,
+      status: oordeel,
+      sinds,
+      reden,
+      laatsteScrape: tellers.laatsteScrape || null,
+      laatsteSucces: tellers.laatsteSucces || (vorig && vorig.laatsteSucces) || null,
+      gevonden: tellers.gevonden || 0,
+      opeenvolgendLeeg: tellers.opeenvolgendLeeg || 0,
+      opeenvolgendFout: tellers.opeenvolgendFout || 0,
+      // Alleen bij bronnen die hun lijst melden: kon de scraper de lijst lezen, los van of er nieuws was?
+      ...(tellers.meldtLijst === true
+        ? {
+            meldtLijst: true,
+            gezien: tellers.gezien || 0,
+            laatsteLijstGelezen: tellers.laatsteLijstGelezen || null,
+            opeenvolgendZonderLijst: tellers.opeenvolgendZonderLijst || 0,
+          }
+        : {}),
+      laatsteBericht: tellers.laatsteBericht || voorbeeldUitRecords(records, bron.id) || null,
+      kan: oordeel === "gezond" || oordeel === "onbekend" ? null : kan(bron),
+    };
+    teller.totaal += 1;
+    const sleutel = oordeel === "letop" ? "letOp" : oordeel;
+    teller[sleutel] += 1;
+  }
+  return { gegenereerdOp: tijdstip, samenvatting: teller, bronnen: uit };
+}
+
+module.exports = { bouwBronstatus, standaardKan, NIET_HERSTELBAAR };

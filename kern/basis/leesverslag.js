@@ -1,0 +1,52 @@
+// basis/leesverslag.js
+//
+// "Kon de scraper de lijst van de bron lezen?" Dat is een andere vraag dan "was er nieuws?".
+//
+// Tot nu toe keek de bronstatus alleen naar het aantal gevonden berichten. Een bron die weinig
+// publiceert (moties, schriftelijke vragen, cameratoezicht) levert dan maandenlang 0 op terwijl
+// de scraper de lijst prima leest, en kreeg toch het label "stuk". Een scraper die dit bestand
+// gebruikt meldt na het lezen van de lijst hoeveel rijen hij zag, VÓÓR alle filters (leeftijd,
+// vergaderdatum, "al bekend", onderwerp). Zie 0 rijen = de lijst is niet gelezen of de pagina is
+// veranderd. Zie N > 0 rijen en geen nieuwe berichten = de bron werkt, er is alleen geen nieuws.
+//
+// Een scraper doet dit in één regel, op het moment dat de lijst is ingelezen en omgezet:
+//
+//   const { meldGelezen } = require("../basis/leesverslag");
+//   ...
+//   meldGelezen(bron.id, rijen.length);
+//
+// Meldt een scraper niets (bijvoorbeeld omdat de lijst niet op te halen was), dan telt dat als
+// "niet gelezen". Dit bestand importeert niets, zodat elke scraper het veilig kan laden.
+//
+// Nieuwe scraper met een eigen leeftijds- of onderwerpfilter? Voeg zijn type toe aan
+// MELDT_LIJST_TYPES, laat hem meldGelezen aanroepen, en de bronstatus doet de rest.
+
+"use strict";
+
+// Brontypes die hun lijst melden. Voor alle andere types blijft de oude beoordeling gelden
+// (aantal lege scrapes achter elkaar), want daar is "0 berichten" meestal ook echt "niets gelezen".
+const MELDT_LIJST_TYPES = new Set(["moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
+
+const gezien = new Map(); // bron-id -> aantal rijen in de lijst, deze run
+
+/** Een scraper meldt hoeveel rijen hij in de lijst van de bron zag (voor alle filters). */
+function meldGelezen(bronId, aantal) {
+  const n = Math.floor(Number(aantal));
+  gezien.set(String(bronId), Number.isFinite(n) && n > 0 ? n : 0);
+}
+
+/** Het gemelde aantal voor een bron, of null als de scraper niets meldde. */
+function neemGelezen(bronId) {
+  return gezien.has(String(bronId)) ? gezien.get(String(bronId)) : null;
+}
+
+/** Wis oude meldingen vóór een (nieuwe) scrape van deze bronnen. */
+function vergeetGelezen(bronIds) {
+  for (const id of bronIds || []) gezien.delete(String(id));
+}
+
+function meldtLijst(type) {
+  return MELDT_LIJST_TYPES.has(type);
+}
+
+module.exports = { MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };
