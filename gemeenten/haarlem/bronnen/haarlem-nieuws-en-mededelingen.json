@@ -1,0 +1,22 @@
+{
+  "id": "haarlem-nieuws-en-mededelingen",
+  "lijst": "nieuws",
+  "dekking": "haarlem",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "haarlem-nieuws-en-mededelingen",
+    "categorie": "lokaal",
+    "type": "generieke-lijst",
+    "url": "https://haarlem.nl/nieuws-en-mededelingen",
+    "detailSelector": "div.node__second",
+    "paginering": {
+      "soort": "patroon",
+      "patroon": "https://haarlem.nl/nieuws-en-mededelingen?page={n}"
+    }
+  }
+}
