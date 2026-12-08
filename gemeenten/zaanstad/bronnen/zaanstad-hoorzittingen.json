@@ -1,0 +1,29 @@
+{
+  "id": "zaanstad-hoorzittingen",
+  "lijst": "agenda",
+  "volgorde": 50,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 4,
+    "herschrijf": false,
+    "agendaFilter": "alles"
+  },
+  "scraper": {
+    "naam": "Zaanstad — Hoorzittingen",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://loket.zaanstad.nl/mozard/!suite16.scherm1168?mGmr=2168",
+    "soort": "agenda",
+    "detailSelector": ".aandachtstekst__tekst",
+    "selectors": {
+      "itemSelector": ".zaakregel",
+      "titelSelector": "h3",
+      "linkSelector": "a.zaakregel__verwijzing",
+      "datumSelector": null,
+      "datumAttribuut": null,
+      "samenvattingSelector": "#me_CBCzqv, .aandachtstekst__tekst, .zaakregel__omschrijving, .zaakregel p"
+    }
+  }
+}

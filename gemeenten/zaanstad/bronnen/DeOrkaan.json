@@ -1,0 +1,46 @@
+{
+  "id": "DeOrkaan",
+  "lijst": "signalering",
+  "volgorde": 120,
+  "rollen": [
+    "media"
+  ],
+  "kortNaam": "De Orkaan",
+  "profiel": {
+    "rubriek": "ALG",
+    "herkomst": "signaal",
+    "prio": 3,
+    "herschrijf": false
+  },
+  "scraper": {
+    "naam": "De Orkaan",
+    "_opmerking": [
+      "De Orkaan: ALLEEN voor agendapunten en termijnen (alleenAgenda). Het artikel wordt",
+      "opgehaald zoals bij elke bron, maar het bericht zelf verschijnt nooit in de",
+      "nieuwsdienst: nh-anp.js zet het veld alleenAgenda op het record, script.js laat zulke",
+      "records weg, en clusters, alerts en dossiers slaan ze over.",
+      "WordPress-thema: de lijst staat in .home-article-grid, elk artikel is een kolom",
+      "(div) met h3 > a (kop en link), .text-gray-500 (datum) en p.text-sm (inleiding).",
+      "Het artikel zelf: de tekst staat in .post-content."
+    ],
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://www.deorkaan.nl/",
+    "alleenAgenda": true,
+    "detailSelector": ".post-content",
+    "selectors": {
+      "itemSelector": ".home-article-grid > div",
+      "titelSelector": "h3 a",
+      "linkSelector": "h3 a",
+      "datumSelector": ".text-gray-500",
+      "datumAttribuut": null,
+      "samenvattingSelector": "p.text-sm",
+      "fotoSelector": "img.post-thumb",
+      "fotoAttribuut": "src"
+    },
+    "paginering": {
+      "soort": "patroon",
+      "patroon": "https://www.deorkaan.nl/page/{n}/"
+    }
+  }
+}

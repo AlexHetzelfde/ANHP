@@ -1,0 +1,273 @@
+/* bron-popup.css: de popup "Bron toevoegen" (bron-popup.js). Gebruikt de kleuren en maten van style.css. */
+
+body.bron-open {
+  overflow: hidden;
+}
+
+.bron-modal {
+  align-items: flex-start;
+  overflow-y: auto;
+}
+
+.bron-kaart {
+  width: min(34rem, 100%);
+  margin: auto;
+  padding: 1.25rem;
+  background: #fff;
+  border-radius: var(--nhanp-radius);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+}
+
+.bron-kaart:focus {
+  outline: none;
+}
+
+.bron-kop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: -0.25rem -0.5rem 0.5rem 0;
+}
+
+.bron-kop h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--nhanp-primair);
+}
+
+.bron-uitleg {
+  margin: 0 0 1rem;
+  color: #4b4f58;
+}
+
+.bron-rij {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.bron-legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+
+.bron-urlrij {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.bron-urlrij .bron-veld {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bron-weg {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  color: var(--nhanp-primair);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.bron-weg[hidden] {
+  display: none;
+}
+
+.bron-weg:hover {
+  background: var(--nhanp-primair-licht);
+}
+
+.bron-veld {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+}
+
+.bron-urlrij .bron-veld {
+  margin-top: 0;
+}
+
+.bron-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.bron-url,
+.bron-select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.65rem;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid var(--kleur-rand);
+  border-radius: var(--nhanp-radius);
+}
+
+.bron-url:focus-visible,
+.bron-select:focus-visible,
+.bron-opties summary:focus-visible,
+.bron-meer:focus-visible,
+.bron-verstuur:focus-visible,
+.bron-weg:focus-visible {
+  outline: 2px solid var(--nhanp-primair);
+  outline-offset: 2px;
+}
+
+.bron-url[aria-invalid="true"],
+.bron-select[aria-invalid="true"] {
+  border-color: var(--kleur-nieuws);
+  box-shadow: 0 0 0 1px var(--kleur-nieuws);
+}
+
+.bron-opties {
+  margin-top: 0.25rem;
+}
+
+.bron-opties summary {
+  display: inline-block;
+  padding: 0.5rem 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--nhanp-primair);
+  cursor: pointer;
+}
+
+.bron-hulp {
+  font-size: 0.8125rem;
+  color: #5b606a;
+}
+
+.bron-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.bron-chip {
+  position: relative;
+  display: inline-flex;
+}
+
+.bron-chip input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.bron-chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  background: #fff;
+  border: 1px solid var(--kleur-rand);
+  border-radius: 999px;
+}
+
+.bron-chip input:checked + span {
+  font-weight: 600;
+  color: var(--nhanp-primair);
+  background: var(--nhanp-primair-licht);
+  border-color: var(--nhanp-primair);
+}
+
+.bron-chip input:focus-visible + span {
+  outline: 2px solid var(--nhanp-primair);
+  outline-offset: 2px;
+}
+
+.bron-meer:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.bron-fout {
+  min-height: 1.5rem;
+  margin: 0.75rem 0 0;
+  color: var(--kleur-nieuws);
+  font-weight: 600;
+}
+
+.bron-voet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--kleur-rand);
+}
+
+.bron-stap {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #4b4f58;
+}
+
+.bron-verstuur {
+  align-self: flex-end;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--nhanp-primair);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: var(--nhanp-schaduw);
+  cursor: pointer;
+}
+
+.bron-verstuur:hover {
+  background: var(--kleur-donker);
+}
+
+.bron-ander {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.bron-ander-link {
+  color: #4b4f58;
+  text-decoration: underline;
+}
+
+.bron-ander-link:hover {
+  color: var(--kleur-donker);
+}
+
+@media (max-width: 520px) {
+  .bron-modal {
+    padding: 0.5rem;
+  }
+  .bron-kaart {
+    padding: 1rem;
+  }
+  .bron-verstuur {
+    align-self: stretch;
+  }
+}
+
+@media print {
+  .bron-modal,
+  .bron-knop {
+    display: none;
+  }
+}

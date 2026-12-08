@@ -1,0 +1,35 @@
+{
+  "id": "waarheen-deorkaan-agenda",
+  "lijst": "agenda",
+  "volgorde": 200,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "CUL",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true,
+    "agendaFilter": "alles"
+  },
+  "scraper": {
+    "naam": "waarheen-deorkaan-agenda",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://waarheen.deorkaan.nl/agenda/",
+    "soort": "agenda",
+    "detailSelector": "main",
+    "selectors": {
+      "itemSelector": ".results-events a.event-card",
+      "titelSelector": "h2",
+      "linkSelector": "self",
+      "datumSelector": ".date",
+      "datumAttribuut": null,
+      "samenvattingSelector": null,
+      "fotoSelector": "img",
+      "fotoAttribuut": "src"
+    },
+    "paginering": {
+      "soort": "patroon",
+      "patroon": "https://waarheen.deorkaan.nl/agenda/page/{n}/"
+    }
+  }
+}

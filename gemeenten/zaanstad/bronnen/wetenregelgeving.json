@@ -1,0 +1,36 @@
+{
+  "id": "wetenregelgeving",
+  "lijst": "nieuws",
+  "volgorde": 90,
+  "dekking": "zaanstad",
+  "rollen": [
+    "routine"
+  ],
+  "spiegelgroep": "officiele-publicaties",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 4,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "Lokale regelgeving — Zaanstad",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://lokaleregelgeving.overheid.nl/ZoekResultaat?gemeenten=Zaanstad&count=50",
+    "paginering": {
+      "soort": "geen"
+    },
+    "rustig": true,
+    "selectors": {
+      "itemSelector": "li.item",
+      "titelSelector": "h2.result--title a",
+      "linkSelector": "h2.result--title a",
+      "datumSelector": "ul.list--metadata li:first-child",
+      "datumAttribuut": null,
+      "samenvattingSelector": null,
+      "fotoSelector": null,
+      "fotoAttribuut": null
+    }
+  }
+}

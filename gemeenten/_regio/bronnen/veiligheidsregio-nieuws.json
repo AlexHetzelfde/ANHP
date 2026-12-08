@@ -1,0 +1,52 @@
+{
+  "id": "veiligheidsregio-nieuws",
+  "lijst": "nieuws",
+  "volgorde": 130,
+  "dekking": [
+    "zaanstad",
+    "waterland",
+    "wormerland",
+    "oostzaan",
+    "landsmeer",
+    "purmerend",
+    "edam-volendam"
+  ],
+  "rollen": [
+    "hulpdienst"
+  ],
+  "profiel": {
+    "rubriek": "112",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "Veiligheidsregio Zaanstreek-Waterland — Nieuws",
+    "_opmerking": [
+      "Nieuws van de Veiligheidsregio Zaanstreek-Waterland (brandweer, GHOR, crisisbeheersing).",
+      "TYPO3 met de nieuwsmodule: de lijst staat in .news-blocks, elk bericht is een",
+      "div.article met een kop (itemprop=headline), een datum (time[datetime]) en een foto.",
+      "Een paar berichten per maand, en alleen de eerste pagina is nodig.",
+      "De tekst van een bericht (de intro en de uitgeschreven tekst) staat in",
+      ".news-content-wrap; het blok \"Terug naar overzicht / Delen\" valt weg (zie ARTIKEL_WEG",
+      "in hulpmiddelen.js)."
+    ],
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://www.veiligheidsregiozaanstreekwaterland.nl/nieuws",
+    "paginering": {
+      "soort": "geen"
+    },
+    "detailSelector": ".news-detail-view .news-content-wrap",
+    "selectors": {
+      "itemSelector": ".news-blocks .article",
+      "titelSelector": "[itemprop='headline']",
+      "linkSelector": "a[href*='/nieuws/nieuwsbericht/']",
+      "datumSelector": "time",
+      "datumAttribuut": "datetime",
+      "samenvattingSelector": null,
+      "fotoSelector": "img",
+      "fotoAttribuut": "src"
+    }
+  }
+}

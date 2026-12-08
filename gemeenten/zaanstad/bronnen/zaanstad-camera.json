@@ -1,0 +1,28 @@
+{
+  "id": "zaanstad-camera",
+  "lijst": "nieuws",
+  "volgorde": 180,
+  "dekking": "zaanstad",
+  "rollen": [
+    "routine",
+    "geen-ai-kop",
+    "camera"
+  ],
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": false
+  },
+  "scraper": {
+    "naam": "Gemeente Zaanstad: cameratoezicht (officielebekendmakingen.nl)",
+    "_opmerking": [
+      "Cameratoezicht in Zaanstad uit officielebekendmakingen.nl, met reeksen per",
+      "plek (eerste aanwijzing, verlengingen). Zie scrapers/camera.js en camera-reeks.js."
+    ],
+    "categorie": "lokaal",
+    "type": "camera",
+    "url": "https://zoek.officielebekendmakingen.nl/rss?q=(c.product-area==%22officielepublicaties%22)and(((w.publicatienaam==%22Tractatenblad%22))or((w.publicatienaam==%22Staatsblad%22))or((w.publicatienaam==%22Staatscourant%22))or((w.publicatienaam==%22Gemeenteblad%22))or((w.publicatienaam==%22Provinciaal%20blad%22))or((w.publicatienaam==%22Waterschapsblad%22))or((w.publicatienaam==%22Blad%20gemeenschappelijke%20regeling%22)))and(cql.textAndIndexes=%22camera%22)%20AND%20dt.creator==%22Zaanstad%22",
+    "nooitVertragen": true
+  }
+}

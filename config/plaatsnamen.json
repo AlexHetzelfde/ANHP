@@ -1,0 +1,25 @@
+{
+  "_uitleg": "Twee lijsten voor het herkennen van plaatsnamen. negeer: woorden die NH-ANP wegstreept voordat het plaatsnamen zoekt, omdat ze op een plaatsnaam lijken maar iets anders zijn (Zaanstreek-Waterland is geen Waterland). woorden: plaats- en bijvoeglijke woorden die geen spelfout en geen onderwerp zijn maar die niet uit gemeenten/<id>/gemeente.json af te leiden zijn: bijvoeglijke vormen (zaans), inwoners (zaankanters), buurtschappen en grote steden in de omgeving. De plaatsen van de gemeenten zelf (naam, kernen, plaatsen) hoef je hier niet te zetten: die worden vanzelf meegenomen.",
+  "negeer": [
+    "Zaanstreek-Waterland",
+    "Zaanstreek Waterland",
+    "Bergen op Zoom",
+    "Bergen-Belsen",
+    "Edam-kaas"
+  ],
+  "woorden": [
+    "alkmaar",
+    "almere",
+    "amsterdam",
+    "haaldersbroek",
+    "hamming",
+    "helder",
+    "hoofddorp",
+    "krommeniedijk",
+    "utrecht",
+    "westknollendam",
+    "zaan",
+    "zaankanters",
+    "zaans"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "id": "ibabs-collegeberichten",
+  "lijst": "nieuws",
+  "volgorde": 10,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "Zaanstad — Collegeberichten (iBabs)",
+    "categorie": "lokaal",
+    "type": "ibabs",
+    "url": "https://zaanstad.bestuurlijkeinformatie.nl/Reports/Details/8ea04074-52e6-4284-bd1a-66e378b40ec1",
+    "rustig": true,
+    "ibabs": {
+      "kolommen": [
+        {
+          "data": "title",
+          "searchable": false
+        },
+        {
+          "data": "registrationdate"
+        },
+        {
+          "data": "datumbericht"
+        },
+        {
+          "data": "portefeuillehouderselectie"
+        },
+        {
+          "data": "typeselectie",
+          "searchable": false
+        },
+        {
+          "data": "afhandelingselectie"
+        }
+      ],
+      "sorteerKolom": "datumbericht",
+      "sorteerRichting": "desc",
+      "datumVelden": [
+        "datumbericht",
+        "registrationdate"
+      ],
+      "samenvattingVelden": [
+        "typeselectie",
+        "portefeuillehouderselectie",
+        "afhandelingselectie"
+      ]
+    }
+  }
+}

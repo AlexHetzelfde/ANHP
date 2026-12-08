@@ -1,0 +1,35 @@
+{
+  "id": "vervoerregio-aanbesteding",
+  "lijst": "nieuws",
+  "volgorde": 110,
+  "profiel": {
+    "rubriek": "VER",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "Vervoerregio — Aanbesteding OV Zaanstreek-Waterland 2024",
+    "_opmerking": [
+      "De berichten op deze pagina hebben de datum compact in de url: /artikel/20260528-titel"
+    ],
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://vervoerregio.nl/pagina/20211222-aanbesteding-ov-zaanstreek-waterland-2024",
+    "paginering": {
+      "soort": "geen"
+    },
+    "rustig": true,
+    "datumUitUrl": true,
+    "selectors": {
+      "itemSelector": ".cms-tekst-contents a[href*='/artikel/']",
+      "titelSelector": null,
+      "linkSelector": "self",
+      "datumSelector": null,
+      "datumAttribuut": null,
+      "samenvattingSelector": null,
+      "fotoSelector": null,
+      "fotoAttribuut": null
+    }
+  }
+}
