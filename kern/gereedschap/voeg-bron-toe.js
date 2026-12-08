@@ -208,7 +208,7 @@ async function verwerk(regel, ctx, uit) {
   const gevonden = await deps.ontdekBron({
     url: regel.url,
     id,
-    naam: bestaand ? bestaand.naam : id,
+    naam: regel.naam || (bestaand ? bestaand.naam : id),
     categorie: instellingen.categorie || "lokaal",
     soort,
     apiKey: instellingen.apiKey,

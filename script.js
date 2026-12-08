@@ -1,20 +1,20 @@
 // script.js — front-end logica
 //
 // Leest statische JSON-bestanden die de GitHub Actions-workflows verversen:
-//   data/zaanstad/berichten.json     de nieuwsstroom (NH-ANP, elk half uur)
-//   data/zaanstad/agenda.json        de weekagenda (NH-ANP, elk half uur)
-//   data/zaanstad/status.json   laatste NH-ANP-run en bronstatus (voor de statusregel)
-//   data/zaanstad/dossiers.json  de dossiers (onderwerpen waar vaak over is bericht);
+//   data/<map>/berichten.json     de nieuwsstroom (ANHP, elk half uur)
+//   data/<map>/agenda.json        de weekagenda (ANHP, elk half uur)
+//   data/<map>/status.json   laatste ANHP-run en bronstatus (voor de statusregel)
+//   data/<map>/dossiers.json  de dossiers (onderwerpen waar vaak over is bericht);
 //                           de tab en het dossierblok verschijnen pas als het
 //                           veld "modus" op "aan" staat (NHANP_DOSSIER_MODUS)
-//   data/zaanstad/teksten/JJJJ-MM-DD.json   de volledige teksten per publicatiedag
+//   data/<map>/teksten/JJJJ-MM-DD.json   de volledige teksten per publicatiedag
 //                           (14 dagen); de pop-up laadt het bestand van de dag
 //                           van het bericht pas als je het bericht opent
 //   gemeenten.json          de gemeenten van het gemeentemenu (eenmalig geladen)
 //
 // De tabs verversen zichzelf elke 5 minuten zolang de pagina zichtbaar is.
 //
-// Opzet (NH-ANP, indeling van het ANP-nieuwsscherm, 2026-10-30):
+// Opzet (ANHP, indeling van het ANP-nieuwsscherm, 2026-10-30):
 //  - Nieuwsdienst: een kolom van 20rem per tag plus een totaalkolom (naar het ANP).
 //    Elke kolom heeft een zoek-icoon (opent een eigen zoekveld) en een menu (⋮) en
 //    toont standaard de laatste drie dagen
@@ -119,7 +119,7 @@ const state = {
   weggeklikt: new Set(leesOpslag("nhanp-alerts-weg", [])),
   bezoekStart: leesOpslag("nhanp-laatst-bezocht", null),
   actieveTab: "nieuwsdienst",
-  dossiers: null, // inhoud van data/zaanstad/dossiers.json
+  dossiers: null, // inhoud van data/<map>/dossiers.json
   dossierOpen: null, // id van het dossier dat in de tab open staat
   popup: null, // { id, kolom } zolang de pop-up open staat
   cameraReeksen: [], // reeksen van cameratoezicht (uit berichten.json), voor de pop-up
@@ -132,7 +132,31 @@ const state = {
 // ---------------------------------------------------------------------------
 
 // De gegevens van de gemeente die de site toont: data/<gemeente>/.
-const DATA_MAP = "data/zaanstad/";
+// Elke gemeente en de regio hebben een eigen map; data/mappen.json zegt welke er zijn.
+async function laadSamen(bestand) {
+  const mappen = await laadJson("data/mappen.json");
+  const delen = await Promise.all(mappen.map((m) => laadJson(`data/${m}/${bestand}`).catch(() => null)));
+  // regio eerst: bij dezelfde url wint die (oude regioberichten staan nog even in gemeentemappen)
+  const goed = mappen.map((m, i) => [m, delen[i]]).filter(([, d]) => d).sort((a, b) => (b[0] === "regio") - (a[0] === "regio")).map(([, d]) => d);
+  if (!goed.length) throw new Error(`${bestand} kon niet geladen worden`);
+  return goed.reduce(voegSamen);
+}
+
+function voegSamen(a, b, sleutel) {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    const kenmerk = (x) => (x && typeof x === "object" ? (x.url ? `${x.url}|${x.versie || x.startDag || ""}` : x.id || x.code || JSON.stringify(x)) : x);
+    const gezien = new Set(a.map(kenmerk));
+    const uit = [...a, ...b.filter((x) => !gezien.has(kenmerk(x)))];
+    return sleutel === "berichten" ? uit.sort((x, y) => String(y.tijd).localeCompare(String(x.tijd))) : uit;
+  }
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const uit = { ...a };
+    for (const k of Object.keys(b)) uit[k] = k in a ? voegSamen(a[k], b[k], k) : b[k];
+    return uit;
+  }
+  if (sleutel === "gegenereerdOp") return String(a) > String(b) ? a : b;
+  return a ?? b;
+}
 
 async function laadJson(pad) {
   // "no-cache": de browser vraagt de server of het bestand veranderd is en
@@ -557,9 +581,9 @@ function renderAlertBalk() {
 
 // Alle kolommen die er kunnen zijn: totaal + rubrieken met berichten (zonder ALG).
 function alleKolommen() {
-  const lijst = [{ code: "ALL", naam: "NH-ANP totaal" }];
+  const lijst = [{ code: "ALL", naam: "ANHP totaal" }];
   for (const rubriek of state.rubrieken) {
-    // ALG (geen tag) is geen kolom: die berichten staan alleen in NH-ANP totaal.
+    // ALG (geen tag) is geen kolom: die berichten staan alleen in ANHP totaal.
     if (rubriek.code === "ALG") continue;
     if (state.zichtbaar.some((r) => r.rubriek === rubriek.code)) lijst.push(rubriek);
   }
@@ -632,7 +656,7 @@ function agendaVandaagInfo(rubriekCode) {
 
 // --- Dossiers --------------------------------------------------------------------
 
-// data/zaanstad/dossiers.json: onderwerpen waar vaak over is bericht. Een dossier bewaart
+// data/<map>/dossiers.json: onderwerpen waar vaak over is bericht. Een dossier bewaart
 // van elk bericht de kop, de link, de bron en de datum; de volledige tekst staat alleen
 // in de pop-up zolang het bericht in berichten.json staat (14 dagen).
 function dossiersAan() {
@@ -738,9 +762,9 @@ function renderDossiers() {
 }
 
 // --- bronstatus: doen de bronnen het nog? -------------------------------------------
-// data/zaanstad/bronstatus.json, elk uur geschreven door kern/bronstatus.
+// data/<map>/bronstatus.json, elk uur geschreven door kern/bronstatus.
 
-const STANDAARD_REPO = "AlexHetzelfde/NH-ANP-her";
+const STANDAARD_REPO = "AlexHetzelfde/ANHP";
 
 function repoSlug() {
   const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
@@ -833,16 +857,16 @@ function bronStukTekst(bronId) {
 
 // --- volledige tekst uit het tekstarchief ----------------------------------------
 
-// data/zaanstad/teksten/JJJJ-MM-DD.json: per publicatiedag één bestand, pas geladen als
+// data/<map>/teksten/JJJJ-MM-DD.json: per publicatiedag één bestand, pas geladen als
 // een bericht van die dag wordt geopend. Een bestand blijft onthouden; staat het
 // bericht er niet in en is het bestand ouder dan een minuut, dan halen we het
-// opnieuw op (NH-ANP schrijft elk uur nieuwe teksten bij).
+// opnieuw op (ANHP schrijft elk uur nieuwe teksten bij).
 const tekstBestanden = new Map(); // dag -> { tijd, belofte }
 const TEKSTBESTAND_VERS_MS = 60 * 1000;
 
 async function zoekInTekstBestand(dag, sleutel) {
   const haal = () => {
-    const invoer = { tijd: Date.now(), belofte: laadJson(`${DATA_MAP}teksten/${dag}.json`).catch(() => null) };
+    const invoer = { tijd: Date.now(), belofte: laadSamen(`teksten/${dag}.json`).catch(() => null) };
     tekstBestanden.set(dag, invoer);
     return invoer;
   };
@@ -1760,7 +1784,7 @@ function renderAgendaItem(item, dag) {
   const regel = item.relevantie && item.relevantie.regel;
   if (regel === "eerste-keer") chips.push('<span class="chip chip-regel" title="Eerste keer volgens de bron">eerste keer</span>');
   if (regel === "jubileum") chips.push('<span class="chip chip-regel" title="Jubileum of herdenking volgens de bron">jubileum</span>');
-  // Rood: het onderwerp leeft groot (berekend door NH-ANP, zie scraper/prioriteit/). De reden staat in de tooltip.
+  // Rood: het onderwerp leeft groot (berekend door ANHP, zie scraper/prioriteit/). De reden staat in de tooltip.
   if (item.rood) chips.push(`<span class="chip chip-rood" title="${escapeHtml(item.rood.reden || "Groot onderwerp")}">${escapeHtml(item.rood.label || "groot onderwerp")}</span>`);
   // Het bericht erover (T), eventueel meer berichten over dezelfde zaak, en de uitkomst.
   const titel = item.afkomst === "termijn" ? "Termijn uit bericht" : item.afkomst === "bericht" ? "Agendapunt uit bericht" : item.afkomst === "camera" ? "Laatste besluit van deze camera-reeks" : "Bericht over dit agendapunt";
@@ -2130,18 +2154,18 @@ function renderAlles() {
 let laatsteVerversing = Date.now();
 let verversBezig = false;
 
-// Haalt de NH-ANP-bestanden opnieuw op. Stil: een mislukte poging laat de
+// Haalt de ANHP-bestanden opnieuw op. Stil: een mislukte poging laat de
 // huidige weergave staan en probeert het bij de volgende ronde opnieuw.
 async function ververs() {
   if (verversBezig) return;
   verversBezig = true;
   try {
     const [berichten, agenda, status, dossiersRes, bronstatusRes] = await Promise.allSettled([
-      laadJson(DATA_MAP + "berichten.json"),
-      laadJson(DATA_MAP + "agenda.json"),
-      laadJson(DATA_MAP + "status.json"),
-      laadJson(DATA_MAP + "dossiers.json"),
-      laadJson(DATA_MAP + "bronstatus.json"),
+      laadSamen("berichten.json"),
+      laadSamen("agenda.json"),
+      laadSamen("status.json"),
+      laadSamen("dossiers.json"),
+      laadSamen("bronstatus.json"),
     ]);
     if (bronstatusRes.status === "fulfilled") state.bronstatus = bronstatusRes.value;
     const staat = bewaarUiStaat();
@@ -2194,12 +2218,12 @@ async function initialiseer() {
 
   // Alles tegelijk ophalen; één ontbrekend bestand mag de rest niet blokkeren.
   const [berichten, agenda, status, dossiersRes, gemeentenRes, bronstatusRes] = await Promise.allSettled([
-    laadJson(DATA_MAP + "berichten.json"),
-    laadJson(DATA_MAP + "agenda.json"),
-    laadJson(DATA_MAP + "status.json"),
-    laadJson(DATA_MAP + "dossiers.json"), // bestaat pas na de eerste run met dossiers; een fout hier is geen probleem
+    laadSamen("berichten.json"),
+    laadSamen("agenda.json"),
+    laadSamen("status.json"),
+    laadSamen("dossiers.json"), // bestaat pas na de eerste run met dossiers; een fout hier is geen probleem
     laadJson("gemeenten.json"), // zonder dit bestand is er geen gemeentemenu; de rest werkt gewoon
-    laadJson(DATA_MAP + "bronstatus.json"), // bestaat pas na de eerste run met de bronstatus
+    laadSamen("bronstatus.json"), // bestaat pas na de eerste run met de bronstatus
   ]);
   if (bronstatusRes.status === "fulfilled") state.bronstatus = bronstatusRes.value;
 

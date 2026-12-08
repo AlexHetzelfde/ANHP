@@ -973,7 +973,12 @@ function haalTekstUitHtml(html, opties = {}) {
     .sort((a, b) => b.length - a.length);
 
   $(ARTIKEL_WEG).remove();
+  // Eerst de witruimte uit de HTML-bron gelijkmaken, daarna alleen bij blokken een regeleinde.
+  $("body").find("*").addBack().contents().each((_, n) => {
+    if (n.type === "text") n.data = n.data.replace(/\s+/g, " ");
+  });
   $("p, li, h1, h2, h3, h4, h5, h6, br, div, tr, section").after("\n");
+  $("h1, h2, h3, h4, h5, h6").before("\n");
 
   const kandidaten = [];
   if (opties.detailSelector && typeof opties.detailSelector === "string" && opties.detailSelector.trim()) {
@@ -986,7 +991,7 @@ function haalTekstUitHtml(html, opties = {}) {
     let langste = "";
     try {
       $(selector).each((_, el) => {
-        const t = maakSchoneTekst($(el).text());
+        const t = $(el).text().split("\n").map(maakSchoneTekst).filter(Boolean).join("\n\n");
         if (t.length > langste.length) langste = t;
       });
     } catch {

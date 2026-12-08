@@ -59,7 +59,7 @@
 if (require.main === module) {
   const gemeenteId = process.env.NHANP_GEMEENTE;
   const bekend = require("./basis/gemeenten");
-  if (!gemeenteId || !bekend.heeftEigenMap(gemeenteId)) {
+  if (!gemeenteId || (gemeenteId !== "regio" && !bekend.heeftEigenMap(gemeenteId))) {
     const ids = bekend.gemeenteIds().filter(bekend.heeftEigenMap);
     console.error(
       `NH-ANP stopt: ${gemeenteId ? `"${gemeenteId}" is geen gemeente van NH-ANP` : "NHANP_GEMEENTE is niet ingesteld"}.\n` +

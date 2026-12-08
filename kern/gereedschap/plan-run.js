@@ -21,14 +21,15 @@ const fs = require("fs");
 const gemeenten = require("../basis/gemeenten");
 
 function plan(env = process.env) {
-  const beschikbaar = gemeenten.gemeentenMetBronnen();
+  const extra = env.NHANP_APART ? ["regio"] : [];
+  const beschikbaar = [...extra, ...gemeenten.gemeentenMetBronnen()];
   const gevraagd = String(env.NHANP_GEMEENTEN || "")
     .split(/[,\s]+/)
     .map((g) => g.trim().toLowerCase())
     .filter(Boolean);
   let ids = beschikbaar;
   if (gevraagd.length) {
-    const alleIds = gemeenten.gemeenteIds().filter(gemeenten.heeftEigenMap);
+    const alleIds = [...extra, ...gemeenten.gemeenteIds().filter(gemeenten.heeftEigenMap)];
     const onbekend = gevraagd.filter((g) => !alleIds.includes(g));
     if (onbekend.length) throw new Error(`onbekende gemeente(n): ${onbekend.join(", ")}. Beschikbaar: ${alleIds.join(", ")}`);
     const zonderBronnen = gevraagd.filter((g) => !beschikbaar.includes(g));

@@ -95,7 +95,7 @@ function leesRegels(tekst, { menu = [], rubriekCodes = [] } = {}) {
     let regel = ruw.trim();
     if (!regel || regel.startsWith("#")) return;
     regel = regel.replace(/^(?:[-*•]|\d+[.)])\s+/, "");
-    const [urlRuw, gemeentenRuw, onderwerpRuw, herkomstRuw, soortRuw, idRuw, voorbeeldRuw] = regel.split("|").map((x) => x.trim());
+    const [urlRuw, gemeentenRuw, onderwerpRuw, herkomstRuw, soortRuw, idRuw, voorbeeldRuw, naamRuw] = regel.split("|").map((x) => x.trim());
     const url = String(urlRuw || "").replace(/^<|>$/g, "");
     const fout = (reden) => fouten.push({ nr, tekst: regel.slice(0, 120), reden });
 
@@ -150,7 +150,7 @@ function leesRegels(tekst, { menu = [], rubriekCodes = [] } = {}) {
         return fout("het voorbeeldartikel is dezelfde pagina als de bron zelf: geef één artikel of kalenderitem uit de lijst");
       }
     }
-    regels.push({ nr, url, gemeenten, rubriek, herkomst, soort, id, voorbeeld });
+    regels.push({ nr, url, gemeenten, rubriek, herkomst, soort, id, voorbeeld, ...(naamRuw ? { naam: naamRuw.slice(0, 80) } : {}) });
   });
   return { regels, fouten };
 }

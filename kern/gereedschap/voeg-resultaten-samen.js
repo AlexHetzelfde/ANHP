@@ -93,7 +93,7 @@ if (require.main === module) {
     console.error("gebruik: voeg-resultaten-samen.js --van <map> [--naar data]");
     process.exit(64);
   }
-  const r = voegSamen(van, naar, gemeenten.gemeenteIds().filter(gemeenten.heeftEigenMap));
+  const r = voegSamen(van, naar, ["regio", ...gemeenten.gemeenteIds().filter(gemeenten.heeftEigenMap)]);
   for (const g of r.bijgewerkt) console.log(`✓ ${g}: data/${g}/ bijgewerkt`);
   for (const g of r.geweigerd) console.error(`::error::${g.gemeente}: artefact geweigerd, vorige data blijft staan (${g.reden})`);
   for (const o of r.overgeslagen) console.log(`(overgeslagen: ${o})`);

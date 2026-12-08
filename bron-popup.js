@@ -15,7 +15,7 @@
 // dezelfde bestanden waar het formulier op GitHub uit gemaakt wordt. Het formaat van de regels is
 // hetzelfde als dat van kern/gereedschap/bronnen-invoer.js:
 //   url | gemeenten | onderwerp | herkomst | soort | id | voorbeeldartikel
-// Het voorbeeldartikel is één los artikel of kalenderitem van dezelfde site. NH-ANP leest daaruit af waar de tekst
+// Het voorbeeldartikel is één los artikel of kalenderitem van dezelfde site. ANHP leest daaruit af waar de tekst
 // van een bericht staat, zodat bij een gewone pagina niet alleen de kop maar ook de tekst meekomt. De popup
 // laat het id leeg (kolom 6) en vult alleen kolom 7.
 //
@@ -27,7 +27,7 @@
 
   // Waar staat de repo? Op GitHub Pages (<eigenaar>.github.io/<repo>/) lezen we dat uit het adres;
   // anders geldt deze vaste waarde.
-  const STANDAARD_REPO = "AlexHetzelfde/NH-ANP-her";
+  const STANDAARD_REPO = "AlexHetzelfde/ANHP";
   const FORMULIER = "bron-toevoegen.yml";
   const FORMULIER_VERWIJDEREN = "bron-verwijderen.yml";
   const MAX_BRONNEN = 10; // gelijk aan MAX_BRONNEN_PER_RUN in de workflow
@@ -139,6 +139,7 @@
     const soort = maakSelect(`bron-soort-${n}`, SOORTEN);
     // Het voorbeeldartikel hoort bij één site, dus een nieuwe rij begint daar altijd leeg.
     const voorbeeld = maak("input", { type: "url", id: `bron-voorbeeld-${n}`, class: "bron-url bron-voorbeeld", inputmode: "url", autocomplete: "off", placeholder: "https://www.voorbeeld.nl/nieuws/een-artikel" });
+    const naam = maak("input", { type: "text", id: `bron-naam-${n}`, class: "bron-url", autocomplete: "off", maxlength: "80", placeholder: "Gemeente Haarlem: nieuws" });
     if (vorige) {
       onderwerp.value = vorige.onderwerp.value;
       herkomst.value = vorige.herkomst.value;
@@ -152,17 +153,18 @@
       "details",
       { class: "bron-opties" },
       maak("summary", { tekst: "Gemeente, onderwerp en meer" }),
-      maak("div", { class: "bron-veld" }, maak("span", { class: "bron-label", tekst: "Gemeente(n)" }), chips, maak("small", { class: "bron-hulp", tekst: lijstenFout ? "De gemeentenlijst kon niet geladen worden; NH-ANP stelt zelf een gemeente voor." : "Niets gekozen: NH-ANP stelt zelf een gemeente voor." })),
+      maak("div", { class: "bron-veld" }, maak("span", { class: "bron-label", tekst: "Gemeente(n)" }), chips, maak("small", { class: "bron-hulp", tekst: lijstenFout ? "De gemeentenlijst kon niet geladen worden; ANHP stelt zelf een gemeente voor." : "Niets gekozen: ANHP stelt zelf een gemeente voor." })),
+      veld("Naam van de bron", naam, "Zo staat de bron op de site. Leeg: een naam uit de url."),
       veld("Onderwerp", onderwerp, lijstenFout ? "De lijst met onderwerpen kon niet geladen worden." : "Verplicht: het onderwerp van de berichten."),
       veld("Herkomst", herkomst, "Bepaalt of de AI een korte tekst mag maken. Bij twijfel: alleen kop en link."),
       veld("Soort", soort),
-      veld("Voorbeeldartikel (aanbevolen bij een gewone pagina)", voorbeeld, "Plak de url van één los artikel of kalenderitem van dezelfde site. Dan haalt NH-ANP ook de tekst van de berichten op, niet alleen de kop.")
+      veld("Voorbeeldartikel (aanbevolen bij een gewone pagina)", voorbeeld, "Plak de url van één los artikel of kalenderitem van dezelfde site. Dan haalt ANHP ook de tekst van de berichten op, niet alleen de kop.")
     );
     // De eerste bron toont de opties meteen (het onderwerp is verplicht). Een volgende bron heeft de keuzes
     // van de vorige al overgenomen en blijft ingeklapt; bij een fout klapt hij vanzelf open.
     opties.open = !vorige;
     rij.append(maak("legend", { class: "bron-legend" }), kop, opties);
-    rij._velden = { url, onderwerp, herkomst, soort, chips, voorbeeld };
+    rij._velden = { url, onderwerp, herkomst, soort, chips, voorbeeld, naam };
     modal.querySelector(".bron-rijen").append(rij);
     zetNummers();
     return rij;
@@ -209,7 +211,7 @@
   function regelVan(rij) {
     const v = rij._velden;
     const gekozen = [...v.chips.querySelectorAll("input:checked")].map((c) => c.value);
-    const delen = [v.url.value.trim(), gekozen.join(","), v.onderwerp.value, v.herkomst.value === "behouden" ? "" : v.herkomst.value, v.soort.value === "auto" ? "" : v.soort.value, "", v.voorbeeld.value.trim()];
+    const delen = [v.url.value.trim(), gekozen.join(","), v.onderwerp.value, v.herkomst.value === "behouden" ? "" : v.herkomst.value, v.soort.value === "auto" ? "" : v.soort.value, "", v.voorbeeld.value.trim(), v.naam.value.replace(/\|/g, " ").trim()];
     while (delen.length > 1 && delen[delen.length - 1] === "") delen.pop();
     return delen.join(" | ");
   }
@@ -285,7 +287,7 @@
     verder.addEventListener("click", verstuur);
     kaart.append(
       maak("div", { class: "bron-kop" }, maak("h2", { id: "bron-titel", tekst: "Bron toevoegen" }), sluitKnop),
-      maak("p", { class: "bron-uitleg", tekst: "Voer de url van een nieuws- of agendapagina in. NH-ANP controleert eerst of de bron echt werkt voordat hij wordt toegevoegd." }),
+      maak("p", { class: "bron-uitleg", tekst: "Voer de url van een nieuws- of agendapagina in. ANHP controleert eerst of de bron echt werkt voordat hij wordt toegevoegd." }),
       maak("div", { class: "bron-rijen" }),
       meer,
       maak("p", { class: "bron-fout", role: "alert" }),

@@ -79,6 +79,11 @@ const schoon = bronrecord.schoon;
 // gemeente.json van een gemeente, zonder de toelichting. Heeft de gemeente geen eigen "plaatsen" (de
 // herkenningslijst), dan is dat haar naam en haar kernen, in kleine letters.
 function gemeente(id = STANDAARD_GEMEENTE) {
+  // "regio" is de run van de bronnen in _regio; de plaatsen zijn die van alle gemeenten samen.
+  if (id === "regio") {
+    const plaatsen = [...new Set(gemeenteIds().filter(heeftEigenMap).flatMap((g) => gemeente(g).plaatsen))];
+    return { id, naam: "Regio", kernen: [], plaatsen };
+  }
   const doc = leesJson(id, "gemeente.json");
   if (!doc) throw new Error(`gemeenten/${id}/gemeente.json ontbreekt`);
   const g = schoon(doc);
@@ -96,6 +101,9 @@ function dataMap(id = STANDAARD_GEMEENTE) {
 
 // De mappen waaruit een run van deze gemeente zijn bronnen haalt: de gemeente zelf en _regio.
 function bronMappen(id) {
+  if (id === "regio") return [REGIO];
+  // NHANP_APART (de workflow): een gemeente haalt alleen haar eigen bronnen op, _regio draait los.
+  if (process.env.NHANP_APART) return [id];
   return [id, REGIO].filter((m, i) => i === 0 || (m !== id && fs.existsSync(path.join(GEMEENTEN_MAP, m))));
 }
 
