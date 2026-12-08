@@ -1,0 +1,262 @@
+# .github/workflows/nh-anp-run.yml
+#
+# De run van NH-ANP, de nieuwsdienst, voor alle gemeenten. Drie stappen:
+#
+#   plan      Controleert alle bronnen en de configuratie (een keer, niet per gemeente) en kiest de gemeenten die
+#             meedraaien: elke gemeente met minstens een eigen bron (kern/gereedschap/plan-run.js).
+#   gemeente  Een job PER gemeente, naast elkaar: draait kern/nh-anp.js voor die gemeente en bewaart data/<gemeente>/
+#             als artefact. Een gemeente die faalt laat de andere ongemoeid (fail-fast staat uit).
+#   commit    Pakt alle artefacten uit en zet ze in EEN commit, zodat parallelle jobs elkaar niet in de weg zitten
+#             bij het pushen en de geschiedenis klein blijft. Daarna meldt het welke bronnen het niet meer doen.
+#
+# Een gemeente doet mee zodra ze een eigen bron heeft. Gemeenten zonder eigen bronnen draaien niet: ze zouden alleen
+# de bronnen van _regio ophalen, en dan kosten 14 gemeenten 14 keer hetzelfde werk voor niets.
+#
+# Het gratis Gemini-quotum is van het hele project. De plan-stap geeft elke gemeente NHANP_AI_DEELS (het aantal
+# gemeenten dat meedoet); daardoor delen ze samen elke grens: de dagcap, de dagcap per model, de pauze tussen zware
+# verzoeken en het aantal verzoeken tegelijk. Zie kern/ai/gemini.js (deels) en docs/ARCHITECTUUR.md.
+#
+# Een run scrapet niet elke bron: rustige bronnen en agendabronnen een keer per dag, de rest elke run (zie
+# kern/nh-anp.js). Minuut 7 en niet 0: geplande runs rond het hele uur worden bij drukte op GitHub vaak vertraagd; de
+# exacte starttijd is nooit gegarandeerd.
+#
+# Instellen (optioneel), in Settings > Secrets and variables > Actions > Variables. Elke variabele geldt voor ALLE
+# gemeenten; de AI-limieten worden daarbij verdeeld zoals hierboven beschreven.
+#   NHANP_GEMEENTEN   Alleen deze gemeenten draaien, kommagescheiden (bijvoorbeeld zaanstad,velsen). Leeg = alle gemeenten
+#                 met eigen bronnen. Handmatig kun je dit ook bij het starten invullen.
+#   ALERT_MODUS   "log" (standaard: alerts alleen berekenen en loggen) of "aan" (rode en oranje balken tonen).
+#   NHANP_DAGCAP   AI-aanroepen per dag voor ALLE gemeenten samen (standaard 80). Houd dit ruim onder je limiet in
+#                 AI Studio. Wordt verdeeld over de gemeenten.
+#   NHANP_RUNCAP   AI-aanroepen per run, per gemeente (standaard 25).
+#   NHANP_MODELLEN_LICHT / NHANP_MODELLEN_ZWAAR  de Gemini-modellen per klasse, gescheiden door komma's: eerste keus
+#                 eerst, dan de reserves. Leeg = de standaard uit gemini.js (zie docs/PLAN.md, "AI-modellen").
+#   NHANP_CAP_LICHT / NHANP_CAP_ZWAAR  hoogstens zoveel verzoeken per dag per model, voor alle gemeenten samen
+#                 (standaard 300 en 15; de echte limieten zijn 500 en 20).
+#   NHANP_DOSSIER_MODUS  "log" (standaard: dossiers berekenen en bewaren, maar de app toont ze niet), "aan" of "uit".
+#   NHANP_SAMENGESTELD_MODUS  Samengesteld nieuws: "schaduw" (standaard), "aan" of "uit". NHANP_SAMENGESTELD_MAX:
+#                 hoogstens zoveel AI-oordelen per run (standaard 3).
+#   NHANP_BESLUITENLIJST_MODUS  Besluitenlijst van de raadsvergadering: "schaduw" (standaard), "aan" of "uit".
+#                 NHANP_BESLUITENLIJST_MAX: hoogstens zoveel AI-verzoeken per run (6).
+#   NHANP_VERSLAG_MODUS  Verslag van de raadsvergadering: "schaduw" (standaard), "aan" of "uit". NHANP_VERSLAG_MAX:
+#                 hoogstens zoveel AI-verzoeken per run (8).
+#   NHANP_PRIORITEIT_MODUS  Rood kleuren: "uit", "schaduw" (standaard: rekenen en loggen, niets kleuren) of "aan".
+#   NHANP_ROOD_ROUTES  Rood volgens het persalarm, met meerdere routes: "schaduw" (standaard), "aan" of "uit".
+#   NHANP_ROOD_AI_VETO  "1": de AI mag een route-rood tegenhouden. Standaard 0: de AI-controle wordt alleen gelogd.
+#   NHANP_VERHAAL_AI  "0": de AI helpt niet bij het indelen van losse stukken in verhalen. Standaard 1.
+#   NHANP_BEWIJS   "0": de lokale media (lijst bewijs) niet ophalen. Standaard 1. Die bronnen tellen alleen mee als
+#                 bewijs van aandacht en komen nooit in de nieuwsdienst of de agenda.
+#
+# Handmatig starten kan ook (Actions-tab); kies "alles" om ook de rustige bronnen en agendabronnen te scrapen.
+
+name: NH-ANP nieuwsdienst
+
+on:
+  workflow_dispatch:
+    inputs:
+      alles:
+        description: "Alle bronnen scrapen, ook de rustige bronnen en agendabronnen"
+        required: true
+        type: boolean
+        default: false
+      gemeenten:
+        description: "Alleen deze gemeenten draaien, kommagescheiden (bijvoorbeeld zaanstad,velsen). Leeg = alle gemeenten met eigen bronnen"
+        required: false
+        type: string
+        default: ""
+  schedule:
+    - cron: "7 * * * *"
+
+# Eén NH-ANP-run tegelijk (voor alle gemeenten samen). Een nieuwe run wacht op de lopende; wachten er al meer, dan
+# blijft alleen de nieuwste over (oude gegevens zijn niet nuttig).
+concurrency:
+  group: nh-anp-run
+  cancel-in-progress: false
+
+permissions:
+  contents: write # nodig om data/<gemeente>/ te committen
+  issues: write # de stap "Bronstatus melden" opent en sluit issues "Bron kapot: <bron-id>"
+  actions: write # diezelfde stap start de workflow "Bron herstellen" voor een bron die leeg blijft
+  pull-requests: read # en kijkt of er al een herstelvoorstel (herstel/<bron-id>) openstaat
+
+env:
+  # De scrapers lezen datums in Nederlandse tijd.
+  TZ: Europe/Amsterdam
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      aantal: ${{ steps.plan.outputs.aantal }}
+      deels: ${{ steps.plan.outputs.deels }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Dependencies installeren
+        working-directory: kern
+        run: npm install --no-audit --no-fund
+
+      # Eén keer voor alle gemeenten (voorheen deed elke run dit zelf). Een fout stopt de hele run.
+      - name: Bronbestanden valideren
+        working-directory: kern
+        run: node gereedschap/valideer-bronnen.js
+
+      # Alleen een waarschuwing: een fout in de configuratie mag de run niet stoppen (nh-anp.js slaat een kapot
+      # bronbestand over en valt voor de tags terug op de veilige standaard).
+      - name: Configuratie controleren
+        continue-on-error: true
+        working-directory: kern
+        run: node gereedschap/valideer-configuratie.js
+
+      - name: Gemeenten kiezen
+        id: plan
+        working-directory: kern
+        env:
+          NHANP_GEMEENTEN: ${{ inputs.gemeenten || vars.NHANP_GEMEENTEN }}
+        run: node gereedschap/plan-run.js
+
+  gemeente:
+    needs: plan
+    runs-on: ubuntu-latest
+    # Een normale run duurt een paar minuten. Hang je langer, dan is er iets mis.
+    timeout-minutes: 25
+    strategy:
+      # Een gemeente die faalt laat de andere ongemoeid.
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      # De gemeente waarvoor deze job draait. Er is bewust geen standaard: nh-anp.js stopt zonder deze variabele.
+      NHANP_GEMEENTE: ${{ matrix.gemeente }}
+      # Het aantal gemeenten dat het AI-quotum deelt (zie bovenaan).
+      NHANP_AI_DEELS: ${{ needs.plan.outputs.deels }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Dependencies installeren
+        working-directory: kern
+        run: npm install --no-audit --no-fund
+
+      - name: NH-ANP-run
+        working-directory: kern
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ALERT_MODUS: ${{ vars.ALERT_MODUS || 'log' }}
+          NHANP_ALLES: ${{ inputs.alles && '1' || '' }}
+          # Leeg betekent: de standaard uit nh-anp.js (80 per dag voor alle gemeenten samen, 25 per run).
+          NHANP_DAGCAP: ${{ vars.NHANP_DAGCAP }}
+          NHANP_RUNCAP: ${{ vars.NHANP_RUNCAP }}
+          # Gemini-modellen per klasse en dagcap per model: leeg = de standaard uit gemini.js.
+          NHANP_MODELLEN_LICHT: ${{ vars.NHANP_MODELLEN_LICHT }}
+          NHANP_MODELLEN_ZWAAR: ${{ vars.NHANP_MODELLEN_ZWAAR }}
+          NHANP_CAP_LICHT: ${{ vars.NHANP_CAP_LICHT }}
+          NHANP_CAP_ZWAAR: ${{ vars.NHANP_CAP_ZWAAR }}
+          # Prioriteit (rood kleuren): uit, schaduw of aan. Leeg = schaduw (rekenen en loggen, niets kleuren).
+          NHANP_PRIORITEIT_MODUS: ${{ vars.NHANP_PRIORITEIT_MODUS }}
+          NHANP_DOSSIER_MODUS: ${{ vars.NHANP_DOSSIER_MODUS }}
+          NHANP_SAMENGESTELD_MODUS: ${{ vars.NHANP_SAMENGESTELD_MODUS }}
+          NHANP_SAMENGESTELD_MAX: ${{ vars.NHANP_SAMENGESTELD_MAX }}
+          NHANP_BESLUITENLIJST_MODUS: ${{ vars.NHANP_BESLUITENLIJST_MODUS }}
+          NHANP_BESLUITENLIJST_MAX: ${{ vars.NHANP_BESLUITENLIJST_MAX }}
+          NHANP_VERSLAG_MODUS: ${{ vars.NHANP_VERSLAG_MODUS }}
+          NHANP_VERSLAG_MAX: ${{ vars.NHANP_VERSLAG_MAX }}
+          # Rood volgens het persalarm: leeg = schaduw. Zie de uitleg bovenaan.
+          NHANP_ROOD_ROUTES: ${{ vars.NHANP_ROOD_ROUTES }}
+          NHANP_ROOD_AI_VETO: ${{ vars.NHANP_ROOD_AI_VETO }}
+          NHANP_VERHAAL_AI: ${{ vars.NHANP_VERHAAL_AI }}
+          NHANP_BEWIJS: ${{ vars.NHANP_BEWIJS }}
+        run: node nh-anp.js
+
+      # Alleen als de run slaagde: een gemeente die halverwege faalt levert geen artefact en houdt dus de goede
+      # gegevens van de vorige cyclus. De commit-job voegt de artefacten samen.
+      - name: Resultaten bewaren
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-${{ matrix.gemeente }}
+          path: data/${{ matrix.gemeente }}
+          if-no-files-found: error
+          retention-days: 1
+
+  commit:
+    needs: [plan, gemeente]
+    # Ook als een gemeente faalde: de gemeenten die slaagden worden gewoon opgeslagen. Niet als het plannen mislukte.
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Dependencies installeren
+        working-directory: kern
+        run: npm install --no-audit --no-fund
+
+      # Geen artefact (alle gemeenten faalden) is geen fout van deze stap: dan is er niets om op te slaan.
+      - name: Resultaten ophalen
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: data-*
+          path: artefacten
+
+      # Vervangt data/<gemeente>/ per gemeente, maar alleen met een geldig artefact (berichten.json moet bestaan en
+      # geldig zijn). Een geweigerd artefact maakt deze stap rood; de vorige gegevens van die gemeente blijven staan.
+      - name: Resultaten samenvoegen
+        run: node kern/gereedschap/voeg-resultaten-samen.js --van artefacten --naar data
+
+      # Alle gemeenten in een commit. Het samenvoegen kan rood zijn door een geweigerd artefact; de andere gemeenten
+      # worden dan toch opgeslagen, vandaar always().
+      - name: Resultaten committen
+        if: ${{ always() }}
+        run: |
+          git config user.name "nieuwsaggregator-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A data
+          git diff --quiet --cached || git commit -m "NH-ANP: $(TZ='Europe/Amsterdam' date '+%Y-%m-%d %H:%M') (${{ needs.plan.outputs.aantal }} gemeente(n))"
+          # "Bron toevoegen" of een andere workflow kan tussentijds hebben gepusht: eerst rebasen, bij een
+          # mislukte push opnieuw proberen.
+          gelukt=0
+          for poging in 1 2 3 4; do
+            if git pull --rebase origin "$GITHUB_REF_NAME" && git push; then gelukt=1; break; fi
+            echo "Push mislukte (poging $poging van 4), opnieuw proberen..."
+            sleep $((poging * 5))
+          done
+          if [ "$gelukt" != "1" ]; then
+            echo "::error::Pushen mislukte na 4 pogingen"
+            exit 1
+          fi
+
+      # De berichten zijn hierboven al opgeslagen. Deze stap meldt alleen welke bronnen het niet meer doen
+      # (samenvatting op deze pagina, een issue per kapotte bron, en zo nodig een herstelpoging). Een gemeente na
+      # een gemeente, niet naast elkaar: een bron van _regio die kapot is staat in elke gemeente en moet maar een
+      # issue opleveren. Een fout hier mag de run nooit rood maken. Uitleg: kern/bronstatus/melding.js.
+      - name: Bronstatus melden
+        if: ${{ always() }}
+        continue-on-error: true
+        working-directory: kern
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GEMEENTEN: ${{ join(fromJSON(needs.plan.outputs.matrix).gemeente, ' ') }}
+        run: |
+          for gemeente in $GEMEENTEN; do
+            echo "::group::Bronstatus $gemeente"
+            NHANP_GEMEENTE="$gemeente" node bronstatus/melding.js || true
+            echo "::endgroup::"
+          done

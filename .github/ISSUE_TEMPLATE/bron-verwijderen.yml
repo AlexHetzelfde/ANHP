@@ -1,0 +1,44 @@
+# Dit bestand wordt GEMAAKT door kern/gereedschap/bron-formulier.js (workflow "Formulier bijwerken"),
+# uit de bronbestanden in gemeenten/. De lijst met bronnen wordt vanzelf bijgewerkt. Wijzig hem daar, niet hier.
+name: Bron verwijderen
+description: "Haal een of meer bronnen weg uit de repo. Er komt eerst een pull request; pas na het mergen zijn ze weg."
+title: "Bron verwijderen: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Kies de bron(nen) die je wilt weghalen. Alleen jij (of een medewerker van de repo) kan dit laten uitvoeren.
+        Er wordt **niets direct verwijderd**: je krijgt een pull request om te bekijken. Pas na "Merge" zijn de
+        bronnen weg. De oude berichten blijven in de data staan.
+        Bronnen met een eigen scraper (moties, camera, stroomstoringen, ...) en bronnen die de code zelf noemt
+        staan niet in de lijst: die kunnen hier niet worden verwijderd.
+  - type: dropdown
+    id: verwijderen
+    attributes:
+      label: "Bronnen om te verwijderen"
+      description: "Je kunt er meer dan één kiezen."
+      multiple: true
+      options:
+        - "ibabs-collegeberichten · ibabs · zaanstad"
+        - "ibabs-ingekomen-stukken · ibabs · zaanstad"
+        - "nh-actueel · rss · _regio"
+        - "nh-cultuur · generieke-lijst · _regio"
+        - "omgevingsdienstnoordzeekanaal · wordpress-html · _regio"
+        - "rechtspraak-noord-holland · rss · _regio"
+        - "rekenkamer-amsterdam-zaanstad · generieke-lijst · _regio"
+        - "vervoerregio-aanbesteding · gemini-recept · _regio"
+        - "waarheen-deorkaan-agenda · gemini-recept · zaanstad"
+        - "zaanstad-hoorzittingen · gemini-recept · zaanstad"
+  - type: textarea
+    id: verwijder-ids
+    attributes:
+      label: "Of typ de bron-id's (één per regel)"
+      description: "Alleen nodig als de bron niet in de lijst staat, bijvoorbeeld omdat hij net is toegevoegd."
+      placeholder: "mijn-bron-id"
+  - type: checkboxes
+    id: bevestiging
+    attributes:
+      label: "Bevestiging"
+      options:
+        - label: "Ik weet dat dit een pull request maakt: pas na het mergen zijn de bronnen weg, en de oude berichten blijven staan"
+          required: true

@@ -1,0 +1,93 @@
+# Dit bestand wordt GEMAAKT door kern/gereedschap/bron-formulier.js (workflow "Formulier bijwerken"),
+# uit gemeenten.json en config/rubrieken.json. Wijzig de lijsten daar, niet hier.
+name: Bron toevoegen
+description: "Voeg een of meer bronnen (nieuws of agenda) toe. Een bron wordt pas toegevoegd als is bewezen dat hij werkt."
+title: "Bron toevoegen: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Plak de urls, één per regel. Alleen jij (of een medewerker van de repo) kan dit laten uitvoeren.
+        De uitkomst per bron komt als reactie onder dit issue.
+
+        **Voorbeeldartikel (aanbevolen voor een gewone pagina):** de lijstpagina is de url die je plakt. Wil je dat ook de
+        tekst van elk bericht of kalenderitem wordt opgehaald, zet er dan één los artikel of kalenderitem van dezelfde
+        site achter, als zevende veld: url | | WON | | | | https://site.nl/nieuws/een-artikel . NH-ANP leest daaruit af waar de
+        tekst staat en controleert dat op andere berichten. Lukt dat niet, dan wordt er niets toegevoegd.
+        Een bron weghalen? Gebruik het formulier "Bron verwijderen".
+  - type: textarea
+    id: bronnen
+    attributes:
+      label: "Urls (één per regel)"
+      description: "Per regel mag je afwijken van de keuzes hieronder: url | gemeenten | onderwerp | herkomst | soort | id | voorbeeldartikel. Het voorbeeldartikel is één artikel of kalenderitem van dezelfde site (zie de uitleg hierboven); laat je het weg, dan gebruikt NH-ANP de algemene tekstherkenning."
+      placeholder: "https://www.voorbeeld.nl/nieuws | | WON | | | | https://www.voorbeeld.nl/nieuws/een-artikel\nhttps://www.voorbeeld.nl/agenda.xml | beverwijk | WON | officieel | agenda"
+    validations:
+      required: true
+  - type: dropdown
+    id: gemeenten
+    attributes:
+      label: "Gemeente(n) die de bron dekt"
+      description: "Laat leeg als NH-ANP zelf een gemeente mag voorstellen (op basis van de domeinnaam en de berichten)."
+      multiple: true
+      options:
+        - "Hele regio (alle gemeenten)"
+        - "Beverwijk"
+        - "Bloemendaal"
+        - "Edam-Volendam"
+        - "Haarlem"
+        - "Heemskerk"
+        - "Heemstede"
+        - "Landsmeer"
+        - "Oostzaan"
+        - "Purmerend"
+        - "Velsen"
+        - "Waterland"
+        - "Wormerland"
+        - "Zaanstad"
+        - "Zandvoort"
+  - type: dropdown
+    id: soort
+    attributes:
+      label: "Soort"
+      options:
+        - "Automatisch herkennen (auto)"
+        - "Nieuws (nieuws)"
+        - "Agenda of kalender (agenda)"
+      default: 0
+  - type: dropdown
+    id: onderwerp
+    attributes:
+      label: "Onderwerp"
+      description: "Het onderwerp (de rubriek) van de berichten. Per regel kun je een eigen onderwerp opgeven."
+      options:
+        - "Nog niet gekozen (zet het onderwerp per regel: url | | WON)"
+        - "Cultuur (CUL)"
+        - "Gemeente (GEM)"
+        - "Wonen (WON)"
+        - "Provincie (PRV)"
+        - "Recht (REC)"
+        - "Bedrijven (BED)"
+        - "112 (112)"
+        - "Sport (SPO)"
+        - "Verkeer (VER)"
+        - "Onderwijs (ONW)"
+        - "Zonder tag (ALG)"
+      default: 0
+  - type: dropdown
+    id: herkomst
+    attributes:
+      label: "Herkomst"
+      description: "Bepaalt of de AI een korte tekst mag maken. Bij twijfel: alleen kop en link."
+      options:
+        - "Nog niet bepaald: alleen kop en link (behouden)"
+        - "Andere redactie of aggregator: alleen kop en link (signaal)"
+        - "Officiële bron: de AI mag een korte tekst maken (officieel)"
+        - "Organisatie met eigen nieuws, bijvoorbeeld een persbericht (organisatie)"
+      default: 0
+  - type: checkboxes
+    id: opties
+    attributes:
+      label: "Opties"
+      options:
+        - label: "Ook een twijfelgeval toevoegen (alleen nadat ik de voorbeelden heb gezien)"
+        - label: "Een bestaande bron met dezelfde url of hetzelfde id vervangen"

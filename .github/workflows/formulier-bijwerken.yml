@@ -1,0 +1,61 @@
+name: Formulier bijwerken
+
+# Maakt de invulformulieren "Bron toevoegen" en "Bron verwijderen" (.github/ISSUE_TEMPLATE/) opnieuw uit
+# gemeenten.json, config/rubrieken.json en de bronbestanden, zodat de keuzelijsten (gemeenten,
+# onderwerpen en de bronnen die weg mogen) nooit uit de pas lopen met de bestanden waar ze uit komen. Draait na elke wijziging aan een van die bestanden,
+# en handmatig vanuit de Actions-tab. Verandert er niets aan het formulier, dan gebeurt er niets.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "gemeenten.json"
+      - "config/rubrieken.json"
+      - "gemeenten/*/gemeente.json"
+      - "gemeenten/*/bronnen/*.json"
+      - "kern/gereedschap/bron-formulier.js"
+      - "kern/gereedschap/bron-verwijderbaar.js"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: formulier-bijwerken
+  cancel-in-progress: false
+
+jobs:
+  bijwerken:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Het script gebruikt alleen ingebouwde Node-modules, dus npm install is niet nodig.
+      - name: Formulier opnieuw maken
+        run: node kern/gereedschap/bron-formulier.js --schrijf
+
+      - name: Committen als het formulier veranderd is
+        run: |
+          git config user.name "nieuwsaggregator-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add .github/ISSUE_TEMPLATE
+          if git diff --quiet --cached; then
+            echo "De formulieren zijn al actueel."
+            exit 0
+          fi
+          git commit -m "Formulieren Bron toevoegen en Bron verwijderen bijgewerkt"
+          gelukt=0
+          for poging in 1 2 3 4; do
+            if git pull --rebase origin "$GITHUB_REF_NAME" && git push; then gelukt=1; break; fi
+            echo "Push mislukte (poging $poging van 4), opnieuw proberen..."
+            sleep $((poging * 5))
+          done
+          if [ "$gelukt" != "1" ]; then
+            echo "::error::Pushen mislukte na 4 pogingen"
+            exit 1
+          fi

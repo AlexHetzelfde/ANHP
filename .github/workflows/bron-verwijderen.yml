@@ -1,0 +1,96 @@
+name: Bron verwijderen
+
+# Haalt een of meer bronnen (nieuws of agenda) echt uit de repo. Er zijn twee manieren om dit te starten:
+#
+#  1. Het invulformulier "Bron verwijderen" (.github/ISSUE_TEMPLATE/bron-verwijderen.yml), ook bereikbaar
+#     vanuit de popup op de website. Kies de bronnen in de lijst. Alleen de eigenaar of een medewerker van
+#     de repo kan dit starten.
+#  2. Handmatig vanuit de Actions-tab, met de bron-id's.
+#
+# Er wordt NOOIT iets rechtstreeks op main gezet. De wijziging komt als pull request (branch verwijder/...);
+# pas na "Merge" is de bron weg, en sluit je de pull request dan is er niets gebeurd. De pull request sluit
+# het issue zodra hij gemerged is.
+#
+# Wat er verdwijnt en wat niet, staat in kern/gereedschap/verwijder-bron.js: de bron, zijn regel in
+# zijn bestand gemeenten/<map>/bronnen/<id>.json (met scraper, instellingen en koppeling) en zijn plek in het
+# menu gemeenten.json. De oude berichten in data/ blijven staan. Bronnen met een eigen scraper, uit de lijst
+# signalering of bewijs, met een rol of die de code bij naam noemt, worden geweigerd.
+#
+# Eenmalige repo-instelling voor de pull requests: Settings > Actions > General > "Allow GitHub Actions to
+# create and approve pull requests". Staat die uit, dan staat de wijziging klaar op de branch en wijst de
+# reactie onder het issue naar de link om de pull request zelf te openen.
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      bron_ids:
+        description: "Bron-id's die weg moeten, gescheiden door komma's, spaties of regels (de ids zijn de bestandsnamen in gemeenten/*/bronnen/)"
+        required: true
+        type: string
+
+permissions:
+  contents: write # de branch verwijder/... pushen
+  pull-requests: write # de pull request openen
+  issues: write # de uitkomst als reactie onder het issue zetten
+
+concurrency:
+  group: bron-verwijderen
+  cancel-in-progress: false
+
+jobs:
+  verwijder-bron:
+    runs-on: ubuntu-latest
+    # Een issue telt alleen mee als het met het formulier is gemaakt (de titel begint met "Bron verwijderen")
+    # en van de eigenaar of een medewerker komt. In een openbare repo kan iedereen een issue openen.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (startsWith(github.event.issue.title, 'Bron verwijderen') &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Dependencies installeren
+        working-directory: kern
+        run: npm install
+
+      - name: Git-identiteit instellen
+        run: |
+          git config user.name "nieuwsaggregator-bot"
+          git config user.email "actions@users.noreply.github.com"
+
+      # De invoer gaat via omgevingsvariabelen en niet rechtstreeks in het commando, zodat een vreemd
+      # teken in een id of issue-tekst nooit als shell-commando kan worden uitgevoerd.
+      - name: Bronnen weghalen en pull request maken
+        id: verwijderen
+        working-directory: kern
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULTAAT_BESTAND: ${{ runner.temp }}/resultaat.md
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMMER: ${{ github.event.issue.number }}
+          VERWIJDER_BRONNEN: ${{ inputs.bron_ids }}
+        run: node gereedschap/verwijder-bron.js
+
+      # De uitkomst per bron onder het issue, ook als de stap hierboven faalde. Het issue blijft open: de
+      # pull request sluit het zodra je hem merget.
+      - name: Uitkomst onder het issue zetten
+        if: always() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMMER: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bestand="$RUNNER_TEMP/resultaat.md"
+          if [ ! -s "$bestand" ]; then
+            printf '### ✗ Er is geen uitkomst gemaakt\n\nDe run is eerder gestopt. Zie de run: %s\n' "$RUN_URL" > "$bestand"
+          fi
+          gh issue comment "$ISSUE_NUMMER" --body-file "$bestand"
