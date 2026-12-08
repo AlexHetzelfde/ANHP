@@ -1,0 +1,385 @@
+{
+  "gegenereerdOp": "2026-12-08T11:58:01.111Z",
+  "uitleg": "Per run per onderdeel: tellers (optellend), waarden (meting van die run), voorbeelden en regels. De laatste 24 runs hebben voorbeelden en regels; 'dagen' telt de tellers per dag op.",
+  "runs": [
+    {
+      "tijd": "2026-12-08T11:58:01.111Z",
+      "duurMs": 68495,
+      "onderdelen": {
+        "spelling": {
+          "tellers": {
+            "gecontroleerd": 4,
+            "ok": 4
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": [
+            "Nederlands woordenboek geladen."
+          ]
+        },
+        "ai": {
+          "tellers": {},
+          "waarden": {
+            "modellenBeschikbaar": [
+              "gemini-2.5-flash",
+              "gemini-2.5-flash-lite",
+              "gemini-2.5-pro",
+              "gemini-3-flash-preview",
+              "gemini-3.1-flash-lite",
+              "gemini-3.1-flash-lite-preview",
+              "gemini-3.1-pro-preview",
+              "gemini-3.1-pro-preview-customtools",
+              "gemini-3.5-flash",
+              "gemini-3.5-flash-lite",
+              "gemini-3.6-flash",
+              "gemini-3.7-flash",
+              "gemini-3.8-flash",
+              "gemini-flash-latest",
+              "gemini-flash-lite-latest",
+              "gemini-pro-latest",
+              "nano-banana-pro-preview"
+            ],
+            "perModelVandaag": {
+              "gemini-flash-lite-latest": 3
+            }
+          },
+          "voorbeelden": [],
+          "regels": [
+            "Google kent 50 modellen; Flash/Pro: gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-3.1-flash-lite-preview, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.…"
+          ]
+        },
+        "bronnen": {
+          "tellers": {
+            "gescrapet": 9,
+            "fout": 0,
+            "leegZonderFout": 1
+          },
+          "waarden": {
+            "leegZonderFoutLijst": [
+              "vervoerregio-aanbesteding"
+            ],
+            "lijstGezien": {
+              "vervoerregio-overzichten": 10
+            },
+            "bronstatus": {
+              "totaal": 9,
+              "gezond": 9,
+              "letOp": 0,
+              "stuk": 0,
+              "onbekend": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "tekst": {
+          "tellers": {
+            "aangeboden": 12,
+            "geschreven": 12,
+            "teOudOvergeslagen": 0,
+            "leegOvergeslagen": 0,
+            "rommelRegelsWeg": 2,
+            "alineasHerleid": 4,
+            "titelHerhalingWeg": 5,
+            "methode-agenda": 2,
+            "methode-lijst": 6,
+            "methode-run": 4,
+            "dagbestandenVerwijderd": 0,
+            "bytesVerwijderd": 0
+          },
+          "waarden": {
+            "oudsteDagbestand": "2026-12-07",
+            "dekkingPct": 100,
+            "berichtenZonderTekst": 0,
+            "dekkingPerBron": {
+              "stroomstoringkaart": {
+                "berichten": 5,
+                "metTekst": 5,
+                "pct": 100,
+                "gemTekens": 319
+              },
+              "vervoerregio-overzichten": {
+                "berichten": 3,
+                "metTekst": 3,
+                "pct": 100,
+                "gemTekens": 1864
+              },
+              "nh-actueel": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 1800
+              },
+              "omgevingsdienstnoordzeekanaal": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 5576
+              }
+            }
+          },
+          "voorbeelden": [
+            {
+              "bron": "Vervoerregio: Overzichten (iBabs)",
+              "methode": "agenda",
+              "kop": "Status initiatiefvoorstel Gastvrije stations en haltes",
+              "tekensVoor": 3094,
+              "tekensNa": 3099,
+              "alineas": 6,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": true,
+              "begin": "Soort: Schriftelijke vragen. Datum vraag: 07-12-2026. Indiener: Van der Wal, Voermans, De Jong. Reactietermijn: 08-12-2026. Antwoord al gegeven op: 08-12-2026. Portefeuillehouder: Moeskops. Bijlage \"Beantwoording vragen ",
+              "eind": "van een schouw. Schriftelijke en technische vragen pagina 2 van 2 SCHRIFTELIJKE EN TECHNISCHE VRAGEN Meegezonden stukken"
+            },
+            {
+              "bron": "stroomstoringkaart",
+              "methode": "lijst",
+              "kop": "Stroomstoring in Middenbeemster",
+              "tekensVoor": 344,
+              "tekensNa": 311,
+              "alineas": 1,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": false,
+              "begin": "De storing begon op 8 december 2026 om 12:36. Ongeveer 25 huishoudens zijn zonder stroom. Netbeheerder: Liander. Soort: gepland onderhoud, aangekondigd door de netbeheerder. Oorzaak: Geplande werkzaamheden. Postcodes: 14",
+              "eind": " werkzaamheden. Postcodes: 1462. Het gaat om de Hobrederweg. Bron: Stroomstoringkaart, met gegevens van de netbeheerder."
+            },
+            {
+              "bron": "vervoerregio-overzichten",
+              "methode": "run",
+              "kop": "Status initiatiefvoorstel Gastvrije stations en haltes",
+              "tekensVoor": 3095,
+              "tekensNa": 3100,
+              "alineas": 7,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": true,
+              "begin": "Soort: Schriftelijke vragen. Datum vraag: 07-12-2026. Indiener: Van der Wal, Voermans, De Jong. Reactietermijn: 08-12-2026. Antwoord al gegeven op: 08-12-2026. Portefeuillehouder: Moeskops.\n\nBijlage \"Beantwoording vragen",
+              "eind": "van een schouw. Schriftelijke en technische vragen pagina 2 van 2 SCHRIFTELIJKE EN TECHNISCHE VRAGEN Meegezonden stukken"
+            },
+            {
+              "bron": "nh-actueel",
+              "methode": "run",
+              "kop": "De weelde van Welgelegen; nieuw boek Paviljoen Welgelegen",
+              "tekensVoor": 2018,
+              "tekensNa": 1800,
+              "alineas": 9,
+              "rommelRegelsWeg": 2,
+              "alineasHerleid": false,
+              "begin": "Er is een nieuw boek verschenen over Paviljoen Welgelegen in Haarlem. Het boek neemt de lezer mee door de rijke geschiedenis van het bijzondere gebouw, dat sinds 1930 het bestuurlijke hart van de provincie Noord-Holland ",
+              "eind": " uitgave van de provincie Noord-Holland. Ga voor meer informatie over het paviljoen naar de pagina Paviljoen Welgelegen."
+            },
+            {
+              "bron": "omgevingsdienstnoordzeekanaal",
+              "methode": "run",
+              "kop": "Van rioolslib naar stadionwarmte: achter de vergunning van een duurzame innovatie",
+              "tekensVoor": 5576,
+              "tekensNa": 5576,
+              "alineas": 21,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": false,
+              "begin": "Voor deze installatie was een vergunning nodig van de Omgevingsdienst Noordzeekanaalgebied. Vergunningverlener Petra de Graaff en Roland van der Willigen, Manager Operations bij HVC, vertellen ieder vanuit hun eigen rol ",
+              "eind": "ndustriële Emissies (RIE), categorie 4. Dit zijn complexe chemiebedrijven die werken met milieuverontreinigende stoffen."
+            }
+          ],
+          "regels": [
+            "Dekking volledige tekst: 10/10 berichten (100%)."
+          ]
+        },
+        "agenda-stap": {
+          "tellers": {},
+          "waarden": {
+            "nieuw": 5,
+            "metSignaal": 2,
+            "zonderSignaal": 3,
+            "wachtendVooraf": 0,
+            "aanAI": 2,
+            "klaar": 2,
+            "punten": 1,
+            "verledenGefilterd": 0,
+            "teruggezet": 0,
+            "fouten": 0,
+            "mislukt": 0,
+            "geenTekst": 0,
+            "verlopen": 0,
+            "aiReden": null,
+            "nogOpen": 0
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "jubileum": {
+          "tellers": {
+            "nieuwsRood": 0,
+            "agendaRood": 0,
+            "uitgesloten": 0,
+            "alRoodDoorPrioriteit": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "bronRood": {
+          "tellers": {
+            "rood": 0,
+            "alRood": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "samengesteld": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "stukken": 0,
+              "groepen": 0,
+              "nieuw": 0,
+              "bijgewerkt": 0,
+              "ongewijzigd": 0,
+              "afgewezenEerder": 0,
+              "aiGevraagd": 0,
+              "aiNee": 0,
+              "afgekeurd": 0,
+              "uitgesteld": 0,
+              "geenAI": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "besluitenlijst": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 0,
+              "gecontroleerd": 0,
+              "besluitenlijstGevonden": 0,
+              "aiGevraagd": 0,
+              "alineasAI": 0,
+              "alineasCode": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "verslag": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 0,
+              "gecontroleerd": 0,
+              "verslagGevonden": 0,
+              "aiGevraagd": 0,
+              "onderwerpen": 0,
+              "berichten": 0,
+              "overgeslagen": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "dossiers": {
+          "tellers": {
+            "stubsNieuw": 10,
+            "stubsVerlopen": 0,
+            "aiControles": 0,
+            "aiJa": 0,
+            "aiNee": 0,
+            "aiFout": 0,
+            "nieuweDossiers": 0,
+            "itemsToegevoegd": 0,
+            "dossiersVerlopen": 0
+          },
+          "waarden": {
+            "kandidatenDezeRun": [],
+            "stubsTotaal": 10,
+            "verhalen": 10,
+            "kandidaten": 0,
+            "dossiersActief": 0,
+            "modus": "log",
+            "dossiers": []
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "run": {
+          "tellers": {},
+          "waarden": {
+            "berichten": 10,
+            "agendaItems": 1,
+            "aiVerzoeken": 3,
+            "geminiDagGebruikt": "3/26",
+            "duurSeconden": 68
+          },
+          "voorbeelden": [],
+          "regels": []
+        }
+      }
+    }
+  ],
+  "dagen": {
+    "2026-12-08": {
+      "runs": 1,
+      "tellers": {
+        "spelling": {
+          "gecontroleerd": 4,
+          "ok": 4
+        },
+        "ai": {},
+        "bronnen": {
+          "gescrapet": 9,
+          "fout": 0,
+          "leegZonderFout": 1
+        },
+        "tekst": {
+          "aangeboden": 12,
+          "geschreven": 12,
+          "teOudOvergeslagen": 0,
+          "leegOvergeslagen": 0,
+          "rommelRegelsWeg": 2,
+          "alineasHerleid": 4,
+          "titelHerhalingWeg": 5,
+          "methode-agenda": 2,
+          "methode-lijst": 6,
+          "methode-run": 4,
+          "dagbestandenVerwijderd": 0,
+          "bytesVerwijderd": 0
+        },
+        "agenda-stap": {},
+        "jubileum": {
+          "nieuwsRood": 0,
+          "agendaRood": 0,
+          "uitgesloten": 0,
+          "alRoodDoorPrioriteit": 0
+        },
+        "bronRood": {
+          "rood": 0,
+          "alRood": 0
+        },
+        "samengesteld": {},
+        "besluitenlijst": {},
+        "verslag": {},
+        "dossiers": {
+          "stubsNieuw": 10,
+          "stubsVerlopen": 0,
+          "aiControles": 0,
+          "aiJa": 0,
+          "aiNee": 0,
+          "aiFout": 0,
+          "nieuweDossiers": 0,
+          "itemsToegevoegd": 0,
+          "dossiersVerlopen": 0
+        },
+        "run": {}
+      }
+    }
+  }
+}
