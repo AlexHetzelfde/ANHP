@@ -61,11 +61,13 @@ const TAG_NAMEN = Object.fromEntries(RUBRIEKEN.map((r) => [r.code, r.naam]));
 
 const DAG_MS = 24 * 60 * 60 * 1000;
 
-const AGENDA_TERUG_DAGEN = 7;
-const AGENDA_VOORUIT_DAGEN = 21;
+// Bewaartermijnen: zie basis/bewaartermijnen.js. De agenda loopt van vandaag tot AGENDA_VOORUIT_DAGEN vooruit; een
+// item verdwijnt AGENDA_TERUG_DAGEN (= dagen na de einddatum) nadat het is afgelopen.
+const { NIEUWS_BEWAAR_DAGEN, AGENDA_VOORUIT_DAGEN, AGENDA_NA_EINDDAG_DAGEN } = require("../basis/bewaartermijnen");
+const AGENDA_TERUG_DAGEN = AGENDA_NA_EINDDAG_DAGEN;
 const AGENDA_VERDWENEN_NA_DAGEN = 3;
 
-const BERICHTEN_MAX_DAGEN = 14; // gelijk aan de bewaartijd van de volledige teksten (tekstarchief.js); de stubs voor de dossiers (dossiers.js) blijven 60 dagen
+const BERICHTEN_MAX_DAGEN = NIEUWS_BEWAAR_DAGEN; // gelijk aan de bewaartijd van de volledige teksten (tekstarchief.js); de stubs voor de dossiers (dossiers.js) blijven 60 dagen
 const BERICHTEN_MAX_AANTAL = 1500;
 const SEED_MAX_DAGEN = 7;
 
@@ -479,7 +481,7 @@ function ontdubbelAgenda(items) {
  *     afvallen blijven bewaard met zichtbaar: false;
  *  2. plus agendapunten en termijnen uit berichten;
  *  3. samengevoegd met de vorige agenda.json, met opruiming:
- *     - verlopen items (meer dan AGENDA_TERUG_DAGEN geleden) gaan weg;
+ *     - verlopen items (de einddatum is meer dan AGENDA_TERUG_DAGEN dagen geleden) gaan weg;
  *     - gescrapete toekomstige items die hun bron al
  *       AGENDA_VERDWENEN_NA_DAGEN dagen niet meer toont, gaan weg. Alleen
  *       als die bron deze run wel iets opleverde, zodat een kapotte scraper

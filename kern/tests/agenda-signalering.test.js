@@ -160,12 +160,14 @@ test("staat de tekst niet meer in het archief, dan geeft de stap dat bericht op"
 });
 
 test("wacht een bericht zo lang dat alle datums voorbij zijn, dan gaat het niet meer naar de AI", async () => {
+  // De voortgang wordt na BEWAAR_DAGEN (7) opgeruimd, dus de datum ligt vlak na NU en we wachten korter dan dat.
+  const KORTE_DAG = "Op donderdag 7 januari is er een inloopavond om 19.30 uur in Wijkcentrum De Brug.";
   const archief = nepArchief();
-  const a = bericht("a", OPEN_DAG);
+  const a = bericht("a", KORTE_DAG);
   const eerst = await draai({ nieuwe: [a], records: [a.record], voortgang: s.leegVoortgang(), nu: NU, aiReden: "quotum", signaleer: nepAI(), ...archief });
-  const tienDagenLater = new Date(NU.getTime() + 10 * 24 * 60 * 60 * 1000);
+  const vijfDagenLater = new Date(NU.getTime() + 5 * 24 * 60 * 60 * 1000);
   const ai = nepAI();
-  const dan = await draai({ nieuwe: [], records: [a.record], voortgang: eerst.voortgang, nu: tienDagenLater, signaleer: ai, ...archief });
+  const dan = await draai({ nieuwe: [], records: [a.record], voortgang: eerst.voortgang, nu: vijfDagenLater, signaleer: ai, ...archief });
   assert.equal(ai.aanroepen.length, 0);
   assert.equal(dan.voortgang.items[a.record.id].status, "geen-signaal");
 });

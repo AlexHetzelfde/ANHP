@@ -45,12 +45,15 @@ test("de nieuwe instelling zit niet in FORMULE, dus de stempel (en het rood-gehe
   assert.equal("tekstAgendaVooruitDagen" in FORMULE, false);
 });
 
-test("agenda-items 15 tot 21 dagen vooruit krijgen nu ook een tekst, de rood-beoordeling blijft op 14 dagen", () => {
-  const i = item("ver", 18);
-  assert.equal(agendaKomt(i, VANDAAG, F), false);
+test("het tekstvenster (14 dagen) valt samen met de rood-beoordeling: wat de site toont krijgt een tekst, verder niet", () => {
+  assert.equal(inst.tekstAgendaVooruitDagen, F.agendaVooruitDagen);
+  const i = item("grens", 14);
+  assert.equal(agendaKomt(i, VANDAAG, F), true);
   assert.equal(agendaTekstKomt(i, VANDAAG, inst), true);
-  assert.deepEqual(lijst([i]).map((t) => t.key), ["a:ver"]);
-  assert.equal(agendaTekstKomt(item("te-ver", 22), VANDAAG, inst), false);
+  assert.deepEqual(lijst([i]).map((t) => t.key), ["a:grens"]);
+  const ver = item("ver", 15);
+  assert.equal(agendaKomt(ver, VANDAAG, F), false);
+  assert.equal(agendaTekstKomt(ver, VANDAAG, inst), false);
 });
 
 test("items uit een bericht, camera, gefilterde en wachtende items krijgen geen eigen tekst", () => {

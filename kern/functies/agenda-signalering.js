@@ -38,7 +38,7 @@ const { dagPlus } = require("../verwerking/agenda-regels");
 const { kalenderdagAmsterdam } = require("../basis/hulpmiddelen");
 const wire = require("../ai/wire");
 
-const BEWAAR_DAGEN = 14; // gelijk aan het tekstarchief en de bewaartijd van de berichten
+const BEWAAR_DAGEN = require("../basis/bewaartermijnen").NIEUWS_BEWAAR_DAGEN; // gelijk aan het tekstarchief en de bewaartijd van de berichten
 const MAX_POGINGEN = 6;
 const KOP_MAX = 100;
 

@@ -18,31 +18,48 @@ const schrijf = (map, rel, inhoud) => {
   fs.writeFileSync(path.join(map, rel), inhoud);
 };
 
-// Een kopie van gemeenten/ en config/ waarin een gemeente een eigen bron krijgt, voor de plan-stap.
+// Een kopie van gemeenten/ en config/ waarin ALLEEN de genoemde gemeenten een eigen bron hebben. De echte bronnen
+// gaan eruit: welke gemeenten in de echte configuratie bronnen hebben verandert vanzelf (dat is de bedoeling), dus
+// een test mag daar niet van afhangen. _regio blijft staan; die telt niet mee als gemeente.
 function planOmgeving(metBron = []) {
   const dir = tmp("plan-");
   fs.cpSync(path.join(REPO, "gemeenten"), path.join(dir, "gemeenten"), { recursive: true });
   fs.cpSync(path.join(REPO, "config"), path.join(dir, "config"), { recursive: true });
-  for (const id of metBron) {
-    schrijf(path.join(dir, "gemeenten", id, "bronnen"), `${id}-bron.json`, JSON.stringify({ id: `${id}-bron`, lijst: "nieuws", profiel: PROFIEL, scraper: { naam: "x", categorie: "lokaal", type: "rss", url: "https://x.nl/rss" } }));
+  for (const f of fs.readdirSync(path.join(dir, "gemeenten"), { withFileTypes: true })) {
+    if (f.isDirectory() && f.name !== "_regio") fs.rmSync(path.join(dir, "gemeenten", f.name, "bronnen"), { recursive: true, force: true });
   }
-  return { NHANP_GEMEENTEN_DIR: path.join(dir, "gemeenten"), NHANP_CONFIG_DIR: path.join(dir, "config"), dir };
+  const e = { NHANP_GEMEENTEN_DIR: path.join(dir, "gemeenten"), NHANP_CONFIG_DIR: path.join(dir, "config"), dir };
+  for (const id of metBron) voegBronToe(e, id);
+  return e;
 }
-const planRun = (env) => spawnSync(process.execPath, [path.join(KERN, "gereedschap", "plan-run.js")], { encoding: "utf-8", env: { ...process.env, GITHUB_OUTPUT: "", NHANP_GEMEENTEN: "", ...env } });
+// Geeft een gemeente (die al een map heeft) een eigen bron: vanaf nu doet ze mee.
+function voegBronToe(e, id) {
+  schrijf(path.join(e.dir, "gemeenten", id, "bronnen"), `${id}-bron.json`, JSON.stringify({ id: `${id}-bron`, lijst: "nieuws", profiel: PROFIEL, scraper: { naam: "x", categorie: "lokaal", type: "rss", url: "https://x.nl/rss" } }));
+}
+const planRun = (env) => spawnSync(process.execPath, [path.join(KERN, "gereedschap", "plan-run.js")], { encoding: "utf-8", env: { ...process.env, GITHUB_OUTPUT: "", NHANP_GEMEENTEN: "", NHANP_APART: "", ...env } });
 
 // ---------------------------------------------------------------- plan-stap
 
-test("plan: in de echte configuratie draait alleen Zaanstad, want alleen die heeft eigen bronnen", () => {
+test("plan: in de echte configuratie draait elke gemeente met eigen bronnen, en geen andere", () => {
+  const verwacht = require("../basis/gemeenten").gemeentenMetBronnen().sort();
+  assert.ok(verwacht.length >= 1, "de echte configuratie heeft minstens een gemeente met bronnen");
   const r = planRun({});
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /Gemeenten \(1\): zaanstad/);
-  assert.match(r.stdout, /matrix=\{"gemeente":\["zaanstad"\]\}/);
-  assert.match(r.stdout, /aantal=1/);
-  assert.match(r.stdout, /deels=1/);
+  assert.match(r.stdout, new RegExp(`Gemeenten \\(${verwacht.length}\\): ${verwacht.join(", ")}\\n`));
+  assert.ok(r.stdout.includes(`matrix=${JSON.stringify({ gemeente: verwacht })}`));
+  assert.match(r.stdout, new RegExp(`aantal=${verwacht.length}\\b`));
+  assert.match(r.stdout, new RegExp(`deels=${verwacht.length}\\b`));
 });
 
 test("plan: een gemeente doet mee zodra ze een eigen bron heeft, en het aantal is het aantal dat het quotum deelt", () => {
-  const e = planOmgeving(["velsen", "haarlem"]);
+  const e = planOmgeving(["zaanstad"]);
+  const een = planRun(e);
+  assert.equal(een.status, 0, een.stderr);
+  assert.match(een.stdout, /Gemeenten \(1\): zaanstad/);
+  assert.match(een.stdout, /deels=1/);
+  // Twee gemeenten krijgen een bron: zonder iets aan de code te veranderen doen ze mee.
+  voegBronToe(e, "velsen");
+  voegBronToe(e, "haarlem");
   const r = planRun(e);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Gemeenten \(3\): haarlem, velsen, zaanstad/);
@@ -52,7 +69,7 @@ test("plan: een gemeente doet mee zodra ze een eigen bron heeft, en het aantal i
 });
 
 test("plan: een lijst gemeenten beperkt de run; een onbekende of een gemeente zonder bronnen is een fout", () => {
-  const e = planOmgeving(["velsen"]);
+  const e = planOmgeving(["zaanstad", "velsen"]);
   const sub = planRun({ ...e, NHANP_GEMEENTEN: "velsen" });
   assert.equal(sub.status, 0, sub.stderr);
   assert.match(sub.stdout, /aantal=1/);
@@ -61,15 +78,14 @@ test("plan: een lijst gemeenten beperkt de run; een onbekende of een gemeente zo
   assert.equal(planRun({ ...e, NHANP_GEMEENTEN: "Velsen, zaanstad" }).status, 0, "hoofdletters en spaties maken niet uit");
   const onbekend = planRun({ ...e, NHANP_GEMEENTEN: "bestaat-niet" });
   assert.equal(onbekend.status, 1);
-  assert.match(onbekend.stderr, /onbekende gemeente\(n\): bestaat-niet\. Beschikbaar: beverwijk/);
-  const zonder = planRun({ ...e, NHANP_GEMEENTEN: "haarlem" });
+  assert.match(onbekend.stderr, /onbekende gemeente\(n\): bestaat-niet\. Beschikbaar: .*velsen/);
+  const zonder = planRun({ ...e, NHANP_GEMEENTEN: "haarlem" }); // haarlem heeft in deze omgeving geen bronnen
   assert.equal(zonder.status, 1);
   assert.match(zonder.stderr, /zonder eigen bronnen draaien niet mee: haarlem/);
 });
 
 test("plan: zonder enige gemeente met bronnen is dat een fout, geen stille groene run", () => {
   const e = planOmgeving([]);
-  fs.rmSync(path.join(e.dir, "gemeenten", "zaanstad", "bronnen"), { recursive: true });
   const r = planRun(e);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /::error::er is geen enkele gemeente met eigen bronnen/);
@@ -78,7 +94,7 @@ test("plan: zonder enige gemeente met bronnen is dat een fout, geen stille groen
 test("plan: schrijft naar $GITHUB_OUTPUT in het formaat dat de matrixjob leest", () => {
   const uit = path.join(tmp("output-"), "output.txt");
   fs.writeFileSync(uit, "");
-  const r = planRun({ ...planOmgeving(["velsen"]), GITHUB_OUTPUT: uit });
+  const r = planRun({ ...planOmgeving(["velsen", "zaanstad"]), GITHUB_OUTPUT: uit });
   assert.equal(r.status, 0, r.stderr);
   const regels = fs.readFileSync(uit, "utf-8").trim().split("\n");
   assert.deepEqual(regels, ['matrix={"gemeente":["velsen","zaanstad"]}', "aantal=2", "deels=2"]);

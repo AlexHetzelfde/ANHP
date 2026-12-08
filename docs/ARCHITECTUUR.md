@@ -60,6 +60,22 @@ en de kernen voor het herkennen van een plaats in een cameratekst. De lokale med
 uit hun eigen bronbestand (`padPrefix`, `host`). Een test (`tests/context.test.js`) doorzoekt alle broncode op
 plaatsnamen van de 14 gemeenten, zodat er geen nieuwe in sluipt.
 
+## Bewaartermijnen
+
+Alle termijnen staan in `kern/basis/bewaartermijnen.js`; wat bewaart volgt die constanten (een test bewaakt dat).
+
+| Wat | Ophalen | Bewaren |
+|---|---|---|
+| Nieuws, camerabesluiten | vandaag en gisteren (`MAX_LEEFTIJD_DAGEN` in `basis/hulpmiddelen.js`) | 7 dagen |
+| Moties, schriftelijke vragen | 7 dagen (venster in de scraper) | 7 dagen vanaf het moment dat NH-ANP ze zag |
+| Besluitenlijsten, verslagen | zoals de scraper | 7 dagen |
+| Volledige teksten (`teksten/`) en prioriteitsgeheugen | n.v.t. | 7 dagen (volgt het nieuws) |
+| Agenda | vandaag tot 14 dagen vooruit | tot 2 dagen na de einddatum van het item |
+
+Regel: de bewaartermijn is nooit korter dan het ophaalvenster van een bron, anders komt een item na het verlopen
+opnieuw binnen als nieuw. Buiten deze tabel: dossier-stubs 60 dagen (`dossiers.js`), bewijs uit andere media 30 dagen
+(`bewijs.js`), clusterbeslissingen 7 dagen (`cluster.js`) en het kwaliteitslogboek 14 dagen (`nh-anp.js`).
+
 ## config/ en gemeenten/
 
 ```
@@ -111,7 +127,7 @@ Alles wat de run voor die gemeente schrijft. Niet met de hand aanpassen.
 | `status.json`, `log.json` | tellers per bron (inclusief het laatste goede bericht), quotum en het logboek per run |
 | `bronstatus.json` | per bron: gezond, let op of stuk, met reden, voorbeeld en wat je ermee kunt (zie Bronstatus); voor de tab Bronstatus en de meldingen |
 | `prioriteit/` | geheugen en logs van de prioriteitsberekening, bewijsstukken |
-| `teksten/` | volledige teksten per publicatiedag (14 dagen); bij agenda-items de startdag van het evenement |
+| `teksten/` | volledige teksten per publicatiedag (7 dagen); bij agenda-items de startdag van het evenement |
 | `agenda-voortgang.json` | per nieuw bericht: heeft de poort een datum gezien, en heeft de AI het gelezen (zie hieronder) |
 | `camera/`, `besluitenlijsten.json`, `verslagen.json`, `samengesteld.json`, `dossiers.json`, `stubs.json` | uitkomsten van de afzonderlijke functies |
 

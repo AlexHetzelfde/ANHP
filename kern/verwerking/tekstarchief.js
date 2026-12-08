@@ -37,7 +37,8 @@ const { schoonAlineas } = require("./tekstopschoning");
 const runlog = require("../basis/runlog");
 
 const DAG_MS = 24 * 3600 * 1000;
-const BEWAAR_DAGEN = 14;
+const { NIEUWS_BEWAAR_DAGEN } = require("../basis/bewaartermijnen");
+const BEWAAR_DAGEN = NIEUWS_BEWAAR_DAGEN;
 const MAX_TEKENS_PER_ITEM = 150_000;
 const DAGBESTAND = /^(\d{4}-\d{2}-\d{2})\.json$/;
 const OUD_BESTAND = /^teksten-(\d{4}-\d{2}-\d{2})\.jsonl$/;

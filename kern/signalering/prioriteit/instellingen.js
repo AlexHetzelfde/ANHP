@@ -172,7 +172,7 @@ function leesInstellingen(env = process.env) {
     // Agenda-items krijgen een tekst zodra ze op de site staan. Dat venster is groter dan
     // formule.agendaVooruitDagen (de rood-beoordeling) en gelijk aan AGENDA_VOORUIT_DAGEN in
     // ai/wire.js (een test bewaakt dat). Staat bewust niet in FORMULE: de stempel blijft gelijk.
-    tekstAgendaVooruitDagen: getal(env, "NHANP_PRIORITEIT_TEKST_AGENDA_VOORUIT", 21),
+    tekstAgendaVooruitDagen: getal(env, "NHANP_PRIORITEIT_TEKST_AGENDA_VOORUIT", require("../../basis/bewaartermijnen").AGENDA_VOORUIT_DAGEN),
     tekstParallel: 4,
     tekstPauzeMs: 300,
     tekstMaxTekens: 200000, // geen afkapping op 6.000 tekens zoals bij de AI-stap

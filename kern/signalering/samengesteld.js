@@ -42,7 +42,7 @@ const MAX_STUKKEN = 6;
 const MAX_TEKENS_PER_STUK = 5000;
 const MAX_AI_PER_RUN = 3;
 const MAX_POGINGEN_CONTROLE = 2; // keer dat een groep na een afgekeurde AI-uitvoer opnieuw mag
-const BEWAAR_DAGEN_BERICHT = 14;
+const BEWAAR_DAGEN_BERICHT = require("../basis/bewaartermijnen").NIEUWS_BEWAAR_DAGEN;
 const BEWAAR_DAGEN_AFGEWEZEN = 7;
 
 const KOP_MIN = 15;

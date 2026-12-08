@@ -29,7 +29,7 @@
 const fs = require("fs");
 const path = require("path");
 const cheerio = require("cheerio");
-const { oorzaakTekst, kalenderdagAmsterdam, vandaagAmsterdam } = require("../basis/hulpmiddelen");
+const { oorzaakTekst, kalenderdagAmsterdam, vandaagAmsterdam, MAX_LEEFTIJD_DAGEN } = require("../basis/hulpmiddelen");
 const { meldGelezen } = require("../basis/leesverslag");
 const { bouwReeksen, locatieNaam, plaatsUit, soortVanTitel, volgendeDagVan } = require("../verwerking/camera-reeks");
 
@@ -43,7 +43,7 @@ const MAX_POGINGEN = 3;
 const REQUEST_TIMEOUT_MS = 12_000;
 const START_BUDGET_MS = 28_000; // NH-ANP breekt een bron na 45 s af
 const PAUZE_MS = 400;
-const NIEUWS_DAGEN = 2; // besluiten van de laatste dagen worden bericht (het venster van NH-ANP beslist verder)
+const NIEUWS_DAGEN = MAX_LEEFTIJD_DAGEN; // gelijk aan het nieuwsvenster van NH-ANP: vandaag en gisteren
 
 const GEBRUIKERSAGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";

@@ -221,10 +221,17 @@ test("bouw-menu.js: --controleer slaagt op de repo en faalt als het menu niet kl
 // ---------------------------------------------------------------- valideer-configuratie
 
 test("validatie: de echte configuratie is in orde, met alleen de bekende waarschuwing over gemeenten zonder bronnen", () => {
-  const { fouten, waarschuwingen } = echt && require("../gereedschap/valideer-configuratie").valideerConfiguratie();
+  const { fouten, waarschuwingen } = require("../gereedschap/valideer-configuratie").valideerConfiguratie();
   assert.deepEqual(fouten, []);
+  // Welke gemeenten nog geen bronnen hebben verandert zodra er een bron bijkomt; de test rekent het zelf uit.
+  const metBronnen = echt.gemeentenMetBronnen();
+  const zonder = echt.gemeenteIds().filter((id) => echt.heeftEigenMap(id) && !metBronnen.includes(id));
+  if (!zonder.length) return assert.deepEqual(waarschuwingen, [], "alle gemeenten hebben bronnen: geen waarschuwing meer");
   assert.equal(waarschuwingen.length, 1);
-  assert.match(waarschuwingen[0].melding, /nog geen eigen bronnen.*haarlem/);
+  assert.match(waarschuwingen[0].melding, /nog geen eigen bronnen/);
+  const genoemd = waarschuwingen[0].melding.split("): ")[1].split(", ");
+  assert.deepEqual([...genoemd].sort(), [...zonder].sort(), "de waarschuwing noemt precies de gemeenten zonder bronnen");
+  assert.ok(genoemd.every((id) => !metBronnen.includes(id)), "een gemeente met bronnen wordt niet genoemd");
 });
 
 test("validatie: elke soort fout in de configuratie wordt gevonden, met het bestand erbij", () => {
