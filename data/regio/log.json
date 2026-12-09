@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-09T07:58:36.251Z",
+  "gegenereerdOp": "2026-12-09T22:15:02.211Z",
   "uitleg": "Per run per onderdeel: tellers (optellend), waarden (meting van die run), voorbeelden en regels. De laatste 24 runs hebben voorbeelden en regels; 'dagen' telt de tellers per dag op.",
   "runs": [
     {
@@ -1582,6 +1582,320 @@
           "regels": []
         }
       }
+    },
+    {
+      "tijd": "2026-12-09T22:15:02.211Z",
+      "duurMs": 56928,
+      "onderdelen": {
+        "spelling": {
+          "tellers": {
+            "gecontroleerd": 3,
+            "ok": 3
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": [
+            "Nederlands woordenboek geladen."
+          ]
+        },
+        "ai": {
+          "tellers": {},
+          "waarden": {
+            "modellenBeschikbaar": [
+              "gemini-2.5-flash",
+              "gemini-2.5-flash-lite",
+              "gemini-2.5-pro",
+              "gemini-3-flash-preview",
+              "gemini-3.1-flash-lite",
+              "gemini-3.1-flash-lite-preview",
+              "gemini-3.1-pro-preview",
+              "gemini-3.1-pro-preview-customtools",
+              "gemini-3.5-flash",
+              "gemini-3.5-flash-lite",
+              "gemini-3.6-flash",
+              "gemini-3.7-flash",
+              "gemini-3.8-flash",
+              "gemini-flash-latest",
+              "gemini-flash-lite-latest",
+              "gemini-pro-latest",
+              "nano-banana-pro-preview"
+            ],
+            "perModelVandaag": {
+              "gemini-flash-lite-latest": 4
+            }
+          },
+          "voorbeelden": [],
+          "regels": [
+            "Google kent 51 modellen; Flash/Pro: gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-3.1-flash-lite-preview, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.…"
+          ]
+        },
+        "bronnen": {
+          "tellers": {
+            "gescrapet": 5,
+            "fout": 0,
+            "leegZonderFout": 0
+          },
+          "waarden": {
+            "leegZonderFoutLijst": [],
+            "lijstGezien": {
+              "vervoerregio-overzichten": 10
+            },
+            "bronstatus": {
+              "totaal": 9,
+              "gezond": 9,
+              "letOp": 0,
+              "stuk": 0,
+              "onbekend": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "tekst": {
+          "tellers": {
+            "aangeboden": 7,
+            "geschreven": 7,
+            "teOudOvergeslagen": 0,
+            "leegOvergeslagen": 0,
+            "rommelRegelsWeg": 12,
+            "alineasHerleid": 3,
+            "titelHerhalingWeg": 1,
+            "methode-agenda": 3,
+            "methode-lijst": 1,
+            "methode-run": 3,
+            "oudeBestandenOvergezet": 0,
+            "dagbestandenVerwijderd": 0,
+            "bytesVerwijderd": 0
+          },
+          "waarden": {
+            "oudsteDagbestand": "2026-12-07",
+            "dekkingPct": 100,
+            "berichtenZonderTekst": 0,
+            "dekkingPerBron": {
+              "stroomstoringkaart": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 285
+              },
+              "nh-actueel": {
+                "berichten": 4,
+                "metTekst": 4,
+                "pct": 100,
+                "gemTekens": 2798
+              },
+              "vervoerregio-overzichten": {
+                "berichten": 3,
+                "metTekst": 3,
+                "pct": 100,
+                "gemTekens": 3440
+              },
+              "omgevingsdienstnoordzeekanaal": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 5576
+              }
+            }
+          },
+          "voorbeelden": [
+            {
+              "bron": "Provincie Noord-Holland — Actueel",
+              "methode": "agenda",
+              "kop": "Provincie reserveert € 8,5 miljoen voor bereikbaarheid van woningbouw in Amsterdam Zuidoos",
+              "tekensVoor": 2600,
+              "tekensNa": 2390,
+              "alineas": 4,
+              "rommelRegelsWeg": 2,
+              "alineasHerleid": true,
+              "begin": "De provincie Noord-Holland reserveert € 8,5 miljoen voor maatregelen die nieuwe woningbouw in Amsterdam Zuidoost en Ouder-Amstel duurzaam en veilig bereikbaar maken. € 7 miljoen is voor het OV-knooppunt Amsterdam Bijlmer",
+              "eind": "en) op een prettige manier in te richten. Dit draagt bij aan een verbeterde sociale veiligheid en routing in dit gebied."
+            },
+            {
+              "bron": "stroomstoringkaart",
+              "methode": "lijst",
+              "kop": "Stroomstoring in Oostzaan",
+              "tekensVoor": 312,
+              "tekensNa": 285,
+              "alineas": 1,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": false,
+              "begin": "De storing begon op 9 december 2026 om 19:47. Ongeveer 25 huishoudens zijn zonder stroom. Netbeheerder: Liander. Soort: onvoorziene storing. Oorzaak: Een spontane storing in het net. Postcodes: 1511. Het gaat om de Kerkb",
+              "eind": "oring in het net. Postcodes: 1511. Het gaat om de Kerkbuurt. Bron: Stroomstoringkaart, met gegevens van de netbeheerder."
+            },
+            {
+              "bron": "nh-actueel",
+              "methode": "run",
+              "kop": "Provincie reserveert € 8,5 miljoen voor bereikbaarheid van woningbouw in Amsterdam Zuidoos",
+              "tekensVoor": 2613,
+              "tekensNa": 2395,
+              "alineas": 9,
+              "rommelRegelsWeg": 2,
+              "alineasHerleid": false,
+              "begin": "De provincie Noord-Holland reserveert € 8,5 miljoen voor maatregelen die nieuwe woningbouw in Amsterdam Zuidoost en Ouder-Amstel duurzaam en veilig bereikbaar maken. € 7 miljoen is voor het OV-knooppunt Amsterdam Bijlmer",
+              "eind": "en) op een prettige manier in te richten. Dit draagt bij aan een verbeterde sociale veiligheid en routing in dit gebied."
+            }
+          ],
+          "regels": [
+            "Dekking volledige tekst: 9/9 berichten (100%)."
+          ]
+        },
+        "agenda-stap": {
+          "tellers": {},
+          "waarden": {
+            "nieuw": 3,
+            "metSignaal": 3,
+            "zonderSignaal": 0,
+            "wachtendVooraf": 0,
+            "aanAI": 3,
+            "klaar": 3,
+            "punten": 1,
+            "verledenGefilterd": 0,
+            "teruggezet": 0,
+            "fouten": 0,
+            "mislukt": 0,
+            "geenTekst": 0,
+            "verlopen": 0,
+            "aiReden": null,
+            "nogOpen": 0
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "jubileum": {
+          "tellers": {
+            "nieuwsRood": 0,
+            "agendaRood": 0,
+            "uitgesloten": 0,
+            "alRoodDoorPrioriteit": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "bronRood": {
+          "tellers": {
+            "rood": 0,
+            "alRood": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "samengesteld": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "stukken": 0,
+              "groepen": 0,
+              "nieuw": 0,
+              "bijgewerkt": 0,
+              "ongewijzigd": 0,
+              "afgewezenEerder": 0,
+              "aiGevraagd": 0,
+              "aiNee": 0,
+              "afgekeurd": 0,
+              "uitgesteld": 0,
+              "geenAI": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "besluitenlijst": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 0,
+              "gecontroleerd": 0,
+              "besluitenlijstGevonden": 0,
+              "aiGevraagd": 0,
+              "alineasAI": 0,
+              "alineasCode": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "verslag": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 0,
+              "gecontroleerd": 0,
+              "verslagGevonden": 0,
+              "aiGevraagd": 0,
+              "onderwerpen": 0,
+              "berichten": 0,
+              "overgeslagen": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "dossiers": {
+          "tellers": {
+            "stubsNieuw": 4,
+            "stubsVerlopen": 0,
+            "aiControles": 1,
+            "aiJa": 0,
+            "aiNee": 1,
+            "aiFout": 0,
+            "nieuweDossiers": 0,
+            "itemsToegevoegd": 0,
+            "dossiersVerlopen": 0
+          },
+          "waarden": {
+            "kandidatenDezeRun": [
+              "stroomstoring (6)"
+            ],
+            "stubsTotaal": 14,
+            "verhalen": 14,
+            "kandidaten": 1,
+            "dossiersActief": 0,
+            "modus": "log",
+            "dossiers": []
+          },
+          "voorbeelden": [
+            {
+              "besluit": "geen dossier",
+              "woord": "stroomstoring",
+              "aantal": 6,
+              "reden": "ai-nee",
+              "koppen": [
+                "Stroomstoring in Oostzaan",
+                "Stroomstoring in Middenbeemster",
+                "Stroomstoring in Krommenie",
+                "Stroomstoring in Krommenie"
+              ]
+            }
+          ],
+          "regels": [
+            "Kandidaat \"stroomstoring\" (6 verhalen): geen dossier (ai-nee)."
+          ]
+        },
+        "run": {
+          "tellers": {},
+          "waarden": {
+            "berichten": 10,
+            "agendaItems": 2,
+            "aiVerzoeken": 4,
+            "geminiDagGebruikt": "4/26",
+            "duurSeconden": 57
+          },
+          "voorbeelden": [],
+          "regels": []
+        }
+      }
     }
   ],
   "dagen": {
@@ -1642,12 +1956,15 @@
       }
     },
     "2026-12-09": {
-      "runs": 2,
+      "runs": 3,
       "tellers": {
-        "spelling": {},
+        "spelling": {
+          "gecontroleerd": 3,
+          "ok": 3
+        },
         "ai": {},
         "bronnen": {
-          "gescrapet": 14,
+          "gescrapet": 19,
           "fout": 0,
           "leegZonderFout": 3
         },
@@ -1655,7 +1972,17 @@
         "tekst": {
           "oudeBestandenOvergezet": 0,
           "dagbestandenVerwijderd": 0,
-          "bytesVerwijderd": 0
+          "bytesVerwijderd": 0,
+          "aangeboden": 7,
+          "geschreven": 7,
+          "teOudOvergeslagen": 0,
+          "leegOvergeslagen": 0,
+          "rommelRegelsWeg": 12,
+          "alineasHerleid": 3,
+          "titelHerhalingWeg": 1,
+          "methode-agenda": 3,
+          "methode-lijst": 1,
+          "methode-run": 3
         },
         "jubileum": {
           "nieuwsRood": 0,
@@ -1671,11 +1998,11 @@
         "besluitenlijst": {},
         "verslag": {},
         "dossiers": {
-          "stubsNieuw": 0,
+          "stubsNieuw": 4,
           "stubsVerlopen": 0,
-          "aiControles": 0,
+          "aiControles": 1,
           "aiJa": 0,
-          "aiNee": 0,
+          "aiNee": 1,
           "aiFout": 0,
           "nieuweDossiers": 0,
           "itemsToegevoegd": 0,
