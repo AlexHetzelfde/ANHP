@@ -1,9 +1,9 @@
 {
-  "gegenereerdOp": "2026-12-08T21:51:12.852Z",
+  "gegenereerdOp": "2026-12-09T06:34:05.407Z",
   "samenvatting": {
     "totaal": 9,
-    "gezond": 9,
-    "letOp": 0,
+    "gezond": 8,
+    "letOp": 1,
     "stuk": 0,
     "onbekend": 0
   },
@@ -17,8 +17,8 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-08T21:51:12.852Z",
-      "laatsteSucces": "2026-12-08T21:51:12.852Z",
+      "laatsteScrape": "2026-12-09T06:34:05.407Z",
+      "laatsteSucces": "2026-12-09T06:34:05.407Z",
       "gevonden": 15,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -38,8 +38,8 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-08T21:51:12.852Z",
-      "laatsteSucces": "2026-12-08T21:51:12.852Z",
+      "laatsteScrape": "2026-12-09T06:34:05.407Z",
+      "laatsteSucces": "2026-12-09T06:34:05.407Z",
       "gevonden": 3,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -118,8 +118,8 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-08T21:51:12.852Z",
-      "laatsteSucces": "2026-12-08T21:51:12.852Z",
+      "laatsteScrape": "2026-12-09T06:34:05.407Z",
+      "laatsteSucces": "2026-12-09T06:34:05.407Z",
       "gevonden": 10,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -160,14 +160,14 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-08T21:51:12.852Z",
-      "laatsteSucces": "2026-12-08T21:51:12.852Z",
+      "laatsteScrape": "2026-12-09T06:34:05.407Z",
+      "laatsteSucces": "2026-12-09T06:34:05.407Z",
       "gevonden": 3,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "meldtLijst": true,
       "gezien": 10,
-      "laatsteLijstGelezen": "2026-12-08T21:51:12.852Z",
+      "laatsteLijstGelezen": "2026-12-09T06:34:05.407Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteBericht": {
         "kop": "Status initiatiefvoorstel Gastvrije stations en haltes",
@@ -182,20 +182,29 @@
       "type": "stroomstoringen",
       "soort": "nieuws",
       "url": "https://www.stroomstoringkaart.nl/provincie/noord-holland",
-      "status": "gezond",
-      "sinds": "2026-12-08T11:58:01.111Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-08T21:51:12.852Z",
+      "status": "letop",
+      "sinds": "2026-12-09T06:34:05.407Z",
+      "reden": {
+        "categorie": "leeg",
+        "tekst": "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.",
+        "tijdelijk": false,
+        "aantal": 3
+      },
+      "laatsteScrape": "2026-12-09T06:34:05.407Z",
       "laatsteSucces": "2026-12-08T15:26:49.839Z",
       "gevonden": 0,
-      "opeenvolgendLeeg": 2,
+      "opeenvolgendLeeg": 3,
       "opeenvolgendFout": 0,
       "laatsteBericht": {
         "kop": "Stroomstoring in Zaandam",
         "url": "https://www.stroomstoringkaart.nl/storing/2026/zaandam-2026-12-08-40d6eb",
         "tijd": "2026-12-08T07:12:00.000Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": false,
+        "verwijderen": false,
+        "uitleg": "De bron \"stroomstoringkaart\" heeft een eigen scraper (type stroomstoringen) en kan hier niet worden verwijderd."
+      }
     }
   }
 }
