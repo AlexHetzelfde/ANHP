@@ -321,14 +321,35 @@ test("rij: precies een gemeente met een eigen map krijgt de bron in die map", as
   assert.deepEqual(o.lees("gemeenten", "_regio", "bronnen", `${uit[1].id}.json`).dekking, ["purmerend", "zaanstad"]);
   assert.equal(o.lees("gemeenten", "purmerend", "bronnen", `${uit[0].id}.json`).profiel.rubriek, "WON");
 });
-test("rij: een agendabron krijgt de lijst agenda en een agendafilter in zijn profiel", async () => {
+test("rij: een nieuwe agendabron krijgt de lijst agenda en standaard het jubileum- en debuutfilter", async () => {
   const o = omgeving();
   const uit = await o.voeg.verwerkRij(rij(o, ["https://www.a.nl/feed"], { gemeenten: ["zaanstad"], soort: "agenda" }), instellingen(), { deps: nepDeps(), log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
   assert.equal(uit[0].details.bestand, `gemeenten/zaanstad/bronnen/${uit[0].id}.json`);
   const record = o.lees("gemeenten", "zaanstad", "bronnen", `${uit[0].id}.json`);
   assert.equal(record.lijst, "agenda");
   assert.equal(record.scraper.soort, "agenda");
-  assert.equal(record.profiel.agendaFilter, "alles");
+  assert.equal(record.profiel.agendaFilter, "eerste-of-jubileum");
+});
+test("rij: agendaFilter alles (het vakje om het filter over te slaan) wordt in het profiel gezet", async () => {
+  const o = omgeving();
+  const uit = await o.voeg.verwerkRij(rij(o, ["https://www.a.nl/feed"], { gemeenten: ["zaanstad"], soort: "agenda" }), instellingen({ agendaFilter: "alles" }), { deps: nepDeps(), log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+  assert.equal(o.lees("gemeenten", "zaanstad", "bronnen", `${uit[0].id}.json`).profiel.agendaFilter, "alles");
+});
+test("rij: een nieuwsbron krijgt geen agendafilter, ook niet als het vakje is aangevinkt", async () => {
+  const o = omgeving();
+  const uit = await o.voeg.verwerkRij(rij(o, ["https://www.a.nl/feed"], { gemeenten: ["zaanstad"], soort: "nieuws" }), instellingen({ agendaFilter: "alles" }), { deps: nepDeps(), log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+  assert.equal(o.lees("gemeenten", "zaanstad", "bronnen", `${uit[0].id}.json`).profiel.agendaFilter, undefined);
+});
+test("formulier: het vakje om het agendafilter over te slaan wordt ingelezen", () => {
+  const maak = (vakje) => ["### Urls (één per regel)", "", "https://a.nl", "", "### Opties", "", `- [ ] ${formulier.OPTIE_TWIJFEL}`, `- [${vakje}] ${formulier.OPTIE_GEEN_AGENDAFILTER}`].join("\n");
+  assert.equal(formulier.leesIssue(maak("x"), { menu: MENU }).geenAgendaFilter, true);
+  assert.equal(formulier.leesIssue(maak(" "), { menu: MENU }).geenAgendaFilter, false);
+});
+test("formulier: aangevinkt wordt agendaFilter alles, niet aangevinkt blijft behouden (bestaande instelling of de standaard)", () => {
+  const maak = (vakje) => ["### Urls (één per regel)", "", "https://a.nl", "", "### Opties", "", `- [${vakje}] ${formulier.OPTIE_GEEN_AGENDAFILTER}`].join("\n");
+  const voeg = echteGemeenten && require("../gereedschap/voeg-bron-toe");
+  assert.equal(voeg.leesInvoer({ ISSUE_BODY: maak("x") }, [], MENU).instellingen.agendaFilter, "alles");
+  assert.equal(voeg.leesInvoer({ ISSUE_BODY: maak(" ") }, [], MENU).instellingen.agendaFilter, "behouden");
 });
 test("rij: een mislukte, twijfelachtige, dubbele of ongeldige bron stopt de rest niet en verandert niets", async () => {
   const o = omgeving();

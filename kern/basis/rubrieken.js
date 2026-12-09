@@ -14,6 +14,10 @@
 // Een bron die geen profiel heeft valt terug op STANDAARD: rubriek Overig, herkomst onbekend, GEEN AI-tekst en
 // agendafilter uit. Zo zie je een vergeten bron meteen in plaats van dat hij stilletjes verdwijnt.
 //
+// agendaFilter       alles of eerste-of-jubileum (alleen agendabronnen; niet voor agendapunten uit berichten)
+// negeerUrlPatronen   lijst met stukjes url (alleen agendabronnen): een item waarvan de url er een bevat komt nooit
+//                     in de agenda, bijvoorbeeld een samenvattingsbericht dat alleen andere evenementen opsomt
+//
 // herkomst
 //   officieel    overheid of rechtspraak, eerste hand
 //   organisatie  eigen nieuws van een instelling (persbericht)
@@ -62,6 +66,7 @@ function normaliseerProfiel(profiel) {
     herschrijf: profiel.herschrijf === true,
   };
   if (profiel.agendaFilter) schoon.agendaFilter = profiel.agendaFilter;
+  if (Array.isArray(profiel.negeerUrlPatronen) && profiel.negeerUrlPatronen.length) schoon.negeerUrlPatronen = profiel.negeerUrlPatronen;
   if (schoon.herkomst === "signaal") schoon.herschrijf = false; // nooit andermans artikel herschrijven
   return schoon;
 }

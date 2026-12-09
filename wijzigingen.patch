@@ -1,0 +1,967 @@
+diff --git a/.github/ISSUE_TEMPLATE/bron-toevoegen.yml b/.github/ISSUE_TEMPLATE/bron-toevoegen.yml
+index 24d5491..00066e9 100644
+--- a/.github/ISSUE_TEMPLATE/bron-toevoegen.yml
++++ b/.github/ISSUE_TEMPLATE/bron-toevoegen.yml
+@@ -91,3 +91,4 @@ body:
+       options:
+         - label: "Ook een twijfelgeval toevoegen (alleen nadat ik de voorbeelden heb gezien)"
+         - label: "Een bestaande bron met dezelfde url of hetzelfde id vervangen"
++        - label: "Alleen voor agendabronnen: het jubileum- en debuutfilter overslaan (alle evenementen van deze bron tonen, bijvoorbeeld bij vergaderingen)"
+diff --git a/.github/workflows/bron-toevoegen.yml b/.github/workflows/bron-toevoegen.yml
+index 4369f73..f38c884 100644
+--- a/.github/workflows/bron-toevoegen.yml
++++ b/.github/workflows/bron-toevoegen.yml
+@@ -90,7 +90,7 @@ on:
+           - organisatie
+         default: behouden
+       agenda_filter:
+-        description: "Alleen voor agendabronnen. alles = elk evenement tonen. eerste-of-jubileum = alleen eerste keer of jubileum. behouden = bestaande instelling, of alles bij een nieuwe bron"
++        description: "Alleen voor agendabronnen. alles = elk evenement tonen. eerste-of-jubileum = alleen eerste keer of jubileum. behouden = bestaande instelling, of eerste-of-jubileum bij een nieuwe bron"
+         required: true
+         type: choice
+         options:
+diff --git a/docs/ARCHITECTUUR.md b/docs/ARCHITECTUUR.md
+index 9a2ff73..204aa8d 100644
+--- a/docs/ARCHITECTUUR.md
++++ b/docs/ARCHITECTUUR.md
+@@ -211,3 +211,12 @@ Evenementen die in nieuwsberichten staan, komen in de agenda via een aparte stap
+ 4. **Voortgang.** `agenda-voortgang.json` onthoudt per bericht de status (`geen-signaal`, `in-afwachting`, `klaar`, `mislukt`, `geen-tekst`). Lukt de AI niet (geen sleutel, quotum, storing), dan blijft het bericht in afwachting; elke run begint met de oudste die nog openstaat. Bij een storing wacht de stap 30 seconden en probeert de hele modelketen nog één keer. De tekst van berichten met een signaal staat daarvoor in `teksten/`.
+ 
+ Instellingen: `NHANP_AGENDA_CAP` (AI-verzoeken per run, standaard 12) en `NHANP_AGENDA_WACHT_MS` (wachttijd bij een storing, standaard 30000). De kop-, tag- en checklistverzoeken halen geen agendapunten meer uit de bron.
++
++## Dubbelen en filters in de agenda
++
++`bouwAgenda` en `ontdubbelAgenda` in `ai/wire.js` bepalen wat er in `agenda.json` komt. Alles hangt aan de instellingen in het bronbestand (`profiel`) en aan `afkomst`, niet aan bronnamen, zodat een nieuwe agendabron vanzelf meedoet.
++
++- **Jubileum- en debuutfilter** (`profiel.agendaFilter`: `eerste-of-jubileum` of `alles`). Alleen voor items die uit een agendabron komen; agendapunten uit berichten krijgen het filter nooit. Een nieuwe agendabron krijgt standaard `eerste-of-jubileum`; bij "Bron toevoegen" zet het vakje "het jubileum- en debuutfilter overslaan" de bron op `alles`. Gemeentelijke kalenders staan op `alles`, want vergaderingen zijn nooit een jubileum.
++- **Samenvattingsberichten weren** (`profiel.negeerUrlPatronen`): een lijst stukjes url. Een item waarvan de url er een bevat komt nooit in de agenda (bij Waarheen het bericht "Langlopende evenementen").
++- **Dubbelen** (altijd aan, geen instelling). 1) Twee bronitems met dezelfde naam (zonder hoofdletters, accenten en leestekens) op dezelfde dag zijn één evenement, ook uit verschillende bronnen en met een andere link; het beste item blijft en krijgt wat het mist. Dezelfde naam op een andere dag blijft staan. 2) Staat een evenement ook als agendapunt uit het nieuws, dan is het nieuws-item leidend en zichtbaar: het bronitem wordt verborgen (`verborgenDoor: "nieuws"`, `samengevoegdMet`) en het nieuws-item krijgt tijd, plaats, status en een link naar de evenementpagina (`bronUrl`) uit het bronitem. Dit wordt elke run opnieuw bepaald.
++- **Langlopend** is alles wat langer dan één dag duurt (`doorlopend`). De website (`script.js`) toont zo'n item alleen op de eerste dag, met het label "Doorlopend" en de einddatum.
+diff --git a/gemeenten/zaanstad/bronnen/waarheen-deorkaan-agenda.json b/gemeenten/zaanstad/bronnen/waarheen-deorkaan-agenda.json
+index 1617e65..e64b970 100644
+--- a/gemeenten/zaanstad/bronnen/waarheen-deorkaan-agenda.json
++++ b/gemeenten/zaanstad/bronnen/waarheen-deorkaan-agenda.json
+@@ -8,7 +8,10 @@
+     "herkomst": "officieel",
+     "prio": 3,
+     "herschrijf": true,
+-    "agendaFilter": "alles"
++    "agendaFilter": "eerste-of-jubileum",
++    "negeerUrlPatronen": [
++      "-langlopende-evenementen/"
++    ]
+   },
+   "scraper": {
+     "naam": "waarheen-deorkaan-agenda",
+diff --git a/kern/ai/wire.js b/kern/ai/wire.js
+index 84ea79f..cde5f5e 100644
+--- a/kern/ai/wire.js
++++ b/kern/ai/wire.js
+@@ -86,6 +86,9 @@ const MAX_AGENDAPUNTEN_PER_BERICHT = 8;
+ // leest de volledige tekst: planBerichten geeft die apart mee (veld "agenda").
+ const AI_TEKST_MAX_TEKENS = 6000;
+ const TITEL_DUBBEL_DREMPEL = 0.5;
++// Twee agendabronnen met (bijna) dezelfde naam op dezelfde dag zijn hetzelfde evenement. Strenger dan
++// TITEL_DUBBEL_DREMPEL, want hier staan twee echte evenementen tegenover elkaar, geen kop en een evenementnaam.
++const BRON_DUBBEL_DREMPEL = 0.85;
+ const AFGEKAPT_VANAF_TEKENS = 5900; // ARTIKEL_MAX_TEKENS is 6000
+ const MAX_KOP_TEKENS = 160;
+ 
+@@ -295,10 +298,20 @@ function maakAgendaItem(b, nu) {
+   };
+ }
+ 
++// Sommige agendabronnen plaatsen samenvattingsberichten tussen de echte evenementen (Waarheen heeft een bericht
++// "Langlopende evenementen" dat alleen een lijst met andere evenementen is). Wat in het bronbestand bij
++// profiel.negeerUrlPatronen staat (stukjes url, hoofdletters maken niet uit) komt nooit in de agenda.
++function negeertUrl(bronId, url) {
++  const patronen = profielVoor(bronId).negeerUrlPatronen;
++  if (!Array.isArray(patronen) || !patronen.length || !url) return false;
++  const u = String(url).toLowerCase();
++  return patronen.some((p) => typeof p === "string" && p.trim() && u.includes(p.trim().toLowerCase()));
++}
++
+ function agendaItemsVanBronnen(ruweBerichten, bronPerId) {
+   return ruweBerichten.filter((b) => {
+     const bron = bronPerId[b.bronId];
+-    return bron && bron.soort === "agenda" && b.url && b.gepubliceerdOp;
++    return bron && bron.soort === "agenda" && b.url && b.gepubliceerdOp && !negeertUrl(b.bronId, b.url);
+   });
+ }
+ 
+@@ -442,34 +455,150 @@ function agendaItemsUitCamera(reeksen, nu) {
+   return items;
+ }
+ 
++// Sleutel om namen van evenementen te vergelijken: kleine letters, zonder accenten, leestekens, emoji en
++// dubbele spaties. "Kerstfeest bij Café Lamers!" en "kerstfeest bij cafe lamers" worden dezelfde sleutel.
++function naamSleutel(kop) {
++  return String(kop ?? "")
++    .normalize("NFD")
++    .replace(/[\u0300-\u036f]/g, "")
++    .toLowerCase()
++    .replace(/[^\p{L}\p{N}]+/gu, " ")
++    .trim();
++}
++
++function dagenOverlappen(a, b) {
++  return a.startDag <= b.eindDag && b.startDag <= a.eindDag;
++}
++
++// Twee losse sessies op dezelfde dag (andere begintijd) zijn geen dubbel. Bij een evenement van meer dagen
++// en bij een item zonder echte tijd valt er niets te vergelijken.
++function zelfdeBegintijd(a, b) {
++  if (a.doorlopend || b.doorlopend || !a.heeftTijd || !b.heeftTijd) return true;
++  return amsterdamTijd(a.start) === amsterdamTijd(b.start);
++}
++
++// Twee agendaitems uit bronnen: dezelfde naam (of vrijwel dezelfde) op dezelfde dag. Het maakt niet uit uit
++// welke bron ze komen en of de link verschilt: sommige bronnen zetten één evenement onder twee links.
++// Dezelfde naam op een andere dag is een evenement dat vaker plaatsvindt en dus geen dubbel.
++function zelfdeBronEvenement(a, b) {
++  if (!dagenOverlappen(a, b) || !zelfdeBegintijd(a, b)) return false;
++  const sa = naamSleutel(a.kop);
++  const sb = naamSleutel(b.kop);
++  if (!sa || !sb) return false;
++  return sa === sb || titelGelijkenis(a.kop, b.kop) >= BRON_DUBBEL_DREMPEL;
++}
++
++// Een agendapunt uit een nieuwsbericht en een agendaitem uit een bron: dezelfde dag, en de koppen lijken op
++// elkaar óf de evenementnaam beslaat het grootste deel van de kop van het bericht (of andersom). Een kop uit een artikel lijkt
++// zelden woord voor woord op de naam in een agendabron, vandaar de tweede toets.
++function nieuwsBetreftBron(nieuws, bron) {
++  if (!(bron.startDag <= nieuws.startDag && nieuws.startDag <= bron.eindDag)) return false;
++  if (titelGelijkenis(bron.kop, nieuws.kop) >= TITEL_DUBBEL_DREMPEL) return true;
++  const nb = naamSleutel(bron.kop);
++  const nn = naamSleutel(nieuws.kop);
++  // De kortere naam moet minstens de helft van de woorden van de langere uitmaken. Anders hoort een algemene naam
++  // als "Zaanstad Beraad" bij elke kop waarin hij voorkomt, ook bij één onderwerp van die vergadering, en zou het
++  // nieuws-item de hele vergadering verbergen.
++  const bevat = (groot, klein) =>
++    klein.length >= 8 && klein.includes(" ") && ` ${groot} `.includes(` ${klein} `) && klein.split(" ").length / groot.split(" ").length >= 0.5;
++  return bevat(nn, nb) || bevat(nb, nn);
++}
++
++// Welk van twee dubbele bronitems blijft staan: wat zichtbaar is, beoordeeld is, een echte tijd en een plaats heeft.
++function itemKwaliteit(i) {
++  return (i.zichtbaar ? 8 : 0) + (i.inAfwachting ? 0 : 4) + (i.heeftTijd ? 2 : 0) + (i.plaats ? 1 : 0);
++}
++
++// Vult alleen aan wat het doel mist; wat het doel zelf al heeft blijft staan. Tijden komen alleen mee als
++// beide items op dezelfde dag beginnen, anders hoort de tijd bij een andere dag van het evenement.
++function vulAan(doel, bron) {
++  if (!doel.plaats && bron.plaats) doel.plaats = bron.plaats;
++  if (!doel.status && bron.status) doel.status = bron.status; // bijvoorbeeld VERVALLEN
++  if (bron.startDag === doel.startDag) {
++    if (!doel.heeftTijd && bron.heeftTijd) {
++      doel.start = bron.start;
++      doel.heeftTijd = true;
++      doel.tijdBron = bron.tijdBron;
++    }
++    if (doel.heeftTijd && !doel.eind && bron.eind && kalenderdagAmsterdam(bron.eind) === doel.startDag) doel.eind = bron.eind;
++  }
++  // Een nieuws-item krijgt ook de link naar de evenementpagina, zodat de lezer beide kan openen.
++  if (doel.afkomst === "bericht" && bron.url && !doel.bronUrl) {
++    doel.bronUrl = bron.url;
++    doel.bronAgendaNaam = bron.bronNaam || null;
++  }
++}
++
++// Een kopie zonder de samenvoeging van een vorige run: die wordt elke run opnieuw bepaald, zodat een item dat
++// door een bericht verborgen was weer zichtbaar wordt als dat bericht uit de agenda verdwijnt.
++function herstelSamenvoeging(i) {
++  const kopie = { ...i };
++  if (kopie.verborgenDoor) {
++    kopie.zichtbaar = kopie.relevantie ? kopie.relevantie.zichtbaar !== false : false;
++    delete kopie.verborgenDoor;
++    delete kopie.samengevoegdMet;
++  }
++  return kopie;
++}
++
+ /**
+- * Voegt dubbelen samen: een agendapunt uit een bericht dat al als gescraped
+- * item bestaat (zelfde dag, gelijkende titel) wordt niet apart getoond; het
+- * gescrapete item krijgt een link naar het bericht.
++ * Haalt dubbelen uit de agenda, in drie stappen:
++ *  1. Twee items uit bronnen met dezelfde naam op dezelfde dag (ook uit verschillende bronnen en met een
++ *     andere link) worden één item. Het beste blijft staan en krijgt wat het mist van het andere. Dezelfde
++ *     naam op een andere dag blijft staan.
++ *  2. Staat een evenement ook in een agendapunt uit het nieuws, dan is dat nieuws-item leidend en blijft
++ *     zichtbaar (het agendafilter geldt niet voor nieuws). Het bronitem wordt verborgen (verborgenDoor:
++ *     "nieuws", samengevoegdMet: id) en wat het nieuws-item mist (tijd, plaats, status, link naar de
++ *     evenementpagina) wordt uit het bronitem aangevuld.
++ *  3. Hetzelfde evenement uit twee berichten: één keer tonen, het eerste bericht wint.
++ * Het resultaat hangt alleen van de invoer af; er blijft niets van een vorige run hangen.
++ * @param {object[]} items
++ * @param {object} [teller]  krijgt bronDubbel (verwijderd) en metNieuwsSamengevoegd (verborgen)
+  */
+-function ontdubbelAgenda(items) {
+-  const gescraped = items.filter((i) => i.afkomst === "bron");
+-  const uit = [];
+-  for (const item of items) {
+-    if (item.afkomst !== "bericht") {
+-      uit.push(item);
+-      continue;
++function ontdubbelAgenda(items, teller = {}) {
++  teller.bronDubbel = 0;
++  teller.metNieuwsSamengevoegd = 0;
++  const werk = items.map(herstelSamenvoeging);
++
++  // Stap 1: bron met bron.
++  const bronnen = werk
++    .filter((i) => i.afkomst === "bron")
++    .sort((a, b) => itemKwaliteit(b) - itemKwaliteit(a) || (a.startDag < b.startDag ? -1 : a.startDag > b.startDag ? 1 : 0) || String(a.id).localeCompare(String(b.id)));
++  const behouden = [];
++  const weg = new Set();
++  for (const b of bronnen) {
++    const winnaar = behouden.find((w) => zelfdeBronEvenement(w, b));
++    if (winnaar) {
++      vulAan(winnaar, b);
++      weg.add(b);
++      teller.bronDubbel++;
++    } else {
++      behouden.push(b);
+     }
+-    const dubbel = gescraped.find(
+-      (g) => g.startDag <= item.startDag && item.startDag <= g.eindDag && titelGelijkenis(g.kop, item.kop) >= TITEL_DUBBEL_DREMPEL
+-    );
+-    if (dubbel) {
+-      if (!dubbel.berichtId) dubbel.berichtId = item.berichtId;
+-      continue;
++  }
++
++  // Stap 3 eerst: twee berichten over hetzelfde evenement.
++  const berichten = [];
++  for (const item of werk) {
++    if (item.afkomst !== "bericht") continue;
++    const eerder = berichten.find((u) => u.startDag === item.startDag && titelGelijkenis(u.kop, item.kop) >= TITEL_DUBBEL_DREMPEL);
++    if (!eerder) berichten.push(item);
++  }
++  const berichtBlijft = new Set(berichten);
++
++  // Stap 2: het nieuws-item is leidend.
++  for (const nieuws of berichten) {
++    for (const bron of behouden) {
++      if (bron.verborgenDoor || !nieuwsBetreftBron(nieuws, bron)) continue;
++      vulAan(nieuws, bron);
++      bron.zichtbaar = false;
++      bron.verborgenDoor = "nieuws";
++      bron.samengevoegdMet = nieuws.id;
++      teller.metNieuwsSamengevoegd++;
+     }
+-    // Hetzelfde evenement uit twee berichten (twee bronnen melden dezelfde
+-    // inloopavond): één keer tonen, het eerste bericht wint.
+-    const eerder = uit.find(
+-      (u) => u.afkomst === "bericht" && u.startDag === item.startDag && titelGelijkenis(u.kop, item.kop) >= TITEL_DUBBEL_DREMPEL
+-    );
+-    if (!eerder) uit.push(item);
+   }
+-  return uit;
++
++  return werk.filter((i) => (i.afkomst === "bron" ? !weg.has(i) : i.afkomst === "bericht" ? berichtBlijft.has(i) : true));
+ }
+ 
+ /**
+@@ -479,6 +608,7 @@ function ontdubbelAgenda(items) {
+  *     wordt EENMAAL gedaan en bewaard; items zonder beoordeling staan op
+  *     "inAfwachting" (verborgen) tot hun detailtekst is opgehaald. Items die
+  *     afvallen blijven bewaard met zichtbaar: false;
++ *     Bronitems met een url uit profiel.negeerUrlPatronen komen er nooit in;
+  *  2. plus agendapunten en termijnen uit berichten;
+  *  3. samengevoegd met de vorige agenda.json, met opruiming:
+  *     - verlopen items (de einddatum is meer dan AGENDA_TERUG_DAGEN dagen geleden) gaan weg;
+@@ -547,6 +677,10 @@ function bouwAgenda({ ruweBerichten, bronPerId, bestaand = [], berichtRecords =
+   for (const oud of bestaand) {
+     if (oud.afkomst === "bericht" || oud.afkomst === "termijn" || oud.afkomst === "camera") continue;
+     if (nieuw.has(oud.id)) continue;
++    if (negeertUrl(oud.bronId, oud.url)) {
++      stats.verdwenen++;
++      continue;
++    }
+     if (oud.eindDag < eersteDag) {
+       stats.verlopen++;
+       continue;
+@@ -570,11 +704,14 @@ function bouwAgenda({ ruweBerichten, bronPerId, bestaand = [], berichtRecords =
+     samen.set(item.id, { ...item, eerstGezienOp: oud && oud.eerstGezienOp ? oud.eerstGezienOp : nu.toISOString() });
+   }
+ 
+-  const items = ontdubbelAgenda([...samen.values()]).sort((a, b) => {
++  const dubbel = {};
++  const items = ontdubbelAgenda([...samen.values()], dubbel).sort((a, b) => {
+     if (a.startDag !== b.startDag) return a.startDag < b.startDag ? -1 : 1;
+     if (a.start !== b.start) return a.start < b.start ? -1 : 1;
+     return a.kop.localeCompare(b.kop, "nl");
+   });
++  stats.dubbelVerwijderd = dubbel.bronDubbel;
++  stats.metNieuwsSamengevoegd = dubbel.metNieuwsSamengevoegd;
+   stats.zichtbaar = items.filter((i) => i.zichtbaar).length;
+   stats.verborgen = items.filter((i) => !i.zichtbaar && !i.inAfwachting).length;
+   stats.inAfwachting = items.filter((i) => i.inAfwachting).length;
+@@ -1120,4 +1257,6 @@ module.exports = {
+   agendaItemsUitBerichten,
+   agendaItemsUitCamera,
+   ontdubbelAgenda,
++  naamSleutel,
++  negeertUrl,
+ };
+diff --git a/kern/basis/bronrecord.js b/kern/basis/bronrecord.js
+index 0716b13..53b6c9c 100644
+--- a/kern/basis/bronrecord.js
++++ b/kern/basis/bronrecord.js
+@@ -13,7 +13,7 @@
+ //   rollen      wat NH-ANP met deze bron doet, zie ROLLEN. De code vraagt naar de rol, nooit naar de id.
+ //   spiegelgroep  bronnen met dezelfde spiegelgroep publiceren dezelfde stukken en tellen samen als één bron
+ //   kortNaam    korte naam voor in een bericht (bijvoorbeeld "De Orkaan")
+-//   profiel     de NH-ANP-instellingen: rubriek, herkomst, prio, herschrijf, agendaFilter (niet bij "bewijs")
++//   profiel     de NH-ANP-instellingen: rubriek, herkomst, prio, herschrijf, agendaFilter, negeerUrlPatronen (de laatste twee alleen bij agenda; niet bij "bewijs")
+ //   scraper     alles om de bron op te halen: naam, categorie, type, url, soort, selectors, enzovoort
+ //
+ // Velden die met een underscore beginnen (_uitleg, _opmerking) zijn toelichting voor mensen en worden bij het
+diff --git a/kern/basis/rubrieken.js b/kern/basis/rubrieken.js
+index 60ec545..f56da48 100644
+--- a/kern/basis/rubrieken.js
++++ b/kern/basis/rubrieken.js
+@@ -14,6 +14,10 @@
+ // Een bron die geen profiel heeft valt terug op STANDAARD: rubriek Overig, herkomst onbekend, GEEN AI-tekst en
+ // agendafilter uit. Zo zie je een vergeten bron meteen in plaats van dat hij stilletjes verdwijnt.
+ //
++// agendaFilter       alles of eerste-of-jubileum (alleen agendabronnen; niet voor agendapunten uit berichten)
++// negeerUrlPatronen   lijst met stukjes url (alleen agendabronnen): een item waarvan de url er een bevat komt nooit
++//                     in de agenda, bijvoorbeeld een samenvattingsbericht dat alleen andere evenementen opsomt
++//
+ // herkomst
+ //   officieel    overheid of rechtspraak, eerste hand
+ //   organisatie  eigen nieuws van een instelling (persbericht)
+@@ -62,6 +66,7 @@ function normaliseerProfiel(profiel) {
+     herschrijf: profiel.herschrijf === true,
+   };
+   if (profiel.agendaFilter) schoon.agendaFilter = profiel.agendaFilter;
++  if (Array.isArray(profiel.negeerUrlPatronen) && profiel.negeerUrlPatronen.length) schoon.negeerUrlPatronen = profiel.negeerUrlPatronen;
+   if (schoon.herkomst === "signaal") schoon.herschrijf = false; // nooit andermans artikel herschrijven
+   return schoon;
+ }
+diff --git a/kern/gereedschap/bron-formulier.js b/kern/gereedschap/bron-formulier.js
+index 282cbe0..eda298e 100644
+--- a/kern/gereedschap/bron-formulier.js
++++ b/kern/gereedschap/bron-formulier.js
+@@ -35,6 +35,10 @@ const ALLE_GEMEENTEN = "Hele regio (alle gemeenten)";
+ const GEEN_ONDERWERP = "Nog niet gekozen (zet het onderwerp per regel: url | | WON)";
+ const OPTIE_TWIJFEL = "Ook een twijfelgeval toevoegen (alleen nadat ik de voorbeelden heb gezien)";
+ const OPTIE_VERVANG = "Een bestaande bron met dezelfde url of hetzelfde id vervangen";
++// Alleen voor agendabronnen. Een nieuwe agendabron krijgt standaard het jubileum/debuut-filter; wie dit aanvinkt
++// zet de bron op "alles" (nodig bij bronnen met vergaderingen, zoals een gemeentelijke kalender). Bij een
++// nieuwsbron doet het vakje niets. Het filter dat dubbelen weghaalt staat altijd aan en heeft geen vakje.
++const OPTIE_GEEN_AGENDAFILTER = "Alleen voor agendabronnen: het jubileum- en debuutfilter overslaan (alle evenementen van deze bron tonen, bijvoorbeeld bij vergaderingen)";
+ const OPTIE_BEVESTIG = "Ik weet dat dit een pull request maakt: pas na het mergen zijn de bronnen weg, en de oude berichten blijven staan";
+ const GEEN_BRON_TE_VERWIJDEREN = "(er is geen bron die verwijderd kan worden)";
+ const SCHEIDING = " · ";
+@@ -116,6 +120,7 @@ ${lijst(HERKOMST_OPTIES)}
+       options:
+         - label: ${q(OPTIE_TWIJFEL)}
+         - label: ${q(OPTIE_VERVANG)}
++        - label: ${q(OPTIE_GEEN_AGENDAFILTER)}
+ `;
+ }
+ 
+@@ -210,6 +215,7 @@ function leesIssue(body, { menu = [] } = {}) {
+     standaard: { gemeenten, rubriek: onderwerp, herkomst, soort },
+     accepteerTwijfel: aangevinkt(OPTIE_TWIJFEL),
+     vervang: aangevinkt(OPTIE_VERVANG),
++    geenAgendaFilter: aangevinkt(OPTIE_GEEN_AGENDAFILTER),
+     fouten,
+   };
+ }
+@@ -274,6 +280,7 @@ module.exports = {
+   GEEN_ONDERWERP,
+   OPTIE_TWIJFEL,
+   OPTIE_VERVANG,
++  OPTIE_GEEN_AGENDAFILTER,
+   SOORT_OPTIES,
+   HERKOMST_OPTIES,
+   OPTIE_BEVESTIG,
+diff --git a/kern/gereedschap/valideer-configuratie.js b/kern/gereedschap/valideer-configuratie.js
+index 74749a1..5720c95 100644
+--- a/kern/gereedschap/valideer-configuratie.js
++++ b/kern/gereedschap/valideer-configuratie.js
+@@ -59,6 +59,11 @@ function valideerProfiel(id, p, codes, soort) {
+   if (p.agendaFilter !== undefined && !AGENDAFILTERS.includes(p.agendaFilter)) {
+     fouten.push(`${waar}: onbekend agendaFilter "${p.agendaFilter}" (kies ${AGENDAFILTERS.join(" of ")}).`);
+   }
++  if (p.negeerUrlPatronen !== undefined) {
++    const goed = Array.isArray(p.negeerUrlPatronen) && p.negeerUrlPatronen.every((x) => typeof x === "string" && x.trim());
++    if (!goed) fouten.push(`${waar}: negeerUrlPatronen moet een lijst met stukjes url zijn (tekst, niet leeg).`);
++    else if (soort !== "agenda") waarschuwingen.push(`${waar}: negeerUrlPatronen is ingesteld maar de bron is geen agendabron; het doet niets.`);
++  }
+   if (p.agendaFilter && soort !== "agenda") waarschuwingen.push(`${waar}: agendaFilter is ingesteld maar de bron is geen agendabron; het filter doet niets.`);
+   return { fouten, waarschuwingen };
+ }
+diff --git a/kern/gereedschap/voeg-bron-toe.js b/kern/gereedschap/voeg-bron-toe.js
+index 14a40df..30c3034 100644
+--- a/kern/gereedschap/voeg-bron-toe.js
++++ b/kern/gereedschap/voeg-bron-toe.js
+@@ -50,6 +50,9 @@ const detailSelector = require("./detail-selector");
+ 
+ const GELDIGE_HERKOMSTEN = ["signaal", "officieel", "organisatie"];
+ const GELDIGE_AGENDAFILTERS = ["alles", "eerste-of-jubileum"];
++// Een nieuwe agendabron krijgt het jubileum/debuut-filter, tenzij de aanvrager het overslaat (formuliervakje of
++// agenda_filter = alles in de handmatige workflow). Een bestaande bron houdt zijn eigen instelling.
++const STANDAARD_AGENDAFILTER = "eerste-of-jubileum";
+ const STATUS_ICOON = { toegevoegd: "✓", vervangen: "✓", bijgewerkt: "✓", bestond: "–", twijfel: "⚠️", mislukt: "✗", ongeldig: "✗", uitgesteld: "⏸" };
+ const GESLAAGD = new Set(["toegevoegd", "vervangen", "bijgewerkt"]);
+ 
+@@ -85,7 +88,7 @@ function bepaalNhanpProfiel({ id, rubriek, herkomst, agendaFilter, soort }) {
+ 
+   const gekozenRubriek = kies(rubriek, huidig && huidig.rubriek, "ALG");
+   const gekozenHerkomst = kies(herkomst, huidig && huidig.herkomst, "onbekend");
+-  const gekozenFilter = soort === "agenda" ? kies(agendaFilter, huidig && huidig.agendaFilter, "alles") : undefined;
++  const gekozenFilter = soort === "agenda" ? kies(agendaFilter, huidig && huidig.agendaFilter, STANDAARD_AGENDAFILTER) : undefined;
+   const mag = gekozenHerkomst === "officieel" || gekozenHerkomst === "organisatie";
+   const herschrijf = huidig && huidig.herkomst === gekozenHerkomst ? huidig.herschrijf === true && mag : mag;
+   const prio =
+@@ -457,6 +460,8 @@ function leesInvoer(env, argv, menu) {
+       soort: issue.standaard.soort && issue.standaard.soort !== "auto" ? issue.standaard.soort : null,
+       vervang: instellingen.vervang || issue.vervang,
+       accepteerTwijfel: instellingen.accepteerTwijfel || issue.accepteerTwijfel,
++      // Aangevinkt: filter overslaan. Niet aangevinkt: "behouden" (een bestaande bron houdt zijn instelling, een nieuwe krijgt de standaard).
++      agendaFilter: issue.geenAgendaFilter ? "alles" : instellingen.agendaFilter,
+     });
+     return { tekst: issue.tekst, instellingen, fouten };
+   }
+diff --git a/kern/scrapers/gemini-recept.js b/kern/scrapers/gemini-recept.js
+index d2afb32..ece3a38 100644
+--- a/kern/scrapers/gemini-recept.js
++++ b/kern/scrapers/gemini-recept.js
+@@ -68,9 +68,19 @@ function leesItem($, el, selectors, paginaUrl) {
+   const link = kandidaten.map(bruikbareHref).find(Boolean) || null;
+ 
+   let datumTekst = null;
++  let datumTekstAlle = null;
+   if (datumSelector) {
+     const datumEl = vindInItem($, el, datumSelector);
+     datumTekst = datumAttribuut ? datumEl.attr(datumAttribuut) : datumEl.text().replace(/\s+/g, " ").trim();
++    // Staan begin- en einddatum in twee losse elementen (<span class="date">12 dec</span><span class="date">13 dec</span>),
++    // dan leest vindInItem alleen het eerste en gaat de einddatum verloren. Dan telt ook de tekst van alle elementen
++    // samen; leesPagina gebruikt die alleen voor agendabronnen en alleen als er een bereik in zit.
++    if (!datumAttribuut) {
++      const alle = $(el).find(datumSelector);
++      if (alle.length > 1 && alle.length <= 3) {
++        datumTekstAlle = alle.map((_, d) => $(d).text().replace(/\s+/g, " ").trim()).get().filter(Boolean).join(" ") || null;
++      }
++    }
+   }
+ 
+   // Optioneel: de korte tekst of intro die de lijst bij het bericht toont.
+@@ -83,14 +93,14 @@ function leesItem($, el, selectors, paginaUrl) {
+   // ingebouwde fallback (eerste <img> in het item).
+   const foto = haalFotoUitItem($, el, fotoSelector || null, fotoAttribuut || null, paginaUrl);
+ 
+-  return { titel, link, datumTekst, samenvatting, foto };
++  return { titel, link, datumTekst, datumTekstAlle, samenvatting, foto };
+ }
+ 
+ /** Leest de berichten van één lijstpagina (al geladen als cheerio-document). */
+ function leesPagina($, bron, paginaUrl) {
+   const berichten = [];
+   $(bron.selectors.itemSelector).each((_, el) => {
+-    const { titel, link, datumTekst, samenvatting, foto } = leesItem($, el, bron.selectors, paginaUrl);
++    const { titel, link, datumTekst, datumTekstAlle, samenvatting, foto } = leesItem($, el, bron.selectors, paginaUrl);
+     if (!titel || !link) return;
+ 
+     // Val terug op de titel/item-tekst zelf als er geen los datum-element is
+@@ -108,7 +118,7 @@ function leesPagina($, bron, paginaUrl) {
+     //
+     // Bij een agenda kan de datum een bereik zijn ("30 sep 11 okt"): dan
+     // bewaren we ook de eindDatum (zie binnenAgendaVenster in hulpmiddelen.js).
+-    const gevonden = leesDatumEnEinde([[datumTekst, "streng"], [titel, "zoek"], [$(el).text(), "zoek"]], opties);
++    const gevonden = leesDatumEnEinde([[agenda ? datumTekstAlle : null, "streng"], [datumTekst, "streng"], [titel, "zoek"], [$(el).text(), "zoek"]], opties);
+     // Bronnen met datumUitUrl: true (zie de bronbestanden) zetten de datum compact in
+     // het pad, zoals /artikel/20260528-titel. Alleen dan wordt daar gekeken.
+     const gepubliceerdOp = gevonden.start
+diff --git a/kern/tests/agenda-ontdubbelen.test.js b/kern/tests/agenda-ontdubbelen.test.js
+new file mode 100644
+index 0000000..3bfa690
+--- /dev/null
++++ b/kern/tests/agenda-ontdubbelen.test.js
+@@ -0,0 +1,327 @@
++// Ontdubbelen van de agenda: bron met bron (naam + datum), het nieuws-item dat leidend is en aangevuld wordt met
++// het bronitem, en het weren van samenvattingsberichten via profiel.negeerUrlPatronen.
++
++const test = require("node:test");
++const assert = require("node:assert/strict");
++
++const wire = require("../ai/wire");
++const { valideerProfiel } = require("../gereedschap/valideer-configuratie");
++const rubrieken = require("../basis/rubrieken");
++
++const DAG_MS = 24 * 3600 * 1000;
++const WAARHEEN = "waarheen-deorkaan-agenda";
++
++function bronItem(o = {}) {
++  const startDag = o.startDag || "2026-12-11";
++  const eindDag = o.eindDag || startDag;
++  const heeftTijd = o.heeftTijd === true;
++  return {
++    id: o.id || `b-${o.kop}-${startDag}`,
++    url: o.url || `https://waarheen.example/agenda/${(o.kop || "x").toLowerCase().replace(/\W+/g, "-")}/`,
++    kop: o.kop || "Kerstfeest bij Café Lamers",
++    plaats: o.plaats || null,
++    status: o.status || null,
++    rubriek: "CUL",
++    herkomst: "officieel",
++    afkomst: "bron",
++    bronId: o.bronId || WAARHEEN,
++    bronNaam: o.bronNaam || "Waarheen",
++    start: o.start || `${startDag}T${heeftTijd ? "19:00" : "00:00"}:00.000Z`,
++    eind: o.eind || null,
++    startDag,
++    eindDag,
++    doorlopend: eindDag > startDag,
++    heeftTijd,
++    tijdBron: heeftTijd ? "veld" : "geen",
++    relevantie: { zichtbaar: o.zichtbaar !== false, regel: "alles", woorden: null, regelVersie: "x" },
++    zichtbaar: o.zichtbaar !== false,
++    inAfwachting: o.inAfwachting === true,
++    laatstGezienOp: "2026-12-09T10:00:00.000Z",
++  };
++}
++
++function nieuwsItem(o = {}) {
++  const startDag = o.startDag || "2026-12-11";
++  return {
++    id: o.id || `n-${o.kop}-${startDag}`,
++    url: o.url || "https://nieuws.example/artikel",
++    kop: o.kop || "Kerstfeest bij Café Lamers",
++    plaats: o.plaats || null,
++    status: null,
++    rubriek: "CUL",
++    herkomst: "signaal",
++    afkomst: "bericht",
++    bronId: "nieuwsbron",
++    bronNaam: "De Nieuwsbron",
++    berichtId: o.berichtId || "bericht-1",
++    start: o.start || `${startDag}T00:00:00.000Z`,
++    eind: null,
++    startDag,
++    eindDag: startDag,
++    doorlopend: false,
++    heeftTijd: o.heeftTijd === true,
++    tijdBron: o.heeftTijd ? "bericht" : "geen",
++    relevantie: { zichtbaar: true, regel: "uit-bericht", woorden: null, regelVersie: "x" },
++    zichtbaar: true,
++    inAfwachting: false,
++    zekerheid: "afgeleid",
++    laatstGezienOp: "2026-12-09T10:00:00.000Z",
++  };
++}
++
++// --- bron met bron: naam + datum ------------------------------------------------------------------------
++
++test("dezelfde naam op dezelfde dag met een andere link is één evenement", () => {
++  const teller = {};
++  const uit = wire.ontdubbelAgenda([bronItem({ url: "https://a.example/1/" }), bronItem({ url: "https://a.example/1-2/" })], teller);
++  assert.equal(uit.length, 1);
++  assert.equal(teller.bronDubbel, 1);
++});
++
++test("dezelfde naam op een andere dag is een evenement dat vaker plaatsvindt: beide blijven", () => {
++  const uit = wire.ontdubbelAgenda([bronItem({ startDag: "2026-12-11" }), bronItem({ startDag: "2026-12-18" })]);
++  assert.equal(uit.length, 2);
++});
++
++test("hoofdletters, accenten, leestekens en emoji maken niets uit voor de naam", () => {
++  const uit = wire.ontdubbelAgenda([bronItem({ kop: "Kerstfeest bij Café Lamers!" }), bronItem({ kop: "kerstfeest bij cafe lamers 🎄", url: "https://a.example/2/" })]);
++  assert.equal(uit.length, 1);
++});
++
++test("ook twee verschillende bronnen met dezelfde naam op dezelfde dag worden één item", () => {
++  const uit = wire.ontdubbelAgenda([bronItem({ bronId: "bron-a" }), bronItem({ bronId: "bron-b", url: "https://b.example/x/" })]);
++  assert.equal(uit.length, 1);
++});
++
++test("twee sessies met dezelfde naam op dezelfde dag maar een andere begintijd zijn geen dubbel", () => {
++  const uit = wire.ontdubbelAgenda([
++    bronItem({ heeftTijd: true, start: "2026-12-11T10:00:00.000Z" }),
++    bronItem({ heeftTijd: true, start: "2026-12-11T15:00:00.000Z", url: "https://a.example/middag/" }),
++  ]);
++  assert.equal(uit.length, 2);
++});
++
++test("een evenement van meer dagen en een item op een van die dagen met dezelfde naam zijn één evenement", () => {
++  const uit = wire.ontdubbelAgenda([bronItem({ kop: "Winterfair", startDag: "2026-12-11", eindDag: "2026-12-14" }), bronItem({ kop: "Winterfair", startDag: "2026-12-12", url: "https://a.example/w2/" })]);
++  assert.equal(uit.length, 1);
++});
++
++test("verschillende evenementen met een vergelijkbare naam blijven allebei staan", () => {
++  const uit = wire.ontdubbelAgenda([bronItem({ kop: "Kinderdisco" }), bronItem({ kop: "Kinderdisco Zaandam", url: "https://a.example/kd/" })]);
++  assert.equal(uit.length, 2);
++});
++
++test("van twee dubbelen blijft het zichtbare item staan en krijgt het wat het mist van het andere", () => {
++  const verborgen = bronItem({ zichtbaar: false, heeftTijd: true, plaats: "Zaandam", url: "https://a.example/verborgen/" });
++  const zichtbaar = bronItem({ url: "https://a.example/zichtbaar/" });
++  // De volgorde van de invoer maakt niet uit.
++  for (const invoer of [[verborgen, zichtbaar], [zichtbaar, verborgen]]) {
++    const uit = wire.ontdubbelAgenda(invoer);
++    assert.equal(uit.length, 1);
++    assert.equal(uit[0].url, "https://a.example/zichtbaar/");
++    assert.equal(uit[0].zichtbaar, true);
++    assert.equal(uit[0].plaats, "Zaandam", "plaats komt uit het andere item");
++    assert.equal(uit[0].heeftTijd, true, "de tijd komt uit het andere item");
++  }
++});
++
++test("ontdubbelen verandert de invoer niet en geeft bij een tweede keer hetzelfde", () => {
++  const invoer = [bronItem(), bronItem({ url: "https://a.example/2/" }), nieuwsItem({ kop: "Kerstfeest bij Café Lamers" })];
++  const kopie = JSON.stringify(invoer);
++  const eerst = wire.ontdubbelAgenda(invoer);
++  assert.equal(JSON.stringify(invoer), kopie);
++  assert.deepEqual(wire.ontdubbelAgenda(eerst), eerst);
++});
++
++// --- nieuws leidend -------------------------------------------------------------------------------------
++
++test("een agendapunt uit het nieuws is leidend: het bronitem wordt verborgen en het nieuws-item aangevuld", () => {
++  const teller = {};
++  const bron = bronItem({ heeftTijd: true, plaats: "Café Lamers, Zaandam", status: "VERVALLEN", eind: "2026-12-11T22:00:00.000Z" });
++  const nieuws = nieuwsItem({});
++  const uit = wire.ontdubbelAgenda([bron, nieuws], teller);
++  const n = uit.find((i) => i.afkomst === "bericht");
++  const b = uit.find((i) => i.afkomst === "bron");
++  assert.equal(n.zichtbaar, true);
++  assert.equal(b.zichtbaar, false);
++  assert.equal(b.verborgenDoor, "nieuws");
++  assert.equal(b.samengevoegdMet, n.id);
++  assert.equal(n.heeftTijd, true);
++  assert.equal(n.start, bron.start);
++  assert.equal(n.eind, bron.eind);
++  assert.equal(n.plaats, "Café Lamers, Zaandam");
++  assert.equal(n.status, "VERVALLEN");
++  assert.equal(n.bronUrl, bron.url);
++  assert.equal(n.bronAgendaNaam, "Waarheen");
++  assert.equal(n.url, "https://nieuws.example/artikel", "de link van het nieuws-item zelf blijft");
++  assert.equal(n.berichtId, "bericht-1");
++  assert.equal(teller.metNieuwsSamengevoegd, 1);
++});
++
++test("wat het nieuws-item zelf heeft wordt niet overschreven", () => {
++  const bron = bronItem({ heeftTijd: true, plaats: "Bronplaats", start: "2026-12-11T19:00:00.000Z" });
++  const nieuws = nieuwsItem({ heeftTijd: true, plaats: "Eigen plaats", start: "2026-12-11T20:30:00.000Z" });
++  const n = wire.ontdubbelAgenda([bron, nieuws]).find((i) => i.afkomst === "bericht");
++  assert.equal(n.plaats, "Eigen plaats");
++  assert.equal(n.start, "2026-12-11T20:30:00.000Z");
++});
++
++test("het nieuws-item verdwijnt niet als het bronitem door het agendafilter is verborgen", () => {
++  const bron = bronItem({ zichtbaar: false });
++  const uit = wire.ontdubbelAgenda([bron, nieuwsItem({})]);
++  const n = uit.find((i) => i.afkomst === "bericht");
++  assert.ok(n, "het nieuws-item staat er nog");
++  assert.equal(n.zichtbaar, true);
++  assert.equal(uit.find((i) => i.afkomst === "bron").verborgenDoor, "nieuws");
++});
++
++test("een tijd uit een bronitem dat op een andere dag begint komt niet mee", () => {
++  const bron = bronItem({ kop: "Winterfair Zaandam", startDag: "2026-12-10", eindDag: "2026-12-14", heeftTijd: true });
++  const nieuws = nieuwsItem({ kop: "Winterfair Zaandam", startDag: "2026-12-12" });
++  const n = wire.ontdubbelAgenda([bron, nieuws]).find((i) => i.afkomst === "bericht");
++  assert.equal(n.heeftTijd, false);
++});
++
++test("de evenementnaam als groot deel van de kop van het nieuws-item is genoeg om te koppelen", () => {
++  const bron = bronItem({ kop: "Winterfair Zaandam" });
++  const nieuws = nieuwsItem({ kop: "Winterfair Zaandam 2026" });
++  const b = wire.ontdubbelAgenda([bron, nieuws]).find((i) => i.afkomst === "bron");
++  assert.equal(b.verborgenDoor, "nieuws");
++});
++
++test("een algemene naam in een lange kop (een vergadering en één van haar onderwerpen) wordt niet gekoppeld", () => {
++  const bron = bronItem({ kop: "Zaanstad Beraad", bronId: "zaanstad-kalender" });
++  const nieuws = nieuwsItem({ kop: "Zaanstad Beraad over vertrek directeuren Pact Zaandam-Oost" });
++  const uit = wire.ontdubbelAgenda([bron, nieuws]);
++  assert.equal(uit.length, 2);
++  assert.equal(uit.find((i) => i.afkomst === "bron").verborgenDoor, undefined);
++  assert.equal(uit.find((i) => i.afkomst === "bericht").bronUrl, undefined);
++});
++
++test("een andere dag of een andere naam wordt niet gekoppeld", () => {
++  const bron = bronItem({ kop: "Winterfair Zaandam", startDag: "2026-12-11" });
++  const uit = wire.ontdubbelAgenda([bron, nieuwsItem({ kop: "Winterfair Zaandam", startDag: "2026-12-12" }), nieuwsItem({ kop: "Opening nieuwe brug", startDag: "2026-12-11", id: "n2", berichtId: "bericht-2" })]);
++  assert.equal(uit.length, 3);
++  assert.equal(uit.find((i) => i.afkomst === "bron").verborgenDoor, undefined);
++});
++
++test("een bronitem dat door een nieuws-item was verborgen is weer zichtbaar als dat item weg is", () => {
++  const eerst = wire.ontdubbelAgenda([bronItem(), nieuwsItem({})]);
++  const bewaard = eerst.filter((i) => i.afkomst === "bron");
++  assert.equal(bewaard[0].zichtbaar, false);
++  const later = wire.ontdubbelAgenda(bewaard);
++  assert.equal(later[0].zichtbaar, true);
++  assert.equal(later[0].verborgenDoor, undefined);
++});
++
++test("twee nieuwsberichten over hetzelfde evenement: één keer tonen", () => {
++  const uit = wire.ontdubbelAgenda([nieuwsItem({ id: "n1" }), nieuwsItem({ id: "n2", berichtId: "bericht-2" })]);
++  assert.equal(uit.length, 1);
++  assert.equal(uit[0].id, "n1");
++});
++
++test("termijnen en camera-items worden nooit samengevoegd", () => {
++  const termijn = { ...nieuwsItem({ id: "t1", kop: "Kerstfeest bij Café Lamers" }), afkomst: "termijn" };
++  const camera = { ...nieuwsItem({ id: "c1", kop: "Kerstfeest bij Café Lamers" }), afkomst: "camera" };
++  const uit = wire.ontdubbelAgenda([bronItem(), termijn, camera]);
++  assert.equal(uit.length, 3);
++  assert.equal(uit.find((i) => i.afkomst === "bron").verborgenDoor, undefined);
++});
++
++// --- bouwAgenda: url weren en het filter op Waarheen -----------------------------------------------------
++
++function ruw(o) {
++  const dag = new Date(Date.now() + (o.dagen ?? 3) * DAG_MS).toISOString();
++  return {
++    bronId: o.bronId || WAARHEEN,
++    bronNaam: "Waarheen",
++    url: o.url,
++    titel: o.titel,
++    samenvatting: o.samenvatting || "",
++    gepubliceerdOp: dag,
++    _verrijkt: o.verrijkt !== false,
++  };
++}
++const BRONNEN = { [WAARHEEN]: { soort: "agenda" } };
++
++test("het samenvattingsbericht \"Langlopende evenementen\" komt nooit in de agenda", () => {
++  const { items, stats } = wire.bouwAgenda({
++    ruweBerichten: [
++      ruw({ url: "https://waarheen.deorkaan.nl/agenda/2024-09-10-langlopende-evenementen/", titel: "Langlopende evenementen: 150 jaar Noordzeekanaal" }),
++      ruw({ url: "https://waarheen.deorkaan.nl/agenda/eerste-editie-winterfair/", titel: "Eerste editie Winterfair" }),
++    ],
++    bronPerId: BRONNEN,
++  });
++  assert.equal(items.some((i) => /langlopende-evenementen/.test(i.url)), false);
++  assert.equal(items.length, 1);
++  assert.equal(stats.zichtbaar, 1);
++});
++
++test("een oud item van een genegeerde url verdwijnt ook uit een bestaande agenda", () => {
++  const eerst = wire.bouwAgenda({
++    ruweBerichten: [ruw({ url: "https://waarheen.deorkaan.nl/agenda/eerste-editie-winterfair/", titel: "Eerste editie Winterfair" })],
++    bronPerId: BRONNEN,
++  });
++  const oud = { ...eerst.items[0], id: "oud", url: "https://waarheen.deorkaan.nl/agenda/2024-09-10-langlopende-evenementen/" };
++  const { items } = wire.bouwAgenda({ ruweBerichten: [], bronPerId: BRONNEN, bestaand: [oud] });
++  assert.equal(items.length, 0);
++});
++
++test("Waarheen staat op het jubileum- en debuutfilter: gewone evenementen vallen af, debuut en jubileum blijven", () => {
++  assert.equal(rubrieken.profielVoor(WAARHEEN).agendaFilter, "eerste-of-jubileum");
++  const { items } = wire.bouwAgenda({
++    ruweBerichten: [
++      ruw({ url: "https://waarheen.deorkaan.nl/agenda/gewone-avond/", titel: "Gewone avond in de bieb" }),
++      ruw({ url: "https://waarheen.deorkaan.nl/agenda/debuut/", titel: "Debuut van de nieuwe zaalband" }),
++      ruw({ url: "https://waarheen.deorkaan.nl/agenda/jubileum/", titel: "25 jaar Zaanse Schans-concert", samenvatting: "Een jubileumconcert" }),
++    ],
++    bronPerId: BRONNEN,
++  });
++  const zichtbaar = items.filter((i) => i.zichtbaar).map((i) => i.url.split("/agenda/")[1]).sort();
++  assert.deepEqual(zichtbaar, ["debuut/", "jubileum/"]);
++  assert.equal(items.find((i) => /gewone-avond/.test(i.url)).zichtbaar, false);
++});
++
++test("een agendapunt uit een bericht krijgt het jubileumfilter niet en vervangt een verborgen bronitem", () => {
++  const dagen = 3;
++  const dag = new Date(Date.now() + dagen * DAG_MS).toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
++  const record = {
++    groepId: "g1",
++    versie: 1,
++    url: "https://nieuws.example/gewone-avond-bieb",
++    rubriek: "CUL",
++    herkomst: "signaal",
++    bronId: "nieuwsbron",
++    bronNaam: "De Nieuwsbron",
++    agendapunten: [{ titel: "Gewone avond in de bieb", dag, plaats: null, zekerheid: "letterlijk" }],
++  };
++  const { items, stats } = wire.bouwAgenda({
++    ruweBerichten: [ruw({ url: "https://waarheen.deorkaan.nl/agenda/gewone-avond/", titel: "Gewone avond in de bieb", dagen })],
++    bronPerId: BRONNEN,
++    berichtRecords: [record],
++  });
++  const uitNieuws = items.find((i) => i.afkomst === "bericht");
++  const uitBron = items.find((i) => i.afkomst === "bron");
++  assert.equal(uitNieuws.zichtbaar, true, "geen jubileumfilter voor agendapunten uit een bericht");
++  assert.equal(uitBron.zichtbaar, false);
++  assert.equal(uitBron.verborgenDoor, "nieuws");
++  assert.equal(uitNieuws.bronUrl, "https://waarheen.deorkaan.nl/agenda/gewone-avond/");
++  assert.equal(stats.metNieuwsSamengevoegd, 1);
++});
++
++// --- configuratie ----------------------------------------------------------------------------------------
++
++test("negeerUrlPatronen: een lijst met tekst is geldig, de rest een fout", () => {
++  const codes = new Set(["CUL"]);
++  const basis = { rubriek: "CUL", herkomst: "officieel", prio: 3, herschrijf: false };
++  assert.deepEqual(valideerProfiel("x", { ...basis, negeerUrlPatronen: ["/langlopend/"] }, codes, "agenda").fouten, []);
++  assert.equal(valideerProfiel("x", { ...basis, negeerUrlPatronen: "/langlopend/" }, codes, "agenda").fouten.length, 1);
++  assert.equal(valideerProfiel("x", { ...basis, negeerUrlPatronen: [""] }, codes, "agenda").fouten.length, 1);
++  assert.equal(valideerProfiel("x", { ...basis, negeerUrlPatronen: ["/a/"] }, codes, "nieuws").waarschuwingen.length, 1);
++});
++
++test("normaliseerProfiel neemt negeerUrlPatronen over", () => {
++  const p = rubrieken.normaliseerProfiel({ rubriek: "CUL", herkomst: "officieel", negeerUrlPatronen: ["/a/"] });
++  assert.deepEqual(p.negeerUrlPatronen, ["/a/"]);
++  assert.equal(rubrieken.normaliseerProfiel({ rubriek: "CUL", herkomst: "officieel" }).negeerUrlPatronen, undefined);
++});
+diff --git a/kern/tests/bron-toevoegen.test.js b/kern/tests/bron-toevoegen.test.js
+index 7623b22..8f79c46 100644
+--- a/kern/tests/bron-toevoegen.test.js
++++ b/kern/tests/bron-toevoegen.test.js
+@@ -321,14 +321,35 @@ test("rij: precies een gemeente met een eigen map krijgt de bron in die map", as
+   assert.deepEqual(o.lees("gemeenten", "_regio", "bronnen", `${uit[1].id}.json`).dekking, ["purmerend", "zaanstad"]);
+   assert.equal(o.lees("gemeenten", "purmerend", "bronnen", `${uit[0].id}.json`).profiel.rubriek, "WON");
+ });
+-test("rij: een agendabron krijgt de lijst agenda en een agendafilter in zijn profiel", async () => {
++test("rij: een nieuwe agendabron krijgt de lijst agenda en standaard het jubileum- en debuutfilter", async () => {
+   const o = omgeving();
+   const uit = await o.voeg.verwerkRij(rij(o, ["https://www.a.nl/feed"], { gemeenten: ["zaanstad"], soort: "agenda" }), instellingen(), { deps: nepDeps(), log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+   assert.equal(uit[0].details.bestand, `gemeenten/zaanstad/bronnen/${uit[0].id}.json`);
+   const record = o.lees("gemeenten", "zaanstad", "bronnen", `${uit[0].id}.json`);
+   assert.equal(record.lijst, "agenda");
+   assert.equal(record.scraper.soort, "agenda");
+-  assert.equal(record.profiel.agendaFilter, "alles");
++  assert.equal(record.profiel.agendaFilter, "eerste-of-jubileum");
++});
++test("rij: agendaFilter alles (het vakje om het filter over te slaan) wordt in het profiel gezet", async () => {
++  const o = omgeving();
++  const uit = await o.voeg.verwerkRij(rij(o, ["https://www.a.nl/feed"], { gemeenten: ["zaanstad"], soort: "agenda" }), instellingen({ agendaFilter: "alles" }), { deps: nepDeps(), log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
++  assert.equal(o.lees("gemeenten", "zaanstad", "bronnen", `${uit[0].id}.json`).profiel.agendaFilter, "alles");
++});
++test("rij: een nieuwsbron krijgt geen agendafilter, ook niet als het vakje is aangevinkt", async () => {
++  const o = omgeving();
++  const uit = await o.voeg.verwerkRij(rij(o, ["https://www.a.nl/feed"], { gemeenten: ["zaanstad"], soort: "nieuws" }), instellingen({ agendaFilter: "alles" }), { deps: nepDeps(), log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
++  assert.equal(o.lees("gemeenten", "zaanstad", "bronnen", `${uit[0].id}.json`).profiel.agendaFilter, undefined);
++});
++test("formulier: het vakje om het agendafilter over te slaan wordt ingelezen", () => {
++  const maak = (vakje) => ["### Urls (één per regel)", "", "https://a.nl", "", "### Opties", "", `- [ ] ${formulier.OPTIE_TWIJFEL}`, `- [${vakje}] ${formulier.OPTIE_GEEN_AGENDAFILTER}`].join("\n");
++  assert.equal(formulier.leesIssue(maak("x"), { menu: MENU }).geenAgendaFilter, true);
++  assert.equal(formulier.leesIssue(maak(" "), { menu: MENU }).geenAgendaFilter, false);
++});
++test("formulier: aangevinkt wordt agendaFilter alles, niet aangevinkt blijft behouden (bestaande instelling of de standaard)", () => {
++  const maak = (vakje) => ["### Urls (één per regel)", "", "https://a.nl", "", "### Opties", "", `- [${vakje}] ${formulier.OPTIE_GEEN_AGENDAFILTER}`].join("\n");
++  const voeg = echteGemeenten && require("../gereedschap/voeg-bron-toe");
++  assert.equal(voeg.leesInvoer({ ISSUE_BODY: maak("x") }, [], MENU).instellingen.agendaFilter, "alles");
++  assert.equal(voeg.leesInvoer({ ISSUE_BODY: maak(" ") }, [], MENU).instellingen.agendaFilter, "behouden");
+ });
+ test("rij: een mislukte, twijfelachtige, dubbele of ongeldige bron stopt de rest niet en verandert niets", async () => {
+   const o = omgeving();
+diff --git a/kern/tests/datum-losse-elementen.test.js b/kern/tests/datum-losse-elementen.test.js
+new file mode 100644
+index 0000000..046d597
+--- /dev/null
++++ b/kern/tests/datum-losse-elementen.test.js
+@@ -0,0 +1,43 @@
++// Een agendakaart met begin- en einddatum in twee losse elementen: de einddatum mag niet verloren gaan.
++
++const test = require("node:test");
++const assert = require("node:assert/strict");
++const cheerio = require("cheerio");
++const { leesPagina } = require("../scrapers/gemini-recept");
++const { kalenderdagAmsterdam } = require("../basis/hulpmiddelen");
++
++const bron = (soort) => ({
++  id: "t",
++  naam: "Test",
++  categorie: "lokaal",
++  soort,
++  selectors: { itemSelector: "a.event-card", titelSelector: "h2", linkSelector: "self", datumSelector: ".date" },
++});
++const kaart = (titel, datums) =>
++  `<a class="event-card" href="/agenda/${titel.toLowerCase().replace(/\W+/g, "-")}/"><h2>${titel}</h2>${datums.map((d) => `<span class="date">${d}</span>`).join("")}</a>`;
++const lees = async (soort, html) => leesPagina(cheerio.load(`<div>${html}</div>`), bron(soort), "https://waarheen.example/agenda/");
++const dag = (iso) => kalenderdagAmsterdam(iso).slice(5);
++
++test("agenda: begin- en einddatum in twee losse elementen geven een bereik", async () => {
++  const [i] = await lees("agenda", kaart("2de Kans Kunst", ["12 dec", "13 dec"]));
++  assert.equal(dag(i.gepubliceerdOp), "12-12");
++  assert.equal(dag(i.eindDatum), "12-13");
++});
++
++test("agenda: één element met het hele bereik blijft werken", async () => {
++  const [i] = await lees("agenda", kaart("Winterfair", ["11 dec 14 dec"]));
++  assert.equal(dag(i.gepubliceerdOp), "12-11");
++  assert.equal(dag(i.eindDatum), "12-14");
++});
++
++test("agenda: één datum geeft geen einddatum", async () => {
++  const [i] = await lees("agenda", kaart("Lezing", ["12 dec"]));
++  assert.equal(dag(i.gepubliceerdOp), "12-12");
++  assert.equal(i.eindDatum, undefined);
++});
++
++test("nieuws: een tweede datumelement verandert niets: de eerste datum blijft de datum en er is geen einddatum", async () => {
++  const [i] = await lees("nieuws", kaart("Bericht", ["12-12-2026", "13-12-2026"]));
++  assert.equal(kalenderdagAmsterdam(i.gepubliceerdOp), "2026-12-12");
++  assert.equal(i.eindDatum, undefined);
++});
+diff --git a/script.js b/script.js
+index 409314f..9ceb9f2 100644
+--- a/script.js
++++ b/script.js
+@@ -626,17 +626,29 @@ function renderKolomTabs() {
+ // --- agenda van vandaag, voor de balk bovenaan een kolom -----------------------
+ 
+ function agendaItemZichtbaar(i, toonAlles) {
++  // Een bronitem dat ook in een nieuwsbericht staat, is daarin samengevoegd en blijft altijd verborgen.
++  if (i.verborgenDoor) return false;
+   return toonAlles || (i.zichtbaar !== false && !i.inAfwachting);
+ }
+ 
++// Een evenement van meer dan één dag (doorlopend) staat alleen op zijn eerste dag in de agenda: de dagen erna
++// zouden steeds hetzelfde evenement herhalen. Het label "Doorlopend" noemt de einddatum.
++function agendaOpDag(i, dag) {
++  return i.doorlopend ? i.startDag === dag : i.startDag <= dag && dag <= i.eindDag;
++}
++
++// Valt het item (volgens dezelfde regel) op minstens één dag tussen eerste en laatste?
++function agendaInPeriode(i, eerste, laatste) {
++  return i.doorlopend ? eerste <= i.startDag && i.startDag <= laatste : i.startDag <= laatste && i.eindDag >= eerste;
++}
++
+ function agendaVandaagInfo(rubriekCode) {
+   const vandaag = vandaagDag();
+   const items = state.agenda.filter(
+     (i) =>
+       agendaItemZichtbaar(i, false)
+       && gemeenteZichtbaar(i)
+-      && i.startDag <= vandaag
+-      && vandaag <= i.eindDag
++      && agendaOpDag(i, vandaag)
+       && i.status !== "VERVALLEN"
+       && (!rubriekCode || i.rubriek === rubriekCode)
+   );
+@@ -1603,6 +1615,8 @@ function renderAgendaPopup() {
+     rij("Waar", item.plaats ? escapeHtml(item.plaats) : "") +
+     rij("Status", item.status ? escapeHtml(item.status) : "") +
+     rij("Bron", `<a class="wire-bron-link" href="${escapeHtml(veiligeUrl(item.url))}" target="_blank" rel="noopener">${escapeHtml(item.bronNaam || "bron")} ↗</a>`) +
++    // Een nieuws-item waarin een agendabron is samengevoegd: ook de pagina van het evenement zelf.
++    rij("Evenement", item.bronUrl ? `<a class="wire-bron-link" href="${escapeHtml(veiligeUrl(item.bronUrl))}" target="_blank" rel="noopener">${escapeHtml(item.bronAgendaNaam || "evenementpagina")} ↗</a>` : "") +
+     rij("Reden", escapeHtml(regelTekst))
+   }</dl>`);
+ 
+@@ -1836,7 +1850,7 @@ function renderAgenda() {
+   }
+ 
+   const items = state.agenda.filter((i) => (!rubriek || i.rubriek === rubriek) && gemeenteZichtbaar(i));
+-  const verborgen = items.filter((i) => i.startDag <= dagen[6] && i.eindDag >= dagen[0] && !agendaItemZichtbaar(i, false)).length;
++  const verborgen = items.filter((i) => agendaInPeriode(i, dagen[0], dagen[6]) && !i.verborgenDoor && !agendaItemZichtbaar(i, false)).length;
+   const allesKnop = document.getElementById("agenda-alles");
+   allesKnop.hidden = verborgen === 0 && !toonAlles;
+   allesKnop.textContent = toonAlles ? "alleen relevant" : `+${verborgen} gefilterd`;
+@@ -1846,7 +1860,7 @@ function renderAgenda() {
+ 
+   const perDag = dagen.map((dag) =>
+     items
+-      .filter((i) => i.startDag <= dag && dag <= i.eindDag && agendaItemZichtbaar(i, toonAlles))
++      .filter((i) => agendaOpDag(i, dag) && agendaItemZichtbaar(i, toonAlles))
+       .sort((a, b) => agendaSleutel(a, dag) - agendaSleutel(b, dag) || a.kop.localeCompare(b.kop, "nl"))
+   );
+ 

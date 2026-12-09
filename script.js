@@ -626,7 +626,20 @@ function renderKolomTabs() {
 // --- agenda van vandaag, voor de balk bovenaan een kolom -----------------------
 
 function agendaItemZichtbaar(i, toonAlles) {
+  // Een bronitem dat ook in een nieuwsbericht staat, is daarin samengevoegd en blijft altijd verborgen.
+  if (i.verborgenDoor) return false;
   return toonAlles || (i.zichtbaar !== false && !i.inAfwachting);
+}
+
+// Een evenement van meer dan één dag (doorlopend) staat alleen op zijn eerste dag in de agenda: de dagen erna
+// zouden steeds hetzelfde evenement herhalen. Het label "Doorlopend" noemt de einddatum.
+function agendaOpDag(i, dag) {
+  return i.doorlopend ? i.startDag === dag : i.startDag <= dag && dag <= i.eindDag;
+}
+
+// Valt het item (volgens dezelfde regel) op minstens één dag tussen eerste en laatste?
+function agendaInPeriode(i, eerste, laatste) {
+  return i.doorlopend ? eerste <= i.startDag && i.startDag <= laatste : i.startDag <= laatste && i.eindDag >= eerste;
 }
 
 function agendaVandaagInfo(rubriekCode) {
@@ -635,8 +648,7 @@ function agendaVandaagInfo(rubriekCode) {
     (i) =>
       agendaItemZichtbaar(i, false)
       && gemeenteZichtbaar(i)
-      && i.startDag <= vandaag
-      && vandaag <= i.eindDag
+      && agendaOpDag(i, vandaag)
       && i.status !== "VERVALLEN"
       && (!rubriekCode || i.rubriek === rubriekCode)
   );
@@ -1603,6 +1615,8 @@ function renderAgendaPopup() {
     rij("Waar", item.plaats ? escapeHtml(item.plaats) : "") +
     rij("Status", item.status ? escapeHtml(item.status) : "") +
     rij("Bron", `<a class="wire-bron-link" href="${escapeHtml(veiligeUrl(item.url))}" target="_blank" rel="noopener">${escapeHtml(item.bronNaam || "bron")} ↗</a>`) +
+    // Een nieuws-item waarin een agendabron is samengevoegd: ook de pagina van het evenement zelf.
+    rij("Evenement", item.bronUrl ? `<a class="wire-bron-link" href="${escapeHtml(veiligeUrl(item.bronUrl))}" target="_blank" rel="noopener">${escapeHtml(item.bronAgendaNaam || "evenementpagina")} ↗</a>` : "") +
     rij("Reden", escapeHtml(regelTekst))
   }</dl>`);
 
@@ -1836,7 +1850,7 @@ function renderAgenda() {
   }
 
   const items = state.agenda.filter((i) => (!rubriek || i.rubriek === rubriek) && gemeenteZichtbaar(i));
-  const verborgen = items.filter((i) => i.startDag <= dagen[6] && i.eindDag >= dagen[0] && !agendaItemZichtbaar(i, false)).length;
+  const verborgen = items.filter((i) => agendaInPeriode(i, dagen[0], dagen[6]) && !i.verborgenDoor && !agendaItemZichtbaar(i, false)).length;
   const allesKnop = document.getElementById("agenda-alles");
   allesKnop.hidden = verborgen === 0 && !toonAlles;
   allesKnop.textContent = toonAlles ? "alleen relevant" : `+${verborgen} gefilterd`;
@@ -1846,7 +1860,7 @@ function renderAgenda() {
 
   const perDag = dagen.map((dag) =>
     items
-      .filter((i) => i.startDag <= dag && dag <= i.eindDag && agendaItemZichtbaar(i, toonAlles))
+      .filter((i) => agendaOpDag(i, dag) && agendaItemZichtbaar(i, toonAlles))
       .sort((a, b) => agendaSleutel(a, dag) - agendaSleutel(b, dag) || a.kop.localeCompare(b.kop, "nl"))
   );
 

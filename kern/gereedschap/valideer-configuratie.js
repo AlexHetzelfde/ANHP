@@ -59,6 +59,11 @@ function valideerProfiel(id, p, codes, soort) {
   if (p.agendaFilter !== undefined && !AGENDAFILTERS.includes(p.agendaFilter)) {
     fouten.push(`${waar}: onbekend agendaFilter "${p.agendaFilter}" (kies ${AGENDAFILTERS.join(" of ")}).`);
   }
+  if (p.negeerUrlPatronen !== undefined) {
+    const goed = Array.isArray(p.negeerUrlPatronen) && p.negeerUrlPatronen.every((x) => typeof x === "string" && x.trim());
+    if (!goed) fouten.push(`${waar}: negeerUrlPatronen moet een lijst met stukjes url zijn (tekst, niet leeg).`);
+    else if (soort !== "agenda") waarschuwingen.push(`${waar}: negeerUrlPatronen is ingesteld maar de bron is geen agendabron; het doet niets.`);
+  }
   if (p.agendaFilter && soort !== "agenda") waarschuwingen.push(`${waar}: agendaFilter is ingesteld maar de bron is geen agendabron; het filter doet niets.`);
   return { fouten, waarschuwingen };
 }

@@ -68,9 +68,19 @@ function leesItem($, el, selectors, paginaUrl) {
   const link = kandidaten.map(bruikbareHref).find(Boolean) || null;
 
   let datumTekst = null;
+  let datumTekstAlle = null;
   if (datumSelector) {
     const datumEl = vindInItem($, el, datumSelector);
     datumTekst = datumAttribuut ? datumEl.attr(datumAttribuut) : datumEl.text().replace(/\s+/g, " ").trim();
+    // Staan begin- en einddatum in twee losse elementen (<span class="date">12 dec</span><span class="date">13 dec</span>),
+    // dan leest vindInItem alleen het eerste en gaat de einddatum verloren. Dan telt ook de tekst van alle elementen
+    // samen; leesPagina gebruikt die alleen voor agendabronnen en alleen als er een bereik in zit.
+    if (!datumAttribuut) {
+      const alle = $(el).find(datumSelector);
+      if (alle.length > 1 && alle.length <= 3) {
+        datumTekstAlle = alle.map((_, d) => $(d).text().replace(/\s+/g, " ").trim()).get().filter(Boolean).join(" ") || null;
+      }
+    }
   }
 
   // Optioneel: de korte tekst of intro die de lijst bij het bericht toont.
@@ -83,14 +93,14 @@ function leesItem($, el, selectors, paginaUrl) {
   // ingebouwde fallback (eerste <img> in het item).
   const foto = haalFotoUitItem($, el, fotoSelector || null, fotoAttribuut || null, paginaUrl);
 
-  return { titel, link, datumTekst, samenvatting, foto };
+  return { titel, link, datumTekst, datumTekstAlle, samenvatting, foto };
 }
 
 /** Leest de berichten van één lijstpagina (al geladen als cheerio-document). */
 function leesPagina($, bron, paginaUrl) {
   const berichten = [];
   $(bron.selectors.itemSelector).each((_, el) => {
-    const { titel, link, datumTekst, samenvatting, foto } = leesItem($, el, bron.selectors, paginaUrl);
+    const { titel, link, datumTekst, datumTekstAlle, samenvatting, foto } = leesItem($, el, bron.selectors, paginaUrl);
     if (!titel || !link) return;
 
     // Val terug op de titel/item-tekst zelf als er geen los datum-element is
@@ -108,7 +118,7 @@ function leesPagina($, bron, paginaUrl) {
     //
     // Bij een agenda kan de datum een bereik zijn ("30 sep 11 okt"): dan
     // bewaren we ook de eindDatum (zie binnenAgendaVenster in hulpmiddelen.js).
-    const gevonden = leesDatumEnEinde([[datumTekst, "streng"], [titel, "zoek"], [$(el).text(), "zoek"]], opties);
+    const gevonden = leesDatumEnEinde([[agenda ? datumTekstAlle : null, "streng"], [datumTekst, "streng"], [titel, "zoek"], [$(el).text(), "zoek"]], opties);
     // Bronnen met datumUitUrl: true (zie de bronbestanden) zetten de datum compact in
     // het pad, zoals /artikel/20260528-titel. Alleen dan wordt daar gekeken.
     const gepubliceerdOp = gevonden.start

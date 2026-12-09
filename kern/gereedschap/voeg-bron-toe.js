@@ -50,6 +50,9 @@ const detailSelector = require("./detail-selector");
 
 const GELDIGE_HERKOMSTEN = ["signaal", "officieel", "organisatie"];
 const GELDIGE_AGENDAFILTERS = ["alles", "eerste-of-jubileum"];
+// Een nieuwe agendabron krijgt het jubileum/debuut-filter, tenzij de aanvrager het overslaat (formuliervakje of
+// agenda_filter = alles in de handmatige workflow). Een bestaande bron houdt zijn eigen instelling.
+const STANDAARD_AGENDAFILTER = "eerste-of-jubileum";
 const STATUS_ICOON = { toegevoegd: "✓", vervangen: "✓", bijgewerkt: "✓", bestond: "–", twijfel: "⚠️", mislukt: "✗", ongeldig: "✗", uitgesteld: "⏸" };
 const GESLAAGD = new Set(["toegevoegd", "vervangen", "bijgewerkt"]);
 
@@ -85,7 +88,7 @@ function bepaalNhanpProfiel({ id, rubriek, herkomst, agendaFilter, soort }) {
 
   const gekozenRubriek = kies(rubriek, huidig && huidig.rubriek, "ALG");
   const gekozenHerkomst = kies(herkomst, huidig && huidig.herkomst, "onbekend");
-  const gekozenFilter = soort === "agenda" ? kies(agendaFilter, huidig && huidig.agendaFilter, "alles") : undefined;
+  const gekozenFilter = soort === "agenda" ? kies(agendaFilter, huidig && huidig.agendaFilter, STANDAARD_AGENDAFILTER) : undefined;
   const mag = gekozenHerkomst === "officieel" || gekozenHerkomst === "organisatie";
   const herschrijf = huidig && huidig.herkomst === gekozenHerkomst ? huidig.herschrijf === true && mag : mag;
   const prio =
@@ -457,6 +460,8 @@ function leesInvoer(env, argv, menu) {
       soort: issue.standaard.soort && issue.standaard.soort !== "auto" ? issue.standaard.soort : null,
       vervang: instellingen.vervang || issue.vervang,
       accepteerTwijfel: instellingen.accepteerTwijfel || issue.accepteerTwijfel,
+      // Aangevinkt: filter overslaan. Niet aangevinkt: "behouden" (een bestaande bron houdt zijn instelling, een nieuwe krijgt de standaard).
+      agendaFilter: issue.geenAgendaFilter ? "alles" : instellingen.agendaFilter,
     });
     return { tekst: issue.tekst, instellingen, fouten };
   }

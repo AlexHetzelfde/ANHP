@@ -35,6 +35,10 @@ const ALLE_GEMEENTEN = "Hele regio (alle gemeenten)";
 const GEEN_ONDERWERP = "Nog niet gekozen (zet het onderwerp per regel: url | | WON)";
 const OPTIE_TWIJFEL = "Ook een twijfelgeval toevoegen (alleen nadat ik de voorbeelden heb gezien)";
 const OPTIE_VERVANG = "Een bestaande bron met dezelfde url of hetzelfde id vervangen";
+// Alleen voor agendabronnen. Een nieuwe agendabron krijgt standaard het jubileum/debuut-filter; wie dit aanvinkt
+// zet de bron op "alles" (nodig bij bronnen met vergaderingen, zoals een gemeentelijke kalender). Bij een
+// nieuwsbron doet het vakje niets. Het filter dat dubbelen weghaalt staat altijd aan en heeft geen vakje.
+const OPTIE_GEEN_AGENDAFILTER = "Alleen voor agendabronnen: het jubileum- en debuutfilter overslaan (alle evenementen van deze bron tonen, bijvoorbeeld bij vergaderingen)";
 const OPTIE_BEVESTIG = "Ik weet dat dit een pull request maakt: pas na het mergen zijn de bronnen weg, en de oude berichten blijven staan";
 const GEEN_BRON_TE_VERWIJDEREN = "(er is geen bron die verwijderd kan worden)";
 const SCHEIDING = " · ";
@@ -116,6 +120,7 @@ ${lijst(HERKOMST_OPTIES)}
       options:
         - label: ${q(OPTIE_TWIJFEL)}
         - label: ${q(OPTIE_VERVANG)}
+        - label: ${q(OPTIE_GEEN_AGENDAFILTER)}
 `;
 }
 
@@ -210,6 +215,7 @@ function leesIssue(body, { menu = [] } = {}) {
     standaard: { gemeenten, rubriek: onderwerp, herkomst, soort },
     accepteerTwijfel: aangevinkt(OPTIE_TWIJFEL),
     vervang: aangevinkt(OPTIE_VERVANG),
+    geenAgendaFilter: aangevinkt(OPTIE_GEEN_AGENDAFILTER),
     fouten,
   };
 }
@@ -274,6 +280,7 @@ module.exports = {
   GEEN_ONDERWERP,
   OPTIE_TWIJFEL,
   OPTIE_VERVANG,
+  OPTIE_GEEN_AGENDAFILTER,
   SOORT_OPTIES,
   HERKOMST_OPTIES,
   OPTIE_BEVESTIG,

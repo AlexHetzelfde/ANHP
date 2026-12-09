@@ -13,7 +13,7 @@
 //   rollen      wat NH-ANP met deze bron doet, zie ROLLEN. De code vraagt naar de rol, nooit naar de id.
 //   spiegelgroep  bronnen met dezelfde spiegelgroep publiceren dezelfde stukken en tellen samen als één bron
 //   kortNaam    korte naam voor in een bericht (bijvoorbeeld "De Orkaan")
-//   profiel     de NH-ANP-instellingen: rubriek, herkomst, prio, herschrijf, agendaFilter (niet bij "bewijs")
+//   profiel     de NH-ANP-instellingen: rubriek, herkomst, prio, herschrijf, agendaFilter, negeerUrlPatronen (de laatste twee alleen bij agenda; niet bij "bewijs")
 //   scraper     alles om de bron op te halen: naam, categorie, type, url, soort, selectors, enzovoort
 //
 // Velden die met een underscore beginnen (_uitleg, _opmerking) zijn toelichting voor mensen en worden bij het

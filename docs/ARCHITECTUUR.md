@@ -211,3 +211,12 @@ Evenementen die in nieuwsberichten staan, komen in de agenda via een aparte stap
 4. **Voortgang.** `agenda-voortgang.json` onthoudt per bericht de status (`geen-signaal`, `in-afwachting`, `klaar`, `mislukt`, `geen-tekst`). Lukt de AI niet (geen sleutel, quotum, storing), dan blijft het bericht in afwachting; elke run begint met de oudste die nog openstaat. Bij een storing wacht de stap 30 seconden en probeert de hele modelketen nog één keer. De tekst van berichten met een signaal staat daarvoor in `teksten/`.
 
 Instellingen: `NHANP_AGENDA_CAP` (AI-verzoeken per run, standaard 12) en `NHANP_AGENDA_WACHT_MS` (wachttijd bij een storing, standaard 30000). De kop-, tag- en checklistverzoeken halen geen agendapunten meer uit de bron.
+
+## Dubbelen en filters in de agenda
+
+`bouwAgenda` en `ontdubbelAgenda` in `ai/wire.js` bepalen wat er in `agenda.json` komt. Alles hangt aan de instellingen in het bronbestand (`profiel`) en aan `afkomst`, niet aan bronnamen, zodat een nieuwe agendabron vanzelf meedoet.
+
+- **Jubileum- en debuutfilter** (`profiel.agendaFilter`: `eerste-of-jubileum` of `alles`). Alleen voor items die uit een agendabron komen; agendapunten uit berichten krijgen het filter nooit. Een nieuwe agendabron krijgt standaard `eerste-of-jubileum`; bij "Bron toevoegen" zet het vakje "het jubileum- en debuutfilter overslaan" de bron op `alles`. Gemeentelijke kalenders staan op `alles`, want vergaderingen zijn nooit een jubileum.
+- **Samenvattingsberichten weren** (`profiel.negeerUrlPatronen`): een lijst stukjes url. Een item waarvan de url er een bevat komt nooit in de agenda (bij Waarheen het bericht "Langlopende evenementen").
+- **Dubbelen** (altijd aan, geen instelling). 1) Twee bronitems met dezelfde naam (zonder hoofdletters, accenten en leestekens) op dezelfde dag zijn één evenement, ook uit verschillende bronnen en met een andere link; het beste item blijft en krijgt wat het mist. Dezelfde naam op een andere dag blijft staan. 2) Staat een evenement ook als agendapunt uit het nieuws, dan is het nieuws-item leidend en zichtbaar: het bronitem wordt verborgen (`verborgenDoor: "nieuws"`, `samengevoegdMet`) en het nieuws-item krijgt tijd, plaats, status en een link naar de evenementpagina (`bronUrl`) uit het bronitem. Dit wordt elke run opnieuw bepaald.
+- **Langlopend** is alles wat langer dan één dag duurt (`doorlopend`). De website (`script.js`) toont zo'n item alleen op de eerste dag, met het label "Doorlopend" en de einddatum.
