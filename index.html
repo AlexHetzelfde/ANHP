@@ -95,5 +95,52 @@
   <script src="script.js"></script>
   <!-- De knop en popup "Bron toevoegen": voegt zichzelf toe aan de balk bovenin. -->
   <script src="bron-popup.js" defer></script>
+  <!-- Bezoekersteller (GoatCounter, zonder cookies). Alleen de hoofdpagina wordt geteld.
+       Een bezoek telt pas mee nadat de pagina DREMPEL seconden zichtbaar open heeft gestaan.
+       Daarna worden duurmetingen (mijlpalen) verstuurd, zodat je ziet hoelang bezoekers blijven.
+       Wil je de drempel of de mijlpalen aanpassen? Wijzig dan de getallen hieronder. -->
+  <script data-goatcounter="https://alexanders.goatcounter.com/count"
+          data-goatcounter-settings='{"no_onload": true}'
+          async src="//gc.zgo.at/count.js"></script>
+  <script>
+  (function () {
+    var DREMPEL = 10;                    // seconden voordat een bezoek meetelt
+    var MIJLPALEN = [30, 60, 120, 300];  // seconden (actief) waarop een duurmeting wordt verstuurd
+    var NAMEN = { 30: 'duur-30-sec', 60: 'duur-1-min', 120: 'duur-2-min', 300: 'duur-5-min' };
+    var TITELS = { 30: 'Minstens 30 seconden op de site', 60: 'Minstens 1 minuut op de site', 120: 'Minstens 2 minuten op de site', 300: 'Minstens 5 minuten op de site' };
+
+    var actief = 0;       // seconden dat de pagina zichtbaar is geweest
+    var geteld = false;   // is het bezoek al doorgegeven?
+    var verstuurd = {};   // welke mijlpalen zijn al doorgegeven?
+
+    function stuur(opties) {
+      try {
+        if (window.goatcounter && typeof window.goatcounter.count === 'function') {
+          window.goatcounter.count(opties);
+          return true;
+        }
+      } catch (e) {}
+      return false;       // teller nog niet geladen of geblokkeerd: volgende seconde opnieuw proberen
+    }
+
+    var timer = setInterval(function () {
+      if (document.visibilityState !== 'visible') return;  // verborgen tabblad telt niet mee
+      actief++;
+
+      if (!geteld && actief >= DREMPEL) geteld = stuur({});
+
+      if (geteld) {
+        for (var i = 0; i < MIJLPALEN.length; i++) {
+          var s = MIJLPALEN[i];
+          if (actief >= s && !verstuurd[s]) {
+            verstuurd[s] = stuur({ path: NAMEN[s], title: TITELS[s], event: true });
+          }
+        }
+        if (verstuurd[MIJLPALEN[MIJLPALEN.length - 1]]) clearInterval(timer);
+      }
+    }, 1000);
+  })();
+  </script>
+
 </body>
 </html>
