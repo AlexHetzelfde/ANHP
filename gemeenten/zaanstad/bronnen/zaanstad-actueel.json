@@ -1,0 +1,22 @@
+{
+  "id": "zaanstad-actueel",
+  "lijst": "nieuws",
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "zaanstad-actueel",
+    "categorie": "lokaal",
+    "type": "generieke-lijst",
+    "url": "https://www.zaanstad.nl/actueel/",
+    "detailSelector": "div.pattern-standard-page.wp-block-columns",
+    "paginering": {
+      "soort": "patroon",
+      "patroon": "https://www.zaanstad.nl/actueel/?page={n}"
+    }
+  }
+}
