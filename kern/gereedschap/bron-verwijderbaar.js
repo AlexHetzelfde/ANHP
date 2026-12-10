@@ -7,8 +7,9 @@
 // Een bron kan NIET weg als:
 //  - hij niet in de bronbestanden staat;
 //  - hij een eigen scraper heeft (moties, camera, stroomstoringen, ...): dat is geen losse bron maar code;
-//  - hij bij de lijst signalering of bewijs hoort (de Orkaan-scrapers en het bewijs voor de prioriteit): die
-//    horen bij de signalering en niet bij "Bron toevoegen";
+//  - hij bij de lijst bewijs hoort (het bewijs voor de prioriteit), of bij de lijst signalering met een rol (De
+//    Orkaan): die horen bij de signalering van NH-ANP zelf. Een signaleringsbron die iemand via "Bron toevoegen"
+//    heeft toegevoegd (soort signalering, geen rol) mag wel weg;
 //  - hij een rol heeft (media, hulpdienst, routine, camera, ...): NH-ANP gebruikt hem dan voor iets, bijvoorbeeld
 //    de vergaderkalender voor de besluitenlijsten. Haal je zo'n bron weg, dan breekt er stilletjes iets af.
 //    Haal eerst de rol uit het bronbestand als je het zeker weet;
@@ -68,7 +69,7 @@ function beoordeel(id) {
   const rollen = [...new Set(treffers.flatMap((t) => t.record.rollen || []))];
   if (treffers.some((t) => gemeenten.EIGEN_SCRAPER_TYPES.has(t.record.scraper.type))) {
     uit.reden = `De bron "${id}" heeft een eigen scraper (type ${scraper.type}) en kan hier niet worden verwijderd.`;
-  } else if (treffers.some((t) => t.record.lijst === "signalering" || t.record.lijst === "bewijs")) {
+  } else if (treffers.some((t) => t.record.lijst === "bewijs" || (t.record.lijst === "signalering" && (t.record.rollen || []).length))) {
     uit.reden = `De bron "${id}" hoort bij de lijst signalering of bewijs (signalering en prioriteit) en kan hier niet worden verwijderd.`;
   } else if (rollen.length) {
     uit.reden = `NH-ANP gebruikt de bron "${id}" voor de rol ${rollen.map((r) => `"${r}"`).join(", ")} (zie het veld rollen in ${uit.bestand}). Haal eerst de rol weg als je het zeker weet, anders breekt er iets af.`;

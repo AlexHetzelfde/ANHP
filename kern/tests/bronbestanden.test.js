@@ -127,6 +127,56 @@ test("rollen: de lijsten die de code gebruikt zijn gelijk aan de handgeschreven 
   assert.deepEqual(echt.bronIdsMetRol("routine").sort(), ["bekendmakingen", "wetenregelgeving", "zaanstad-camera", "zaanstad-kalender"]);
 });
 
+test("signaleringsmedia: een bron met lijst signalering telt als medium voor het samengestelde nieuws", () => {
+  // de echte bronnen: dezelfde drie media als de rol "media", zonder bewijsbronnen alleen De Orkaan
+  assert.deepEqual(echt.bronIdsSignaleringsmedia(), ["DeOrkaan", "rodi-zaanstad", "zaanstad-nieuws"]);
+  assert.deepEqual(echt.bronIdsSignaleringsmedia(undefined, { zonderBewijs: true }), ["DeOrkaan"]);
+
+  const o = omgeving();
+  // de stempel van de routes zonder de toegevoegde bron (de modules lezen de bronnen bij het laden)
+  const prioPaden = ["../signalering/prioriteit/instellingen", "../signalering/prioriteit/verhalen"].map((m) => require.resolve(m));
+  for (const m of prioPaden) delete require.cache[m];
+  const stempelZonder = require("../signalering/prioriteit/instellingen").routesStempel();
+  for (const m of prioPaden) delete require.cache[m];
+  o.schrijf(["gemeenten", "zaanstad", "bronnen", "mijn-signalering.json"], record({ id: "mijn-signalering", lijst: "signalering", scraper: { ...SCRAPER, naam: "Mijn Signalering", alleenAgenda: true } }));
+  assert.ok(o.gemeenten.bronIdsSignaleringsmedia().includes("mijn-signalering"));
+  assert.ok(o.gemeenten.bronIdsSignaleringsmedia(undefined, { zonderBewijs: true }).includes("mijn-signalering"));
+  assert.ok(!o.gemeenten.bronIdsMetRol("media").includes("mijn-signalering"), "de rol media blijft zoals hij was");
+
+  // samengesteld.js (opnieuw geladen op deze bronbestanden) verzamelt zijn stukken en groepeert ze met Rodi
+  const pad = require.resolve("../signalering/samengesteld");
+  delete require.cache[pad];
+  try {
+    const samengesteld = require("../signalering/samengesteld");
+    assert.equal(samengesteld.MEDIA["mijn-signalering"], "Mijn Signalering");
+    const nu = new Date("2026-11-23T12:00:00.000Z");
+    const uurTerug = (u) => new Date(nu.getTime() - u * 3600 * 1000).toISOString();
+    const brand = "Brand in loods aan de Hoogstraat in Zaandam: de brandweer rukte uit met drie wagens en vijftien man om het vuur te blussen.";
+    const stukken = samengesteld.verzamelStukken({
+      ruwe: [{ bronId: "mijn-signalering", url: "https://mijn.nl/brand", titel: "Brand in loods Hoogstraat Zaandam", samenvatting: brand, gepubliceerdOp: uurTerug(3) }],
+      bewijsItems: [{ bron: "rodi-zaanstad", url: "https://www.rodi.nl/zaanstad/nieuws/1/brand", titel: "Grote brand in loods aan Hoogstraat Zaandam", teaser: brand, tekst: brand, datum: uurTerug(5) }],
+      nu,
+    });
+    assert.deepEqual(stukken.map((x) => x.bronId).sort(), ["mijn-signalering", "rodi-zaanstad"]);
+    const { groepen } = samengesteld.vindGroepen(stukken);
+    assert.equal(groepen.length, 1, "twee verschillende media over dezelfde brand geven één groep");
+  } finally {
+    delete require.cache[pad];
+  }
+
+  // de routes naar rood (prioriteit) rekenen zijn stukken als media, niet als overheid; de stempel volgt de bronnen
+  try {
+    const inst = require("../signalering/prioriteit/instellingen");
+    const { laagVan } = require("../signalering/prioriteit/verhalen");
+    assert.ok(inst.ROUTES.mediaBronnen.includes("mijn-signalering"));
+    assert.equal(laagVan("mijn-signalering", inst.ROUTES), "media");
+    assert.equal(laagVan("nh-actueel", inst.ROUTES), "overheid");
+    assert.notEqual(inst.routesStempel(), stempelZonder, "een nieuw medium verandert de stempel van de routes, zoals een nieuwe bron met de rol media dat doet");
+  } finally {
+    for (const m of prioPaden) delete require.cache[m];
+  }
+});
+
 test("rollen: rollenVan, heeftRol, zonderBewijs, kortNaamVan en profielenVoor", () => {
   assert.deepEqual(echt.rollenVan("zaanstad-nieuws"), ["media", "echo"]);
   assert.deepEqual(echt.rollenVan("nh-actueel"), []);

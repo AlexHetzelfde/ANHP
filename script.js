@@ -4,7 +4,7 @@
 //   data/<map>/berichten.json     de nieuwsstroom (ANHP, elk half uur)
 //   data/<map>/agenda.json        de weekagenda (ANHP, elk half uur)
 //   data/<map>/status.json   laatste ANHP-run en bronstatus (voor de statusregel)
-//   data/<map>/dossiers.json  de dossiers (onderwerpen waar vaak over is bericht);
+//   data/<map>/dossiers.json  de dossiers van die gemeente (onderwerpen waar vaak over is bericht);
 //                           de tab en het dossierblok verschijnen pas als het
 //                           veld "modus" op "aan" staat (NHANP_DOSSIER_MODUS)
 //   data/<map>/teksten/JJJJ-MM-DD.json   de volledige teksten per publicatiedag
@@ -33,8 +33,9 @@
 //    ANP: kop, meta-regel, tekst en een zijbalk met vorige/volgende, print, mail,
 //    versies, tags en gerelateerde berichten. Esc, de sluitknop of een klik
 //    naast de pop-up sluit hem.
-//  - Gemeentemenu (Nieuwsdienst en Agenda): "Gemeente: Alles" bovenaan, met alle
-//    gemeenten uit gemeenten.json. De keuze geldt voor beide tabs en wordt onthouden.
+//  - Gemeentemenu (Nieuwsdienst, Agenda en Dossiers): "Gemeente: Alles" bovenaan, met alle
+//    gemeenten uit gemeenten.json. De keuze geldt voor alle drie de tabs en wordt onthouden.
+//    Dossiers zijn per gemeente (veld gemeente in elk dossier); bij "Alles" staan ze allemaal in de lijst.
 //    Een bericht of agendapunt hoort bij een gemeente als de kop, plaats of tekst de
 //    gemeente of een van haar plaatsen noemt, of als de bron aan de gemeente gekoppeld is
 //    (met "*" in gemeenten.json aan alle gemeenten).
@@ -440,11 +441,11 @@ function renderGemeenteKiezer() {
   zetGemeenteKiezerZichtbaar();
 }
 
-// Het menu hoort bij Nieuwsdienst en Agenda, en alleen als er gemeenten zijn.
+// Het menu staat er alleen als er gemeenten zijn. Het geldt voor Nieuwsdienst, Agenda en Dossiers.
 function zetGemeenteKiezerZichtbaar() {
   const kiezer = document.getElementById("gemeentekiezer");
   if (!kiezer) return;
-  kiezer.hidden = state.gemeenten.lijst.length === 0 || state.actieveTab === "dossiers";
+  kiezer.hidden = state.gemeenten.lijst.length === 0;
 }
 
 function kiesGemeente(id) {
@@ -456,6 +457,8 @@ function kiesGemeente(id) {
   renderGemeenteKiezer();
   renderWire();
   renderAgenda();
+  sluitOnzichtbaarDossier();
+  renderDossiers();
 }
 
 // ---------------------------------------------------------------------------
@@ -668,20 +671,53 @@ function agendaVandaagInfo(rubriekCode) {
 
 // --- Dossiers --------------------------------------------------------------------
 
-// data/<map>/dossiers.json: onderwerpen waar vaak over is bericht. Een dossier bewaart
-// van elk bericht de kop, de link, de bron en de datum; de volledige tekst staat alleen
-// in de pop-up zolang het bericht in berichten.json staat (14 dagen).
+// data/<map>/dossiers.json: onderwerpen waar vaak over is bericht, PER GEMEENTE (elk dossier heeft een veld
+// gemeente; de gemeentekiezer filtert dossiers net als nieuws en agenda). Een dossier verdwijnt nooit: van elk
+// bericht of agendapunt bewaart het kop, datum, link en bron; de volledige tekst staat alleen in de pop-up zolang
+// het bericht in berichten.json staat (14 dagen). De lijst staat op het dossier dat het laatst een item kreeg
+// (laatstToegevoegd); dossiers zonder nieuwe items voor langer dan DOSSIER_SLAPEND_DAGEN staan onder "Oudere dossiers".
+const DOSSIER_SLAPEND_DAGEN = 90;
+
 function dossiersAan() {
   return Boolean(state.dossiers && state.dossiers.modus === "aan" && Array.isArray(state.dossiers.dossiers));
 }
 
+// Het moment van het laatste toegevoegde item (of, bij een oud bestand, het laatste bericht).
+function dossierLaatst(d) {
+  const ms = Date.parse(d && (d.laatstToegevoegd || d.laatsteBericht));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 function zetDossiers(data) {
   state.dossiers = data && typeof data === "object" ? data : null;
+  // De bestanden van de mappen zijn samengevoegd; de volgorde van de lijst bepalen we hier opnieuw.
+  if (state.dossiers && Array.isArray(state.dossiers.dossiers)) {
+    state.dossiers = { ...state.dossiers, dossiers: state.dossiers.dossiers.slice().sort((a, b) => dossierLaatst(b) - dossierLaatst(a)) };
+  }
   const knop = document.getElementById("tab-dossiers");
   if (knop) knop.hidden = !dossiersAan();
   if (!dossiersAan() && state.actieveTab === "dossiers") toonTab("nieuwsdienst");
-  if (state.dossierOpen && !(dossiersAan() && state.dossiers.dossiers.some((d) => d.id === state.dossierOpen))) state.dossierOpen = null;
+  sluitOnzichtbaarDossier();
   renderDossiers();
+}
+
+// Hetzelfde filter als nieuws en agenda: bij "Alles" alle dossiers, anders die van de gekozen gemeente.
+// Een dossier uit een ouder bestand zonder gemeente blijft zichtbaar.
+function dossierZichtbaar(d) {
+  return state.gemeente === GEMEENTE_ALLES || !d.gemeente || d.gemeente === state.gemeente;
+}
+
+function zichtbareDossiers() {
+  return dossiersAan() ? state.dossiers.dossiers.filter(dossierZichtbaar) : [];
+}
+
+function sluitOnzichtbaarDossier() {
+  if (state.dossierOpen && !zichtbareDossiers().some((d) => d.id === state.dossierOpen)) state.dossierOpen = null;
+}
+
+function dossierGemeenteNaam(d) {
+  const g = d && d.gemeente ? state.gemeenten.lijst.find((x) => x.id === d.gemeente) : null;
+  return g ? g.naam : "";
 }
 
 // Het bericht (nieuwste versie) bij een link, als het nog in berichten.json staat.
@@ -691,7 +727,7 @@ function berichtVanUrl(url) {
 
 function dossiersVan(r) {
   if (!dossiersAan() || !r || !r.url) return [];
-  return state.dossiers.dossiers.filter((d) => (d.items || []).some((i) => i.u === r.url));
+  return zichtbareDossiers().filter((d) => (d.items || []).some((i) => i.u === r.url));
 }
 
 function dossierTagNaam(code) {
@@ -701,18 +737,24 @@ function dossierTagNaam(code) {
 
 // Eén regel in een dossier. Staat het bericht nog in de app, dan opent het in de
 // pop-up (met volledige tekst); anders is het een link naar het bericht zelf.
+// Een agendapunt en een stuk uit een signaleringsbron (staat nooit in de stroom) zijn altijd een link.
 function dossierItemHtml(item, huidigeUrl) {
   const dag = item.t ? dagVan(item.t) : "";
   const kop = escapeHtml(item.k || "");
-  const label = `<span class="dossier-datum">${escapeHtml(dag ? datumKort(dag) : "")}</span><span class="dossier-bron">${escapeHtml(item.n || item.b || "")}</span>`;
-  if (huidigeUrl && item.u === huidigeUrl) {
+  const chips =
+    (item.y === "agenda" ? '<span class="chip dossier-chip">Agenda</span>' : "") +
+    (item.s ? '<span class="chip dossier-chip">Signalering</span>' : "") +
+    (item.r ? '<span class="chip dossier-chip">Regio</span>' : "");
+  const label = `<span class="dossier-datum">${escapeHtml(dag ? datumKort(dag) : "")}</span><span class="dossier-bron">${escapeHtml(item.n || item.b || "")}</span>${chips}`;
+  if (huidigeUrl && item.u === huidigeUrl && item.y !== "agenda") {
     return `<li class="dossier-item dossier-huidig" aria-current="true">${label}<span class="dossier-kop">${kop}</span></li>`;
   }
-  const record = berichtVanUrl(item.u);
+  const record = item.y === "agenda" ? null : berichtVanUrl(item.u);
   if (record) {
     return `<li class="dossier-item">${label}<button type="button" class="dossier-kop dossier-knop" data-actie="open-bericht" data-id="${escapeHtml(record.id)}">${kop}</button></li>`;
   }
-  return `<li class="dossier-item">${label}<a class="dossier-kop" href="${escapeHtml(veiligeUrl(item.u))}" target="_blank" rel="noopener">${kop} ↗</a><span class="dossier-oud">tekst niet meer bewaard</span></li>`;
+  const oud = item.y === "agenda" || item.s ? "" : '<span class="dossier-oud">tekst niet meer bewaard</span>';
+  return `<li class="dossier-item">${label}<a class="dossier-kop" href="${escapeHtml(veiligeUrl(item.u))}" target="_blank" rel="noopener">${kop} ↗</a>${oud}</li>`;
 }
 
 // Het blok rechts in de pop-up: het dossier waar dit bericht bij hoort, met de andere verhalen.
@@ -726,13 +768,23 @@ function renderDossierBlok(r) {
       return `<section class="modal-blok dossier-blok">
         <p class="modal-blok-titel">Dossier</p>
         <p class="dossier-naam">${escapeHtml(d.naam)}</p>
-        <p class="dossier-meta">${items.length} berichten</p>
+        <p class="dossier-meta">${items.length} items</p>
         <ul class="dossier-items">${getoond.map((i) => dossierItemHtml(i, r.url)).join("")}</ul>
-        ${meer > 0 ? `<p class="dossier-meta">en nog ${meer} eerdere berichten</p>` : ""}
+        ${meer > 0 ? `<p class="dossier-meta">en nog ${meer} eerdere items</p>` : ""}
         <button type="button" class="knop knop-klein" data-actie="open-dossier" data-id="${escapeHtml(d.id)}">Open dossier</button>
       </section>`;
     })
     .join("");
+}
+
+function dossierKaartHtml(d) {
+  const tag = dossierTagNaam(d.tag);
+  const gemeente = state.gemeente === GEMEENTE_ALLES ? dossierGemeenteNaam(d) : "";
+  const laatst = dossierLaatst(d) ? dagVan(new Date(dossierLaatst(d)).toISOString()) : "";
+  return `<li><button type="button" class="dossier-kaart" data-actie="open-dossier" data-id="${escapeHtml(d.id)}">
+          <span class="dossier-naam">${escapeHtml(d.naam)}</span>${tag ? ` <span class="chip chip-tag">${escapeHtml(tag)}</span>` : ""}${gemeente ? ` <span class="chip dossier-chip">${escapeHtml(gemeente)}</span>` : ""}
+          <span class="dossier-meta">${(d.items || []).length} items${laatst ? ` · laatst toegevoegd ${escapeHtml(datumKort(laatst))}` : ""}</span>
+        </button></li>`;
 }
 
 function renderDossiers() {
@@ -742,35 +794,32 @@ function renderDossiers() {
     vak.innerHTML = '<p class="laden">Dossiers laden…</p>';
     return;
   }
-  const alle = state.dossiers.dossiers;
+  const alle = zichtbareDossiers();
   const open = state.dossierOpen ? alle.find((d) => d.id === state.dossierOpen) : null;
   if (open) {
     const tag = dossierTagNaam(open.tag);
+    const gemeente = dossierGemeenteNaam(open);
     vak.innerHTML = `
       <button type="button" class="knop knop-klein" data-actie="dossier-terug">‹ Alle dossiers</button>
       <h2>${escapeHtml(open.naam)}</h2>
-      <p class="dossier-meta">${tag ? `<span class="chip chip-tag">${escapeHtml(tag)}</span> ` : ""}${(open.items || []).length} berichten · zoekt op: ${escapeHtml((open.zoektermen || []).join(", "))}</p>
+      <p class="dossier-meta">${tag ? `<span class="chip chip-tag">${escapeHtml(tag)}</span> ` : ""}${gemeente ? `<span class="chip dossier-chip">${escapeHtml(gemeente)}</span> ` : ""}${(open.items || []).length} items · zoekt op: ${escapeHtml((open.zoektermen || []).join(", "))}</p>
       <ul class="dossier-items">${(open.items || []).map((i) => dossierItemHtml(i, null)).join("")}</ul>
-      <p class="uitleg">Na 14 dagen verdwijnt de tekst van een bericht in de app; de kop en de link blijven in het dossier staan.</p>`;
+      <p class="uitleg">Een dossier blijft altijd bestaan: van elk bericht en agendapunt blijven kop, datum en link bewaard. De tekst van een bericht verdwijnt na 14 dagen.</p>`;
     return;
   }
   if (!alle.length) {
-    vak.innerHTML = '<h2>Dossiers</h2><p class="uitleg">Er zijn nog geen dossiers. Een dossier ontstaat als er vijf keer over hetzelfde onderwerp is bericht.</p>';
+    const voor = state.gemeente !== GEMEENTE_ALLES ? ` voor ${escapeHtml(gemeenteNaam())}` : "";
+    vak.innerHTML = `<h2>Dossiers</h2><p class="uitleg">Er zijn nog geen dossiers${voor}. Een dossier ontstaat als er vijf keer over hetzelfde onderwerp is bericht.</p>`;
     return;
   }
+  const grens = Date.now() - DOSSIER_SLAPEND_DAGEN * 24 * 3600 * 1000;
+  const actief = alle.filter((d) => dossierLaatst(d) >= grens);
+  const ouder = alle.filter((d) => dossierLaatst(d) < grens);
   vak.innerHTML = `
     <h2>Dossiers</h2>
-    <p class="uitleg">Onderwerpen waar vaak over is bericht, nieuwste bovenaan. Na 14 dagen verdwijnt de tekst van een bericht; de kop en de link blijven.</p>
-    <ul class="dossier-lijst">${alle
-      .map((d) => {
-        const tag = dossierTagNaam(d.tag);
-        const laatst = d.laatsteBericht ? dagVan(d.laatsteBericht) : "";
-        return `<li><button type="button" class="dossier-kaart" data-actie="open-dossier" data-id="${escapeHtml(d.id)}">
-          <span class="dossier-naam">${escapeHtml(d.naam)}</span>${tag ? ` <span class="chip chip-tag">${escapeHtml(tag)}</span>` : ""}
-          <span class="dossier-meta">${(d.items || []).length} berichten${laatst ? ` · laatst ${escapeHtml(datumKort(laatst))}` : ""}</span>
-        </button></li>`;
-      })
-      .join("")}</ul>`;
+    <p class="uitleg">Onderwerpen waar vaak over is bericht, het dossier dat het laatst een bericht of agendapunt kreeg bovenaan. Een dossier blijft altijd bestaan; na 14 dagen verdwijnt alleen de tekst van een bericht.</p>
+    <ul class="dossier-lijst">${actief.map(dossierKaartHtml).join("")}</ul>
+    ${ouder.length ? `<details class="dossier-ouder"><summary>Oudere dossiers (${ouder.length})</summary><ul class="dossier-lijst">${ouder.map(dossierKaartHtml).join("")}</ul></details>` : ""}`;
 }
 
 // --- bronstatus: doen de bronnen het nog? -------------------------------------------

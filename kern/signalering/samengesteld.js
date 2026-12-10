@@ -1,7 +1,8 @@
 // signalering/samengesteld.js
 //
 // Samengesteld nieuws (stap 3, 2026-11-23): nieuws dat binnen 72 uur op minstens twee van
-// De Orkaan, Rodi en Zaanstad Nieuws staat, krijgt één eigen bericht in de NH-ANP-stroom
+// De Orkaan, Rodi en Zaanstad Nieuws (en elke bron die als signalering is toegevoegd) staat,
+// krijgt één eigen bericht in de NH-ANP-stroom
 // met een kop en één of twee alinea's, en een pop-up met links naar alle publicaties.
 //
 // Wie doet wat:
@@ -51,10 +52,11 @@ const ALINEA_MIN = 40;
 const ALINEA_MAX = 600;
 const TOTAAL_MAX = 1000;
 
-// De media waar het om gaat: de bronnen met de rol "media", met hun korte naam. Media die een gewone bron zijn
-// (nu De Orkaan) komen uit de ruwe berichten van deze run; de overige uit de bewijsbronnen.
-const MEDIA = Object.fromEntries(gemeenten.bronIdsMetRol("media").map((id) => [id, gemeenten.kortNaamVan(id)]));
-const MEDIA_UIT_BERICHTEN = new Set(gemeenten.bronIdsMetRol("media", undefined, { zonderBewijs: true }));
+// De media waar het om gaat, met hun korte naam: de bronnen met de rol "media" en elke bron met lijst "signalering"
+// (ook een bron die een gebruiker als signalering toevoegde). Media die een gewone bron zijn (De Orkaan en de
+// toegevoegde signaleringsbronnen) komen uit de ruwe berichten van deze run; de overige uit de bewijsbronnen.
+const MEDIA = Object.fromEntries(gemeenten.bronIdsSignaleringsmedia().map((id) => [id, gemeenten.kortNaamVan(id)]));
+const MEDIA_UIT_BERICHTEN = new Set(gemeenten.bronIdsSignaleringsmedia(undefined, { zonderBewijs: true }));
 
 
 function leesModus(env = process.env) {
@@ -273,16 +275,23 @@ function controleerUitvoer(uitvoer, bronTekst) {
 
 async function standaardHaalTekst(stuk) {
   const { haalOp, haalArtikelTekst } = require("../basis/hulpmiddelen");
-  const bron = gemeenten.bronnenVoor().find((b) => b.id === stuk.bronId);
+  // Gewone bronnen en bewijsbronnen (Rodi, Zaanstad Nieuws): de laatste staan niet in bronnenVoor().
+  const bron = gemeenten.bronnenVoor().concat(gemeenten.bewijsBronnen()).find((b) => b.id === stuk.bronId);
+  if (!bron) return "";
   // Een bron met een eigen detailSelector (bijvoorbeeld De Orkaan) haalt de tekst met die selector op.
-  if (bron && bron.detailSelector) {
+  if (bron.detailSelector) {
     const uit = await haalArtikelTekst(stuk.url, { detailSelector: bron.detailSelector });
     return uit && uit.tekst ? uit.tekst : "";
   }
-  const bewijs = require("./bewijs");
-  if (!bron) return "";
-  const a = bewijs.artikelParser(bron)(await haalOp(stuk.url, 2));
-  return a.tekst || "";
+  // Rodi en Newsifier-sites hebben een eigen artikelparser. Elke andere bron (een toegevoegde signaleringsbron)
+  // krijgt de algemene tekstherkenning, net als de gewone nieuwsstap.
+  if (bron.type === "rodi" || bron.type === "newsifier") {
+    const bewijs = require("./bewijs");
+    const a = bewijs.artikelParser(bron)(await haalOp(stuk.url, 2));
+    return a.tekst || "";
+  }
+  const uit = await haalArtikelTekst(stuk.url, {});
+  return uit && uit.tekst ? uit.tekst : "";
 }
 
 async function vulTeksten(groep, haalTekst) {

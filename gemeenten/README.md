@@ -44,7 +44,7 @@ gemeente haalt de bronnen van `_regio` altijd mee.
 | veld | betekenis |
 |---|---|
 | `id` | de naam van de bron; letters, cijfers, punt, streepje, onderstreep |
-| `lijst` | waarvoor de bron dient: `nieuws`, `agenda`, `signalering` of `bewijs` |
+| `lijst` | waarvoor de bron dient: `nieuws`, `agenda`, `signalering` of `bewijs`. Een gewone gebruiker kan via "Bron toevoegen" nieuws, agenda of signalering kiezen (`bewijs` is voor de aandachtsbewijzen van de prioriteit en wordt niet via het formulier toegevoegd). Een signaleringsbron wordt opgehaald als nieuwsbron en opgeslagen met `lijst: "signalering"`, `scraper.alleenAgenda: true` en herkomst `signaal`: ze telt mee voor de agenda en de dossiers, en komt alleen in de nieuwsstroom via het samengestelde nieuws |
 | `volgorde` | bij dezelfde url (hetzelfde bericht uit twee bronnen) wint het **laagste** getal. Standaard 500. Bewijsbronnen staan achter alle scrapers (1000 en hoger) |
 | `dekking` | bij welke gemeente(n) de bron hoort in het menu: een gemeente-id, een lijst, of `"*"` voor alle. Weglaten = geen gemeentefilter |
 | `rollen` | wat NH-ANP met de bron doet, zie hieronder |

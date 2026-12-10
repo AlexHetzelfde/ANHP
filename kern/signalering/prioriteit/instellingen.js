@@ -92,8 +92,10 @@ const FORMULE = Object.freeze({
 // quotum: een dag met 1 rood bericht en een week met 10 zijn allebei goed.
 const ROUTES = Object.freeze({
   // Welke stukken welke rol hebben
-  // De bronnen met de rol "media" en "hulpdienst" (zie het veld rollen in gemeenten/*/bronnen/*.json).
-  mediaBronnen: gemeenten.bronIdsMetRol("media"),
+  // De bronnen met de rol "media" en "hulpdienst" (zie het veld rollen in gemeenten/*/bronnen/*.json). Een bron met
+  // lijst "signalering" (ook een die iemand via "Bron toevoegen" als signalering toevoegde) is ook een medium: anders
+  // zou zijn stuk als "overheid" tellen en een verhaal ten onrechte een overheidsstuk geven.
+  mediaBronnen: gemeenten.bronIdsSignaleringsmedia(),
   hulpdienstBronnen: gemeenten.bronIdsMetRol("hulpdienst"),
   // Bronnen die dezelfde stukken publiceren tellen samen als één bron (dezelfde spiegelgroep).
   spiegelGroepen: gemeenten.spiegelGroepen(),

@@ -10,7 +10,8 @@
 //              Leeg: NH-ANP stelt zelf een gemeente voor op basis van de domeinnaam en de berichten.
 //   onderwerp  de code van de rubriek (WON, 112, GEM, ...).
 //   herkomst   behouden | signaal | officieel | organisatie
-//   soort      auto | nieuws | agenda
+//   soort      auto | nieuws | agenda | signalering
+//              (signalering: telt mee voor de agenda en de dossiers; de berichten staan niet in de nieuwsstroom)
 //   id         eigen korte naam voor de bron; leeg: wordt gemaakt van de domeinnaam.
 //   voorbeeld  de url van één losse pagina op dezelfde site: een artikel of kalenderitem uit de lijst.
 //              NH-ANP leest daar af waar de tekst van een bericht staat (detailSelector) en bewijst dat
@@ -20,7 +21,7 @@
 "use strict";
 
 const HERKOMSTEN = ["behouden", "signaal", "officieel", "organisatie"];
-const SOORTEN = ["auto", "nieuws", "agenda"];
+const SOORTEN = ["auto", "nieuws", "agenda", "signalering"];
 const ALLE_GEMEENTEN = new Set(["*", "alle", "alles", "regio", "hele-regio", "heleregio"]);
 
 const slug = (tekst) =>

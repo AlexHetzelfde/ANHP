@@ -86,7 +86,7 @@ async function schrijfBron(bron, gemeenteId = gemeenten.STANDAARD_GEMEENTE, opti
   } else {
     map = doelMap;
     actie = "toegevoegd";
-    record = { id, lijst: bron.soort === "agenda" ? "agenda" : "nieuws", scraper };
+    record = { id, lijst: opties.lijst || (bron.soort === "agenda" ? "agenda" : "nieuws"), scraper };
     if (opties.volgorde !== undefined) record.volgorde = opties.volgorde;
     if (opties.rollen) record.rollen = opties.rollen;
   }

@@ -43,7 +43,12 @@ const OPTIE_BEVESTIG = "Ik weet dat dit een pull request maakt: pas na het merge
 const GEEN_BRON_TE_VERWIJDEREN = "(er is geen bron die verwijderd kan worden)";
 const SCHEIDING = " · ";
 
-const SOORT_OPTIES = ["Automatisch herkennen (auto)", "Nieuws (nieuws)", "Agenda of kalender (agenda)"];
+const SOORT_OPTIES = [
+  "Automatisch herkennen (auto)",
+  "Nieuws (nieuws)",
+  "Agenda of kalender (agenda)",
+  "Signalering: telt mee voor agenda en dossiers, niet in de nieuwsstroom (signalering)",
+];
 const HERKOMST_OPTIES = [
   "Nog niet bepaald: alleen kop en link (behouden)",
   "Andere redactie of aggregator: alleen kop en link (signaal)",
@@ -206,7 +211,7 @@ function leesIssue(body, { menu = [] } = {}) {
 
   const onderwerp = isLeeg(sec[LABELS.onderwerp]) || sec[LABELS.onderwerp] === GEEN_ONDERWERP ? null : laatsteHaakje(sec[LABELS.onderwerp]);
   const herkomst = laatsteHaakje(sec[LABELS.herkomst], ["behouden", "signaal", "officieel", "organisatie"]);
-  const soort = laatsteHaakje(sec[LABELS.soort], ["auto", "nieuws", "agenda"]);
+  const soort = laatsteHaakje(sec[LABELS.soort], ["auto", "nieuws", "agenda", "signalering"]);
   const opties = sec[LABELS.opties] || "";
   const aangevinkt = (label) => new RegExp(`^- \\[[xX]\\] ${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "m").test(opties);
 

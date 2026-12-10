@@ -135,6 +135,9 @@ async function verwerk(regel, ctx, uit) {
   const rubriek = regel.rubriek || instellingen.rubriek || null;
   const herkomst = regel.herkomst || instellingen.herkomst || "behouden";
   const soort = regel.soort || instellingen.soort || "auto";
+  // Een signaleringsbron is geen andere SCRAPER maar een ander DOEL: de bron wordt als nieuwsbron ontdekt en bewezen,
+  // en daarna als signalering opgeslagen (lijst "signalering", alleenAgenda, herkomst signaal).
+  const signalering = soort === "signalering";
   const codes = rubrieken.RUBRIEKEN.map((r) => r.code);
   if (!bestaand && (!rubriek || rubriek === "behouden")) {
     uit.status = "ongeldig";
@@ -213,7 +216,7 @@ async function verwerk(regel, ctx, uit) {
     id,
     naam: regel.naam || (bestaand ? bestaand.naam : id),
     categorie: instellingen.categorie || "lokaal",
-    soort,
+    soort: signalering ? "nieuws" : soort,
     apiKey: instellingen.apiKey,
     detailSelector: afgeleid ? afgeleid.selector : bestaand ? bestaand.detailSelector : undefined,
     log: kijkLog,
@@ -270,8 +273,13 @@ async function verwerk(regel, ctx, uit) {
 
   const doelMap = bestaand ? undefined : kiesMap(dekking);
   // Eén bestand per bron: de scraper, het profiel en de koppeling aan gemeenten worden in een keer geschreven.
-  const nhanp = bepaalNhanpProfiel({ id, rubriek, herkomst, agendaFilter: instellingen.agendaFilter, soort: gevonden.bron.soort });
-  const { actie, bestand, map, dekking: koppeling } = await schrijfBron(gevonden.bron, gemeenten.STANDAARD_GEMEENTE, { doelMap, profiel: nhanp, ...(dekking ? { dekking } : {}) });
+  // Andermans artikelen: een signaleringsbron krijgt altijd herkomst "signaal" (alleen kop en link, nooit herschreven).
+  const nhanp = bepaalNhanpProfiel({ id, rubriek, herkomst: signalering ? "signaal" : herkomst, agendaFilter: instellingen.agendaFilter, soort: gevonden.bron.soort });
+  if (signalering) {
+    gevonden.bron.alleenAgenda = true;
+    uit.info.push("Signaleringsbron: telt mee voor de agenda en de dossiers; de berichten komen niet in de nieuwsstroom.");
+  }
+  const { actie, bestand, map, dekking: koppeling } = await schrijfBron(gevonden.bron, gemeenten.STANDAARD_GEMEENTE, { doelMap, profiel: nhanp, ...(signalering ? { lijst: "signalering" } : {}), ...(dekking ? { dekking } : {}) });
 
   if (Array.isArray(dekking) && dekking.length === 1 && !gemeenten.heeftEigenMap(dekking[0]) && map === gemeenten.REGIO) {
     uit.info.push(`${naamVan(menu, dekking[0])} heeft nog geen eigen map: de bron staat in _regio, gekoppeld aan ${naamVan(menu, dekking[0])}.`);
@@ -299,7 +307,7 @@ async function verwerk(regel, ctx, uit) {
   uit.voorbeelden = deps.voorbeeldRegels(gevonden.oordeel, 5).join("\n");
   uit.details = {
     type: gevonden.bron.type,
-    soort: gevonden.bron.soort || "nieuws",
+    soort: signalering ? "signalering" : gevonden.bron.soort || "nieuws",
     bestand,
     map,
     gemeenten: koppeling ? dekkingTekst(menu, koppeling === "*" ? "*" : [].concat(koppeling)) : null,
@@ -433,7 +441,7 @@ function leesInstellingen(env, vlaggen) {
   };
   return {
     herkomst: kies("HERKOMST", GELDIGE_HERKOMSTEN, null),
-    soort: kies("SOORT", ["auto", "nieuws", "agenda"], null),
+    soort: kies("SOORT", ["auto", "nieuws", "agenda", "signalering"], null),
     agendaFilter: kies("AGENDA_FILTER", GELDIGE_AGENDAFILTERS, "behouden"),
     rubriek: (env.RUBRIEK || "").trim() && (env.RUBRIEK || "").trim() !== "behouden" ? env.RUBRIEK.trim().toUpperCase() : null,
     vervang: vlaggen.has("--vervang") || env.VERVANG === "true",

@@ -66,6 +66,17 @@ test("verwijderbaar: eigen scrapers, signalering, bronnen met een rol en bronnen
   assert.equal(reden("zaanstad-hoorzittingen"), null);
 });
 
+test("verwijderbaar: een signaleringsbron die een gebruiker toevoegde (geen rol) mag weg, de eigen signalering van NH-ANP niet", () => {
+  const o = omgeving();
+  const record = {
+    id: "mijn-signalering", lijst: "signalering", volgorde: 7, dekking: "zaanstad", profiel: { rubriek: "ALG", herkomst: "signaal", prio: 3, herschrijf: false },
+    scraper: { naam: "Mijn signalering", categorie: "lokaal", type: "rss", url: "https://mijn.nl/feed", alleenAgenda: true },
+  };
+  fs.writeFileSync(o.pad("gemeenten", "zaanstad", "bronnen", "mijn-signalering.json"), `${JSON.stringify(record, null, 2)}\n`);
+  assert.equal(o.verwijderbaar.beoordeel("mijn-signalering").reden, null);
+  assert.match(o.verwijderbaar.beoordeel("DeOrkaan").reden, /lijst signalering of bewijs/);
+});
+
 test("verwijderbaar: een bron waarvan de id als tekst in de code staat mag ook niet weg", () => {
   const o = omgeving();
   // "routine" staat in de code als rolnaam (bronIdsMetRol("routine")); een bron met dat id is dus beschermd.

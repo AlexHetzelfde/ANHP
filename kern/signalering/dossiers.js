@@ -1,26 +1,49 @@
 // signalering/dossiers.js — doorlopende onderwerpen ("dossiers") in de nieuwsstroom
 //
 // Een dossier ontstaat als er over hetzelfde onderwerp vaak genoeg is bericht
-// (bijvoorbeeld de busbrug). Het blijft bestaan als lijst van kop + link, ook
+// (bijvoorbeeld de busbrug). Een dossier verdwijnt NOOIT: het blijft bestaan als
+// lijst van kop + datum + link (naar een nieuwsbericht of een agendapunt), ook
 // nadat de tekst van de berichten na 14 dagen is verdwenen.
+//
+// DOSSIERS ZIJN PER GEMEENTE (data/<gemeente>/dossiers.json)
+//   Elke gemeente-run maakt de dossiers van die gemeente. De pool waaruit hij
+//   put, is zijn eigen stubs plus de stubs van de regio-run (data/regio/stubs.json,
+//   uit de vorige commit), maar ALLEEN van regiobronnen die EXPLICIET voor deze
+//   gemeente gelden (veld `dekking` in het bronbestand). Een bron met "*" telt
+//   standaard niet (inst.sterTelt). De regio-run zelf houdt alleen stubs bij en
+//   maakt geen dossiers. Het dossier-id bevat de gemeente, zodat dezelfde
+//   onderwerpen in twee gemeenten niet over elkaar heen vallen als de site de
+//   bestanden samenvoegt.
 //
 // HOE HET WERKT (elke run)
 //   1. Stubs. Van elk bericht bewaren we een klein "stub" (kop, link, bron,
 //      datum) 60 dagen, ook als het bericht zelf al uit berichten.json is.
+//      Ook de signaleringsbronnen (De Orkaan, Rodi, Zaanstad Nieuws en elke
+//      andere bron met lijst "signalering" of "bewijs") leveren stubs, ook als
+//      hun berichten zelf niet in de nieuwsstroom staan. Ze tellen volledig mee.
 //   2. Unieke verhalen. Berichten die over dezelfde gebeurtenis gaan (een
-//      cluster uit cluster.js) of bijna dezelfde brontitel hebben bij dezelfde
-//      bron (de vier inwonersbrieven) tellen als één verhaal.
+//      cluster uit cluster.js) of bijna dezelfde brontitel hebben (bij dezelfde
+//      bron: de vier inwonersbrieven; bij verschillende bronnen: een strengere
+//      drempel, zodat één gebeurtenis niet twee keer telt) tellen als één verhaal.
 //   3. Kandidaat. Een zeldzaam woord dat in minstens 5 unieke verhalen staat,
 //      verspreid over minstens 2 dagen, binnen 60 dagen, en dat nog bij geen
 //      dossier hoort, is een kandidaat. De woorden worden telkens op stam
-//      vergeleken (planten = plant).
+//      vergeleken (planten = plant). Agendapunten tellen hier niet mee.
 //   4. Eén AI-controle per kandidaat (geen batch). De AI zegt of het echt één
 //      onderwerp is, geeft het een naam en een tag en kiest 2 tot 3 zoekwoorden.
 //      Het script controleert die zoekwoorden zelf tegen de koppen.
-//   5. Daarna beslist alleen het script: een nieuw bericht hoort bij een
-//      dossier als een zoekwoord in de kop staat, of twee verschillende
+//   5. Daarna beslist alleen het script: een nieuw bericht (of agendapunt) hoort
+//      bij een dossier als een zoekwoord in de kop staat, of twee verschillende
 //      zoekwoorden in kop of brontitel.
-//   6. Verval. Een dossier zonder nieuw bericht gaat na 90 dagen weg.
+//   6. Sorteren. Elk item krijgt `toegevoegdOp` (het moment dat het aan het dossier
+//      werd gekoppeld; bij het aanmaken van een dossier de publicatiedatum, zodat
+//      een nieuw dossier niet meteen bovenaan springt). Het dossier krijgt
+//      `laatstToegevoegd` en de lijst staat op volgorde van het dossier dat het
+//      laatst een item kreeg.
+//
+// ITEMS: { u: link, k: kop, n: bronnaam, b: bron-id, t: datum van het bericht (of
+// de dag van het agendapunt), toegevoegdOp, y: "agenda" (alleen agendapunten),
+// s: 1 (komt uit een signaleringsbron), r: 1 (komt uit een regiobron) }.
 //
 // MODUS (NHANP_DOSSIER_MODUS): "uit", "log" (standaard) of "aan". In "log" wordt
 // alles berekend en bewaard, maar de frontend toont niets. Het bestand zegt in
@@ -45,7 +68,6 @@ const INST = {
   stubDagen: 60,
   minVerhalen: 5,
   minDagen: 2,
-  vervalDagen: 90,
   maxControlesPerRun: 3,
   hervraagNaExtra: 3, // een afgewezen kandidaat opnieuw bekijken bij minstens +3 verhalen...
   hervraagFactor: 1.5, // ...en minstens anderhalf keer zoveel (een vaste naam komt anders steeds terug)
@@ -54,6 +76,10 @@ const INST = {
   samenvoegAls: 0.7, // twee woorden met zoveel gelijke verhalen zijn één kandidaat
   duplicaatDagen: 3,
   duplicaatGelijk: 0.8, // brontitels zo gelijk bij dezelfde bron: één verhaal
+  duplicaatGelijkAndereBron: 0.6, // bij verschillende bronnen is de drempel lager, maar...
+  duplicaatMinStammenAndereBron: 3, // ...beide titels moeten minstens zoveel onderwerpwoorden hebben
+  sterTelt: false, // telt een regiobron met dekking "*" mee voor elke gemeente? Nee: alleen expliciet genoemd
+  maxItemsInLog: 5, // zoveel regio-koppelingen per run als voorbeeld in het logboek
   maxKoppenInPrompt: 14,
 };
 
@@ -170,6 +196,9 @@ function updateStubs(items, records, nu, inst = INST) {
       c: r.clusterId || null,
       r: r.rubriek || null,
     };
+    // Een stuk uit een signaleringsbron (De Orkaan, Rodi, Zaanstad Nieuws, ...) staat niet altijd in de
+    // nieuwsstroom, maar telt wel mee. Het vlaggetje komt alleen op de stub als het waar is.
+    if (r.signalering || r.alleenAgenda) stub.s = 1;
     if (!uit[g]) nieuw++;
     else if (JSON.stringify(uit[g]) !== JSON.stringify(stub)) bijgewerkt++;
     uit[g] = stub;
@@ -206,14 +235,14 @@ function verhaalSleutels(stubs, inst = INST) {
     }
     const titel = stammen(stub.bt || stub.k);
     const tijd = Date.parse(stub.t);
-    const gelijk = reps.find(
-      (r) =>
-        r.stub.b === stub.b &&
-        Math.abs(tijd - Date.parse(r.stub.t)) <= inst.duplicaatDagen * DAG_MS &&
-        r.titel.size >= 2 &&
-        titel.size >= 2 &&
-        jaccard(r.titel, titel) >= inst.duplicaatGelijk
-    );
+    const gelijk = reps.find((r) => {
+      if (Math.abs(tijd - Date.parse(r.stub.t)) > inst.duplicaatDagen * DAG_MS) return false;
+      if (r.stub.b === stub.b) return r.titel.size >= 2 && titel.size >= 2 && jaccard(r.titel, titel) >= inst.duplicaatGelijk;
+      // Verschillende bronnen (bijvoorbeeld een regiobron en een gemeentebron) die over dezelfde gebeurtenis
+      // schrijven: alleen als de titels echt veel gemeen hebben, en genoeg onderwerpwoorden bevatten.
+      const min = inst.duplicaatMinStammenAndereBron;
+      return r.titel.size >= min && titel.size >= min && jaccard(r.titel, titel) >= inst.duplicaatGelijkAndereBron;
+    });
     if (gelijk) {
       sleutel.set(stub.g, gelijk.s);
     } else {
@@ -341,12 +370,13 @@ function tagRegels(tags) {
   return (tags || []).map((t) => `  ${t.code}: ${t.naam}`).join("\n");
 }
 
-function bouwDossierPrompt(kandidaat, tags, inst = INST) {
+function bouwDossierPrompt(kandidaat, tags, inst = INST, opties = {}) {
   const lijst = kandidaat.verhalen.slice(0, inst.maxKoppenInPrompt);
   const regels = lijst.map((v, i) => `${i + 1}. [${String(v.tijd).slice(0, 10)}, ${v.bron}] ${v.kop}`).join("\n");
   const ook = kandidaat.ook.length ? ` (en ${kandidaat.ook.map((o) => `"${o}"`).join(", ")})` : "";
+  const voor = opties.gemeenteNaam ? `\nHet dossier is voor de gemeente ${opties.gemeenteNaam}. De berichten komen uit de bronnen van die gemeente en uit regionale bronnen die voor die gemeente gelden.\n` : "";
   return `Je helpt een ${context.redactie()} bij het bijhouden van dossiers: een doorlopend onderwerp waar op verschillende momenten over is bericht, zoals een bouwproject, een conflict, een besluit dat nog niet klaar is of een langlopend incident.
-
+${voor}
 Een rekenmodel vond ${kandidaat.aantal} berichten met het woord "${kandidaat.vorm || kandidaat.woord}"${ook}. Dit zijn de nieuwste ${lijst.length}:
 ${regels}
 
@@ -430,34 +460,139 @@ function pastBij(dossier, stub) {
   return st.filter((s) => alle.has(s)).length >= 2;
 }
 
-function itemVan(stub) {
-  return { u: stub.u, k: stub.k, n: stub.n, b: stub.b, t: stub.t };
+// Een item bewaart alleen wat blijft: kop, datum, link, bron. De tekst van het bericht staat er nooit in.
+function itemVan(stub, toegevoegdOp) {
+  const item = { u: stub.u, k: stub.k, n: stub.n, b: stub.b, t: stub.t, toegevoegdOp };
+  if (stub.s) item.s = 1; // komt uit een signaleringsbron
+  if (stub.rg) item.r = 1; // komt uit een regiobron
+  return item;
 }
 
+function tijdVan(iso) {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+// Nieuwste eerst, op de datum van het bericht (bij een agendapunt: de dag van het agendapunt).
 function sorteerItems(items) {
-  return items.slice().sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+  return items.slice().sort((a, b) => tijdVan(b.t) - tijdVan(a.t));
 }
 
-/** Voegt stubs die bij een dossier passen toe (alleen het script, geen AI). */
-function koppelStubs(dossiers, stubs) {
+/**
+ * Rekent de samenvattende velden van een dossier opnieuw uit: de items op volgorde, `laatsteBericht` (het
+ * nieuwste nieuwsbericht) en `laatstToegevoegd` (het laatste moment dat er iets aan het dossier is gekoppeld).
+ * De lijst met dossiers staat op `laatstToegevoegd`.
+ */
+function herbereken(d) {
+  d.items = sorteerItems(d.items || []);
+  const nieuws = d.items.find((i) => i.y !== "agenda");
+  d.laatsteBericht = nieuws ? nieuws.t : d.laatsteBericht || d.aangemaaktOp || null;
+  const gekoppeld = d.items.map((i) => tijdVan(i.toegevoegdOp || i.t)).filter((ms) => ms > 0);
+  d.laatstToegevoegd = gekoppeld.length ? new Date(Math.max(...gekoppeld)).toISOString() : d.laatstToegevoegd || d.aangemaaktOp || null;
+  return d;
+}
+
+function sorteerDossiers(dossiers) {
+  return dossiers.slice().sort((a, b) => tijdVan(b.laatstToegevoegd) - tijdVan(a.laatstToegevoegd) || tijdVan(b.laatsteBericht) - tijdVan(a.laatsteBericht) || String(a.naam).localeCompare(String(b.naam)));
+}
+
+/**
+ * Voegt stubs die bij een dossier passen toe (alleen het script, geen AI).
+ * Met `terugwerkend` krijgt een item als toegevoegdOp de datum van het bericht zelf (bij het aanmaken van een
+ * dossier: de geschiedenis hoeft het dossier niet naar boven te halen). `bijToevoeging(dossier, item)` meldt elke koppeling.
+ */
+function koppelStubs(dossiers, stubs, nu = new Date(), { terugwerkend = false, bijToevoeging = null } = {}) {
   let toegevoegd = 0;
   for (const d of dossiers) {
-    const bekend = new Set((d.items || []).map((i) => i.u));
+    const bekend = new Set((d.items || []).filter((i) => i.y !== "agenda").map((i) => i.u));
     const uit = new Set(d.uitgesloten || []);
     for (const stub of Object.values(stubs)) {
       if (bekend.has(stub.u) || uit.has(stub.u)) continue;
       if (!pastBij(d, stub)) continue;
-      d.items.push(itemVan(stub));
+      const item = itemVan(stub, terugwerkend ? stub.t : nu.toISOString());
+      d.items.push(item);
       bekend.add(stub.u);
       toegevoegd++;
+      if (bijToevoeging) bijToevoeging(d, item);
     }
-    d.items = sorteerItems(d.items);
-    d.laatsteBericht = d.items.length ? d.items[0].t : d.laatsteBericht;
+    herbereken(d);
   }
   return toegevoegd;
 }
 
-function maakDossier({ kandidaat, oordeel, stubs, nu }) {
+// Een agendapunt is een link met een dag. Hetzelfde adres kan op meer dan één dag in de agenda staan.
+const agendaSleutel = (item) => `${item.u}|${String(item.t).slice(0, 10)}`;
+
+function agendaItemVan(punt, nu) {
+  const t = punt.start || (punt.startDag ? `${punt.startDag}T12:00:00.000Z` : null);
+  const item = { u: punt.url, k: punt.kop, n: punt.bronNaam || punt.bronId || "", b: punt.bronId || "", t, toegevoegdOp: nu.toISOString(), y: "agenda" };
+  if (punt.id) item.i = punt.id;
+  if (punt._rg) item.r = 1;
+  return item;
+}
+
+/**
+ * Koppelt agendapunten aan bestaande dossiers (zelfde regel als bij berichten: een zoekwoord in de kop, of twee
+ * verschillende). Agendapunten maken zelf nooit een dossier en tellen niet mee voor een kandidaat: een kalender vol
+ * herhaalde evenementen zou anders onderwerpen opblazen. Doorlopende punten ("Langlopende evenementen") worden
+ * overgeslagen. Het item bewaart kop, datum en link, ook als het punt later uit de agenda verdwijnt.
+ */
+function koppelAgenda(dossiers, agendaItems, nu = new Date(), { bijToevoeging = null } = {}) {
+  const punten = (agendaItems || []).filter((p) => p && p.url && p.kop && p.zichtbaar !== false && !p.doorlopend && (p.start || p.startDag));
+  let toegevoegd = 0;
+  for (const d of dossiers) {
+    const bekend = new Set((d.items || []).filter((i) => i.y === "agenda").map(agendaSleutel));
+    const uit = new Set(d.uitgesloten || []);
+    for (const punt of punten) {
+      if (uit.has(punt.url)) continue;
+      if (!pastBij(d, { k: punt.kop, bt: "" })) continue;
+      const item = agendaItemVan(punt, nu);
+      const sleutel = agendaSleutel(item);
+      if (bekend.has(sleutel)) continue;
+      d.items.push(item);
+      bekend.add(sleutel);
+      toegevoegd++;
+      if (bijToevoeging) bijToevoeging(d, item);
+    }
+    herbereken(d);
+  }
+  return toegevoegd;
+}
+
+/**
+ * De pool waaruit een gemeente haar dossiers maakt: haar eigen stubs plus de stubs van regiobronnen die
+ * voor deze gemeente gelden (`toegestaan(bronId)`). Eén url komt maar één keer voor (de eigen stub wint).
+ * @returns {{pool: object, regio: number}}
+ */
+function bouwPool(eigen, regio, toegestaan) {
+  const pool = { ...eigen };
+  const urls = new Set(Object.values(eigen).map((s) => s.u));
+  let aantal = 0;
+  for (const [g, s] of Object.entries(regio || {})) {
+    if (pool[g] || !s || !s.u || urls.has(s.u)) continue;
+    if (!toegestaan(s.b)) continue;
+    pool[g] = { ...s, rg: 1 };
+    urls.add(s.u);
+    aantal++;
+  }
+  return { pool, regio: aantal };
+}
+
+/**
+ * Maakt een functie die zegt of een regiobron voor deze gemeente geldt. `dekking` is het veld uit het
+ * bronbestand: een gemeente-id, een lijst id's of "*". Alleen een expliciete vermelding telt, tenzij `sterTelt`.
+ */
+function regioBronToegestaan(gemeenteId, dekkingVan, inst = INST) {
+  return (bronId) => {
+    const dekking = dekkingVan(bronId);
+    if (dekking === undefined || dekking === null) return false;
+    const lijst = [].concat(dekking).map(String);
+    if (lijst.includes(String(gemeenteId))) return true;
+    return Boolean(inst.sterTelt) && lijst.includes("*");
+  };
+}
+
+function maakDossier({ kandidaat, oordeel, stubs, nu, gemeente = null }) {
   const naamControle = spelling.controleerKop(oordeel.naam, kandidaat.verhalen.map((v) => v.kop).join(" "), capitaliseer(kandidaat.vorm || kandidaat.woord));
   const naam = naamControle.kop;
   const leden = new Set(oordeel.leden.map((l) => l.s));
@@ -465,22 +600,28 @@ function maakDossier({ kandidaat, oordeel, stubs, nu }) {
   const uitgesloten = [];
   for (const v of kandidaat.verhalen) {
     for (const stub of v.stubs) {
-      if (leden.has(v.s)) items.push(itemVan(stub));
+      // Terugwerkend: een nieuw dossier staat niet bovenaan alleen omdat het nu is aangemaakt.
+      if (leden.has(v.s)) items.push(itemVan(stub, stub.t));
       else uitgesloten.push(stub.u);
     }
   }
+  // Het id bevat de gemeente: dezelfde woorden in twee gemeenten zijn twee dossiers met een eigen id.
+  const idBasis = gemeente ? `${gemeente}|${kandidaat.woord}` : kandidaat.woord;
   const dossier = {
-    id: `d${crypto.createHash("sha1").update(kandidaat.woord).digest("hex").slice(0, 8)}`,
+    id: `d${crypto.createHash("sha1").update(idBasis).digest("hex").slice(0, 8)}`,
+    gemeente: gemeente || null,
     naam,
     tag: oordeel.tag,
     zoektermen: oordeel.zoektermen,
     aangemaaktOp: nu.toISOString(),
     laatsteBericht: null,
+    laatstToegevoegd: null,
     uitgesloten,
     items: sorteerItems(items),
   };
   dossier.laatsteBericht = dossier.items[0] ? dossier.items[0].t : nu.toISOString();
-  koppelStubs([dossier], stubs);
+  koppelStubs([dossier], stubs, nu, { terugwerkend: true });
+  herbereken(dossier);
   return { dossier, spellingStatus: naamControle.status };
 }
 
@@ -494,46 +635,95 @@ function capitaliseer(w) {
 
 /**
  * @param {object} p
- * @param {Array}  p.records            alle berichten van deze run
+ * @param {Array}  p.records            alle berichten van deze run, ook die van signaleringsbronnen die niet in de
+ *                                      nieuwsstroom staan (alleenAgenda), plus de stukken van bewijsbronnen als
+ *                                      pseudo-berichten met `signalering: true`
  * @param {Date}   p.nu
  * @param {string} p.modus              "uit" | "log" | "aan"
- * @param {object} p.stubsBestand       { items } uit data/stubs.json
- * @param {object} p.dossiersBestand    { dossiers, afgewezen } uit data/dossiers.json
+ * @param {object} p.stubsBestand       { items } uit data/<gemeente>/stubs.json (alleen eigen stubs)
+ * @param {object} p.dossiersBestand    { dossiers, afgewezen } uit data/<gemeente>/dossiers.json
  * @param {Function|null} p.vraagAI     async (prompt) => { data, verzoeken }; mag een fout met .status gooien
  * @param {Array}  p.tags               [{ code, naam }]
  * @param {number} p.maxControles       hoeveel AI-controles er deze run nog mogen
+ * @param {string|null} p.gemeente      id van de gemeente van deze run (komt in elk dossier en in het id)
+ * @param {string|null} p.gemeenteNaam  naam van de gemeente, voor in de AI-vraag
+ * @param {object|null} p.regioStubs    { items } uit data/regio/stubs.json (vorige commit), of null
+ * @param {Function} p.regioToegestaan  (bronId) => geldt deze regiobron expliciet voor deze gemeente? Zie regioBronToegestaan
+ * @param {Array}  p.agendaItems        agendapunten van deze run (eigen gemeente)
+ * @param {Array}  p.regioAgendaItems   agendapunten van de regio-run (alleen die van toegestane bronnen tellen)
+ * @param {boolean} p.alleenStubs       de regio-run: stubs bijhouden, geen dossiers maken
  * @returns {Promise<{stubsBestand: object, dossiersBestand: object, stats: object, quotum: boolean}>}
  */
-async function draaiDossiers({ records, nu, modus = "log", stubsBestand, dossiersBestand, vraagAI = null, tags = [], maxControles = INST.maxControlesPerRun, log = runlog.huidig(), inst = INST }) {
+async function draaiDossiers({
+  records, nu, modus = "log", stubsBestand, dossiersBestand, vraagAI = null, tags = [], maxControles = INST.maxControlesPerRun,
+  gemeente = null, gemeenteNaam = null, regioStubs = null, regioToegestaan = () => false, agendaItems = [], regioAgendaItems = [],
+  alleenStubs = false, log = runlog.huidig(), inst = INST,
+}) {
   const stats = {
-    stubsNieuw: 0, stubsVerlopen: 0, stubsTotaal: 0, verhalen: 0, kandidaten: 0, aiControles: 0, aiJa: 0, aiNee: 0, aiFout: 0,
-    nieuweDossiers: 0, itemsToegevoegd: 0, dossiersVerlopen: 0, dossiersActief: 0,
+    stubsNieuw: 0, stubsVerlopen: 0, stubsTotaal: 0, stubsSignalering: 0, stubsRegio: 0, verhalen: 0, kandidaten: 0,
+    aiControles: 0, aiJa: 0, aiNee: 0, aiFout: 0, nieuweDossiers: 0, itemsToegevoegd: 0, agendaToegevoegd: 0, regioItemsToegevoegd: 0, dossiersActief: 0,
   };
   let quotum = false;
 
-  // 1. stubs
+  // 1. stubs (altijd: de regio-run bewaart ze voor de gemeenten)
   const stubRes = updateStubs((stubsBestand && stubsBestand.items) || {}, records, nu, inst);
   const stubs = stubRes.items;
   stats.stubsNieuw = stubRes.nieuw;
   stats.stubsVerlopen = stubRes.verlopen;
   stats.stubsTotaal = Object.keys(stubs).length;
+  stats.stubsSignalering = Object.values(stubs).filter((s) => s.s).length;
+  const stubsUit = { versie: 1, bijgewerkt: nu.toISOString(), items: stubs };
 
-  // bestaande dossiers; verval
-  let dossiers = ((dossiersBestand && dossiersBestand.dossiers) || []).map((d) => ({ ...d, items: [...(d.items || [])], uitgesloten: [...(d.uitgesloten || [])] }));
+  const schrijfLog = () => {
+    for (const [naam, waarde] of Object.entries(stats)) {
+      if (["stubsTotaal", "stubsSignalering", "stubsRegio", "verhalen", "kandidaten", "dossiersActief"].includes(naam)) log.zet("dossiers", naam, waarde);
+      else log.tel("dossiers", naam, waarde);
+    }
+    log.zet("dossiers", "modus", modus);
+  };
+
+  // De regio-run maakt zelf geen dossiers: die zijn per gemeente (de gemeente-runs lezen deze stubs).
+  if (alleenStubs) {
+    schrijfLog();
+    return { stubsBestand: stubsUit, dossiersBestand: { versie: 1, modus, bijgewerkt: nu.toISOString(), dossiers: [], afgewezen: {} }, stats, quotum };
+  }
+
+  // bestaande dossiers. Een dossier verdwijnt nooit: ook zonder nieuwe berichten blijven kop, datum en link staan.
+  // Oudere bestanden hadden nog geen gemeente en geen toegevoegdOp: die vullen we aan.
+  let dossiers = ((dossiersBestand && dossiersBestand.dossiers) || []).map((d) => ({
+    ...d,
+    gemeente: d.gemeente || gemeente || null,
+    items: (d.items || []).map((i) => ({ ...i, toegevoegdOp: i.toegevoegdOp || i.t })),
+    uitgesloten: [...(d.uitgesloten || [])],
+  }));
   const afgewezen = { ...((dossiersBestand && dossiersBestand.afgewezen) || {}) };
-  const vervalGrens = nu.getTime() - inst.vervalDagen * DAG_MS;
-  const over = dossiers.filter((d) => Date.parse(d.laatsteBericht) >= vervalGrens);
-  stats.dossiersVerlopen = dossiers.length - over.length;
-  for (const d of dossiers.filter((x) => !over.includes(x))) log.regel("dossiers", `Dossier verlopen (geen nieuw bericht sinds ${String(d.laatsteBericht).slice(0, 10)}): ${d.naam}`);
-  dossiers = over;
   for (const [woord, a] of Object.entries(afgewezen)) if (Date.parse(a.tijd) < nu.getTime() - inst.stubDagen * DAG_MS) delete afgewezen[woord];
 
-  // 2 en 5. unieke verhalen en koppeling van nieuwe berichten aan bestaande dossiers
-  stats.itemsToegevoegd += koppelStubs(dossiers, stubs);
-  const sleutels = verhaalSleutels(stubs, inst);
+  // De pool: eigen stubs plus de stubs van regiobronnen die expliciet voor deze gemeente gelden.
+  const { pool, regio: regioAantal } = bouwPool(stubs, (regioStubs && regioStubs.items) || {}, regioToegestaan);
+  stats.stubsRegio = regioAantal;
+
+  // Elke koppeling met een regiobron komt als voorbeeld in het logboek, zodat de proefstand ("log") laat zien
+  // wat er zonder AI-oordeel in een gemeentedossier terechtkomt.
+  let regioVoorbeelden = 0;
+  const bijToevoeging = (d, item) => {
+    if (item.r) {
+      stats.regioItemsToegevoegd++;
+      if (regioVoorbeelden < inst.maxItemsInLog) {
+        regioVoorbeelden++;
+        log.voorbeeld("dossiers", { besluit: "regio-item gekoppeld", gemeente: gemeente || null, dossier: d.naam, bron: item.b, kop: item.k, soort: item.y === "agenda" ? "agendapunt" : "bericht" });
+      }
+    }
+  };
+
+  // 2 en 5. nieuwe berichten en agendapunten aan bestaande dossiers koppelen
+  stats.itemsToegevoegd += koppelStubs(dossiers, pool, nu, { bijToevoeging });
+  const agendaPool = [...(agendaItems || []), ...(regioAgendaItems || []).filter((p) => p && regioToegestaan(p.bronId)).map((p) => ({ ...p, _rg: true }))];
+  stats.agendaToegevoegd += koppelAgenda(dossiers, agendaPool, nu, { bijToevoeging });
+  const sleutels = verhaalSleutels(pool, inst);
 
   // 3 en 4. kandidaten en AI-controles
-  const zoek = zoekKandidaten({ stubs, sleutels, dossiers, afgewezen, inst });
+  const zoek = zoekKandidaten({ stubs: pool, sleutels, dossiers, afgewezen, inst });
   stats.verhalen = zoek.verhalen;
   stats.kandidaten = zoek.kandidaten.length;
   log.zet("dossiers", "kandidatenDezeRun", zoek.kandidaten.slice(0, 8).map((k) => `${k.woord} (${k.aantal})`));
@@ -555,7 +745,7 @@ async function draaiDossiers({ records, nu, modus = "log", stubsBestand, dossier
     stats.aiControles++;
     let antwoord;
     try {
-      antwoord = await vraagAI(bouwDossierPrompt(kandidaat, tags, inst));
+      antwoord = await vraagAI(bouwDossierPrompt(kandidaat, tags, inst, { gemeenteNaam }));
     } catch (fout) {
       stats.aiFout++;
       if (fout && fout.status === 429) {
@@ -580,25 +770,26 @@ async function draaiDossiers({ records, nu, modus = "log", stubsBestand, dossier
       continue;
     }
     stats.aiJa++;
-    const { dossier, spellingStatus } = maakDossier({ kandidaat, oordeel, stubs, nu });
+    const { dossier, spellingStatus } = maakDossier({ kandidaat, oordeel, stubs: pool, nu, gemeente });
+    // Een nieuw dossier pakt ook meteen de agendapunten die erbij passen.
+    stats.agendaToegevoegd += koppelAgenda([dossier], agendaPool, nu, { bijToevoeging });
     dossiers.push(dossier);
     stats.nieuweDossiers++;
-    stats.itemsToegevoegd += dossier.items.length;
-    log.voorbeeld("dossiers", { besluit: "nieuw dossier", naam: dossier.naam, tag: dossier.tag, zoektermen: dossier.zoektermen, berichten: dossier.items.length, naamSpelling: spellingStatus, koppen: dossier.items.slice(0, 5).map((i) => i.k) });
+    stats.itemsToegevoegd += dossier.items.filter((i) => i.y !== "agenda").length;
+    log.voorbeeld("dossiers", { besluit: "nieuw dossier", gemeente: gemeente || null, naam: dossier.naam, tag: dossier.tag, zoektermen: dossier.zoektermen, berichten: dossier.items.length, regio: dossier.items.filter((i) => i.r).length, naamSpelling: spellingStatus, koppen: dossier.items.slice(0, 5).map((i) => i.k) });
     log.regel("dossiers", `NIEUW DOSSIER "${dossier.naam}" [${dossier.tag}] zoektermen: ${dossier.zoektermen.join(", ")} — ${dossier.items.length} berichten.`);
   }
 
+  // Alles opnieuw rekenen: de volgorde van de dossiers is die van het laatst toegevoegde item.
+  dossiers.forEach(herbereken);
+  dossiers = sorteerDossiers(dossiers);
   stats.dossiersActief = dossiers.length;
-  for (const [naam, waarde] of Object.entries(stats)) {
-    if (["stubsTotaal", "verhalen", "kandidaten", "dossiersActief"].includes(naam)) log.zet("dossiers", naam, waarde);
-    else log.tel("dossiers", naam, waarde);
-  }
-  log.zet("dossiers", "modus", modus);
+  schrijfLog();
   log.zet("dossiers", "dossiers", dossiers.map((d) => `${d.naam} (${d.items.length})`));
 
   return {
-    stubsBestand: { versie: 1, bijgewerkt: nu.toISOString(), items: stubs },
-    dossiersBestand: { versie: 1, modus, bijgewerkt: nu.toISOString(), dossiers: dossiers.sort((a, b) => Date.parse(b.laatsteBericht) - Date.parse(a.laatsteBericht)), afgewezen },
+    stubsBestand: stubsUit,
+    dossiersBestand: { versie: 2, modus, gemeente: gemeente || null, bijgewerkt: nu.toISOString(), dossiers, afgewezen },
     stats,
     quotum,
   };
@@ -615,6 +806,11 @@ module.exports = {
   bouwDossierPrompt,
   valideerDossierAntwoord,
   koppelStubs,
+  koppelAgenda,
+  bouwPool,
+  regioBronToegestaan,
+  herbereken,
+  sorteerDossiers,
   pastBij,
   maakDossier,
   draaiDossiers,

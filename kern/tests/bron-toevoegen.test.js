@@ -340,6 +340,28 @@ test("rij: een nieuwsbron krijgt geen agendafilter, ook niet als het vakje is aa
   const uit = await o.voeg.verwerkRij(rij(o, ["https://www.a.nl/feed"], { gemeenten: ["zaanstad"], soort: "nieuws" }), instellingen({ agendaFilter: "alles" }), { deps: nepDeps(), log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
   assert.equal(o.lees("gemeenten", "zaanstad", "bronnen", `${uit[0].id}.json`).profiel.agendaFilter, undefined);
 });
+test("rij: een signaleringsbron krijgt de lijst signalering, alleenAgenda en altijd herkomst signaal", async () => {
+  const o = omgeving();
+  const uit = await o.voeg.verwerkRij(rij(o, ["https://www.a.nl/feed"], { gemeenten: ["zaanstad"], soort: "signalering" }), instellingen({ herkomst: "officieel" }), { deps: nepDeps(), log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+  assert.equal(uit[0].status, "toegevoegd");
+  assert.equal(uit[0].details.soort, "signalering");
+  const record = o.lees("gemeenten", "zaanstad", "bronnen", `${uit[0].id}.json`);
+  assert.equal(record.lijst, "signalering");
+  assert.equal(record.scraper.alleenAgenda, true);
+  assert.equal(record.scraper.soort, undefined); // opgehaald als nieuwsbron
+  assert.equal(record.profiel.herkomst, "signaal"); // ook als "officieel" gekozen is: het zijn andermans artikelen
+  assert.equal(record.profiel.herschrijf, false);
+  assert.equal(record.profiel.agendaFilter, undefined);
+  assert.equal(record.dekking, "zaanstad");
+  assert.equal(record.rollen, undefined);
+});
+test("invoer: soort signalering is een geldige soort op een regel en in het formulier", () => {
+  const { regels, fouten } = leesRegels("https://www.a.nl/nieuws | zaanstad | WON | - | signalering", MENU);
+  assert.deepEqual(fouten, []);
+  assert.equal(regels[0].soort, "signalering");
+  const maak = (soort) => ["### Urls (één per regel)", "", "https://a.nl", "", "### Soort", "", soort].join("\n");
+  assert.equal(formulier.leesIssue(maak(formulier.SOORT_OPTIES[3]), { menu: MENU }).standaard.soort, "signalering");
+});
 test("formulier: het vakje om het agendafilter over te slaan wordt ingelezen", () => {
   const maak = (vakje) => ["### Urls (één per regel)", "", "https://a.nl", "", "### Opties", "", `- [ ] ${formulier.OPTIE_TWIJFEL}`, `- [${vakje}] ${formulier.OPTIE_GEEN_AGENDAFILTER}`].join("\n");
   assert.equal(formulier.leesIssue(maak("x"), { menu: MENU }).geenAgendaFilter, true);

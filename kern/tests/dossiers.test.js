@@ -203,13 +203,157 @@ test("zonder AI worden stubs wel bijgehouden en bestaande dossiers wel aangevuld
   assert.equal(r.stats.aiControles, 0);
 });
 
-test("een dossier zonder nieuw bericht vervalt na 90 dagen", async () => {
-  const oud = { id: "d1", naam: "Oud", tag: "ALG", zoektermen: ["oudwoord"], aangemaaktOp: dagen(200), laatsteBericht: dagen(91), uitgesloten: [], items: [{ u: "https://x/1", k: "Oud bericht", n: "", b: "", t: dagen(91) }] };
-  const vers = { ...oud, id: "d2", naam: "Vers", laatsteBericht: dagen(10), items: [{ u: "https://x/2", k: "Vers bericht", n: "", b: "", t: dagen(10) }] };
+test("een dossier verdwijnt nooit: ook zonder nieuwe berichten blijven kop, datum en link staan", async () => {
+  const oud = { id: "d1", naam: "Oud", tag: "ALG", zoektermen: ["oudwoord"], aangemaaktOp: dagen(500), laatsteBericht: dagen(400), uitgesloten: [], items: [{ u: "https://x/1", k: "Oud bericht", n: "Bron", b: "b", t: dagen(400) }] };
+  const vers = { ...oud, id: "d2", naam: "Vers", laatsteBericht: dagen(10), items: [{ u: "https://x/2", k: "Vers bericht", n: "Bron", b: "b", t: dagen(10) }] };
+  const r = await d.draaiDossiers({ records: [], nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [oud, vers], afgewezen: {} }, vraagAI: null, tags: [], log: maakLog() });
+  assert.deepEqual(r.dossiersBestand.dossiers.map((x) => x.naam).sort(), ["Oud", "Vers"]);
+  const behouden = r.dossiersBestand.dossiers.find((x) => x.naam === "Oud");
+  assert.deepEqual(behouden.items.map((i) => [i.u, i.k, i.t]), [["https://x/1", "Oud bericht", dagen(400)]]);
+  assert.equal(r.stats.dossiersActief, 2);
+});
+
+test("een dossier staat op volgorde van het laatst toegevoegde item, ook als dat bericht zelf oud is", async () => {
+  const dossier = (id, naam, term, dag) => ({ id, naam, tag: "ALG", zoektermen: [term], aangemaaktOp: dagen(60), laatsteBericht: dagen(dag), laatstToegevoegd: dagen(dag), uitgesloten: [], items: [{ u: `https://x/${id}`, k: `Bericht over ${term}`, n: "B", b: "b", t: dagen(dag), toegevoegdOp: dagen(dag) }] });
+  const bestand = { dossiers: [dossier("dnieuw", "Nieuwer", "nieuwwoord", 2), dossier("doud", "Ouder", "oudwoord", 30)], afgewezen: {} };
+  // een oud bericht (40 dagen geleden gepubliceerd) wordt nu pas aan het oude dossier gekoppeld
+  const laat = bericht("Oudwoord duikt weer op in een oud stuk", 40);
+  const r = await d.draaiDossiers({ records: [laat], nu: NU, stubsBestand: { items: {} }, dossiersBestand: bestand, vraagAI: null, tags: [], log: maakLog() });
+  const lijst = r.dossiersBestand.dossiers;
+  assert.deepEqual(lijst.map((x) => x.naam), ["Ouder", "Nieuwer"]);
+  assert.equal(lijst[0].laatstToegevoegd, NU.toISOString());
+  assert.equal(lijst[0].laatsteBericht, dagen(30)); // het nieuwste bericht blijft het nieuwste, ook al is het laatste item ouder
+  assert.equal(lijst[0].items.length, 2);
+  assert.equal(lijst[0].items.find((i) => i.u === laat.url).toegevoegdOp, NU.toISOString());
+});
+
+test("een nieuw dossier springt niet naar boven door de geschiedenis die erin komt", async () => {
+  const records = busbrugVijf();
+  const vraagAI = async () => ({ data: { dossier: true, naam: "Busbrug Zaandam", tag: "VER", zoektermen: ["busbrug"], horenErbij: [1, 2, 3, 4, 5] }, verzoeken: 1 });
+  const r = await d.draaiDossiers({ records, nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI, tags: [], log: maakLog() });
+  const dossier = r.dossiersBestand.dossiers[0];
+  assert.equal(dossier.laatstToegevoegd, dossier.items[0].t); // de datum van het nieuwste bericht, niet "nu"
+  assert.ok(dossier.items.every((i) => i.toegevoegdOp === i.t));
+});
+
+test("signaleringsbronnen tellen mee voor een dossier, ook als ze niet in de nieuwsstroom staan", async () => {
+  const records = busbrugVijf();
+  records[0].alleenAgenda = true; // De Orkaan: wel opgehaald, niet in de stroom
+  records[2].signalering = true; // een bewijsstuk (Rodi, Zaanstad Nieuws)
+  records[2].bronId = "rodi-zaanstad";
+  const vraagAI = async () => ({ data: { dossier: true, naam: "Busbrug Zaandam", tag: "VER", zoektermen: ["busbrug"], horenErbij: [1, 2, 3, 4, 5] }, verzoeken: 1 });
+  const r = await d.draaiDossiers({ records, nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI, tags: [], log: maakLog() });
+  assert.equal(r.stats.stubsSignalering, 2);
+  const dossier = r.dossiersBestand.dossiers[0];
+  assert.equal(dossier.items.length, 5);
+  assert.equal(dossier.items.filter((i) => i.s === 1).length, 2);
+});
+
+test("verhaalSleutels: dezelfde gebeurtenis bij twee verschillende bronnen telt als één verhaal, losse onderwerpen niet", () => {
+  const a = bericht("Aannemer verwacht busbrug pas in het voorjaar open", 1, { bronId: "regiobron" });
+  const b = bericht("Aannemer verwacht dat busbrug pas in voorjaar opengaat", 1, { bronId: "gemeentebron" });
+  const c = bericht("Aannemer verwacht vertraging bij het ziekenhuis", 1, { bronId: "andere-bron" });
+  const stubs = d.updateStubs({}, [a, b, c], NU).items;
+  const sleutels = d.verhaalSleutels(stubs);
+  assert.equal(sleutels.get(a.groepId), sleutels.get(b.groepId));
+  assert.notEqual(sleutels.get(a.groepId), sleutels.get(c.groepId));
+});
+
+test("regioBronToegestaan: alleen een bron die de gemeente expliciet noemt, \"*\" niet (tenzij ingesteld)", () => {
+  const dekking = { lijst: ["zaanstad", "waterland"], een: "zaanstad", ster: "*", andere: ["haarlem"] };
+  const geldt = d.regioBronToegestaan("zaanstad", (id) => dekking[id]);
+  assert.equal(geldt("lijst"), true);
+  assert.equal(geldt("een"), true);
+  assert.equal(geldt("ster"), false);
+  assert.equal(geldt("andere"), false);
+  assert.equal(geldt("onbekend"), false);
+  assert.equal(d.regioBronToegestaan("zaanstad", (id) => dekking[id], { ...d.INST, sterTelt: true })("ster"), true);
+});
+
+test("een gemeentedossier neemt regiostukken mee, maar alleen van bronnen die voor de gemeente gelden", async () => {
+  const eigen = busbrugVijf().slice(0, 3);
+  const regioRecords = [
+    bericht("Veiligheidsregio waarschuwt voor drukte bij de busbrug", 3, { bronId: "veiligheidsregio-nieuws", bronNaam: "Veiligheidsregio" }),
+    bericht("Nieuw onderzoek naar de busbrug aangekondigd door de vervoerregio", 1, { bronId: "veiligheidsregio-nieuws", bronNaam: "Veiligheidsregio" }),
+    bericht("Stroomstoring bij de busbrug in Wormerveer duurt nog uren", 1, { bronId: "stroomstoringkaart", bronNaam: "Stroomstoring" }),
+    bericht("Weer een stroomstoring rond de busbrug aan de Zaan", 2, { bronId: "stroomstoringkaart", bronNaam: "Stroomstoring" }),
+  ];
+  const regioStubs = d.updateStubs({}, regioRecords, NU);
+  const dekking = { "veiligheidsregio-nieuws": ["zaanstad", "waterland"], stroomstoringkaart: "*" };
+  const vragen = [];
+  const vraagAI = async (prompt) => {
+    vragen.push(prompt);
+    return { data: { dossier: true, naam: "Busbrug Zaandam", tag: "VER", zoektermen: ["busbrug"], horenErbij: [1, 2, 3, 4, 5] }, verzoeken: 1 };
+  };
+  const args = { records: eigen, nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI, tags: [], regioStubs: { items: regioStubs.items }, regioToegestaan: d.regioBronToegestaan("zaanstad", (id) => dekking[id]), gemeenteNaam: "Zaanstad", log: maakLog() };
+  const r = await d.draaiDossiers({ ...args, gemeente: "zaanstad" });
+  const dossier = r.dossiersBestand.dossiers[0];
+  assert.equal(dossier.gemeente, "zaanstad");
+  assert.equal(dossier.items.length, 5); // 3 eigen + 2 van de veiligheidsregio; de stroomstoringen horen er niet bij
+  assert.equal(dossier.items.filter((i) => i.r === 1).length, 2);
+  assert.ok(!dossier.items.some((i) => i.b === "stroomstoringkaart"));
+  assert.ok(vragen[0].includes("gemeente Zaanstad"));
+  assert.equal(r.stats.stubsRegio, 2);
+  assert.equal(r.stats.regioItemsToegevoegd, 0); // bij het aanmaken geteld als geschiedenis, niet als nieuwe koppeling
+  // de regiostubs komen niet in het stubsbestand van de gemeente: die blijven van de regio-run
+  assert.equal(Object.keys(r.stubsBestand.items).length, 3);
+
+  // een nieuw regiostuk dat bij het dossier past, komt er in een volgende run bij en staat in het logboek
+  const nieuwRegio = bericht("Busbrug opent eerder dan verwacht, meldt de veiligheidsregio", 0, { bronId: "veiligheidsregio-nieuws", bronNaam: "Veiligheidsregio" });
+  const regioMeer = { items: { ...regioStubs.items, ...d.updateStubs({}, [nieuwRegio], NU).items } };
   const log = maakLog();
-  const r = await d.draaiDossiers({ records: [], nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [oud, vers], afgewezen: {} }, vraagAI: null, tags: [], log });
-  assert.deepEqual(r.dossiersBestand.dossiers.map((x) => x.naam), ["Vers"]);
-  assert.equal(r.stats.dossiersVerlopen, 1);
+  const tweede = await d.draaiDossiers({ ...args, gemeente: "zaanstad", records: [], stubsBestand: r.stubsBestand, dossiersBestand: r.dossiersBestand, regioStubs: regioMeer, vraagAI: null, log });
+  assert.equal(tweede.dossiersBestand.dossiers[0].items.length, 6);
+  assert.equal(tweede.stats.regioItemsToegevoegd, 1);
+  assert.equal(log.samenvatting().onderdelen.dossiers.voorbeelden[0].besluit, "regio-item gekoppeld");
+
+  // een andere gemeente die niet in de dekking staat, krijgt geen enkel regiostuk
+  const haarlem = await d.draaiDossiers({ ...args, gemeente: "haarlem", regioToegestaan: d.regioBronToegestaan("haarlem", (id) => dekking[id]) });
+  assert.equal(haarlem.stats.stubsRegio, 0);
+  assert.equal(haarlem.stats.nieuweDossiers, 0);
+});
+
+test("het dossier-id bevat de gemeente: hetzelfde onderwerp in twee gemeenten botst niet", async () => {
+  const vraagAI = async () => ({ data: { dossier: true, naam: "Busbrug Zaandam", tag: "VER", zoektermen: ["busbrug"], horenErbij: [1, 2, 3, 4, 5] }, verzoeken: 1 });
+  const maak = (gemeente) => d.draaiDossiers({ records: busbrugVijf(), nu: NU, gemeente, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI, tags: [], log: maakLog() });
+  const [a, b] = [await maak("zaanstad"), await maak("haarlem")];
+  assert.notEqual(a.dossiersBestand.dossiers[0].id, b.dossiersBestand.dossiers[0].id);
+  assert.equal(b.dossiersBestand.dossiers[0].gemeente, "haarlem");
+});
+
+test("agendapunten komen in een bestaand dossier, maken zelf geen dossier en blijven na afloop staan", async () => {
+  const dossier = { id: "d1", gemeente: "zaanstad", naam: "Busbrug", tag: "VER", zoektermen: ["busbrug"], aangemaaktOp: dagen(20), laatsteBericht: dagen(5), laatstToegevoegd: dagen(5), uitgesloten: [], items: [{ u: "https://x/1", k: "Busbrug dicht", n: "B", b: "b", t: dagen(5), toegevoegdOp: dagen(5) }] };
+  const punt = (id, kop, extra = {}) => ({ id, url: `https://raad.nl/agenda/${id}`, kop, zichtbaar: true, bronId: "raad", bronNaam: "Raadskalender", startDag: "2026-11-20", start: "2026-11-20T18:30:00.000Z", ...extra });
+  const agendaItems = [punt("a1", "Overleg over de busbrug"), punt("a2", "Rondleiding langs de busbrug", { doorlopend: true }), punt("a3", "Vergadering over de fietsenstalling")];
+  const r = await d.draaiDossiers({ records: [], nu: NU, gemeente: "zaanstad", stubsBestand: { items: {} }, dossiersBestand: { dossiers: [dossier], afgewezen: {} }, vraagAI: null, tags: [], agendaItems, log: maakLog() });
+  const items = r.dossiersBestand.dossiers[0].items;
+  assert.equal(r.stats.agendaToegevoegd, 1);
+  const agenda = items.filter((i) => i.y === "agenda");
+  assert.equal(agenda.length, 1);
+  assert.deepEqual([agenda[0].u, agenda[0].k, agenda[0].t, agenda[0].i], ["https://raad.nl/agenda/a1", "Overleg over de busbrug", "2026-11-20T18:30:00.000Z", "a1"]);
+  assert.equal(r.dossiersBestand.dossiers[0].laatsteBericht, dagen(5)); // een agendapunt is geen bericht
+  // dezelfde agenda nog eens: niet dubbel; en als het punt uit de agenda verdwijnt, blijft het in het dossier
+  const weer = await d.draaiDossiers({ records: [], nu: NU, gemeente: "zaanstad", stubsBestand: r.stubsBestand, dossiersBestand: r.dossiersBestand, vraagAI: null, tags: [], agendaItems: [], log: maakLog() });
+  assert.equal(weer.dossiersBestand.dossiers[0].items.filter((i) => i.y === "agenda").length, 1);
+  const nogEens = await d.draaiDossiers({ records: [], nu: NU, gemeente: "zaanstad", stubsBestand: weer.stubsBestand, dossiersBestand: weer.dossiersBestand, vraagAI: null, tags: [], agendaItems, log: maakLog() });
+  assert.equal(nogEens.dossiersBestand.dossiers[0].items.filter((i) => i.y === "agenda").length, 1);
+
+  // zes agendapunten over één onderwerp zijn geen kandidaat voor een nieuw dossier
+  let vragen = 0;
+  const veel = Array.from({ length: 6 }, (_, i) => punt(`f${i}`, `Overleg over de fietsenstalling ${i}`, { startDag: `2026-11-${10 + i}`, start: `2026-11-${10 + i}T18:00:00.000Z` }));
+  const geen = await d.draaiDossiers({ records: [], nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: async () => { vragen++; return { data: { dossier: false }, verzoeken: 1 }; }, tags: [], agendaItems: veel, log: maakLog() });
+  assert.equal(vragen, 0);
+  assert.equal(geen.dossiersBestand.dossiers.length, 0);
+});
+
+test("de regio-run houdt alleen stubs bij en maakt geen dossiers", async () => {
+  let vragen = 0;
+  const vraagAI = async () => { vragen++; return { data: { dossier: false }, verzoeken: 1 }; };
+  const r = await d.draaiDossiers({ records: busbrugVijf(), nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI, tags: [], alleenStubs: true, modus: "aan", log: maakLog() });
+  assert.equal(vragen, 0);
+  assert.equal(Object.keys(r.stubsBestand.items).length, 5);
+  assert.deepEqual(r.dossiersBestand.dossiers, []);
+  assert.equal(r.dossiersBestand.modus, "aan");
 });
 
 test("een bericht dat de AI uit het dossier hield, komt er ook later niet automatisch in", async () => {

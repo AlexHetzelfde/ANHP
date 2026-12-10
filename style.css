@@ -871,6 +871,33 @@ a.knop {
   font-weight: 600;
 }
 
+/* Een label bij een dossieritem of -kaart: Agenda, Signalering, Regio of de gemeente. */
+.dossier-chip {
+  display: inline-block;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: #eee;
+  color: #444;
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.dossier-item .dossier-chip {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.dossier-ouder {
+  margin-top: 1.25rem;
+}
+
+.dossier-ouder > summary {
+  cursor: pointer;
+  color: #555;
+  font-size: 0.9rem;
+  margin-bottom: 0.75rem;
+}
+
 .nieuw-stip {
   display: inline-block;
   font-size: 0.6rem;

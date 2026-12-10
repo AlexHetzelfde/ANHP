@@ -220,6 +220,18 @@ function bronIdsMetRol(rol, id = STANDAARD_GEMEENTE, { zonderBewijs = false } = 
     .map((r) => r.record.id);
 }
 
+// De media voor het samengestelde nieuws (signalering/samengesteld.js): de bronnen met de rol "media" (De Orkaan,
+// Rodi, Zaanstad Nieuws) en elke andere bron met lijst "signalering", zoals een bron die iemand via "Bron toevoegen" als
+// soort signalering heeft toegevoegd. Met zonderBewijs blijven de bewijsbronnen (stukken uit bewijs.json) buiten.
+function bronIdsSignaleringsmedia(id = STANDAARD_GEMEENTE, { zonderBewijs = false } = {}) {
+  return recordsVoor(id)
+    .filter((r) => {
+      const media = Array.isArray(r.record.rollen) && r.record.rollen.includes("media");
+      return (media || r.record.lijst === "signalering") && !(zonderBewijs && r.record.lijst === "bewijs");
+    })
+    .map((r) => r.record.id);
+}
+
 // Groepen bronnen die dezelfde stukken publiceren: [[id, id], ...]. Een groep met een enkele bron telt niet.
 function spiegelGroepen(id = STANDAARD_GEMEENTE) {
   const groepen = new Map();
@@ -285,6 +297,27 @@ function gemeentenMenu() {
 function menuNegeer() {
   const doc = leesConfig("plaatsnamen.json");
   return doc && Array.isArray(doc.negeer) ? doc.negeer.filter((x) => typeof x === "string") : [];
+}
+
+// Waar de regio-run zijn gegevens schrijft. De gemeente-runs lezen daar de stubs van de regiobronnen (dossiers).
+// NHANP_REGIO_DATA_DIR bestaat voor de tests; dataMap() kan hier niet voor dienen, want die wijst bij de tests voor
+// elke id naar dezelfde map.
+function regioDataMap() {
+  return process.env.NHANP_REGIO_DATA_DIR || path.join(DATA_ROOT, "regio");
+}
+
+// Het veld dekking van een bron (een gemeente-id, een lijst id's of "*"), of undefined als de bron het niet heeft.
+function dekkingVan(bronId) {
+  const gevonden = zoekBron(bronId);
+  return gevonden && gevonden.record.dekking !== undefined ? gevonden.record.dekking : undefined;
+}
+
+// De id's van de signaleringsbronnen van deze run: bronnen met lijst "signalering" (De Orkaan) of "bewijs"
+// (Rodi, Zaanstad Nieuws). Hun stukken staan niet altijd in de nieuwsstroom, maar tellen mee voor agenda en dossiers.
+function signaleringBronIds(id = STANDAARD_GEMEENTE) {
+  return recordsVoor(id)
+    .filter((r) => r.record.lijst === "signalering" || r.record.lijst === "bewijs")
+    .map((r) => r.record.id);
 }
 
 // Welke bron bij welke gemeente(n) hoort: { bron-id: gemeente-id | [ids] | "*" }, op id gesorteerd.
@@ -373,6 +406,10 @@ module.exports = {
   rollenVan,
   heeftRol,
   bronIdsMetRol,
+  bronIdsSignaleringsmedia,
+  signaleringBronIds,
+  dekkingVan,
+  regioDataMap,
   spiegelGroepen,
   kortNaamVan,
   profielenVoor,

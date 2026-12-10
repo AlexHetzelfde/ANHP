@@ -73,7 +73,7 @@ Alle termijnen staan in `kern/basis/bewaartermijnen.js`; wat bewaart volgt die c
 | Agenda | vandaag tot 14 dagen vooruit | tot 2 dagen na de einddatum van het item |
 
 Regel: de bewaartermijn is nooit korter dan het ophaalvenster van een bron, anders komt een item na het verlopen
-opnieuw binnen als nieuw. Buiten deze tabel: dossier-stubs 60 dagen (`dossiers.js`), bewijs uit andere media 30 dagen
+opnieuw binnen als nieuw. Buiten deze tabel: dossier-stubs 60 dagen (`dossiers.js`; de dossiers zelf blijven altijd bestaan, alleen de tekst van berichten verdwijnt), bewijs uit andere media 30 dagen
 (`bewijs.js`), clusterbeslissingen 7 dagen (`cluster.js`) en het kwaliteitslogboek 14 dagen (`nh-anp.js`).
 
 ## config/ en gemeenten/
@@ -220,3 +220,11 @@ Instellingen: `NHANP_AGENDA_CAP` (AI-verzoeken per run, standaard 12) en `NHANP_
 - **Samenvattingsberichten weren** (`profiel.negeerUrlPatronen`): een lijst stukjes url. Een item waarvan de url er een bevat komt nooit in de agenda (bij Waarheen het bericht "Langlopende evenementen").
 - **Dubbelen** (altijd aan, geen instelling). 1) Twee bronitems met dezelfde naam (zonder hoofdletters, accenten en leestekens) op dezelfde dag zijn één evenement, ook uit verschillende bronnen en met een andere link; het beste item blijft en krijgt wat het mist. Dezelfde naam op een andere dag blijft staan. 2) Staat een evenement ook als agendapunt uit het nieuws, dan is het nieuws-item leidend en zichtbaar: het bronitem wordt verborgen (`verborgenDoor: "nieuws"`, `samengevoegdMet`) en het nieuws-item krijgt tijd, plaats, status en een link naar de evenementpagina (`bronUrl`) uit het bronitem. Dit wordt elke run opnieuw bepaald.
 - **Langlopend** is alles wat langer dan één dag duurt (`doorlopend`). De website (`script.js`) toont zo'n item alleen op de eerste dag, met het label "Doorlopend" en de einddatum.
+
+## Dossiers
+
+Dossiers zijn **per gemeente** (`data/<gemeente>/dossiers.json`, `signalering/dossiers.js`). Een dossier verdwijnt nooit: elk item bewaart kop, datum, link en bron, ook als de tekst van het bericht (na 14 dagen) of het agendapunt (na de vergadering) uit de app is. De website sorteert op `laatstToegevoegd` (het moment dat er voor het laatst iets aan het dossier is gekoppeld) en zet dossiers die langer dan 90 dagen niets kregen onder "Oudere dossiers". Elk item heeft `toegevoegdOp`; bij het aanmaken van een dossier is dat de publicatiedatum van het bericht, zodat een nieuw dossier niet bovenaan springt.
+
+**Wat meetelt.** Nieuwsberichten, en alles uit de signaleringsbronnen (bronnen met lijst `signalering` of `bewijs`: De Orkaan, Rodi, Zaanstad Nieuws en elke bron die iemand als soort "signalering" toevoegt), ook als die niet in de nieuwsstroom staan. Het samengestelde bericht telt niet apart (zelfde zaak als zijn onderdelen). Agendapunten komen in een bestaand dossier als hun kop bij de zoektermen past, maar maken zelf nooit een dossier en tellen niet mee voor een kandidaat. Doorlopende agendapunten worden overgeslagen.
+
+**Regio en gemeente.** De regio-run (`data/regio`) houdt alleen stubs bij en maakt geen dossiers. Een gemeente-run leest `data/regio/stubs.json` en `data/regio/agenda.json` uit de vorige commit (dus hoogstens een run oud) en neemt alleen stukken mee van regiobronnen die **expliciet** voor die gemeente gelden (het veld `dekking` in het bronbestand noemt de gemeente). `"*"` telt niet mee (`INST.sterTelt`). Regiostukken krijgen `r: 1` en een label "Regio" op de site; elke koppeling met een regiostuk komt als voorbeeld in het logboek (`regio-item gekoppeld`). Hetzelfde verhaal via een regiobron en een gemeentebron telt één keer (strengere titelgelijkenis bij verschillende bronnen). Het dossier-id bevat de gemeente, zodat dossiers van twee gemeenten bij het samenvoegen in de browser niet over elkaar heen vallen. De gemeentekiezer werkt ook op de tab Dossiers.

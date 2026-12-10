@@ -37,7 +37,10 @@
 //    in data/log.json en als "[log:onderdeel]"-regels in het Actions-log.
 //  - Een 50-, 75- of 100-jarig jubileum wordt rood op een vaste regel (jubileum.js).
 //  - Dossiers (dossiers.js): onderwerpen waar vaak over is bericht, met stubs van
-//    60 dagen in data/stubs.json en de dossiers in data/dossiers.json.
+//    60 dagen in data/<gemeente>/stubs.json en de dossiers van die gemeente in
+//    data/<gemeente>/dossiers.json. Een dossier verdwijnt nooit. Alle signaleringsbronnen
+//    (De Orkaan, Rodi, Zaanstad Nieuws, ...) tellen mee, ook als ze niet in de stroom staan,
+//    en regiobronnen tellen mee voor een gemeente als hun dekking die gemeente noemt.
 //    NHANP_DOSSIER_MODUS: uit, log (standaard: berekenen, bewaren, niet tonen) of aan.
 //  - AI-koppen met onbekende woorden worden hersteld of vallen terug op de titel
 //    van de bron (spelling.js).
@@ -70,7 +73,8 @@ if (require.main === module) {
   }
 }
 
-const bronnen = require("./basis/gemeenten").bronnenVoor();
+const gemeentenModule = require("./basis/gemeenten");
+const bronnen = gemeentenModule.bronnenVoor();
 const { RUBRIEKEN, isBekendeBron, profielVoor } = require("./basis/rubrieken");
 const { tagsVoorPrompt, TAG_VERSIE, kiesTagUitTekst } = require("./verwerking/tags");
 const { koppelDossiers } = require("./verwerking/koppel");
@@ -841,7 +845,8 @@ async function draai(deps = {}) {
   // Bronnen met alleenAgenda (De Orkaan): de berichten worden net als alle andere opgehaald en
   // geanalyseerd, maar zijn GEEN nieuws: ze leveren alleen agendapunten en termijnen op (NH-ANP 8).
   // Het veld alleenAgenda op het record zorgt dat de site ze weglaat (script.js) en dat
-  // clusters, alerts, dossiers en de rood-kandidaten ze overslaan. De vlag staat op het record zelf,
+  // clusters, alerts en de rood-kandidaten ze overslaan. Voor de dossiers tellen ze WEL mee (signalering).
+  // De vlag staat op het record zelf,
   // dus ook als de bron later uit de lijst gaat blijven oude records verborgen.
   const nieuwsRecord = (r) => !r.alleenAgenda;
   records = records.map((r) =>
@@ -1376,8 +1381,66 @@ async function draai(deps = {}) {
             }
           }
         : null;
+      // Dossiers zijn per gemeente (data/<gemeente>/dossiers.json). De regio-run houdt alleen stubs bij; een gemeente-run
+      // leest daarnaast de stubs en agendapunten van de regio-run uit de vorige commit, maar alleen van regiobronnen die
+      // EXPLICIET voor deze gemeente gelden (veld dekking in het bronbestand).
+      const gemeenteId = gemeentenModule.STANDAARD_GEMEENTE;
+      const isRegioRun = gemeenteId === "regio";
+      const leesBestand = async (pad) => {
+        try {
+          return JSON.parse(await require("fs/promises").readFile(pad, "utf-8"));
+        } catch (fout) {
+          if (fout.code !== "ENOENT") console.error(`Dossiers: ${pad} kon niet gelezen worden (${fout.message}); de regiostukken ontbreken deze run.`);
+          return null;
+        }
+      };
+      let regioStubs = null;
+      let regioAgendaItems = [];
+      if (!isRegioRun && env.NHANP_APART) {
+        const regioMap = gemeentenModule.regioDataMap();
+        regioStubs = await leesBestand(path.join(regioMap, "stubs.json"));
+        const regioAgenda = await leesBestand(path.join(regioMap, "agenda.json"));
+        regioAgendaItems = regioAgenda && Array.isArray(regioAgenda.items) ? regioAgenda.items : [];
+      }
+      let gemeenteNaam = null;
+      if (!isRegioRun) {
+        try {
+          gemeenteNaam = gemeentenModule.gemeente(gemeenteId).naam || null;
+        } catch {
+          gemeenteNaam = null;
+        }
+      }
+
+      // Alles uit de signaleringsbronnen (lijst "signalering" of "bewijs": De Orkaan, Rodi, Zaanstad Nieuws, ...) telt
+      // mee voor de dossiers, ook als het niet in de nieuwsstroom staat. Records met alleenAgenda doen dus mee; de
+      // stukken van de bewijsbronnen komen als pseudo-berichten (kop, datum, link) uit het bewijsbestand.
+      const signaleringIds = new Set(gemeentenModule.signaleringBronIds(gemeenteId));
+      const dossierRecords = records
+        .filter((r) => r.bronId !== "samengesteld") // het samengestelde bericht is dezelfde zaak als zijn onderdelen
+        .map((r) => (signaleringIds.has(r.bronId) && !r.signalering ? { ...r, signalering: true } : r));
+      let bewijsStukken = bewijsItemsRun;
+      if (!bewijsStukken.length && prioriteit && signaleringIds.size && !deps.scrape) {
+        try {
+          const { staat: bewijsStaat } = await bewijsModule.leesBewijsStaat(prioriteit.mapVan(env));
+          bewijsStukken = Object.values(bewijsStaat.items || {}).map((it) => ({ ...it, datum: it.datum || it.gezienOp }));
+        } catch (fout) {
+          console.error(`Dossiers: bewijsstukken lezen mislukte (ze tellen deze run niet mee): ${fout.message}`);
+        }
+      }
+      const bekendeUrls = new Set(dossierRecords.map((r) => r.url));
+      for (const it of bewijsStukken) {
+        if (!it || !it.url || !it.titel || bekendeUrls.has(it.url)) continue;
+        bekendeUrls.add(it.url);
+        const sleutel = `bw-${require("crypto").createHash("sha1").update(it.url).digest("hex").slice(0, 10)}`;
+        dossierRecords.push({
+          id: `${sleutel}-v1`, groepId: sleutel, versie: 1, url: it.url, kop: it.titel, bronId: it.bron,
+          bronNaam: gemeentenModule.kortNaamVan(it.bron, gemeenteId), tijd: it.datum || it.gezienOp || null,
+          rubriek: it.rubriek || null, signalering: true,
+        });
+      }
+
       const uit = await dossiers.draaiDossiers({
-        records: records.filter(nieuwsRecord),
+        records: dossierRecords,
         nu,
         modus: dossierModus,
         stubsBestand: await leesJson("stubs.json", { items: {} }),
@@ -1385,6 +1448,13 @@ async function draai(deps = {}) {
         vraagAI,
         tags: tagsVoorPrompt(RUBRIEKEN),
         maxControles: aiBeschikbaar ? Math.min(dossiers.INST.maxControlesPerRun, aiRuimte) : 0,
+        gemeente: isRegioRun ? null : gemeenteId,
+        gemeenteNaam,
+        regioStubs,
+        regioToegestaan: dossiers.regioBronToegestaan(gemeenteId, gemeentenModule.dekkingVan),
+        agendaItems,
+        regioAgendaItems,
+        alleenStubs: isRegioRun,
       });
       await schrijfJson("stubs.json", uit.stubsBestand);
       await schrijfJson("dossiers.json", uit.dossiersBestand);
