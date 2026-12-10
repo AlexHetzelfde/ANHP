@@ -1,18 +1,28 @@
+/* Kleuren van NH. Pas de huisstijl alleen hier aan: de rest van de site verwijst hiernaar,
+   ongeacht het aantal bronnen of gemeenten. */
+:root {
+  --nh-blauw: #0828aa;
+  --nh-blauw-helder: #2466d1;
+  --nh-blauw-zacht: #5e8ddc; /* te licht voor tekst op wit of witte tekst erop */
+  --nh-blauw-vlak: #e7eefb;
+  --nh-blauw-vlak-hover: #d5e1f7;
+}
+
 :root {
   --kleur-achtergrond: #f7f5f0;
   --kleur-tekst: #1f2321;
-  --kleur-accent: #2f6b4f;
-  --kleur-accent-licht: #e4efe8;
+  --kleur-accent: var(--nh-blauw);
+  --kleur-accent-licht: var(--nh-blauw-vlak);
   --kleur-rand: #d8d3c8;
-  --kleur-lokaal: #2f6b4f;
+  --kleur-lokaal: var(--nh-blauw);
   --kleur-landelijk: #4a5b8c;
   --kleur-nieuws: #b83a3a;
   --kleur-nieuws-licht: #f7e4e4;
   --kleur-agenda: #b8860b;
   --kleur-agenda-licht: #faf0d4;
   --kleur-oppervlak: #ffffff;
-  --kleur-zacht: #eef3f0;
-  --kleur-donker: #1f4d38;
+  --kleur-zacht: var(--nh-blauw-vlak);
+  --kleur-donker: var(--nh-blauw);
   --kleur-prio-1: #b83a3a;
   --kleur-prio-2: #c2681b;
   --kleur-prio-3: #4a5b8c;
@@ -101,22 +111,24 @@ h2 {
    NH-ANP: indeling van het ANP-nieuwsscherm
    Maten uit het opmaakbestand van het ANP (zijbalk 4rem, topbalk 68px,
    kolommen van 20rem die zijwaarts vastklikken, kolomkop 52px, berichten met
-   waarde boven label). Kleuren staan als variabelen: zet --nhanp-primair op
-   #0039D8 voor het blauw van het ANP.
+   waarde boven label). Kleuren staan als variabelen: pas ze aan in het blok
+   "Kleuren van NH" bovenaan dit bestand.
    ====================================================================== */
 
 :root {
   --nhanp-goot: 0.3rem;
-  --nhanp-primair-hover: #27593f;
+  --nhanp-primair-hover: var(--nh-blauw-helder);
   --nhanp-primair: var(--kleur-accent);
   --nhanp-primair-licht: var(--kleur-accent-licht);
-  --nhanp-primair-licht-hover: #d3e5da;
+  --nhanp-primair-licht-hover: var(--nh-blauw-vlak-hover);
   --nhanp-actief: #ece94a; /* icoon in de zijbalk bij hover en actief */
   --nhanp-achtergrond: #f5f8f9;
   --nhanp-lichtgrijs: #e8ecfb;
   --nhanp-hover: #e9eff2;
   --nhanp-rood-licht: #ff9191;
   --nhanp-rood-licht-hover: #ff7878;
+  --nhanp-oranje-licht: #ffbd70;
+  --nhanp-alert-tekst: #1b1a1f;
   --nhanp-radius: 0.375rem;
   --nhanp-schaduw: 0 2px 3px 0 rgba(52, 56, 85, 0.25);
   --nhanp-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -179,8 +191,8 @@ body {
   text-align: center;
 }
 
-/* "NH-ANP" past niet op één regel in de zijbalk van 4rem (op mobiel 3,25rem), dus het woordmerk staat bewust
-   op twee regels: "NH-" boven "ANP". Op één regel moet het lettertype zo klein dat het op mobiel de rand raakt. */
+/* "NH-ANP" past niet op Ã©Ã©n regel in de zijbalk van 4rem (op mobiel 3,25rem), dus het woordmerk staat bewust
+   op twee regels: "NH-" boven "ANP". Op Ã©Ã©n regel moet het lettertype zo klein dat het op mobiel de rand raakt. */
 .merk {
   display: block;
   line-height: 1.05;
@@ -334,7 +346,7 @@ body {
 }
 
 .gemeente-naam::after {
-  content: " ▾";
+  content: " â–¾";
   font-weight: 400;
 }
 
@@ -984,15 +996,15 @@ button.chip:hover {
 .alert {
   display: flex;
   align-items: stretch;
-  color: white;
+  color: var(--nhanp-alert-tekst);
 }
 
 .alert-rood {
-  background: #b3261e;
+  background: var(--nhanp-rood-licht);
 }
 
 .alert-oranje {
-  background: #b8590f;
+  background: var(--nhanp-oranje-licht);
 }
 
 .alert-open {
@@ -1047,7 +1059,7 @@ button.chip:hover {
 }
 
 .alert :focus-visible {
-  outline-color: white;
+  outline-color: var(--nhanp-alert-tekst);
 }
 
 .wire-item.heeft-alert {
@@ -1646,7 +1658,7 @@ body.modal-open {
     height: 100%;
     border-radius: 0;
   }
-  /* Eén schuivend vlak: acties bovenaan, dan de tekst, dan versies en tags. */
+  /* EÃ©n schuivend vlak: acties bovenaan, dan de tekst, dan versies en tags. */
   .article {
     flex-direction: column;
     overflow-y: auto;
