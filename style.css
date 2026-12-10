@@ -1871,3 +1871,17 @@ body.modal-open {
 .bronstatus-advies { margin: 0.4rem 0; padding: 0.5rem 0.7rem; border-radius: 6px; background: var(--nh-blauw-vlak); }
 .bronstatus-techniek { margin: 0.4rem 0; overflow-wrap: anywhere; }
 .bronstatus-techniek summary { cursor: pointer; }
+
+/* --- Uitzoomen op desktop: zelfde als Chrome op 65%. Wil je het anders, pas alleen --zoom aan (1 = normaal, 0.65 = 65%).
+   De hoogtes delen we door --zoom, anders blijft er onderaan een lege strook staan. Mobiel blijft onaangeroerd. --- */
+@media (min-width: 701px) {
+  html {
+    --zoom: 0.65;
+    zoom: var(--zoom);
+  }
+  .base,
+  .content {
+    height: calc(100vh / var(--zoom));
+    height: calc(100dvh / var(--zoom));
+  }
+}
