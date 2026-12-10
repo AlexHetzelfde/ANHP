@@ -28,7 +28,8 @@ name: Bron toevoegen
 # Flash: dat heeft een veel kleiner dagquotum, dat ook de NH-ANP-run nodig heeft.
 #
 # Is een rubriek nieuw, dan staat die in config/rubrieken.json (voor alle gemeenten gelijk). De lijst in het formulier wordt
-# daaruit gemaakt (workflow "Formulier bijwerken"). De lijst hieronder voor de handmatige start moet je
+# daaruit gemaakt: meteen na het toevoegen door deze workflow zelf (een push met het standaardtoken start geen
+# andere workflow), en bij elke andere wijziging door de workflow "Formulier bijwerken". De lijst hieronder voor de handmatige start moet je
 # met de hand bijhouden; een test (kern/tests/bron-toevoegen.test.js) wordt rood als hij afwijkt.
 on:
   issues:
@@ -182,7 +183,11 @@ jobs:
         run: |
           git config user.name "nieuwsaggregator-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add gemeenten gemeenten.json
+          # Het formulier meteen opnieuw maken. Een push met het standaardtoken start de workflow
+          # "Formulier bijwerken" niet (GitHub doet dat bewust niet), dus dat doen we hier zelf.
+          # Mislukt dit, dan wordt de bron toch opgeslagen en zet de volgende handmatige push het recht.
+          node kern/gereedschap/bron-formulier.js --schrijf || echo "::warning::Formulier bijwerken mislukte; start de workflow Formulier bijwerken handmatig."
+          git add gemeenten gemeenten.json .github/ISSUE_TEMPLATE
           if [ -n "$ISSUE_NUMMER" ]; then bericht="Bronnen toegevoegd via formulier (issue #$ISSUE_NUMMER)"; else bericht="Bron toegevoegd of hersteld via workflow: $BRON_ID"; fi
           git diff --quiet --cached || git commit -m "$bericht"
           gelukt=0
