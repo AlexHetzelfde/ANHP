@@ -1,0 +1,23 @@
+Gedeelde stroompiek + formulier meteen bijwerken na "Bron toevoegen"
+=====================================================================
+Dit bestand zelf hoef je niet te uploaden. Alle andere mappen en bestanden horen op dezelfde plek in de repo.
+
+Doorvoeren op GitHub: Add file -> Upload files, sleep de mappen .github, data, gemeenten en kern in het
+venster (.github is verborgen: Cmd+Shift+punt op Mac). Commit direct naar main. Doe dit bij voorkeur kort
+na een uurlijkse run.
+
+Wat er verandert
+1. De stroompiek is nu EEN getal voor alle gemeenten (data/stroom-piek.json, nu 300 = de hoogste van de
+   drie oude pieken). Elke gemeenterun rekent met de hoogste van zijn eigen en de gedeelde piek. De stap
+   "Resultaten samenvoegen" maakt na elke run de hoogste van alles en ruimt data/<gemeente>/stroom-piek.json
+   op. Een storing van 50 huishoudens is dus nergens meer rood zolang de piek 300 is.
+2. "Bron toevoegen" maakt het formulier nu zelf opnieuw voor de commit (een push met het standaardtoken
+   start de workflow "Formulier bijwerken" niet). Mislukt dat, dan wordt de bron toch opgeslagen.
+
+Na de eerste run
+- data/zaanstad/, data/haarlem/ en data/regio/ stroom-piek.json verdwijnen vanzelf (opgeruimd).
+- De nieuwe test kern/tests/stroom-piek-gedeeld.test.js draait mee in "Controleer JS-bestanden".
+
+Getest: alle 661 tests slagen, de yaml is geldig, het formulier klopt. Niet getest: de echte workflows op GitHub.
+
+Terugdraaien: Revert van de commit. Zet daarna zo nodig data/<gemeente>/stroom-piek.json terug.

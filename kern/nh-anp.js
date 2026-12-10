@@ -1088,14 +1088,18 @@ async function draai(deps = {}) {
     console.error(`Jubileumregel mislukte (NH-ANP gaat door zonder jubileum-rood): ${fout.stack || fout.message}`);
   }
 
-  // Stroomstoringen (stroom-ernst.js): rood vanaf 80% van de grootste storing tot nu toe. De
-  // piek staat in stroom-piek.json en gaat alleen omhoog. Een fout stopt de run niet.
+  // Stroomstoringen (stroom-ernst.js): rood vanaf 80% van de grootste storing tot nu toe, voor alle
+  // gemeenten samen. De piek staat in data/stroom-piek.json en gaat alleen omhoog. Een fout stopt de run niet.
   try {
-    const piekStaat = await leesJson(stroomErnst.PIEK_BESTAND, stroomErnst.leegPiek());
+    // De piek geldt voor alle gemeenten: de hoogste van de eigen piek en de gedeelde piek in data/.
+    const eigenPiek = await leesJson(stroomErnst.PIEK_BESTAND, stroomErnst.leegPiek());
+    const gedeeldePiek = stroomErnst.leesPiekUitMap(gemeentenModule.gedeeldeDataMap());
+    const piekStaat = stroomErnst.hoogstePiek(eigenPiek, gedeeldePiek);
     const e = stroomErnst.pasStroomErnstToe({ records, bronPerId, aantallen: stroomAantallen, piekStaat, nu });
     records = e.records;
     samenvatting.stroomErnst = e.stats;
-    if (e.piekGewijzigd) {
+    // Eigen bestand bijhouden als de stand ervan niet meer klopt; de samenvoeg-stap maakt er data/stroom-piek.json van.
+    if (e.piekGewijzigd || e.piekStaat.piek !== (eigenPiek && eigenPiek.piek)) {
       await schrijfJson(stroomErnst.PIEK_BESTAND, e.piekStaat);
       console.log(`Nieuwe stroomstoring-piek: ${e.piekStaat.piek} huishoudens (${e.piekStaat.titel || e.piekStaat.url})`);
     }

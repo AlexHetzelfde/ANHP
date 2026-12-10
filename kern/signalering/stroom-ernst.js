@@ -5,8 +5,10 @@
 // 1. ERNST. Het aantal huishoudens zonder stroom wordt vergeleken met de grootste storing
 //    tot nu toe (de "piek"). Een storing is rood vanaf `drempel` (standaard 80%) van die piek.
 //    Een storing die de piek overtreft is zelf de nieuwe piek (100%) en dus rood. De piek
-//    gaat alleen omhoog en wordt bewaard in stroom-piek.json. Hij begint bij 0: de
-//    eerste storing is dus meteen de piek. Storingen onder de drempel blijven als gewoon
+//    gaat alleen omhoog en geldt voor ALLE gemeenten samen: hij staat in data/stroom-piek.json.
+//    (Elke gemeenterun schrijft zijn eigen data/<gemeente>/stroom-piek.json; de stap "Resultaten
+//    samenvoegen" maakt daar de hoogste van en ruimt die bestanden op, zie voeg-resultaten-samen.js.)
+//    Hij begint bij 0: de eerste storing is dus meteen de piek. Storingen onder de drempel blijven als gewoon
 //    bericht staan, zonder rood. Is het aantal onbekend, dan blijft de storing rood.
 //
 //      stroomErnst: { drempel: 0.8, label: "stroomstoring", reden: "Stroomstoring in de regio" }
@@ -29,6 +31,8 @@ const STANDAARD_LABEL = "stroomstoring";
 const STANDAARD_REDEN = "Stroomstoring";
 const ROUTE = "stroom-ernst";
 const PIEK_BESTAND = "stroom-piek.json";
+const fs = require("fs");
+const path = require("path");
 const MAX_CONTROLES = 25; // detailpagina's per run
 const PARALLEL = 4;
 const BUDGET_MS = 30_000;
@@ -49,6 +53,30 @@ function leesInstelling(bron) {
 
 function leegPiek() {
   return { piek: 0, sinds: null, url: null, titel: null };
+}
+
+function geldigePiek(staat) {
+  return Boolean(staat) && typeof staat === "object" && Number.isFinite(staat.piek) && staat.piek > 0;
+}
+
+/** De hoogste van de gegeven pieken (bij gelijke stand wint de eerste). Ongeldige staten tellen niet mee. */
+function hoogstePiek(...staten) {
+  let beste = leegPiek();
+  for (const s of staten) {
+    if (geldigePiek(s) && s.piek > beste.piek) beste = { ...leegPiek(), ...s };
+  }
+  return beste;
+}
+
+/** Leest de gedeelde piek uit een map (null of een ontbrekend of kapot bestand geeft een lege piek). */
+function leesPiekUitMap(map) {
+  if (!map) return leegPiek();
+  try {
+    const staat = JSON.parse(fs.readFileSync(path.join(map, PIEK_BESTAND), "utf-8"));
+    return geldigePiek(staat) ? { ...leegPiek(), ...staat } : leegPiek();
+  } catch {
+    return leegPiek();
+  }
 }
 
 /** Is `aantal` minstens `drempel` van de piek? Met gehele getallen, zonder drijvende-komma-fouten. */
@@ -227,6 +255,8 @@ module.exports = {
   PIEK_BESTAND,
   leesInstelling,
   leegPiek,
+  hoogstePiek,
+  leesPiekUitMap,
   haaltDrempel,
   aantallenUitScrape,
   werkPiekBij,

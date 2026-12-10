@@ -81,7 +81,36 @@ function voegSamen(van, naar, gemeenteIds) {
   return uit;
 }
 
-module.exports = { voegSamen, artefactIsGoed };
+/**
+ * De stroompiek is een getal voor alle gemeenten samen. Elke gemeenterun levert zijn eigen
+ * data/<gemeente>/stroom-piek.json; hier wordt de hoogste daarvan (en die van data/stroom-piek.json) het
+ * nieuwe data/stroom-piek.json, en de bestanden per gemeente worden opgeruimd. Zo kan geen enkele gemeente
+ * een lagere piek hebben dan een andere.
+ * @returns {{piek: number, gewijzigd: boolean, opgeruimd: string[]}}
+ */
+function werkGedeeldePiekBij(naar) {
+  const stroomErnst = require("../signalering/stroom-ernst");
+  const bestand = path.join(naar, stroomErnst.PIEK_BESTAND);
+  const staten = [stroomErnst.leesPiekUitMap(naar)];
+  const eigen = [];
+  for (const e of fs.existsSync(naar) ? fs.readdirSync(naar, { withFileTypes: true }) : []) {
+    if (!e.isDirectory() || e.name.endsWith(".nieuw")) continue;
+    const pad = path.join(naar, e.name, stroomErnst.PIEK_BESTAND);
+    if (!fs.existsSync(pad)) continue;
+    staten.push(stroomErnst.leesPiekUitMap(path.join(naar, e.name)));
+    eigen.push(pad);
+  }
+  const hoogste = stroomErnst.hoogstePiek(...staten);
+  if (hoogste.piek === 0) return { piek: 0, gewijzigd: false, opgeruimd: [] };
+  const oud = stroomErnst.leesPiekUitMap(naar);
+  const gewijzigd = oud.piek !== hoogste.piek || oud.url !== hoogste.url;
+  if (gewijzigd || !fs.existsSync(bestand)) fs.writeFileSync(bestand, JSON.stringify(hoogste, null, 2), "utf-8");
+  // Pas opruimen als het gedeelde bestand er zeker staat.
+  for (const pad of eigen) fs.rmSync(pad, { force: true });
+  return { piek: hoogste.piek, gewijzigd, opgeruimd: eigen };
+}
+
+module.exports = { voegSamen, artefactIsGoed, werkGedeeldePiekBij };
 
 if (require.main === module) {
   const gemeenten = require("../basis/gemeenten");
@@ -97,6 +126,13 @@ if (require.main === module) {
   for (const g of r.bijgewerkt) console.log(`✓ ${g}: data/${g}/ bijgewerkt`);
   for (const g of r.geweigerd) console.error(`::error::${g.gemeente}: artefact geweigerd, vorige data blijft staan (${g.reden})`);
   for (const o of r.overgeslagen) console.log(`(overgeslagen: ${o})`);
+  // De stroompiek geldt voor alle gemeenten: de hoogste wordt data/stroom-piek.json. Een fout hier stopt niets.
+  try {
+    const p = werkGedeeldePiekBij(naar);
+    if (p.piek) console.log(`✓ stroompiek voor alle gemeenten: ${p.piek} huishoudens${p.gewijzigd ? " (bijgewerkt)" : ""}`);
+  } catch (fout) {
+    console.error(`::warning::Gedeelde stroompiek bijwerken mislukte: ${fout.message}`);
+  }
   if (!r.bijgewerkt.length && !r.geweigerd.length) console.log("Geen enkel artefact gevonden: er verandert niets.");
   process.exit(r.geweigerd.length ? 1 : 0);
 }

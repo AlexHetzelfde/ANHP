@@ -306,6 +306,14 @@ function regioDataMap() {
   return process.env.NHANP_REGIO_DATA_DIR || path.join(DATA_ROOT, "regio");
 }
 
+// De map met bestanden die voor ALLE gemeenten gelden (data/): nu alleen stroom-piek.json. NHANP_GEDEELDE_DATA_DIR
+// bestaat voor de tests. Zonder die variabele en met NHANP_DATA_DIR (de tests) is er geen gedeelde map, zodat een
+// test nooit de echte data/stroom-piek.json leest.
+function gedeeldeDataMap() {
+  if (process.env.NHANP_GEDEELDE_DATA_DIR) return process.env.NHANP_GEDEELDE_DATA_DIR;
+  return process.env.NHANP_DATA_DIR ? null : DATA_ROOT;
+}
+
 // Het veld dekking van een bron (een gemeente-id, een lijst id's of "*"), of undefined als de bron het niet heeft.
 function dekkingVan(bronId) {
   const gevonden = zoekBron(bronId);
@@ -391,6 +399,7 @@ module.exports = {
   leesConfig,
   gemeente,
   dataMap,
+  gedeeldeDataMap,
   bronMappen,
   heeftEigenMap,
   gemeentenMetBronnen,
