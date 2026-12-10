@@ -116,8 +116,17 @@ async function verwerkUrl(regel, ctx) {
   return uit;
 }
 
-async function verwerk(regel, ctx, uit) {
-  const { deps, log, instellingen, menu } = ctx;
+async function verwerk(regel, basisCtx, uit) {
+  // Opties op de regel zelf (kolom 9) komen bovenop de vinkjes van het formulier, alleen voor deze bron.
+  const opties = regel.opties || [];
+  const instellingen = {
+    ...basisCtx.instellingen,
+    ...(opties.includes("vervang") ? { vervang: true } : {}),
+    ...(opties.includes("twijfel") ? { accepteerTwijfel: true } : {}),
+    ...(opties.includes("alles") ? { agendaFilter: "alles" } : {}),
+  };
+  const ctx = { ...basisCtx, instellingen };
+  const { deps, log, menu } = ctx;
   const alle = gemeenten.alleBronnen();
 
   // Welk id? Een zelfgekozen id, anders het id van de bron met dezelfde url, anders een nieuw id uit de domeinnaam.

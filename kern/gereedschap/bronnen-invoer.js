@@ -3,7 +3,7 @@
 // Leest de lijst met nieuwe bronnen die je invoert (in het invulformulier, de popup op de website of de
 // workflow) en maakt er nette regels van, of zegt per regel wat er mis is. Eén regel per bron:
 //
-//   url | gemeenten | onderwerp | herkomst | soort | id | voorbeeld
+//   url | gemeenten | onderwerp | herkomst | soort | id | voorbeeld | naam | opties
 //
 // Alles na de url mag leeg blijven of "-" zijn; dan geldt de standaard van het formulier.
 //   gemeenten  id's of namen, gescheiden door komma's (purmerend, zaanstad), of * voor alle gemeenten.
@@ -16,12 +16,16 @@
 //   voorbeeld  de url van één losse pagina op dezelfde site: een artikel of kalenderitem uit de lijst.
 //              NH-ANP leest daar af waar de tekst van een bericht staat (detailSelector) en bewijst dat
 //              op andere berichten. Leeg: NH-ANP gebruikt de algemene tekstherkenning.
+//   naam       zo heet de bron op de site; leeg: een naam uit de url.
+//   opties     komma's ertussen: twijfel (ook een twijfelgeval), vervang (bestaande bron vervangen),
+//              alles (agendabron zonder jubileum- en debuutfilter). Geldt alleen voor deze regel.
 // Regels die leeg zijn of met # beginnen worden overgeslagen.
 
 "use strict";
 
 const HERKOMSTEN = ["behouden", "signaal", "officieel", "organisatie"];
 const SOORTEN = ["auto", "nieuws", "agenda", "signalering"];
+const OPTIES = ["twijfel", "vervang", "alles"];
 const ALLE_GEMEENTEN = new Set(["*", "alle", "alles", "regio", "hele-regio", "heleregio"]);
 
 const slug = (tekst) =>
@@ -96,7 +100,7 @@ function leesRegels(tekst, { menu = [], rubriekCodes = [] } = {}) {
     let regel = ruw.trim();
     if (!regel || regel.startsWith("#")) return;
     regel = regel.replace(/^(?:[-*•]|\d+[.)])\s+/, "");
-    const [urlRuw, gemeentenRuw, onderwerpRuw, herkomstRuw, soortRuw, idRuw, voorbeeldRuw, naamRuw] = regel.split("|").map((x) => x.trim());
+    const [urlRuw, gemeentenRuw, onderwerpRuw, herkomstRuw, soortRuw, idRuw, voorbeeldRuw, naamRuw, optiesRuw] = regel.split("|").map((x) => x.trim());
     const url = String(urlRuw || "").replace(/^<|>$/g, "");
     const fout = (reden) => fouten.push({ nr, tekst: regel.slice(0, 120), reden });
 
@@ -151,7 +155,10 @@ function leesRegels(tekst, { menu = [], rubriekCodes = [] } = {}) {
         return fout("het voorbeeldartikel is dezelfde pagina als de bron zelf: geef één artikel of kalenderitem uit de lijst");
       }
     }
-    regels.push({ nr, url, gemeenten, rubriek, herkomst, soort, id, voorbeeld, ...(naamRuw ? { naam: naamRuw.slice(0, 80) } : {}) });
+    const opties = leeg(optiesRuw) ? [] : optiesRuw.toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+    const onbekend = opties.find((o) => !OPTIES.includes(o));
+    if (onbekend) return fout(`optie "${onbekend}" bestaat niet (kies ${OPTIES.join(", ")})`);
+    regels.push({ nr, url, gemeenten, rubriek, herkomst, soort, id, voorbeeld, ...(!leeg(naamRuw) ? { naam: naamRuw.slice(0, 80) } : {}), ...(opties.length ? { opties } : {}) });
   });
   return { regels, fouten };
 }

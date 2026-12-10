@@ -14,10 +14,10 @@
 // De lijsten (gemeenten en onderwerpen) komen uit gemeenten.json en config/rubrieken.json,
 // dezelfde bestanden waar het formulier op GitHub uit gemaakt wordt. Het formaat van de regels is
 // hetzelfde als dat van kern/gereedschap/bronnen-invoer.js:
-//   url | gemeenten | onderwerp | herkomst | soort | id | voorbeeldartikel
+//   url | gemeenten | onderwerp | herkomst | soort | id | voorbeeldartikel | naam | opties
 // Het voorbeeldartikel is één los artikel of kalenderitem van dezelfde site. ANHP leest daaruit af waar de tekst
-// van een bericht staat, zodat bij een gewone pagina niet alleen de kop maar ook de tekst meekomt. De popup
-// laat het id leeg (kolom 6) en vult alleen kolom 7.
+// van een bericht staat, zodat bij een gewone pagina niet alleen de kop maar ook de tekst meekomt. De opties
+// (kolom 9) staan in de regel omdat GitHub vinkjes niet vooraf kan invullen.
 //
 // Onderaan staat een link naar het formulier "Bron verwijderen" op GitHub (een bron weghalen gaat via een
 // pull request die je zelf merget; zie .github/workflows/bron-verwijderen.yml).
@@ -43,6 +43,12 @@
     ["auto", "Automatisch herkennen"],
     ["nieuws", "Nieuws"],
     ["agenda", "Agenda of kalender"],
+    ["signalering", "Signalering (agenda en dossiers, niet in het nieuws)"],
+  ];
+  const OPTIES = [
+    ["twijfel", "Ook een twijfelgeval toevoegen (alleen nadat ik de voorbeelden heb gezien)"],
+    ["vervang", "Een bestaande bron met dezelfde url of hetzelfde id vervangen"],
+    ["alles", "Alleen voor agendabronnen: jubileum- en debuutfilter overslaan"],
   ];
 
   let gemeenten = [];
@@ -134,12 +140,15 @@
       for (const g of gemeenten) chips.append(chip(g.id, g.naam));
     }
 
-    const onderwerp = maakSelect(`bron-onderwerp-${n}`, rubrieken.map((r) => [r.code, r.naam]), "Kies een onderwerp…");
+    const onderwerp = maakSelect(`bron-onderwerp-${n}`, [...rubrieken.map((r) => [r.code, r.naam]), ["behouden", "Behouden (alleen bij een bestaande bron)"]], "Kies een onderwerp…");
     const herkomst = maakSelect(`bron-herkomst-${n}`, HERKOMSTEN);
     const soort = maakSelect(`bron-soort-${n}`, SOORTEN);
     // Het voorbeeldartikel hoort bij één site, dus een nieuwe rij begint daar altijd leeg.
     const voorbeeld = maak("input", { type: "url", id: `bron-voorbeeld-${n}`, class: "bron-url bron-voorbeeld", inputmode: "url", autocomplete: "off", placeholder: "https://www.voorbeeld.nl/nieuws/een-artikel" });
     const naam = maak("input", { type: "text", id: `bron-naam-${n}`, class: "bron-url", autocomplete: "off", maxlength: "80", placeholder: "Gemeente Haarlem: nieuws" });
+    const id = maak("input", { type: "text", id: `bron-id-${n}`, class: "bron-url", autocomplete: "off", placeholder: "haarlem-nieuws" });
+    const extra = maak("div", { class: "bron-veld", role: "group", "aria-label": "Opties" }, maak("span", { class: "bron-label", tekst: "Opties" }));
+    for (const [waarde, tekst] of OPTIES) extra.append(maak("label", { class: "bron-check" }, maak("input", { type: "checkbox", value: waarde }), maak("span", { tekst })));
     if (vorige) {
       onderwerp.value = vorige.onderwerp.value;
       herkomst.value = vorige.herkomst.value;
@@ -158,13 +167,15 @@
       veld("Onderwerp", onderwerp, lijstenFout ? "De lijst met onderwerpen kon niet geladen worden." : "Verplicht: het onderwerp van de berichten."),
       veld("Herkomst", herkomst, "Bepaalt of de AI een korte tekst mag maken. Bij twijfel: alleen kop en link."),
       veld("Soort", soort),
-      veld("Voorbeeldartikel (aanbevolen bij een gewone pagina)", voorbeeld, "Plak de url van één los artikel of kalenderitem van dezelfde site. Dan haalt ANHP ook de tekst van de berichten op, niet alleen de kop.")
+      veld("Voorbeeldartikel (aanbevolen bij een gewone pagina)", voorbeeld, "Plak de url van één los artikel of kalenderitem van dezelfde site. Dan haalt ANHP ook de tekst van de berichten op, niet alleen de kop."),
+      veld("Eigen id", id, "Letters, cijfers en streepjes. Leeg: gemaakt van de domeinnaam."),
+      extra
     );
     // De eerste bron toont de opties meteen (het onderwerp is verplicht). Een volgende bron heeft de keuzes
     // van de vorige al overgenomen en blijft ingeklapt; bij een fout klapt hij vanzelf open.
     opties.open = !vorige;
     rij.append(maak("legend", { class: "bron-legend" }), kop, opties);
-    rij._velden = { url, onderwerp, herkomst, soort, chips, voorbeeld, naam };
+    rij._velden = { url, onderwerp, herkomst, soort, chips, voorbeeld, naam, id, extra };
     modal.querySelector(".bron-rijen").append(rij);
     zetNummers();
     return rij;
@@ -206,12 +217,11 @@
     }
   };
 
-  // Een regel in het formaat van het formulier: url | gemeenten | onderwerp | herkomst | soort | id | voorbeeld
-  // (het id laat de popup leeg).
+  // Een regel in het formaat van het formulier: url | gemeenten | onderwerp | herkomst | soort | id | voorbeeld | naam | opties
   function regelVan(rij) {
     const v = rij._velden;
     const gekozen = [...v.chips.querySelectorAll("input:checked")].map((c) => c.value);
-    const delen = [v.url.value.trim(), gekozen.join(","), v.onderwerp.value, v.herkomst.value === "behouden" ? "" : v.herkomst.value, v.soort.value === "auto" ? "" : v.soort.value, "", v.voorbeeld.value.trim(), v.naam.value.replace(/\|/g, " ").trim()];
+    const delen = [v.url.value.trim(), gekozen.join(","), v.onderwerp.value, v.herkomst.value === "behouden" ? "" : v.herkomst.value, v.soort.value === "auto" ? "" : v.soort.value, v.id.value.trim(), v.voorbeeld.value.trim(), v.naam.value.replace(/\|/g, " ").trim(), [...v.extra.querySelectorAll("input:checked")].map((c) => c.value).join(",")];
     while (delen.length > 1 && delen[delen.length - 1] === "") delen.pop();
     return delen.join(" | ");
   }
@@ -236,6 +246,8 @@
       if (gezien.has(sleutel)) return toonFout("Deze url staat er al een keer in.", v.url);
       gezien.add(sleutel);
       if (!v.onderwerp.value) return toonFout(`Kies een onderwerp voor ${rij.querySelector(".bron-legend").textContent.toLowerCase()}.`, v.onderwerp);
+      const eigenId = v.id.value.trim();
+      if (eigenId && !/^[a-z0-9][a-z0-9-]*$/i.test(eigenId)) return toonFout("Het id mag alleen letters, cijfers en streepjes bevatten.", v.id);
       const voorbeeld = v.voorbeeld.value.trim();
       if (voorbeeld) {
         if (!geldigeUrl(voorbeeld)) return toonFout(`Het voorbeeldartikel "${voorbeeld.slice(0, 60)}" is geen geldige url. Een url begint met https://`, v.voorbeeld);

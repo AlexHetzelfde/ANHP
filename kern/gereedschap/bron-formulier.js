@@ -83,7 +83,7 @@ body:
     id: bronnen
     attributes:
       label: ${q(LABELS.bronnen)}
-      description: ${q("Per regel mag je afwijken van de keuzes hieronder: url | gemeenten | onderwerp | herkomst | soort | id | voorbeeldartikel. Het voorbeeldartikel is één artikel of kalenderitem van dezelfde site (zie de uitleg hierboven); laat je het weg, dan gebruikt NH-ANP de algemene tekstherkenning.")}
+      description: ${q("Per regel mag je afwijken van de keuzes hieronder: url | gemeenten | onderwerp | herkomst | soort | id | voorbeeldartikel | naam | opties (twijfel, vervang, alles). Het voorbeeldartikel is één artikel of kalenderitem van dezelfde site (zie de uitleg hierboven); laat je het weg, dan gebruikt NH-ANP de algemene tekstherkenning.")}
       placeholder: ${q(`https://www.voorbeeld.nl/nieuws | | WON | | | | https://www.voorbeeld.nl/nieuws/een-artikel\nhttps://www.voorbeeld.nl/agenda.xml | ${(menu[0] || { naam: "Gemeente" }).naam.toLowerCase()} | WON | officieel | agenda`)}
     validations:
       required: true

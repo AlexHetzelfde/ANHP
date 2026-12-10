@@ -641,3 +641,11 @@ test("voorbeeld: vervangen zonder gemeente zegt dat de koppeling ongewijzigd is,
 
 
 
+
+test("regel: opties in kolom 9 worden gelezen, een onbekende optie wordt geweigerd", () => {
+  const { leesRegels } = require("../gereedschap/bronnen-invoer");
+  const goed = leesRegels("https://voorbeeld.nl/agenda | | WON | | agenda | | | | vervang, alles");
+  assert.deepStrictEqual(goed.regels[0].opties, ["vervang", "alles"]);
+  assert.strictEqual(goed.regels[0].naam, undefined);
+  assert.strictEqual(leesRegels("https://voorbeeld.nl | | WON | | | | | | onzin").fouten.length, 1);
+});
