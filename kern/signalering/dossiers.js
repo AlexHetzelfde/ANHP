@@ -76,8 +76,8 @@ const INST = {
   samenvoegAls: 0.7, // twee woorden met zoveel gelijke verhalen zijn één kandidaat
   duplicaatDagen: 3,
   duplicaatGelijk: 0.8, // brontitels zo gelijk bij dezelfde bron: één verhaal
-  duplicaatGelijkAndereBron: 0.6, // bij verschillende bronnen is de drempel lager, maar...
-  duplicaatMinStammenAndereBron: 3, // ...beide titels moeten minstens zoveel onderwerpwoorden hebben
+  duplicaatOverlapAndereBron: 0.5, // bij verschillende bronnen: deel van de kortste titel dat de andere titel ook bevat...
+  duplicaatMinStammenAndereBron: 3, // ...en zoveel onderwerpwoorden (namen, plaatsen) hebben ze minstens gemeen
   sterTelt: false, // telt een regiobron met dekking "*" mee voor elke gemeente? Nee: alleen expliciet genoemd
   maxItemsInLog: 5, // zoveel regio-koppelingen per run als voorbeeld in het logboek
   maxKoppenInPrompt: 14,
@@ -240,8 +240,12 @@ function verhaalSleutels(stubs, inst = INST) {
       if (r.stub.b === stub.b) return r.titel.size >= 2 && titel.size >= 2 && jaccard(r.titel, titel) >= inst.duplicaatGelijk;
       // Verschillende bronnen (bijvoorbeeld een regiobron en een gemeentebron) die over dezelfde gebeurtenis
       // schrijven: alleen als de titels echt veel gemeen hebben, en genoeg onderwerpwoorden bevatten.
-      const min = inst.duplicaatMinStammenAndereBron;
-      return r.titel.size >= min && titel.size >= min && jaccard(r.titel, titel) >= inst.duplicaatGelijkAndereBron;
+      // Jaccard is hier te streng: 'legt functie neer' en 'stapt op' delen geen woorden, maar de gedeelde naam,
+      // functie en 'per direct' maken het wel duidelijk. Daarom: gedeeld aantal stammen t.o.v. de kortste titel.
+      let gedeeld = 0;
+      for (const w of titel) if (r.titel.has(w)) gedeeld++;
+      const kortste = Math.min(r.titel.size, titel.size);
+      return gedeeld >= inst.duplicaatMinStammenAndereBron && kortste > 0 && gedeeld / kortste >= inst.duplicaatOverlapAndereBron;
     });
     if (gelijk) {
       sleutel.set(stub.g, gelijk.s);

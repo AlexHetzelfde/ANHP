@@ -259,6 +259,21 @@ test("verhaalSleutels: dezelfde gebeurtenis bij twee verschillende bronnen telt 
   assert.notEqual(sleutels.get(a.groepId), sleutels.get(c.groepId));
 });
 
+test("verhaalSleutels: vijf bronnen met verschillende koppen over één aftreden zijn één verhaal; twee wethouders-berichten over iets anders niet", () => {
+  const koppen = [
+    ["Wethouder Saskia Groenewoud van Zaanstad legt functie per direct neer", "ibabs-collegeberichten"],
+    ["D66-wethouder Saskia Groenewoud legt functie neer in Zaanstad", "rodi-zaanstad"],
+    ["Wethouder Saskia Groenewoud per direct weg om privé redenen", "zaanstad-nieuws"],
+    ["Wethouder Saskia Groenewoud (D66) stapt per direct op", "DeOrkaan"],
+  ].map(([k, bronId]) => bericht(k, 1, { bronId }));
+  const anders = bericht("Wethouder Jansen opent nieuwe basisschool in Zaandam", 1, { bronId: "andere-bron" });
+  const stubs = d.updateStubs({}, [...koppen, anders], NU).items;
+  const sleutels = d.verhaalSleutels(stubs);
+  const eerste = sleutels.get(koppen[0].groepId);
+  for (const k of koppen) assert.equal(sleutels.get(k.groepId), eerste);
+  assert.notEqual(sleutels.get(anders.groepId), eerste);
+});
+
 test("regioBronToegestaan: alleen een bron die de gemeente expliciet noemt, \"*\" niet (tenzij ingesteld)", () => {
   const dekking = { lijst: ["zaanstad", "waterland"], een: "zaanstad", ster: "*", andere: ["haarlem"] };
   const geldt = d.regioBronToegestaan("zaanstad", (id) => dekking[id]);
@@ -371,4 +386,74 @@ test("een bericht dat de AI uit het dossier hield, komt er ook later niet automa
   // een volgende run met dezelfde berichten voegt het speelgoedbericht niet toe
   const later = await d.draaiDossiers({ records, nu: NU, stubsBestand: r.stubsBestand, dossiersBestand: r.dossiersBestand, vraagAI: null, tags: [], log: maakLog() });
   assert.equal(later.dossiersBestand.dossiers[0].items.length, 5);
+});
+
+test("dossier-uitsluiten: een adres gaat uit het dossier, komt er niet terug en kan weer worden toegestaan", async () => {
+  const { sluitUit } = require("../gereedschap/dossier-uitsluiten");
+  const records = busbrugVijf();
+  const vraagAI = async () => ({ data: { dossier: true, naam: "Busbrug Zaandam", tag: "VER", zoektermen: ["busbrug"], horenErbij: [1, 2, 3, 4, 5] }, verzoeken: 1 });
+  const r = await d.draaiDossiers({ records, nu: NU, gemeente: "zaanstad", stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI, tags: [], log: maakLog() });
+  const url = r.dossiersBestand.dossiers[0].items[2].u;
+
+  const weg = sluitUit(r.dossiersBestand, { dossier: "busbrug zaandam", url });
+  assert.equal(weg.uitkomst.status, "uitgesloten");
+  assert.equal(weg.uitkomst.verwijderd, 1);
+  assert.equal(weg.bestand.dossiers[0].items.length, 4);
+  assert.deepEqual(weg.bestand.dossiers[0].uitgesloten, [url]);
+  assert.equal(r.dossiersBestand.dossiers[0].items.length, 5, "het oorspronkelijke bestand blijft ongewijzigd");
+
+  // een volgende run met dezelfde berichten zet het adres niet terug
+  const later = await d.draaiDossiers({ records, nu: NU, gemeente: "zaanstad", stubsBestand: r.stubsBestand, dossiersBestand: weg.bestand, vraagAI: null, tags: [], log: maakLog() });
+  assert.equal(later.dossiersBestand.dossiers[0].items.length, 4);
+
+  // --terug: weer toegestaan, en de volgende run koppelt het opnieuw
+  const terug = sluitUit(later.dossiersBestand, { dossier: r.dossiersBestand.dossiers[0].id, url, terug: true });
+  assert.equal(terug.uitkomst.status, "teruggezet");
+  const weer = await d.draaiDossiers({ records, nu: NU, gemeente: "zaanstad", stubsBestand: later.stubsBestand, dossiersBestand: terug.bestand, vraagAI: null, tags: [], log: maakLog() });
+  assert.equal(weer.dossiersBestand.dossiers[0].items.length, 5);
+
+  // fouten worden benoemd en wijzigen niets
+  assert.match(sluitUit(r.dossiersBestand, { dossier: "bestaat niet", url }).uitkomst.reden, /Geen dossier/);
+  assert.match(sluitUit(r.dossiersBestand, { dossier: "Busbrug Zaandam", url: "geen-url" }).uitkomst.reden, /http/);
+  assert.match(sluitUit(weg.bestand, { dossier: "Busbrug Zaandam", url }).uitkomst.reden, /al uitgesloten/);
+  assert.match(sluitUit(r.dossiersBestand, { dossier: "Busbrug Zaandam", url, terug: true }).uitkomst.reden, /stond niet/);
+});
+
+test("dossier-aanmaken: een handmatig dossier pakt stubs, regiostukken van de gemeente en agendapunten, en wordt daarna bijgehouden", async () => {
+  const { maakHandmatig, leesZoektermen } = require("../gereedschap/dossier-aanmaken");
+  const eigen = d.updateStubs({}, busbrugVijf().slice(0, 3), NU);
+  const regio = d.updateStubs({}, [
+    bericht("Vervoerregio meldt vertraging bij de busbrug", 2, { bronId: "vr", bronNaam: "Vervoerregio" }),
+    bericht("Busbrug in een andere regio wordt gesloten", 2, { bronId: "andere", bronNaam: "Andere" }),
+  ], NU);
+  const dekking = { vr: ["zaanstad"], andere: ["haarlem"] };
+  const punt = { id: "a1", url: "https://raad.nl/a1", kop: "Overleg over de busbrug", zichtbaar: true, bronId: "raad", bronNaam: "Raad", startDag: "2026-11-20", start: "2026-11-20T18:30:00.000Z" };
+  const basis = { gemeente: "zaanstad", naam: "Busbrug Zaandam", zoektermen: "busbrug", tag: "VER", codes: ["ALG", "VER"], stubs: eigen, regioStubs: regio, regioToegestaan: d.regioBronToegestaan("zaanstad", (id) => dekking[id]), agendaItems: [punt], nu: NU, bestand: { dossiers: [], afgewezen: {} } };
+
+  const uit = maakHandmatig(basis);
+  assert.ok(!uit.fout);
+  const dossier = uit.bestand.dossiers[0];
+  assert.equal(dossier.handmatig, true);
+  assert.equal(dossier.gemeente, "zaanstad");
+  assert.equal(dossier.items.length, 5); // 3 eigen, 1 regio (alleen van de bron voor zaanstad), 1 agendapunt
+  assert.deepEqual(uit.aantal, { berichten: 4, agenda: 1, regio: 1, poolRegio: 1 });
+  assert.ok(dossier.items.every((i) => i.toegevoegdOp));
+  assert.equal(dossier.items.filter((i) => i.r === 1).length, 1);
+
+  // dezelfde naam of een foute invoer geeft een duidelijke fout en wijzigt niets
+  assert.match(maakHandmatig({ ...basis, bestand: uit.bestand }).fout, /al een dossier/);
+  assert.match(maakHandmatig({ ...basis, naam: "ab" }).fout, /naam/);
+  assert.match(maakHandmatig({ ...basis, tag: "XXX" }).fout, /Onbekende tag/);
+  assert.match(leesZoektermen("bus").fout, /vier letters/);
+  assert.match(leesZoektermen("a,b,c,d").fout, /Hooguit/);
+  assert.match(leesZoektermen("planten, plant").fout, /dezelfde stam/);
+  assert.deepEqual(leesZoektermen("Busbrug, brugopening").zoektermen, ["busbrug", "brugopening"]);
+
+  // een volgende run koppelt een nieuw bericht aan het handmatige dossier, zonder AI
+  let vragen = 0;
+  const nieuw = bericht("Busbrug weer open voor verkeer", 0);
+  const run = await d.draaiDossiers({ records: [nieuw], nu: NU, gemeente: "zaanstad", stubsBestand: { items: eigen.items }, dossiersBestand: uit.bestand, vraagAI: async () => { vragen++; return { data: { dossier: false }, verzoeken: 1 }; }, tags: [], log: maakLog() });
+  assert.equal(vragen, 0);
+  assert.equal(run.dossiersBestand.dossiers[0].items.length, 6);
+  assert.equal(run.dossiersBestand.dossiers[0].handmatig, true);
 });

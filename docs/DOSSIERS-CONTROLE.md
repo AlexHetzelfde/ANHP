@@ -1,0 +1,61 @@
+# Dossiers en samengesteld nieuws: controleren voor je ze aanzet
+
+Beide onderdelen staan standaard in een proefstand: ze rekenen en bewaren alles, maar de site toont niets.
+Je zet ze aan met een repository-variabele in GitHub (Settings, Secrets and variables, Actions, Variables):
+
+| Variabele | Proefstand | Aan | Uit |
+|---|---|---|---|
+| `NHANP_DOSSIER_MODUS` | `log` (standaard) | `aan` | `uit` |
+| `NHANP_SAMENGESTELD_MODUS` | `schaduw` (standaard) | `aan` | `uit` |
+
+Terugdraaien is dezelfde variabele weer op `log` of `schaduw` zetten. Er gaat niets verloren: de dossiers blijven bewaard.
+
+## Waar kijk je
+
+- `data/<gemeente>/log.json`, onderdeel `dossiers`: tellers, de kandidaten van deze run en voorbeelden van besluiten.
+- `data/<gemeente>/dossiers.json`: de dossiers zelf (veld `modus` zegt in welke stand ze zijn berekend).
+- `data/<gemeente>/samengesteld.json` en het onderdeel `samengesteld` in het logboek.
+- `data/regio/stubs.json`: wat de gemeenten uit de regio kunnen meenemen. `data/regio/dossiers.json` is bewust leeg: de regio-run maakt geen dossiers.
+
+## Checklist dossiers (kijk een paar dagen, minstens tien runs)
+
+1. **Komen er stubs binnen?** In het logboek: `stubsTotaal` groeit, `stubsSignalering` is groter dan 0 (De Orkaan, Rodi, Zaanstad Nieuws en eventuele toegevoegde signaleringsbronnen).
+2. **Zijn er kandidaten?** `kandidatenDezeRun` toont woorden met het aantal unieke verhalen. Staat daar steeds een algemeen woord (een plaatsnaam, "gemeente")? Dan is de lijst met zeldzaamheid te ruim.
+3. **Doet de AI zijn werk?** `aiControles`, `aiJa`, `aiNee`. In de voorbeelden staat bij "geen dossier" de reden. Veel `aiFout` betekent quotum of onbruikbare antwoorden; de kandidaat wordt dan de volgende run opnieuw gevraagd.
+4. **Lees elk nieuw dossier.** Voorbeeld `nieuw dossier`: klopt de naam, horen de `koppen` echt bij elkaar, zijn de zoektermen niet te breed? Een te breed zoekwoord trekt later onzin binnen.
+5. **Regio per gemeente.** Voorbeelden `regio-item gekoppeld` laten per koppeling het dossier, de bron en de kop zien. Controleer dat de bron echt voor die gemeente geldt. Klopt het niet, pas dan het veld `dekking` van die regiobron aan (alleen een bron die de gemeente noemt telt mee; `"*"` telt niet). De regiostukken zijn hoogstens een run oud.
+6. **Agendapunten.** `agendaToegevoegd` telt koppelingen. Agendapunten maken nooit zelf een dossier en doorlopende punten tellen niet. Staat er een agendapunt in een dossier dat er niet bij hoort, kijk dan naar de zoektermen (één breed zoekwoord is genoeg om te koppelen).
+7. **Volgorde en datums.** Open `dossiers.json`: de lijst staat op `laatstToegevoegd` (nieuwste eerst); elk item heeft `toegevoegdOp`. Een nieuw dossier moet niet bovenaan staan alleen omdat het net is gemaakt.
+8. **Er verdwijnt niets.** Na meer dan 14 dagen zijn berichtteksten weg, maar kop, datum, link en bron staan nog in het dossier. Dossiers verdwijnen niet; ze gaan op de site onder "Oudere dossiers" na 90 dagen zonder toevoeging.
+9. **Twee gemeenten, één onderwerp.** Dossier-id's bevatten de gemeente. Bij "Alles" in de gemeentekiezer horen dossiers van beide gemeenten los van elkaar te staan, met de gemeentenaam erbij.
+
+Hoort een bericht of agendapunt niet in een dossier, haal het er dan uit en voorkom dat het terugkomt:
+
+```
+node kern/gereedschap/dossier-uitsluiten.js zaanstad "Busbrug Zaandam" https://www.voorbeeld.nl/nieuws/1
+node kern/gereedschap/dossier-uitsluiten.js zaanstad "Busbrug Zaandam" https://www.voorbeeld.nl/nieuws/1 --terug
+```
+
+Het eerste haalt het adres uit `data/zaanstad/dossiers.json` en zet het in `uitgesloten` van dat dossier; het tweede maakt dat ongedaan. Commit het bestand zoals elke andere wijziging.
+
+Wil je zelf een dossier starten, zonder te wachten op de automatische detectie? Probeer eerst met `--proef` (er wordt niets geschreven; je ziet welke berichten erin komen):
+
+```
+node kern/gereedschap/dossier-aanmaken.js zaanstad "Busbrug Zaandam" busbrug --tag=VER --proef
+node kern/gereedschap/dossier-aanmaken.js zaanstad "Busbrug Zaandam" busbrug --tag=VER
+```
+
+Een zoekterm is één woord van minstens vier letters, hooguit drie (gescheiden door komma's). Kies ze zeldzaam: één breed woord trekt alles binnen. Het dossier pakt direct de passende berichten, de regiostukken van bronnen die voor die gemeente gelden en de agendapunten, en wordt daarna elke run bijgehouden zonder AI. Het krijgt `handmatig: true` in `dossiers.json`.
+
+Zet daarna `NHANP_DOSSIER_MODUS` op `aan`. De tab Dossiers verschijnt dan op de site.
+
+## Checklist samengesteld nieuws (schaduw)
+
+1. In `samengesteld.json` en het logboek staan groepen en kandidaten, maar er komt niets in de stroom.
+2. Lees de berichten die de AI schreef: klopt elk getal, elke naam, is het echt hetzelfde nieuwsfeit bij beide media?
+3. Let op afgekeurde pogingen (de code controleert getallen, namen en lengte letterlijk tegen de bronnen). Veel afkeuringen betekent dat de bronnen te weinig tekst leveren.
+4. Pas dan `NHANP_SAMENGESTELD_MODUS` op `aan`.
+
+## Nieuwe signaleringsbron toevoegen
+
+Kies bij "Bron toevoegen" de soort "Signalering". De bron telt mee voor de agenda, de dossiers, het samengestelde nieuws en de routes naar rood, maar zijn berichten staan niet in de nieuwsstroom. Let op: een nieuwe signaleringsbron verandert de stempel van de routes, dus de bewaarde fases en het route-rood uit de proefstand worden gewist en bouwen zich opnieuw op.

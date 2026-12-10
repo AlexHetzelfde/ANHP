@@ -10,6 +10,7 @@ const origineleFetch = global.fetch;
 test.afterEach(() => { global.fetch = origineleFetch; });
 
 const nu = new Date();
+const globalNu = nu;
 const ruw = (extra) => ({ bronNaam: "Bron", gepubliceerdOp: nu.toISOString(), ...extra });
 const BRAND = ruw({
   bronId: "bekendmakingen",
@@ -97,6 +98,8 @@ test("een run met AI telt verzoeken, bewaart de kwaliteit en kiest de tag", asyn
 });
 
 test("na een 429 wacht NH-ANP tot de quotumreset en slaat de AI daarna over", async () => {
+  // Vaste tijd midden op de dag: met de echte klok valt "een half uur later" tussen 07:30 en 08:00 UTC voorbij de quotumreset.
+  const nu = new Date(Date.UTC(globalNu.getUTCFullYear(), globalNu.getUTCMonth(), globalNu.getUTCDate(), 12, 0, 0));
   fs.rmSync(map, { recursive: true, force: true }); fs.mkdirSync(map);
   let aanroepen = 0;
   global.fetch = async () => { aanroepen++; return { ok: false, status: 429, json: async () => ({ error: { message: "free tier, limit 20, per day" } }) }; };
