@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-10T07:21:56.029Z",
+  "gegenereerdOp": "2026-12-10T11:01:03.199Z",
   "uitleg": "Per run per onderdeel: tellers (optellend), waarden (meting van die run), voorbeelden en regels. De laatste 24 runs hebben voorbeelden en regels; 'dagen' telt de tellers per dag op.",
   "runs": [
     {
@@ -2171,6 +2171,306 @@
           "regels": []
         }
       }
+    },
+    {
+      "tijd": "2026-12-10T11:01:03.199Z",
+      "duurMs": 42728,
+      "onderdelen": {
+        "spelling": {
+          "tellers": {
+            "gecontroleerd": 1,
+            "ok": 1
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": [
+            "Nederlands woordenboek geladen."
+          ]
+        },
+        "ai": {
+          "tellers": {},
+          "waarden": {
+            "modellenBeschikbaar": [
+              "gemini-2.5-flash",
+              "gemini-2.5-flash-lite",
+              "gemini-2.5-pro",
+              "gemini-3-flash-preview",
+              "gemini-3.1-flash-lite",
+              "gemini-3.1-flash-lite-preview",
+              "gemini-3.1-pro-preview",
+              "gemini-3.1-pro-preview-customtools",
+              "gemini-3.5-flash",
+              "gemini-3.5-flash-lite",
+              "gemini-3.6-flash",
+              "gemini-3.7-flash",
+              "gemini-3.8-flash",
+              "gemini-flash-latest",
+              "gemini-flash-lite-latest",
+              "gemini-pro-latest",
+              "nano-banana-pro-preview"
+            ],
+            "perModelVandaag": {
+              "gemini-flash-lite-latest": 3
+            }
+          },
+          "voorbeelden": [],
+          "regels": [
+            "Google kent 51 modellen; Flash/Pro: gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-3.1-flash-lite-preview, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.…"
+          ]
+        },
+        "bronnen": {
+          "tellers": {
+            "gescrapet": 5,
+            "fout": 0,
+            "leegZonderFout": 1
+          },
+          "waarden": {
+            "leegZonderFoutLijst": [
+              "vervoerregio-overzichten"
+            ],
+            "lijstGezien": {
+              "vervoerregio-overzichten": 10
+            },
+            "bronstatus": {
+              "totaal": 9,
+              "gezond": 9,
+              "letOp": 0,
+              "stuk": 0,
+              "onbekend": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "tekst": {
+          "tellers": {
+            "aangeboden": 4,
+            "geschreven": 4,
+            "teOudOvergeslagen": 0,
+            "leegOvergeslagen": 0,
+            "rommelRegelsWeg": 4,
+            "alineasHerleid": 1,
+            "titelHerhalingWeg": 2,
+            "methode-agenda": 1,
+            "methode-run": 1,
+            "methode-lijst": 2,
+            "oudeBestandenOvergezet": 0,
+            "dagbestandenVerwijderd": 0,
+            "bytesVerwijderd": 0
+          },
+          "waarden": {
+            "oudsteDagbestand": "2026-12-07",
+            "dekkingPct": 100,
+            "berichtenZonderTekst": 0,
+            "dekkingPerBron": {
+              "nh-actueel": {
+                "berichten": 5,
+                "metTekst": 5,
+                "pct": 100,
+                "gemTekens": 2440
+              },
+              "stroomstoringkaart": {
+                "berichten": 3,
+                "metTekst": 3,
+                "pct": 100,
+                "gemTekens": 310
+              },
+              "omgevingsdienstnoordzeekanaal": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 3627
+              },
+              "vervoerregio-overzichten": {
+                "berichten": 3,
+                "metTekst": 3,
+                "pct": 100,
+                "gemTekens": 3440
+              }
+            }
+          },
+          "voorbeelden": [
+            {
+              "bron": "Provincie Noord-Holland — Actueel",
+              "methode": "agenda",
+              "kop": "Procedure nieuwe burgemeester Beverwijk stopgezet",
+              "tekensVoor": 1222,
+              "tekensNa": 1008,
+              "alineas": 2,
+              "rommelRegelsWeg": 2,
+              "alineasHerleid": true,
+              "begin": "De procedure voor de benoeming van een nieuwe burgemeester van Beverwijk wordt stopgezet. Na overleg met de vertrouwenscommissie uit de gemeenteraad van Beverwijk is geconcludeerd dat het aantal sollicitanten te beperkt ",
+              "eind": "blijven. De vacature voor een nieuwe burgemeester stond open van 7 tot 23 november 2026. Er solliciteerden 7 kandidaten."
+            },
+            {
+              "bron": "nh-actueel",
+              "methode": "run",
+              "kop": "Procedure nieuwe burgemeester Beverwijk stopgezet",
+              "tekensVoor": 1230,
+              "tekensNa": 1010,
+              "alineas": 4,
+              "rommelRegelsWeg": 2,
+              "alineasHerleid": false,
+              "begin": "De procedure voor de benoeming van een nieuwe burgemeester van Beverwijk wordt stopgezet. Na overleg met de vertrouwenscommissie uit de gemeenteraad van Beverwijk is geconcludeerd dat het aantal sollicitanten te beperkt ",
+              "eind": "lijven.\n\nDe vacature voor een nieuwe burgemeester stond open van 7 tot 23 november 2026. Er solliciteerden 7 kandidaten."
+            },
+            {
+              "bron": "stroomstoringkaart",
+              "methode": "lijst",
+              "kop": "Stroomstoring in Oosthuizen",
+              "tekensVoor": 355,
+              "tekensNa": 326,
+              "alineas": 1,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": false,
+              "begin": "De storing begon op 10 december 2026 om 09:06. Ongeveer 25 huishoudens zijn zonder stroom. Netbeheerder: Liander. Soort: onvoorziene storing. Oorzaak: Een spontane storing in het net. Postcodes: 1474. Het gaat om de Eter",
+              "eind": "aat om de Etersheim, de Etersheimerdwarsweg en de Oosteinde. Bron: Stroomstoringkaart, met gegevens van de netbeheerder."
+            }
+          ],
+          "regels": [
+            "Dekking volledige tekst: 13/13 berichten (100%)."
+          ]
+        },
+        "agenda-stap": {
+          "tellers": {},
+          "waarden": {
+            "nieuw": 1,
+            "metSignaal": 1,
+            "zonderSignaal": 0,
+            "wachtendVooraf": 0,
+            "aanAI": 1,
+            "klaar": 1,
+            "punten": 0,
+            "verledenGefilterd": 0,
+            "teruggezet": 0,
+            "fouten": 0,
+            "mislukt": 0,
+            "geenTekst": 0,
+            "verlopen": 0,
+            "aiReden": null,
+            "nogOpen": 0
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "jubileum": {
+          "tellers": {
+            "nieuwsRood": 0,
+            "agendaRood": 0,
+            "uitgesloten": 0,
+            "alRoodDoorPrioriteit": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "bronRood": {
+          "tellers": {
+            "rood": 0,
+            "alRood": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "samengesteld": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "stukken": 0,
+              "groepen": 0,
+              "nieuw": 0,
+              "bijgewerkt": 0,
+              "ongewijzigd": 0,
+              "afgewezenEerder": 0,
+              "aiGevraagd": 0,
+              "aiNee": 0,
+              "afgekeurd": 0,
+              "uitgesteld": 0,
+              "geenAI": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "besluitenlijst": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 0,
+              "gecontroleerd": 0,
+              "besluitenlijstGevonden": 0,
+              "aiGevraagd": 0,
+              "alineasAI": 0,
+              "alineasCode": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "verslag": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 0,
+              "gecontroleerd": 0,
+              "verslagGevonden": 0,
+              "aiGevraagd": 0,
+              "onderwerpen": 0,
+              "berichten": 0,
+              "overgeslagen": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "dossiers": {
+          "tellers": {
+            "stubsNieuw": 3,
+            "stubsVerlopen": 0,
+            "aiControles": 0,
+            "aiJa": 0,
+            "aiNee": 0,
+            "aiFout": 0,
+            "nieuweDossiers": 0,
+            "itemsToegevoegd": 0,
+            "agendaToegevoegd": 0,
+            "regioItemsToegevoegd": 0
+          },
+          "waarden": {
+            "stubsTotaal": 18,
+            "stubsSignalering": 0,
+            "stubsRegio": 0,
+            "verhalen": 0,
+            "kandidaten": 0,
+            "dossiersActief": 0,
+            "modus": "log"
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "run": {
+          "tellers": {},
+          "waarden": {
+            "berichten": 14,
+            "agendaItems": 2,
+            "aiVerzoeken": 3,
+            "geminiDagGebruikt": "3/26",
+            "duurSeconden": 43
+          },
+          "voorbeelden": [],
+          "regels": []
+        }
+      }
     }
   ],
   "dagen": {
@@ -2287,31 +2587,33 @@
       }
     },
     "2026-12-10": {
-      "runs": 1,
+      "runs": 2,
       "tellers": {
         "spelling": {
-          "gecontroleerd": 1,
-          "ok": 1
+          "gecontroleerd": 2,
+          "ok": 2
         },
         "ai": {},
         "bronnen": {
-          "gescrapet": 9,
+          "gescrapet": 14,
           "fout": 0,
-          "leegZonderFout": 2
+          "leegZonderFout": 3
         },
         "agenda-stap": {},
         "tekst": {
-          "aangeboden": 1,
-          "geschreven": 1,
+          "aangeboden": 5,
+          "geschreven": 5,
           "teOudOvergeslagen": 0,
           "leegOvergeslagen": 0,
-          "rommelRegelsWeg": 0,
-          "alineasHerleid": 0,
-          "titelHerhalingWeg": 0,
-          "methode-run": 1,
+          "rommelRegelsWeg": 4,
+          "alineasHerleid": 1,
+          "titelHerhalingWeg": 2,
+          "methode-run": 2,
           "oudeBestandenOvergezet": 0,
           "dagbestandenVerwijderd": 0,
-          "bytesVerwijderd": 0
+          "bytesVerwijderd": 0,
+          "methode-agenda": 1,
+          "methode-lijst": 2
         },
         "jubileum": {
           "nieuwsRood": 0,
@@ -2327,7 +2629,7 @@
         "besluitenlijst": {},
         "verslag": {},
         "dossiers": {
-          "stubsNieuw": 1,
+          "stubsNieuw": 4,
           "stubsVerlopen": 0,
           "aiControles": 0,
           "aiJa": 0,
