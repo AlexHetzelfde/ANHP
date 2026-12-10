@@ -867,17 +867,19 @@ function bronKaartHtml(b) {
   if (b.url) acties.push(`<a href="${escapeHtml(veiligeUrl(b.url))}" target="_blank" rel="noopener">Open de bron ↗</a>`);
   if (kan.verwijderen) acties.push(`<a href="${escapeHtml(verwijderBronLink(b.id))}" target="_blank" rel="noopener">Bron verwijderen ↗</a>`);
   let noot = "";
-  if (kan.herstellen === false && kan.verwijderen === false) noot = "Deze bron heeft een eigen scraper (code): herstellen of verwijderen kan niet vanaf hier en vraagt een aanpassing in de code.";
+  if (r.actie) noot = ""; // oudere bronstatus.json zonder advies krijgt nog de korte noot
+  else if (kan.herstellen === false && kan.verwijderen === false) noot = "Deze bron heeft een eigen scraper (code): herstellen of verwijderen kan niet vanaf hier en vraagt een aanpassing in de code.";
   else if (kan.herstellen && r.categorie === "leeg") noot = "Dagelijks zoekt het systeem zelf naar een werkende manier om deze bron op te halen. Dat levert een voorstel op GitHub op dat jij kunt goedkeuren.";
   return `
     <article class="bronstatus-kaart bronstatus-${escapeHtml(b.status)}">
       <div class="bronstatus-kop"><strong>${escapeHtml(b.naam)}</strong> <span class="chip bronstatus-chip-${escapeHtml(b.status)}">${b.status === "stuk" ? "stuk" : "let op"}</span> <code class="bronstatus-id">${escapeHtml(b.id)}</code></div>
       <p class="bronstatus-reden">${escapeHtml(r.tekst || "Reden onbekend.")}</p>
+      ${r.actie ? `<p class="bronstatus-advies"><strong>Wat doe jij:</strong> ${escapeHtml(r.actie)}</p>` : ""}
       <dl class="bronstatus-feiten">
         ${feiten.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}
         <div><dt>Laatste goede bericht</dt><dd>${berichtHtml}</dd></div>
-        ${nu ? `<div><dt>${escapeHtml(nu.label)}</dt><dd>${nu.html}</dd></div>` : ""}
       </dl>
+      ${r.oorzaak || nu ? `<details class="bronstatus-techniek"><summary>Oorzaak en foutmelding</summary>${r.oorzaak ? `<p>${escapeHtml(r.oorzaak)}</p>` : ""}${nu ? `<p>${escapeHtml(nu.label)}: ${nu.html}</p>` : ""}</details>` : ""}
       ${acties.length ? `<p class="bronstatus-acties">${acties.join(" · ")}</p>` : ""}
       ${noot ? `<p class="uitleg">${escapeHtml(noot)}</p>` : ""}
     </article>`;

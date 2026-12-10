@@ -6,17 +6,21 @@
 // nieuwe poging niet op: dan moet iemand kijken.
 
 const CATEGORIEEN = {
-  "time-out": { tekst: "De site antwoordde niet op tijd (of de verbinding werd afgebroken).", tijdelijk: true },
-  serverfout: { tekst: "De site meldt een storing aan haar kant (HTTP 5xx).", tijdelijk: true },
-  "te-druk": { tekst: "De site vraagt om rustiger aan te doen (HTTP 429).", tijdelijk: true },
-  verbinding: { tekst: "Er kwam geen verbinding tot stand met de site.", tijdelijk: true },
-  geblokkeerd: { tekst: "De site weigert ons (HTTP 401 of 403): we zijn waarschijnlijk geblokkeerd.", tijdelijk: false },
-  verdwenen: { tekst: "De pagina bestaat niet meer (HTTP 404 of 410): de site is mogelijk verhuisd.", tijdelijk: false },
-  dns: { tekst: "Het adres van de site bestaat niet (meer).", tijdelijk: false },
-  certificaat: { tekst: "Het beveiligingscertificaat van de site klopt niet.", tijdelijk: false },
-  leeg: { tekst: "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.", tijdelijk: false },
-  "lijst-leeg": { tekst: "De site antwoordde, maar de scraper zag geen enkele rij in de lijst. De opbouw van de pagina of het rapport is waarschijnlijk veranderd.", tijdelijk: false },
-  onbekend: { tekst: "Het ophalen mislukte om een reden die we niet herkennen.", tijdelijk: false },
+  "time-out": { tekst: "De site antwoordde niet op tijd (of de verbinding werd afgebroken).", tijdelijk: true, soort: "wachten", oorzaak: "De site is traag of overbelast." },
+  serverfout: { tekst: "De site meldt een storing aan haar kant (HTTP 5xx).", tijdelijk: true, soort: "wachten", oorzaak: "Storing of onderhoud bij de site zelf." },
+  "te-druk": { tekst: "De site vraagt om rustiger aan te doen (HTTP 429).", tijdelijk: true, soort: "wachten", oorzaak: "We halen te vaak op, of de site is erg streng." },
+  verbinding: { tekst: "Er kwam geen verbinding tot stand met de site.", tijdelijk: true, soort: "wachten", oorzaak: "De site ligt plat of de verbinding viel weg." },
+  geblokkeerd: { tekst: "De site weigert ons (HTTP 401 of 403): we zijn waarschijnlijk geblokkeerd.", tijdelijk: false, soort: "blokkade", oorzaak: "Botbeveiliging, of de pagina is niet meer openbaar." },
+  verdwenen: { tekst: "De pagina bestaat niet meer (HTTP 404 of 410): de site is mogelijk verhuisd.", tijdelijk: false, soort: "adres", oorzaak: "De pagina is verplaatst of verwijderd." },
+  dns: { tekst: "Het adres van de site bestaat niet (meer).", tijdelijk: false, soort: "adres", oorzaak: "De domeinnaam is gewijzigd, verlopen of verkeerd getypt." },
+  certificaat: { tekst: "Het beveiligingscertificaat van de site klopt niet.", tijdelijk: false, soort: "wachten", oorzaak: "Het certificaat is verlopen of verkeerd ingesteld door de site." },
+  leeg: { tekst: "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd." },
+  "lijst-leeg": { tekst: "De site antwoordde, maar de scraper zag geen enkele rij in de lijst. De opbouw van de pagina of het rapport is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De lijst of het rapport is anders opgebouwd." },
+  opbouw: { tekst: "De site antwoordde, maar de gegevens zien er anders uit dan verwacht.", tijdelijk: false, soort: "opbouw", oorzaak: "De site of de koppeling is vernieuwd." },
+  "verzoek-geweigerd": { tekst: "De site keurt ons verzoek af (HTTP 4xx).", tijdelijk: false, soort: "opbouw", oorzaak: "De site verwacht het verzoek nu in een andere vorm." },
+  instelling: { tekst: "Er klopt iets niet in de instelling van deze bron.", tijdelijk: false, soort: "adres", oorzaak: "De url in het bronbestand is onvolledig of verkeerd." },
+  "te-veel": { tekst: "De zoekopdracht gaf onverwacht veel resultaten en is afgebroken.", tijdelijk: false, soort: "code", oorzaak: "De zoekopdracht filtert niet goed meer op de gemeente." },
+  onbekend: { tekst: "Het ophalen mislukte om een reden die we niet herkennen.", tijdelijk: false, soort: "onbekend", oorzaak: "Niet vast te stellen uit deze melding. Lees de ruwe foutmelding." },
 };
 
 function httpCode(tekst) {
@@ -39,9 +43,37 @@ function classificeer(bericht) {
     else if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(tekst)) categorie = "dns";
     else if (/certificate|\bssl\b|\btls\b|self.signed|CERT_/i.test(tekst)) categorie = "certificaat";
     else if (/ECONNREFUSED|ECONNRESET|EHOSTUNREACH|socket|fetch failed|network/i.test(tekst)) categorie = "verbinding";
+    // Hieronder alleen fouten die niet vanzelf overgaan (nooit "tijdelijk").
+    else if (/rapport-GUID|in de url/i.test(tekst)) categorie = "instelling";
+    else if (/onverwacht veel resultaten/i.test(tekst)) categorie = "te-veel";
+    else if (code && code >= 400) categorie = "verzoek-geweigerd";
+    else if (/geldige JSON|geen lijst|niet gevonden|geen zoekmodel|geen adres|verzoekvorm|veranderd/i.test(tekst)) categorie = "opbouw";
     else categorie = "onbekend";
   }
   return { categorie, tekst: CATEGORIEEN[categorie].tekst, tijdelijk: CATEGORIEEN[categorie].tijdelijk };
 }
 
-module.exports = { classificeer, CATEGORIEEN };
+// Wat moet jij doen? Hangt af van het soort fout en van wat er met de bron kan (kan, zie index.js),
+// nooit van de naam van een bron of gemeente. Zo werkt het ook voor bronnen die er later bij komen.
+function advies(categorie, { kan, status } = {}) {
+  const soort = (CATEGORIEEN[categorie] || CATEGORIEEN.onbekend).soort;
+  const zelf = Boolean(kan && kan.herstellen);
+  const code = "Deze bron heeft een eigen scraper: dit vraagt een aanpassing in kern/.";
+  if (soort === "wachten") return status === "stuk" ? "Dit houdt aan. Open de bron in je browser: werkt die daar wel, dan moet de scraper worden nagekeken." : "Nog niets: wacht de volgende runs af.";
+  if (soort === "blokkade") return "Open de bron in je browser. Werkt die daar wel, dan weert de site onze scraper: vraag de beheerder om toegang of zoek een feed.";
+  if (soort === "adres") return zelf ? "Zoek het juiste adres en start Bron toevoegen met hetzelfde id en de nieuwe url." : `Zoek het juiste adres. ${code}`;
+  if (soort === "opbouw") {
+    if (zelf && categorie === "leeg") return "Eerst de bron openen: staat er echt niets nieuws? Zo wel, dan zoekt Bron herstellen dagelijks zelf een oplossing en krijg je een voorstel.";
+    return zelf ? "Open de bron en start zo nodig Bron toevoegen met hetzelfde id." : `Open de bron om te zien wat er is veranderd. ${code}`;
+  }
+  if (soort === "code") return code;
+  return "Open de bron in je browser en bewaar de ruwe foutmelding: die is nodig om de oorzaak te vinden.";
+}
+
+// De uitleg bij een reden uit beoordeel.js. Bij "leeg" zegt een eerdere foutmelding meer over de oorzaak.
+function duiding(reden, opties) {
+  const hint = reden.categorie === "leeg" && reden.hint && reden.hint.categorie !== "onbekend" ? reden.hint.categorie : null;
+  return { oorzaak: (CATEGORIEEN[hint || reden.categorie] || CATEGORIEEN.onbekend).oorzaak, actie: advies(reden.categorie, opties) };
+}
+
+module.exports = { classificeer, advies, duiding, CATEGORIEEN };

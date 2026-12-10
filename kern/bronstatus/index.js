@@ -9,6 +9,7 @@
 // uitleg erbij (status, reden, voorbeeld, wat je ermee kunt).
 
 const { beoordeelBron } = require("./beoordeel");
+const { duiding } = require("./classificeer");
 const { voorbeeldUitRecords } = require("./voorbeeld");
 
 // Bronnen waar automatisch herstellen (opnieuw ontdekken) niets kan doen: de eigen scrapers
@@ -50,6 +51,7 @@ function bouwBronstatus({ bronnen, status, vorige, records, nu, kan = standaardK
     const { status: oordeel, reden } = beoordeelBron({ tellers, bron });
     const vorig = vorige && vorige.bronnen && vorige.bronnen[bron.id];
     const sinds = vorig && vorig.status === oordeel && vorig.sinds ? vorig.sinds : tijdstip;
+    const mag = oordeel === "gezond" || oordeel === "onbekend" ? null : kan(bron);
     uit[bron.id] = {
       id: bron.id,
       naam: bron.naam || bron.id,
@@ -58,7 +60,7 @@ function bouwBronstatus({ bronnen, status, vorige, records, nu, kan = standaardK
       url: bron.url || null,
       status: oordeel,
       sinds,
-      reden,
+      reden: reden && { ...reden, ...duiding(reden, { kan: mag, status: oordeel }) },
       laatsteScrape: tellers.laatsteScrape || null,
       laatsteSucces: tellers.laatsteSucces || (vorig && vorig.laatsteSucces) || null,
       gevonden: tellers.gevonden || 0,
@@ -74,7 +76,7 @@ function bouwBronstatus({ bronnen, status, vorige, records, nu, kan = standaardK
           }
         : {}),
       laatsteBericht: tellers.laatsteBericht || voorbeeldUitRecords(records, bron.id) || null,
-      kan: oordeel === "gezond" || oordeel === "onbekend" ? null : kan(bron),
+      kan: mag,
     };
     teller.totaal += 1;
     const sleutel = oordeel === "letop" ? "letOp" : oordeel;

@@ -191,8 +191,8 @@ body {
   text-align: center;
 }
 
-/* "NH-ANP" past niet op Ã©Ã©n regel in de zijbalk van 4rem (op mobiel 3,25rem), dus het woordmerk staat bewust
-   op twee regels: "NH-" boven "ANP". Op Ã©Ã©n regel moet het lettertype zo klein dat het op mobiel de rand raakt. */
+/* "NH-ANP" past niet op één regel in de zijbalk van 4rem (op mobiel 3,25rem), dus het woordmerk staat bewust
+   op twee regels: "NH-" boven "ANP". Op één regel moet het lettertype zo klein dat het op mobiel de rand raakt. */
 .merk {
   display: block;
   line-height: 1.05;
@@ -346,7 +346,7 @@ body {
 }
 
 .gemeente-naam::after {
-  content: " â–¾";
+  content: " ▾";
   font-weight: 400;
 }
 
@@ -1658,7 +1658,7 @@ body.modal-open {
     height: 100%;
     border-radius: 0;
   }
-  /* EÃ©n schuivend vlak: acties bovenaan, dan de tekst, dan versies en tags. */
+  /* Eén schuivend vlak: acties bovenaan, dan de tekst, dan versies en tags. */
   .article {
     flex-direction: column;
     overflow-y: auto;
@@ -1867,3 +1867,7 @@ body.modal-open {
 @media (max-width: 600px) {
   .bronstatus-feiten > div { grid-template-columns: 1fr; gap: 0; }
 }
+
+.bronstatus-advies { margin: 0.4rem 0; padding: 0.5rem 0.7rem; border-radius: 6px; background: var(--nh-blauw-vlak); }
+.bronstatus-techniek { margin: 0.4rem 0; overflow-wrap: anywhere; }
+.bronstatus-techniek summary { cursor: pointer; }

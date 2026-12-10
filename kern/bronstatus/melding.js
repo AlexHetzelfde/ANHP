@@ -13,6 +13,8 @@
 //   node bronstatus/melding.js            (in kern/; HERSTEL_DROOG=true of --droog: alleen tonen)
 // De stap in nh-anp-run.yml draait ná het committen van de data en mag falen zonder de run te stoppen.
 
+const { duiding } = require("./classificeer");
+
 const TITEL_VOORVOEGSEL = "Bron kapot: ";
 const issueTitel = (id) => `${TITEL_VOORVOEGSEL}${id}`;
 const idUitTitel = (titel) => (String(titel).startsWith(TITEL_VOORVOEGSEL) ? String(titel).slice(TITEL_VOORVOEGSEL.length).trim() : null);
@@ -25,22 +27,15 @@ const tijdTekst = (iso) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso
 const STATUS_TEKST = { stuk: "stuk", letop: "let op", gezond: "gezond", onbekend: "onbekend" };
 
 function wattNu(b) {
-  const kan = b.kan || {};
-  const regels = [];
-  if (kan.herstellen && b.reden && b.reden.categorie === "leeg") {
-    regels.push("De workflow *Bron herstellen* zoekt zelf naar een werkende manier om de bron op te halen. Dat levert een voorstel (pull request) op dat jij kunt goedkeuren, of een melding als er niets werkends te vinden is.");
-  } else if (kan.herstellen) {
-    regels.push("Kijk of de site is verhuisd of veranderd. Staat er een nieuwe url, start dan de workflow *Bron toevoegen* met het id van deze bron en de nieuwe url: een kapotte bron wordt daarbij vervangen.");
-  } else {
-    regels.push("Deze bron heeft een eigen scraper (code). Herstellen kan niet automatisch: dit vraagt een aanpassing in `kern/`.");
-  }
-  if (kan.verwijderen) regels.push("Bestaat de bron niet meer? Verwijder hem met het formulier *Bron verwijderen* (Issues, New issue).");
+  const regels = [duiding(b.reden || { categorie: "onbekend" }, { kan: b.kan, status: b.status }).actie];
+  if (b.kan && b.kan.verwijderen) regels.push("Bestaat de bron niet meer? Verwijder hem met het formulier *Bron verwijderen* (Issues, New issue).");
   return regels;
 }
 
 function maakIssueTekst(b, { runLink } = {}) {
   const r = b.reden || {};
   const regels = [`De bron \`${b.id}\` (${b.naam}) werkt niet meer goed.`, "", `**Reden:** ${r.tekst || "onbekend"}`];
+  if (r.oorzaak) regels.push(`**Waarschijnlijke oorzaak:** ${r.oorzaak}`);
   if (r.nu) regels.push(`**Wat er nu terugkomt:** ${r.nu}`);
   if (r.hint && r.hint.bericht) regels.push(`**Laatst bekende foutmelding** (${tijdTekst(r.hint.tijd)}): ${r.hint.bericht}`);
   regels.push(
