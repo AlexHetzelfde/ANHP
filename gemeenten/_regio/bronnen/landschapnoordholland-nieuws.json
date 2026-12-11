@@ -1,0 +1,24 @@
+{
+  "id": "landschapnoordholland-nieuws",
+  "lijst": "nieuws",
+  "volgorde": 280,
+  "dekking": "*",
+  "profiel": {
+    "rubriek": "PRV",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "landschapnoordholland-nieuws",
+    "categorie": "lokaal",
+    "type": "generieke-lijst",
+    "url": "https://www.landschapnoordholland.nl/nieuws",
+    "detailSelector": "div.main-content.paragraph-wrapper",
+    "paginering": {
+      "soort": "patroon",
+      "patroon": "https://www.landschapnoordholland.nl/nieuws?page={n}"
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-11; platform Drupal; gekozen uit 2 werkende methodes door Gemini: K1 heeft een iets hogere score (89 tegenover 87.5) en gebruikt een generieke lijst, wat robuust en stabiel werkt voor deze Drupal-site.."
+  }
+}
