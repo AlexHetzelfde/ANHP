@@ -1,0 +1,31 @@
+{
+  "id": "zaandamzuid-berichten",
+  "lijst": "nieuws",
+  "volgorde": 220,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "CUL",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "ZaanstadZuid",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://zaandamzuid.info/berichten",
+    "detailSelector": "section.go_wall-card-main-module-wrapper",
+    "selectors": {
+      "itemSelector": "#cxs_1 .go_card-message",
+      "titelSelector": ".go_card-title-wrapper",
+      "linkSelector": "self",
+      "datumSelector": ".category-wrapper .float-end",
+      "datumAttribuut": null,
+      "samenvattingSelector": ".go_card-text-intro",
+      "fotoSelector": "img",
+      "fotoAttribuut": "src"
+    },
+    "datumVanDetail": true,
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-11; de datum komt van de berichtpagina."
+  }
+}
