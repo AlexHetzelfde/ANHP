@@ -1,0 +1,30 @@
+{
+  "id": "zaanstad-gemeente-pers",
+  "lijst": "nieuws",
+  "volgorde": 260,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "zaanstad-gemeente-pers",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://www.zaanstad.nl/pers/",
+    "detailSelector": "div.single-openpub-content.mb-3",
+    "selectors": {
+      "itemSelector": ".yard-blocks-list-posts .col-md-6",
+      "titelSelector": ".card-title a",
+      "linkSelector": ".card-title a",
+      "datumSelector": ".card-date",
+      "datumAttribuut": "datetime",
+      "samenvattingSelector": null,
+      "fotoSelector": ".card-img-bg",
+      "fotoAttribuut": "src"
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-11; platform WordPress."
+  }
+}
