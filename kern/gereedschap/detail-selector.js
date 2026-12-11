@@ -10,7 +10,8 @@
 //  2. leidSelectorAf() zoekt op die pagina het tekstvak: het diepste element dat minstens 85% van de lopende
 //     tekst bevat (alinea's, lijstitems, citaten; tekst in links telt minder, zodat een lijst "gerelateerd
 //     nieuws" het niet wint), en maakt daar een stabiele selector van (id of klassen, geen
-//     gegenereerde klassen als css-1a2b3c).
+//     gegenereerde klassen als css-1a2b3c). Staat de tekst los in div's in plaats van in alinea's (page
+//     builders als Divi, tekst uit Word geplakt), dan telt die losse tekst ook mee, op dezelfde manier.
 //  3. bewijsOpAndereBerichten() controleert dat die selector ook bij andere berichten van de bron genoeg
 //     tekst oplevert. Dat is alleen een controle: NH-ANP kiest die berichten niet om uit te zoeken,
 //     het voorbeeld blijft jouw keuze. Is de selector alleen op het voorbeeld goed, dan wordt de bron
@@ -121,6 +122,39 @@ function bouwSelector($, el) {
   return null;
 }
 
+// Elementen waarin tekst los (zonder alinea eromheen) kan staan.
+const LOSSE_TEKST_CONTAINERS = "body div, body section, body article, body main, body td, body dd";
+// Elementen die zelf een blok vormen: hun tekst hoort niet bij het element eromheen.
+const BLOK_ELEMENTEN = new Set([
+  "address", "article", "aside", "blockquote", "dd", "details", "dialog", "div", "dl", "dt", "fieldset", "figcaption",
+  "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hgroup", "hr", "li", "main", "nav", "ol", "p",
+  "pre", "section", "summary", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "ul",
+]);
+const BLOK_SELECTOR = [...BLOK_ELEMENTEN].join(", ");
+
+// De tekst die rechtstreeks in dit element staat: losse tekst en inline-elementen (b, a, span, ...), zonder de tekst
+// van blokken eronder; die tellen apart. Geeft { tekst, inLinks }: de lengte van de tekst in links is inLinks.
+function eigenTekst($, el) {
+  let tekst = "";
+  let inLinks = 0;
+  for (const kind of el.children || []) {
+    if (kind.type === "text") {
+      tekst += kind.data;
+    } else if (kind.type === "tag") {
+      if (BLOK_ELEMENTEN.has(kind.name) || $(kind).find(BLOK_SELECTOR).length) continue;
+      if (kind.name === "br") {
+        tekst += " ";
+        continue;
+      }
+      const stuk = $(kind).text();
+      tekst += ` ${stuk} `;
+      if (kind.name === "a") inLinks += schoon(stuk).length;
+      else inLinks += schoon($(kind).find("a").text()).length;
+    }
+  }
+  return { tekst: schoon(tekst), inLinks };
+}
+
 // Zoekt op een pagina het tekstvak en geeft { selector, tekens, waarschuwingen } of { fout }.
 function leidSelectorAf(html) {
   if (!html) return { fout: "de pagina is leeg" };
@@ -131,6 +165,12 @@ function leidSelectorAf(html) {
   // Tekst in links telt minder: een lijst "meer nieuws" bestaat bijna alleen uit links.
   const score = new Map();
   let totaal = 0;
+  const tel = (el, gewicht, doelScore) => {
+    for (let ouder = el.parent; ouder && ouder.type === "tag"; ouder = ouder.parent) {
+      if (ouder.name === "body" || ouder.name === "html") break;
+      doelScore.set(ouder, (doelScore.get(ouder) || 0) + gewicht);
+    }
+  };
   $("body p, body li, body blockquote").each((_, el) => {
     if ($(el).find("p, li, blockquote").length) return;
     const tekst = schoon($(el).text());
@@ -139,11 +179,27 @@ function leidSelectorAf(html) {
     const gewicht = tekst.length * (1 - Math.min(1, inLinks / tekst.length));
     if (gewicht <= 0) return;
     totaal += gewicht;
-    for (let ouder = el.parent; ouder && ouder.type === "tag"; ouder = ouder.parent) {
-      if (ouder.name === "body" || ouder.name === "html") break;
-      score.set(ouder, (score.get(ouder) || 0) + gewicht);
-    }
+    tel(el, gewicht, score);
   });
+
+  // Veel sites (page builders als Divi, tekst uit Word geplakt) zetten de artikeltekst niet in alinea's maar los in
+  // div's, met hooguit <b> of <a> erin. Dan telt hierboven bijna niets mee, of alleen de lijstitems van de zijbalk.
+  // Weegt de losse tekst zwaarder dan de tekst in alinea's, dan telt hij mee, op dezelfde manier (links tellen minder).
+  const losScore = new Map();
+  let losTotaal = 0;
+  $(LOSSE_TEKST_CONTAINERS).each((_, el) => {
+    if ($(el).closest("p, li, blockquote").length) return; // die tekst telt al mee als alinea of lijstitem
+    const { tekst, inLinks } = eigenTekst($, el);
+    if (!tekst) return;
+    const gewicht = tekst.length * (1 - Math.min(1, inLinks / tekst.length));
+    if (gewicht <= 0) return;
+    losTotaal += gewicht;
+    tel(el, gewicht, losScore);
+  });
+  if (losTotaal > totaal) {
+    totaal += losTotaal;
+    for (const [el, gewicht] of losScore) score.set(el, (score.get(el) || 0) + gewicht);
+  }
   if (totaal < MIN_LOPENDE_TEKST || score.size === 0) {
     return { fout: `er staat te weinig lopende tekst op de pagina (${Math.round(totaal)} tekens; minimaal ${MIN_LOPENDE_TEKST}). Is dit wel een bericht, en wordt de tekst niet met JavaScript opgebouwd?` };
   }

@@ -61,3 +61,37 @@ test("bewijs: genoeg treffers is ok, te weinig niet, onbereikbaar telt niet mee,
   await ds.bewijsOpAndereBerichten("div.news-content", { items, uitgesloten: ["https://s.nl/a", "https://www.s.nl/b/"], haalHtml: async (u) => { gevraagd.push(u); return goed; } });
   assert.deepEqual(gevraagd.sort(), ["https://s.nl/c", "https://s.nl/d"]);
 });
+
+// Artikeltekst die niet in alinea's maar los in div's staat (page builders als Divi, tekst uit Word geplakt),
+// met een zijbalk met links en reacties in lijstitems. Gemodelleerd op protestantse-gemeente-zaandam.nl.
+const DIV_TEKST = "Op 1e Kerstdag nemen we je mee op reis door de donkere nacht, op weg naar Bethlehem, met veel enthousiaste gemeenteleden. ";
+const zijbalk =
+  `<div id="sidebar"><div class="widget"><h4>Recente berichten</h4><ul><li><a href="/a">Een eerder bericht</a></li><li><a href="/b">Nog een bericht</a></li></ul></div>` +
+  `<div class="widget"><h4>Recente reacties</h4><ul><li>Marijke Stavast op <a href="/c">Busreis 14 mei 2024</a></li><li>Jan Willem Hart op <a href="/d">Inleiding voor woensdag</a></li></ul></div></div>`;
+const divArtikel = (extra = "") =>
+  pagina(
+    `<div id="content-area"><div id="left-area"><article><p class="post-meta">door Redactie | 4 12 2026 | Nieuws</p>` +
+      `<div class="entry-content"><div class="et_pb_text_inner">` +
+      `<div><b>Vier Kerst met ons mee! ${DIV_TEKST}</b></div><div>${DIV_TEKST}${DIV_TEKST}</div><div><br></div><div>${DIV_TEKST}<b>8</b> tot maar liefst <b>80</b> jaar.</div>${extra}` +
+      `</div></div></article></div>${zijbalk}</div>`
+  );
+
+test("afleiden: tekst die los in div's staat (zonder alinea's) geeft het tekstvak, niet de zijbalk", () => {
+  const r = ds.leidSelectorAf(divArtikel());
+  assert.equal(r.fout, undefined);
+  assert.equal(r.selector, "div.et_pb_text_inner");
+  assert.ok(r.tekens >= 400, String(r.tekens));
+  assert.ok(ds.tekstBijSelector(divArtikel(), r.selector) >= ds.MIN_TEKENS);
+  assert.equal(ds.tekstBijSelector(divArtikel(), r.selector) < ds.tekstBijSelector(divArtikel(), "#content-area"), true);
+});
+
+test("afleiden: losse tekst in div's telt niet dubbel mee bij alinea's, en zonder tekst blijft de fout", () => {
+  // Gewone alinea's: hetzelfde resultaat als voorheen.
+  const r = ds.leidSelectorAf(pagina(`<div class="news-content"><div class="kop">Kop</div><p>${LANG.repeat(3)}</p></div>`));
+  assert.equal(r.selector, "div.news-content");
+  // Een pagina met alleen menu-achtige div's en korte tekst blijft een fout geven.
+  assert.ok(ds.leidSelectorAf(pagina(`<div class="x"><div>Kort</div><div>Ook kort</div></div>`)).fout);
+  // Een zijbalk met alleen links in div's levert geen tekstvak op.
+  const links = Array.from({ length: 20 }, (_, i) => `<div><a href="/x${i}">Een link met wat tekst erin nummer ${i}</a></div>`).join("");
+  assert.ok(ds.leidSelectorAf(pagina(`<div class="lijst">${links}</div>`)).fout);
+});
