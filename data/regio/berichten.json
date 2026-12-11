@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-11T09:46:08.732Z",
+  "gegenereerdOp": "2026-12-11T10:38:20.198Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -172,7 +172,93 @@
         "huishoudens": 100,
         "piek": 300,
         "percentage": 33
+      },
+      "tagVersie": 2
+    },
+    {
+      "id": "68a69f5d90-v1",
+      "groepId": "68a69f5d90",
+      "versie": 1,
+      "url": "https://www.stroomstoringkaart.nl/storing/2026/volendam-2026-12-10-43578f",
+      "kop": "Stroomstoring in Volendam",
+      "tekst": null,
+      "rubriek": "112",
+      "tagBron": "bron",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-10T20:22:00.000Z",
+      "heeftTijd": true,
+      "woorden": 49,
+      "afgekapt": false,
+      "bronId": "stroomstoringkaart",
+      "bronNaam": "Stroomstoringkaart: stroomstoringen Zaanstreek-Waterland",
+      "ai": false,
+      "controle": "geen-ai",
+      "eerstGezienOp": "2026-12-11T10:38:20.198Z",
+      "gecontroleerdOp": "2026-12-11T10:38:20.198Z",
+      "bronTitel": "Stroomstoring in Volendam",
+      "bronLengte": 349,
+      "huishoudens": 100,
+      "ernst": {
+        "huishoudens": 100,
+        "piek": 300,
+        "percentage": 33
       }
+    },
+    {
+      "id": "aa890921a1-v1",
+      "groepId": "aa890921a1",
+      "versie": 1,
+      "url": "https://www.noord-holland.nl/Actueel/Archief/2026/December_2026/N197_in_Heemskerk_op_17_december_dicht_voor_herstel_asfalt",
+      "kop": "N197 in Heemskerk op 17 december dicht voor herstel asfalt",
+      "tekst": null,
+      "rubriek": "VER",
+      "tagBron": "ai",
+      "herkomst": "officieel",
+      "prio": 2,
+      "tijd": "2026-12-10T15:59:13.000Z",
+      "heeftTijd": true,
+      "woorden": 212,
+      "afgekapt": false,
+      "bronId": "nh-actueel",
+      "bronNaam": "Provincie Noord-Holland — Actueel",
+      "ai": true,
+      "controle": "cijfers-ok",
+      "eerstGezienOp": "2026-12-11T10:38:20.198Z",
+      "gecontroleerdOp": "2026-12-11T10:38:20.198Z",
+      "bronTitel": "N197 in Heemskerk op 17 december dicht voor herstel asfalt",
+      "bronLengte": 1403,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "persType": {
+        "soort": "gepland",
+        "zin": "De Binnenduinrandweg (N197) in Heemskerk is op donderdag 17 december in beide richtingen afgesloten van 07.00 tot uiterlijk 18.00 uur."
+      },
+      "agendapunten": [
+        {
+          "titel": "Afsluiting Binnenduinrandweg (N197) in Heemskerk voor herstel asfalt",
+          "dag": "2026-12-17",
+          "start": "2026-12-17T06:00:00.000Z",
+          "eind": "2026-12-17T17:00:00.000Z",
+          "plaats": "De Binnenduinrandweg (N197) in Heemskerk",
+          "zekerheid": "afgeleid"
+        }
+      ],
+      "agendapuntenBron": "ai",
+      "agendaIds": [
+        "c69007dcc8"
+      ]
     },
     {
       "id": "73ac214b0c-v1",
@@ -602,7 +688,8 @@
       "checklistBron": "ai",
       "persType": {
         "soort": "overig"
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "9b0de9a109-v1",
@@ -857,7 +944,8 @@
       "checklistBron": "ai",
       "persType": {
         "soort": "overig"
-      }
+      },
+      "tagVersie": 2
     }
   ]
 }
