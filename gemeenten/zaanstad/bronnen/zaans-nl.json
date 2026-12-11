@@ -1,0 +1,36 @@
+{
+  "id": "zaans-nl",
+  "lijst": "agenda",
+  "volgorde": 240,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "CUL",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true,
+    "agendaFilter": "eerste-of-jubileum"
+  },
+  "scraper": {
+    "naam": "Zaans agenda",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://www.zaans.nl/nl/agenda/agenda-zaanstreek",
+    "soort": "agenda",
+    "detailSelector": "div.item-details__long-description-wrapper.item-details__block",
+    "selectors": {
+      "itemSelector": "ul.tiles--small.list__overview > li.tiles__tile",
+      "titelSelector": ".tiles__title-txt",
+      "linkSelector": "a.link-overlay",
+      "datumSelector": ".description__date",
+      "datumAttribuut": null,
+      "samenvattingSelector": null,
+      "fotoSelector": "img.img__main",
+      "fotoAttribuut": "src"
+    },
+    "paginering": {
+      "soort": "patroon",
+      "patroon": "https://www.zaans.nl/nl/agenda/agenda-zaanstreek?order=desc&sort=calendar&page={n}"
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-11."
+  }
+}
