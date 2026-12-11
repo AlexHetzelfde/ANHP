@@ -1,0 +1,34 @@
+{
+  "id": "ggdzw-category",
+  "lijst": "nieuws",
+  "volgorde": 270,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "GGD zaanstad",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://www.ggdzw.nl/category/nieuws/",
+    "detailSelector": "div.grid-col-12.grid-l-col-7",
+    "selectors": {
+      "itemSelector": ".grid > .grid-col-12.grid-m-col-6.grid-l-col-4",
+      "titelSelector": ".card__title h3 a",
+      "linkSelector": ".card__title h3 a",
+      "datumSelector": ".news-meta .news-date",
+      "datumAttribuut": null,
+      "samenvattingSelector": ".card__supporting-text",
+      "fotoSelector": ".card__image",
+      "fotoAttribuut": "src"
+    },
+    "paginering": {
+      "soort": "patroon",
+      "patroon": "https://www.ggdzw.nl/category/nieuws/pagina/{n}/"
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-11; platform WordPress."
+  }
+}
