@@ -123,6 +123,7 @@ wat iBabs antwoordde. Met de hand kan het ook, in het bronbestand onder `ibabs`:
 | Veld | Betekenis |
 |---|---|
 | `datumZonderJaar` | de datums staan zonder jaar; het jaar wordt afgeleid (nooit in de toekomst) |
+| `datumVanDetail` | de lijst toont geen bruikbare datum: die komt van de berichtpagina (`kern/basis/detail-datum.js`) |
 | `geenTekstOphalen` | op de berichtpagina's is geen tekst te vinden: alleen kop en link, de AI herschrijft niets |
 | `ibabs.titelVeld` | het veld met de titel in een iBabs-rapport (standaard `title`) |
 | `_opmerking` | toelichting voor mensen; de code negeert velden met een underscore |

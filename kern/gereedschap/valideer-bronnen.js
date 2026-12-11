@@ -102,7 +102,7 @@ function valideerBronnen(lijst) {
         }
       }
     }
-    for (const vlag of ["datumZonderJaar", "geenTekstOphalen"]) {
+    for (const vlag of ["datumZonderJaar", "datumVanDetail", "geenTekstOphalen"]) {
       if (bron[vlag] !== undefined && typeof bron[vlag] !== "boolean") fouten.push(`${label}: "${vlag}" moet true of false zijn.`);
     }
 

@@ -33,7 +33,9 @@ const {
 const SELECTOR_TYPES = ["generieke-lijst", "gemini-recept"];
 
 const MIN_DEKKING = 0.85;
+const { vulSteekproef } = require("../basis/detail-datum");
 const MIN_DATUMDEKKING = 0.5;
+const MIN_DETAIL_DATUMDEKKING = 0.8;
 const MIN_ZELFDE_SITE = 0.5;
 const WEINIG_BERICHTEN = 3;
 const MIN_TITEL_TEKENS = 4;
@@ -142,20 +144,26 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
     redenen.push(`Slechts ${opEigenSite} van ${aantal} links blijft op ${eigenDomein}; dit lijken geen berichten van deze bron.`);
   }
 
-  const metDatum = geldig.filter((b) => b.gepubliceerdOp && dagSleutel(b.gepubliceerdOp));
-  const datumDekking = metDatum.length / aantal;
+  // Bij datumVanDetail is alleen de steekproef gemeten (de dagelijkse run haalt de rest op), en die moet strenger slagen.
+  const gemeten = bron.datumVanDetail ? geldig.filter((b) => b.datumGemeten) : geldig;
+  const metDatum = gemeten.filter((b) => b.gepubliceerdOp && dagSleutel(b.gepubliceerdOp));
+  const datumDekking = gemeten.length ? metDatum.length / gemeten.length : 0;
   statistieken.metDatum = metDatum.length;
   statistieken.datumDekking = datumDekking;
-  if (datumDekking < MIN_DATUMDEKKING) {
+  if (bron.datumVanDetail && datumDekking < MIN_DETAIL_DATUMDEKKING) {
+    statistieken.datumFout = true;
+    redenen.push(`Ook op de berichtpagina's is de datum niet betrouwbaar te lezen: ${metDatum.length} van ${gemeten.length} in de steekproef (minimaal ${Math.round(MIN_DETAIL_DATUMDEKKING * 100)}% nodig).`);
+  } else if (!bron.datumVanDetail && datumDekking < MIN_DATUMDEKKING) {
     statistieken.datumFout = true;
     redenen.push(
       `Slechts ${metDatum.length} van ${aantal} berichten hebben een leesbare datum. De dagelijkse run weert berichten zonder datum als "te oud", dus deze bron zou vrijwel niets opleveren. Staan de datums zonder jaar (zoals "30 sep")? Bij een nieuwslijst leidt "Bron toevoegen" het jaar zelf af (en probeert dat vóór het afkeurt); blijft het hierbij, dan staat er echt geen leesbare datum bij de berichten.`
     );
-  } else if (metDatum.length < aantal) {
-    waarschuwingen.push(`${aantal - metDatum.length} van ${aantal} berichten hebben geen leesbare datum; die worden 's nachts als "te oud" geweerd.`);
+  } else if (metDatum.length < gemeten.length) {
+    waarschuwingen.push(`${gemeten.length - metDatum.length} van ${gemeten.length} berichten hebben geen leesbare datum; die worden 's nachts als "te oud" geweerd.`);
   }
   const uniekeDagen = new Set(metDatum.map((b) => dagSleutel(b.gepubliceerdOp)));
   if (metDatum.length >= 5 && uniekeDagen.size === 1) {
+    statistieken.datumGelijk = true;
     redenen.push(`Alle ${metDatum.length} berichten hebben dezelfde datum (${[...uniekeDagen][0]}); waarschijnlijk wordt de datum van de pagina gepakt in plaats van die van elk bericht.`);
   } else if (metDatum.length >= 2 && uniekeDagen.size === 1) {
     waarschuwingen.push(`Alle ${metDatum.length} berichten met datum hebben dezelfde dag (${[...uniekeDagen][0]}); controleer of dat klopt.`);
@@ -375,7 +383,10 @@ async function testBron(bron, opties = {}) {
       statistieken: { ruw: 0, geldig: 0 },
     };
   }
+  let detail = null;
+  if (bron.datumVanDetail) detail = await vulSteekproef(berichten, { haalHtml: opties.haalHtml, pauzeMs: opties.tekstPauzeMs });
   const oordeel = beoordeelResultaat(bron, berichten, opties);
+  if (detail && detail.steekproef > 0 && detail.fouten === detail.steekproef) oordeel.infra = true;
   if (oordeel.geslaagd && !opties.zonderTekstControle && !opties.feedModus) {
     try {
       await controleerTekst(oordeel, bron, opties);

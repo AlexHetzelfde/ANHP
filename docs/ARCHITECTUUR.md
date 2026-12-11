@@ -129,6 +129,7 @@ Alles wat de run voor die gemeente schrijft. Niet met de hand aanpassen.
 | `prioriteit/` | geheugen en logs van de prioriteitsberekening, bewijsstukken |
 | `teksten/` | volledige teksten per publicatiedag (7 dagen); bij agenda-items de startdag van het evenement |
 | `agenda-voortgang.json` | per nieuw bericht: heeft de poort een datum gezien, en heeft de AI het gelezen (zie hieronder) |
+| `detaildatums.json` | alleen bij bronnen met `datumVanDetail`: per link de datum van de berichtpagina, zodat elke pagina maar één keer wordt geopend (`basis/detail-datum.js`) |
 | `camera/`, `besluitenlijsten.json`, `verslagen.json`, `samengesteld.json`, `dossiers.json`, `stubs.json` | uitkomsten van de afzonderlijke functies |
 
 De commit-job vervangt `data/<gemeente>/` per gemeente (stap "Resultaten samenvoegen" en "Resultaten committen" in

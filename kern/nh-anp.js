@@ -134,6 +134,7 @@ const {
 const path = require("path");
 
 const { logFase, logDuur, schrijfJson, leesJson } = gedeeld;
+const detailDatum = require("./basis/detail-datum");
 
 // Het nieuws wordt niet meer op 6.000 tekens afgekapt: de agenda-stap leest de volledige tekst.
 // Dit is alleen een vangnet tegen een pagina van tientallen megabytes; het archief houdt er
@@ -542,6 +543,25 @@ async function draai(deps = {}) {
     runLog.regel("bronnen", `Nieuwe poging na een tijdelijke fout: ${gelukt} van ${ids.size} bron(nen) leverden nu wel iets op.`);
   }
   logDuur(startScrapen, `Scrapen van ${teScrapen.length} bronnen`);
+
+  // Bronnen met datumVanDetail: de datum komt van de berichtpagina. Dit moet vóór elk filter op leeftijd.
+  if (teScrapenEffectief.some((b) => b.datumVanDetail)) {
+    try {
+      const uit = await detailDatum.vulDatumsUitDetail(ruwe, teScrapenEffectief, await leesJson(detailDatum.BESTAND, { items: {} }), {
+        haalHtml: deps.haalDetailHtml,
+        pauzeMs: deps.detailPauzeMs,
+        nu,
+      });
+      await schrijfJson(detailDatum.BESTAND, uit.geheugen);
+      for (const [id, s] of Object.entries(uit.perBron)) {
+        const regel = `[${id}] Datum van de berichtpagina: ${s.metDatum} van ${s.totaal} met datum, ${s.opgehaald} pagina('s) geopend, ${s.fouten} fout(en), ${s.uitgesteld} uitgesteld.`;
+        console.log(regel);
+        if (s.metDatum === 0) runLog.regel("bronnen", `${regel} Deze bron levert zo niets op: is de berichtpagina veranderd?`);
+      }
+    } catch (fout) {
+      console.warn(`Datums van berichtpagina's ophalen mislukte (NH-ANP gaat door): ${fout.stack || fout.message}`);
+    }
+  }
 
   const bronPerId = Object.fromEntries(
     bronnen.map((b) => {

@@ -141,6 +141,7 @@ function bouwEindBron(basis, kandidaat, oordeel, soort, behoud = {}) {
   if (kandidaat.paginering) bron.paginering = kandidaat.paginering;
   if (kandidaat.json) bron.json = kandidaat.json;
   if (kandidaat.datumZonderJaar) bron.datumZonderJaar = true;
+  if (kandidaat.datumVanDetail) bron.datumVanDetail = true;
   if (kandidaat.ibabs) bron.ibabs = kandidaat.ibabs;
   if (kandidaat.geenTekstOphalen) bron.geenTekstOphalen = true;
   return bron;
@@ -175,6 +176,9 @@ async function ontdekBron(opties) {
 // Types waarvan een lijst met jaarloze datums ("30 sep") automatisch gerepareerd kan worden (zie scrapers/generieke-lijst.js
 // en scrapers/gemini-recept.js: bron.datumZonderJaar).
 const DATUM_REPARATIE_TYPES = ["generieke-lijst", "gemini-recept"];
+
+// Types met een lijst van berichten met elk een eigen pagina: daar kan de datum van die pagina komen (basis/detail-datum.js).
+const DETAIL_DATUM_TYPES = ["generieke-lijst", "gemini-recept", "wordpress-html", "json-ld", "json-api", "rss"];
 
 const seconden = (t0) => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 
@@ -439,6 +443,31 @@ async function ontdekBronIntern(opties) {
           hersteld.waarschuwingen.push(`De datums bij deze berichten staan zonder jaar (bijvoorbeeld "30 sep"). Het jaar wordt afgeleid: de meest recente datum die niet in de toekomst ligt. Controleer in de voorbeelden of de datums kloppen.`);
           oordeel = hersteld;
           gebruikt = { ...kandidaat, datumZonderJaar: true };
+        }
+      }
+
+      // Tweede reparatie: de lijst toont geen bruikbare datum, de berichtpagina's misschien wel. Alleen als de datum het
+      // enige probleem is, en nooit bij agenda's (daar telt de datum van het evenement, niet die van plaatsing).
+      const nu = oordeel.statistieken || {};
+      if (!oordeel.geslaagd && (nu.datumFout || nu.datumGelijk) && oordeel.redenen.length === 1 && (nu.geldig || 0) >= 3 && variant !== "agenda" && DETAIL_DATUM_TYPES.includes(kandidaat.type)) {
+        log.log("    ↻ Reparatie: de datum van de berichtpagina's lezen...");
+        // Zonder paginering: zonder datums in de lijst weet de scraper niet waar hij moet stoppen, en nieuw staat op pagina 1.
+        const { paginering, datumZonderJaar, ...zonder } = kandidaat;
+        const { paginering: p, datumZonderJaar: d, ...config } = testBronConfig;
+        const hersteld = await testBron({ ...config, datumVanDetail: true }, { siteUrl: url, ...extra });
+        log.log(`    ↻ Na de reparatie: ${hersteld.statistieken?.metDatum || 0} berichtpagina's in de steekproef met datum — ${hersteld.geslaagd ? "de poort wordt gehaald" : "de poort wordt nog niet gehaald"}.`);
+        verslag.push({
+          stap: "reparatie",
+          kandidaat: `reparatie: datum van de berichtpagina bij ${kandidaat.type}`,
+          uitkomst: hersteld.geslaagd ? "geslaagd" : "afgekeurd",
+          redenen: hersteld.redenen,
+          waarschuwingen: [],
+          aantal: hersteld.aantal,
+        });
+        if (hersteld.geslaagd) {
+          hersteld.waarschuwingen.push("De lijst toont geen bruikbare datum; de datum komt van de berichtpagina zelf. Controleer in de voorbeelden of de datums kloppen.");
+          oordeel = hersteld;
+          gebruikt = { ...zonder, datumVanDetail: true };
         }
       }
 

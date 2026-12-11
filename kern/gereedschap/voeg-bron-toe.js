@@ -320,6 +320,7 @@ async function verwerk(regel, basisCtx, uit) {
       delen.push(`gekozen uit ${gevonden.keuze.rangorde.length} werkende methodes door ${gevonden.keuze.methode === "gemini" ? "Gemini" : "de score"}: ${gevonden.keuze.reden}`);
     }
     if (gevonden.bron.datumZonderJaar) delen.push("datums staan zonder jaar: het jaar wordt afgeleid");
+    if (gevonden.bron.datumVanDetail) delen.push("de datum komt van de berichtpagina");
     if (gevonden.lijstAlleen) delen.push("geen bruikbare tekst op de berichtpagina's: alleen kop en link");
     gevonden.bron._opmerking = `${delen.join("; ")}.`;
   }
