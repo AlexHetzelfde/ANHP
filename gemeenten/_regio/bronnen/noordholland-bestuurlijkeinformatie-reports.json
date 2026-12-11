@@ -1,0 +1,42 @@
+{
+  "id": "noordholland-bestuurlijkeinformatie-reports",
+  "lijst": "nieuws",
+  "volgorde": 230,
+  "dekking": "*",
+  "profiel": {
+    "rubriek": "PRV",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "Provincie Ibabs",
+    "categorie": "lokaal",
+    "type": "ibabs",
+    "url": "https://noordholland.bestuurlijkeinformatie.nl/Reports/Details/0d2cd4cf-37ed-4620-92ee-97d01507e23c",
+    "rustig": true,
+    "ibabs": {
+      "kolommen": [
+        {
+          "data": "title",
+          "searchable": false
+        },
+        {
+          "data": "registrationdate"
+        }
+      ],
+      "sorteerKolom": "registrationdate",
+      "sorteerRichting": "desc",
+      "datumVelden": [
+        "registrationdate",
+        "datumbeantwoording"
+      ],
+      "samenvattingVelden": [
+        "identity",
+        "vraagnummer",
+        "indieners"
+      ]
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-11; platform iBabs (raadsinformatie)."
+  }
+}
