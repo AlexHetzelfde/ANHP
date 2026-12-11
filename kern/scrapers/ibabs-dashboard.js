@@ -29,7 +29,7 @@
 // vraag telt dus als nieuw, en dat is hier juist de bedoeling.
 
 const cheerio = require("cheerio");
-const { binnenLeeftijdsgrens, vandaagAmsterdam, oorzaakTekst } = require("../basis/hulpmiddelen");
+const { binnenLeeftijdsgrens, vensterDagenVoor, vandaagAmsterdam, oorzaakTekst } = require("../basis/hulpmiddelen");
 const { meldGelezen } = require("../basis/leesverslag");
 
 let pdfParse;
@@ -348,7 +348,7 @@ async function scrapeIbabsDashboard(bron) {
     );
   }
 
-  const recent = rijen.filter((r) => r.gepubliceerdOp && binnenLeeftijdsgrens(r.gepubliceerdOp));
+  const recent = rijen.filter((r) => r.gepubliceerdOp && binnenLeeftijdsgrens(r.gepubliceerdOp, vensterDagenVoor(bron)));
   const berichten = [];
   for (const rij of recent) {
     const verrijkt = await verrijkMetDetail(rij, bron);
@@ -363,6 +363,7 @@ async function scrapeIbabsDashboard(bron) {
       gepubliceerdOp: verrijkt.gepubliceerdOp,
       opgehaaldOp: new Date().toISOString(),
       documentInhoudOpgehaald: verrijkt.documentInhoudOpgehaald,
+      ruimVenster: true,
       ...(verrijkt.tekstBron ? { tekstBron: verrijkt.tekstBron } : {}),
     });
   }

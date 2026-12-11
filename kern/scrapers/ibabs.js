@@ -26,7 +26,7 @@
 const MAX_DOCUMENT_TEKST_LENGTE = 15000;
 const REQUEST_TIMEOUT_MS = 15_000;
 
-const { binnenLeeftijdsgrens, MAX_LEEFTIJD_DAGEN, oorzaakTekst } = require("../basis/hulpmiddelen");
+const { binnenLeeftijdsgrens, vensterDagenVoor, oorzaakTekst } = require("../basis/hulpmiddelen");
 const { meldGelezen } = require("../basis/leesverslag");
 
 let pdfParse;
@@ -49,6 +49,7 @@ function basisUrlVoor(bron) {
   }
 }
 const PAGE_SIZE = 100;
+const PARALLEL = 4; // zoveel stukken tegelijk: bij 7 dagen venster past een-voor-een niet altijd binnen de time-out
 const TEST_MAX_BERICHTEN = 10; // alleen in de testmodus van "Bron toevoegen"
 
 const GEBRUIKERSAGENT =
@@ -206,25 +207,22 @@ async function scrapeIbabs(bron) {
   const testModus = bron.testModus === true;
   const recenteBerichten = testModus
     ? alleBerichten.filter((b) => b.gepubliceerdOp).slice(0, TEST_MAX_BERICHTEN)
-    : alleBerichten.filter((b) => binnenLeeftijdsgrens(b.gepubliceerdOp));
+    : alleBerichten.filter((b) => binnenLeeftijdsgrens(b.gepubliceerdOp, vensterDagenVoor(bron)));
   const aantalTeOud = alleBerichten.length - recenteBerichten.length;
   if (testModus) {
     console.log(`[${bron.id}] Testmodus: de ${recenteBerichten.length} nieuwste stuk(ken) met een datum worden beoordeeld, ongeacht hun leeftijd.`);
   } else if (aantalTeOud > 0) {
-    console.log(`[${bron.id}] ${aantalTeOud} bericht(en) ouder dan ${MAX_LEEFTIJD_DAGEN} dagen overgeslagen.`);
+    console.log(`[${bron.id}] ${aantalTeOud} bericht(en) ouder dan ${vensterDagenVoor(bron)} dagen overgeslagen.`);
   }
 
   console.log(`[${bron.id}] ${recenteBerichten.length} bericht(en) waarvoor documentinhoud wordt opgehaald.`);
 
   const compleetBerichten = [];
-  let teller = 0;
-  for (const bericht of recenteBerichten) {
-    teller++;
-    const berichtMetInhoud = await voegDocumentInhoudToe(bericht, cookie, BASE_URL);
-    if (teller % 10 === 0) {
-      console.log(`[${bron.id}] documentinhoud opgehaald: ${teller}/${recenteBerichten.length}`);
-    }
-    compleetBerichten.push(berichtMetInhoud);
+  for (let start = 0; start < recenteBerichten.length; start += PARALLEL) {
+    const groep = recenteBerichten.slice(start, start + PARALLEL);
+    const klaar = await Promise.all(groep.map((b) => voegDocumentInhoudToe(b, cookie, BASE_URL)));
+    compleetBerichten.push(...klaar.map((b) => ({ ...b, ruimVenster: true })));
+    console.log(`[${bron.id}] documentinhoud opgehaald: ${compleetBerichten.length}/${recenteBerichten.length}`);
   }
 
   const zonderInhoud = compleetBerichten.filter((b) => !b.documentInhoudOpgehaald).length;

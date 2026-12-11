@@ -286,7 +286,7 @@ async function dekking(map, records, { vandaag, bewaarDagen = BEWAAR_DAGEN, log 
   let metTekst = 0;
   for (const r of laatste.values()) {
     if (!r.url) continue;
-    const dag = dagVan(r.tijd || r.eerstGezienOp, null);
+    const dag = dagVan((r.ruimVenster && r.eerstGezienOp) || r.tijd || r.eerstGezienOp, null);
     if (!dag || dag < grens) continue;
     const bron = r.bronId || "onbekend";
     const b = (perBron[bron] = perBron[bron] || { berichten: 0, metTekst: 0, tekens: 0 });

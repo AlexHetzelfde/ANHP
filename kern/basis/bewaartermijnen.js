@@ -10,7 +10,8 @@
 //
 // Regel voor elk ophaalvenster: een item moet minstens zo lang bewaard worden als het ophaalvenster van zijn bron
 // duurt, anders komt het na het verlopen opnieuw binnen als nieuw. Het nieuwsvenster is MAX_LEEFTIJD_DAGEN
-// (basis/hulpmiddelen.js, vandaag en gisteren). Moties en schriftelijke vragen halen 7 dagen op en bewaren 7 dagen
+// (basis/hulpmiddelen.js, vandaag en gisteren); iBabs-bronnen halen IBABS_VENSTER_DAGEN op en tellen de
+// bewaartijd vanaf het moment van zien (veld ruimVenster). Moties en schriftelijke vragen halen 7 dagen op en bewaren 7 dagen
 // vanaf het moment dat NH-ANP ze zag, dus het archief is nooit korter dan hun venster.
 
 "use strict";

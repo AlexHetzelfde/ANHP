@@ -794,6 +794,7 @@ function maakBerichtRecord(b, profiel, versie, tekst, nu, opties = {}) {
     bronTitel: opschonen(b.titel),
     bronLengte: tekst.length,
     ...(opties.seed ? { seed: true } : {}),
+    ...(b.ruimVenster ? { ruimVenster: true } : {}),
   };
   // Moties (scrapers/moties.js): stemming en strekking komen kant en klaar uit de
   // scraper, staan altijd in hun vaste rubriek en gaan niet langs de AI. Ook
@@ -1211,7 +1212,9 @@ function voegBerichtenSamen(bestaand, nieuwe, nu = new Date()) {
   const grens = nu.getTime() - BERICHTEN_MAX_DAGEN * DAG_MS;
   let lijst = [...perId.values()].filter((r) => {
     const t = new Date(r.tijd).getTime();
-    return isNaN(t) || t >= grens;
+    // iBabs (ruimVenster): tel vanaf het moment dat wij het stuk zagen, anders verdwijnt een laat gepubliceerd
+    // stuk meteen en komt het de volgende run opnieuw als nieuw binnen.
+    return isNaN(t) || t >= grens || (r.ruimVenster === true && new Date(r.eerstGezienOp).getTime() >= grens);
   });
   lijst.sort(nieuwsteEerst);
   if (lijst.length > BERICHTEN_MAX_AANTAL) lijst = lijst.slice(0, BERICHTEN_MAX_AANTAL);

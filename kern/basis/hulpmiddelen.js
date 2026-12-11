@@ -36,6 +36,15 @@ const GEBRUIKERSAGENT =
 const TZ = "Europe/Amsterdam";
 const MAX_LEEFTIJD_DAGEN = 1;
 
+// iBabs publiceert stukken vaak later dan de datum die erop staat. Elke bron van deze types krijgt daarom
+// automatisch een ruimer venster, ook bronnen die later worden toegevoegd.
+const IBABS_VENSTER_DAGEN = 7;
+const IBABS_VENSTER_TYPES = new Set(["ibabs", "ibabs-dashboard"]);
+
+function vensterDagenVoor(bron) {
+  return bron && IBABS_VENSTER_TYPES.has(bron.type) ? IBABS_VENSTER_DAGEN : MAX_LEEFTIJD_DAGEN;
+}
+
 function debugDatum() {
   const v = process.env.DEBUG_DATUM;
   return v === "1" || v === "ja" || v === "true";
@@ -79,13 +88,13 @@ function beginNieuwsVenster(nu = new Date()) {
   return beginVandaag - MAX_LEEFTIJD_DAGEN * 24 * 60 * 60 * 1000;
 }
 
-function binnenLeeftijdsgrens(gepubliceerdOpIso) {
+function binnenLeeftijdsgrens(gepubliceerdOpIso, maxDagen = MAX_LEEFTIJD_DAGEN) {
   if (!gepubliceerdOpIso) return false;
   const dag = kalenderdagAmsterdam(gepubliceerdOpIso);
   if (!dag) return false;
   const verschil = dagVerschil(dag, vandaagAmsterdam());
   if (verschil === null) return false;
-  return verschil >= 0 && verschil <= MAX_LEEFTIJD_DAGEN;
+  return verschil >= 0 && verschil <= maxDagen;
 }
 
 const AGENDA_MAX_VERLEDEN_DAGEN = 0;
@@ -103,7 +112,7 @@ function binnenAgendaVenster(gepubliceerdOpIso, eindDatumIso, maxVooruit = 0) {
 function binnenVenster(gepubliceerdOpIso, bron, eindDatumIso, maxVooruit = 0) {
   return bron && bron.soort === "agenda"
     ? binnenAgendaVenster(gepubliceerdOpIso, eindDatumIso, maxVooruit)
-    : binnenLeeftijdsgrens(gepubliceerdOpIso);
+    : binnenLeeftijdsgrens(gepubliceerdOpIso, vensterDagenVoor(bron));
 }
 
 function leeftijdInDagen(gepubliceerdOpIso) {
@@ -1228,6 +1237,8 @@ module.exports = {
   GEBRUIKERSAGENT,
   TZ,
   MAX_LEEFTIJD_DAGEN,
+  IBABS_VENSTER_DAGEN,
+  vensterDagenVoor,
   AGENDA_MAX_VERLEDEN_DAGEN,
   AGENDA_MAX_VOORUIT_DAGEN,
   kalenderdagAmsterdam,

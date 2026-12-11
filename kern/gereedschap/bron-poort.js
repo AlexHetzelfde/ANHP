@@ -24,7 +24,7 @@ const {
   haalArtikelTekst,
   agendaUitDatums,
   binnenVenster,
-  MAX_LEEFTIJD_DAGEN,
+  vensterDagenVoor,
   AGENDA_MAX_VERLEDEN_DAGEN,
   AGENDA_MAX_VOORUIT_DAGEN,
   ID_TITEL_PATROON,
@@ -258,7 +258,7 @@ function telBinnenVenster(oordeel, bron) {
   const vensterTekst =
     bron.soort === "agenda"
       ? `het agenda-venster (alleen evenementen die vandaag beginnen)`
-      : `het leeftijdsvenster (maximaal ${MAX_LEEFTIJD_DAGEN} dagen oud)`;
+      : `het leeftijdsvenster (maximaal ${vensterDagenVoor(bron)} dagen oud)`;
   return { binnen, totaal: geldig.length, vensterTekst };
 }
 

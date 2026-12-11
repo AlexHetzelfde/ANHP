@@ -59,7 +59,7 @@ test("een run zonder API-sleutel levert tags, checklists en alleen de eigen best
   assert.equal(b.bekendmakingen.rubriek, "112");
   assert.equal(b.bekendmakingen.checklist.evacuatieOfNlAlert, true);
   assert.equal(b.testbron.checklist.bestuurlijkeCrisis, true);
-  assert.deepEqual(fs.readdirSync(map).sort(), ["agenda.json", "berichten.json", "agenda-voortgang.json", "besluitenlijsten.json", "bronstatus.json", "dossiers.json", "log.json", "samengesteld.json", "status.json", "stubs.json", "teksten", "verslagen.json"].sort()); // sorteren aan beide kanten (de volgorde hangt van de namen af); geen pitchbestanden; teksten bewaart de tekst van berichten met een datum-signaal
+  assert.deepEqual(fs.readdirSync(map).filter((n) => n !== "detaildatums.json").sort(), ["agenda.json", "berichten.json", "agenda-voortgang.json", "besluitenlijsten.json", "bronstatus.json", "dossiers.json", "log.json", "samengesteld.json", "status.json", "stubs.json", "teksten", "verslagen.json"].sort()); // sorteren aan beide kanten (de volgorde hangt van de namen af); geen pitchbestanden; detaildatums.json hoort er alleen bij als een bron datumVanDetail heeft en telt hier dus niet mee; teksten bewaart de tekst van berichten met een datum-signaal
   const status = leesData(map, "status.json");
   assert.equal(status.gemini.gebruikt, 0);
 });
