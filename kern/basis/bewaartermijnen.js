@@ -29,4 +29,10 @@ const AGENDA_VOORUIT_DAGEN = 14;
 // opgehaald leeft zo 16 dagen.
 const AGENDA_NA_EINDDAG_DAGEN = 2;
 
-module.exports = { NIEUWS_BEWAAR_DAGEN, AGENDA_VOORUIT_DAGEN, AGENDA_NA_EINDDAG_DAGEN };
+// Het evenementenregister (verwerking/evenementen-register.js) onthoudt welke evenementen NH-ANP al zag, om een
+// "eerste editie" te kunnen tegenspreken. Daarvoor moet het veel langer terug kunnen kijken dan de agenda: drie
+// jaar, dus ook een evenement dat om het jaar plaatsvindt is nog te herkennen. Een evenement dat zo lang niet
+// meer is gezien, gaat eruit. Per evenement is dit ongeveer 150 tekens (gemeten op de agenda van 2026-12-11), zie docs/ARCHITECTUUR.md.
+const EVENEMENTEN_REGISTER_DAGEN = 1100;
+
+module.exports = { NIEUWS_BEWAAR_DAGEN, AGENDA_VOORUIT_DAGEN, AGENDA_NA_EINDDAG_DAGEN, EVENEMENTEN_REGISTER_DAGEN };

@@ -116,6 +116,11 @@ try {
   console.error(`Prioriteitsmodule niet geladen (NH-ANP draait gewoon door): ${fout.stack || fout.message}`);
 }
 const { REGEL_VERSIE, beoordeelAgendaRelevantie } = require("./verwerking/agenda-regels");
+const { standaardFilter } = require("./verwerking/agenda-filter");
+const agendaClaim = require("./verwerking/agenda-claim");
+const claimAI = require("./ai/agenda-claim-ai");
+const { leesRegister } = require("./verwerking/evenementen-register");
+const { EVENEMENTEN_REGISTER_DAGEN } = require("./basis/bewaartermijnen");
 const { bouwClusters, pasClustersToe, clusterContext, kiesPrimair } = require("./signalering/cluster");
 const { CONFIG: ALERT_CONFIG, beoordeelAlert, beperkAlerts } = require("./signalering/alert-regels");
 const {
@@ -132,6 +137,7 @@ const {
 } = require("./ai/gemini");
 
 const path = require("path");
+const fsp = require("fs/promises");
 
 const { logFase, logDuur, schrijfJson, leesJson } = gedeeld;
 const detailDatum = require("./basis/detail-datum");
@@ -169,6 +175,7 @@ function leesInstellingen(env) {
     clusterCap: getal("NHANP_CLUSTER_CAP", 8, env),
     agendaCap: getal("NHANP_AGENDA_CAP", 12, env), // AI-verzoeken per run voor de agenda-stap
     agendaWachtMs: getal("NHANP_AGENDA_WACHT_MS", 30_000, env), // wachttijd tussen twee rondes bij een AI-fout
+    agendaClaimCap: getal("NHANP_AGENDA_CLAIM_CAP", 2, env), // AI-verzoeken per run voor de controle op eerste-keer- en jubileumclaims
     tekstMax: getal("NHANP_TEKST_MAX", 60, env),
     agendaDetailMax: getal("AGENDA_DETAIL_MAX", 40, env),
     versieControleUren: getal("VERSIE_CONTROLE_UREN", 2, env),
@@ -994,6 +1001,68 @@ async function draai(deps = {}) {
     nu,
   });
   let agendaItems = agenda.items;
+
+  // Het evenementenregister en de AI-controle op eerste-keer- en jubileumclaims (verwerking/agenda-claim.js).
+  // Een fout hier stopt de run niet: de agenda blijft dan op het oordeel van het woordfilter staan.
+  try {
+    const vandaagDag = kalenderdagAmsterdam(nu.toISOString());
+    const register = leesRegister(await leesJson("evenementen-register.json", null));
+    const heeftFilter = (bronId) => profielVoor(bronId).agendaFilter === "eerste-of-jubileum";
+
+    // Tegenbewijs: zag NH-ANP dit evenement al maanden geleden? Dat gaat als bewijs mee naar de AI.
+    const tegen = agendaClaim.zetTegenbewijs(agendaItems, (item) => register.zoekEerdere(item.kop, item.startDag, standaardFilter.minimaleAfstandDagen));
+    agendaItems = tegen.items;
+    runLog.tel("agenda-claim", "metTegenbewijs", tegen.aantal);
+
+    const claimWacht = status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu;
+    const claimCap = Math.min(inst.agendaClaimCap, Math.max(0, inst.dagcap - status.gemini.gebruikt));
+    let claimReden = null;
+    if (!deps.beoordeelClaims && deps.scrape) claimReden = "test"; // tests geven zelf een AI mee of draaien zonder
+    else if (!deps.beoordeelClaims && !apiKey) claimReden = "geen-sleutel";
+    else if (claimWacht) claimReden = "quotum";
+    else if (claimCap === 0) claimReden = "dagcap";
+
+    const kandidaten = agendaClaim.kiesClaimKandidaten(agendaItems, { vandaag: vandaagDag, max: Math.max(1, claimCap) * claimAI.MAX_PER_VERZOEK });
+    runLog.tel("agenda-claim", "kandidaten", kandidaten.length);
+    if (kandidaten.length && claimReden) {
+      runLog.zet("agenda-claim", "aiOvergeslagen", claimReden);
+      console.log(`Agenda-claims: ${kandidaten.length} item(s) wachten op de AI-controle (${claimReden}); ze staan er met het oordeel van het woordfilter.`);
+    } else if (kandidaten.length) {
+      const beoordeel = deps.beoordeelClaims || ((items, opties) => claimAI.beoordeelAgendaClaims(items, apiKey, opties.cap));
+      const oordelen = await beoordeel(kandidaten, { cap: claimCap, nu });
+      const verzoeken = (oordelen && oordelen.verzoeken) || 0;
+      status.gemini.gebruikt += verzoeken;
+      run.verzoeken += verzoeken;
+      if (oordelen && oordelen.quotum) {
+        status.gemini.wachtTot = wachtTotNaQuotum(oordelen.quotumTekst, nu);
+        console.warn(`AI-quotum bereikt bij de agenda-claims. Nieuwe poging toegestaan na ${status.gemini.wachtTot}`);
+      }
+      const toegepast = agendaClaim.pasOordelenToe(agendaItems, oordelen, { nu });
+      agendaItems = toegepast.items;
+      for (const [naam, waarde] of Object.entries(toegepast.stats)) runLog.tel("agenda-claim", naam, waarde);
+      for (const item of agendaItems) {
+        const ai = item.relevantie && item.relevantie.ai;
+        if (ai && ai.oordeel === "nee" && ai.op === nu.toISOString()) runLog.voorbeeld("agenda-claim", { kop: String(item.kop).slice(0, 80), gevonden: item.relevantie.woorden, reden: ai.reden }, 12);
+      }
+      console.log(`Agenda-claims: ${JSON.stringify(toegepast.stats)} (${verzoeken} verzoek(en)).`);
+    }
+
+    // Wat het woordfilter zelf uitsloot (agenda-filter.js), met reden, zodat je kunt zien of dat klopt.
+    const genegeerd = agendaItems.filter((i) => i.relevantie && Array.isArray(i.relevantie.genegeerd) && i.relevantie.genegeerd.length);
+    runLog.zet("agenda-filter", "dooruitsluitingGenegeerd", genegeerd.length);
+    for (const i of genegeerd.slice(0, 12)) runLog.voorbeeld("agenda-filter", { kop: String(i.kop).slice(0, 80), woorden: i.relevantie.genegeerd[0].woorden, reden: i.relevantie.genegeerd[0].reden }, 12);
+
+    // Pas daarna het register bijwerken, zodat een evenement zichzelf nooit als tegenbewijs vindt.
+    const reg = register.verwerk(agendaItems, { vandaag: vandaagDag, bronnenMetFilter: heeftFilter });
+    const opgeruimd = register.opruimen(vandaagDag, EVENEMENTEN_REGISTER_DAGEN);
+    runLog.zet("agenda-register", "evenementen", register.aantal);
+    runLog.tel("agenda-register", "nieuw", reg.nieuw);
+    runLog.tel("agenda-register", "opgeruimd", opgeruimd);
+    await fsp.mkdir(gedeeld.DATA_MAP, { recursive: true });
+    await fsp.writeFile(path.join(gedeeld.DATA_MAP, "evenementen-register.json"), register.naarTekst(vandaagDag), "utf-8");
+  } catch (fout) {
+    console.error(`Agenda-claims en register mislukten (de agenda blijft op het oordeel van het woordfilter): ${fout.stack || fout.message}`);
+  }
 
   // Koppelen op harde sleutels (adres, ECLI, zaaknummer, OLO): een bekendmaking,
   // de hoorzitting erover en het besluit dat eruit volgt. Een fout hier mag de

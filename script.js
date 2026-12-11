@@ -1834,6 +1834,24 @@ function berichtKnop(groepId, titel, tekst = "T") {
   return `<button type="button" class="chip chip-bericht chip-t" data-actie="open-bericht" data-id="${escapeHtml(record.id)}" title="${escapeHtml(titel)}: ${escapeHtml(record.kop || "")}" aria-label="${escapeHtml(titel)}: ${escapeHtml(record.kop || "")}">${escapeHtml(tekst)}</button>`;
 }
 
+// Waarom viel dit agendapunt af? Het woordfilter, de AI-controle of het register: de reden staat in het item.
+function agendaFilterReden(item) {
+  const r = item.relevantie || {};
+  if (r.ai && r.ai.oordeel === "nee") return `Valt af: de AI-controle zegt dat het woord hier iets anders betekent${r.ai.reden ? ` (${r.ai.reden})` : ""}`;
+  if (Array.isArray(r.genegeerd) && r.genegeerd.length) return `Valt af: "${r.genegeerd[0].woorden}" telt hier niet mee (${r.genegeerd[0].reden})`;
+  return "Valt af door het agendafilter";
+}
+
+// Tooltip bij het label eerste keer of jubileum: wat de bron zegt, wat de AI ervan vond en wat het register wist.
+function agendaRegelUitleg(item, basis) {
+  const r = item.relevantie || {};
+  const delen = [basis];
+  if (r.ai && r.ai.oordeel === "ja") delen.push(`AI-controle bevestigt${r.ai.reden ? `: ${r.ai.reden}` : ""}`);
+  if (r.ai && r.ai.oordeel === "twijfel") delen.push(`AI-controle twijfelt${r.ai.reden ? `: ${r.ai.reden}` : ""}`);
+  if (r.tegenbewijs) delen.push(`Let op: een gelijkende titel ("${r.tegenbewijs.titel}") stond al op ${r.tegenbewijs.dag}`);
+  return delen.join(". ");
+}
+
 function renderAgendaItem(item, dag) {
   const label = agendaTijdLabel(item);
   const tijdHtml = label
@@ -1845,10 +1863,11 @@ function renderAgendaItem(item, dag) {
   const chips = [];
   const gefilterd = item.zichtbaar === false || item.inAfwachting;
   if (item.inAfwachting) chips.push('<span class="chip chip-grijs" title="Wacht op de detailpagina voor het filter">in afwachting</span>');
-  else if (item.zichtbaar === false) chips.push('<span class="chip chip-grijs" title="Valt af door het agendafilter">gefilterd</span>');
+  else if (item.zichtbaar === false) chips.push(`<span class="chip chip-grijs" title="${escapeHtml(agendaFilterReden(item))}">gefilterd</span>`);
   const regel = item.relevantie && item.relevantie.regel;
-  if (regel === "eerste-keer") chips.push('<span class="chip chip-regel" title="Eerste keer volgens de bron">eerste keer</span>');
-  if (regel === "jubileum") chips.push('<span class="chip chip-regel" title="Jubileum of herdenking volgens de bron">jubileum</span>');
+  const aiTwijfel = item.relevantie && item.relevantie.ai && item.relevantie.ai.oordeel === "twijfel";
+  if (regel === "eerste-keer") chips.push(`<span class="chip chip-regel" title="${escapeHtml(agendaRegelUitleg(item, "Eerste keer volgens de bron"))}">eerste keer${aiTwijfel ? "?" : ""}</span>`);
+  if (regel === "jubileum") chips.push(`<span class="chip chip-regel" title="${escapeHtml(agendaRegelUitleg(item, "Jubileum of herdenking volgens de bron"))}">jubileum${aiTwijfel ? "?" : ""}</span>`);
   // Rood: het onderwerp leeft groot (berekend door ANHP, zie scraper/prioriteit/). De reden staat in de tooltip.
   if (item.rood) chips.push(`<span class="chip chip-rood" title="${escapeHtml(item.rood.reden || "Groot onderwerp")}">${escapeHtml(item.rood.label || "groot onderwerp")}</span>`);
   // Het bericht erover (T), eventueel meer berichten over dezelfde zaak, en de uitkomst.

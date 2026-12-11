@@ -48,6 +48,7 @@ const {
   termijnenUitTekst,
   titelGelijkenis,
 } = require("../verwerking/agenda-regels");
+const { neemAiOordeelOver } = require("../verwerking/agenda-claim");
 const { isRegio } = require("../signalering/alert-regels");
 const { locatieMetPlaats } = require("../verwerking/camera-reeks");
 const { ONBEKEND, bepaalTag } = require("../verwerking/tags");
@@ -339,7 +340,8 @@ function agendaTeVerrijken({ ruweBerichten, bronPerId, bestaand = [], max = 40, 
     // item een plek die een komend evenement nodig heeft.
     if (item.eindDag < eersteDag || item.startDag > laatsteDag) continue;
     const oud = vorige.get(item.id);
-    const geldig = oud && oud.relevantie && oud.relevantie.regelVersie === REGEL_VERSIE && !oud.inAfwachting;
+    // Ook het filter moet kloppen: een item dat beoordeeld is toen de bron nog op "alles" stond, telt niet.
+    const geldig = oud && oud.relevantie && oud.relevantie.regelVersie === REGEL_VERSIE && oud.relevantie.filter === "eerste-of-jubileum" && !oud.inAfwachting;
     if (!geldig) kandidaten.push({ b, item });
   }
   // Eerst wat vandaag en straks komt (dichtstbijzijnde datum eerst), daarna
@@ -636,10 +638,18 @@ function bouwAgenda({ ruweBerichten, bronPerId, bestaand = [], berichtRecords = 
     let relevantie;
     if (filter !== "eerste-of-jubileum") {
       relevantie = beoordeelAgendaRelevantie(item.kop, "", "alles");
-    } else if (oud && oud.relevantie && oud.relevantie.regelVersie === REGEL_VERSIE && !oud.inAfwachting) {
-      relevantie = oud.relevantie; // eenmalig: de eerste beoordeling blijft staan
+    } else if (oud && oud.relevantie && oud.relevantie.regelVersie === REGEL_VERSIE && oud.relevantie.filter === filter && !oud.inAfwachting) {
+      // Eenmalig: de eerste beoordeling blijft staan, mits regels en filter nog dezelfde zijn. Zet je een
+      // bron later pas op "eerste-of-jubileum", dan telt de beoordeling van toen ze op "alles" stond niet.
+      relevantie = oud.relevantie;
     } else if (b._verrijkt) {
-      relevantie = beoordeelAgendaRelevantie(b.titel, b.samenvatting, filter);
+      // Een eerder AI-oordeel over hetzelfde fragment blijft gelden (verwerking/agenda-claim.js).
+      relevantie = neemAiOordeelOver(beoordeelAgendaRelevantie(b.titel, b.samenvatting, filter), oud && oud.relevantie);
+    } else if (oud && oud.relevantie && oud.relevantie.filter === filter && oud.relevantie.regel && !oud.inAfwachting) {
+      // De regels zijn veranderd (een andere regelversie), maar de detailtekst is deze run nog niet binnen. Een
+      // item dat eerder een treffer was blijft zichtbaar tot het opnieuw is beoordeeld, zodat het afstellen van
+      // config/agenda-filter.json geen uren een gat in de agenda geeft. agendaTeVerrijken haalt het item opnieuw op.
+      relevantie = oud.relevantie;
     } else {
       relevantie = null;
     }

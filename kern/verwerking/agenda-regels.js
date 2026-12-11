@@ -9,8 +9,10 @@
 //    Leeftijden ("4 - 10 jaar", "vanaf 6 jaar") tellen niet mee: die gaven in
 //    een test op echte data valse treffers. Het filter geldt alleen voor
 //    bronnen met agendaFilter "eerste-of-jubileum" in hun profiel (bronbestand).
-//    Verander je de lijsten hieronder, verhoog dan REGEL_VERSIE: alle
-//    opgeslagen beoordelingen worden dan eenmalig opnieuw gedaan.
+//    Sinds 2026-12-11 staat de logica in agenda-filter.js en de woordenlijsten
+//    in config/agenda-filter.json. REGEL_VERSIE volgt de inhoud van die config:
+//    wijzig je een lijst, dan worden alle opgeslagen beoordelingen vanzelf
+//    eenmalig opnieuw gedaan. Je hoeft niets te verhogen.
 //
 // 2. Datums uit tekst (datumUitTekst). De AI levert alleen de letterlijke
 //    datumtekst uit de bron ("dinsdag 3 november", "morgen"). Hier wordt die
@@ -36,7 +38,9 @@
 //  - "voor/van/tot N jaar" telt alleen als leeftijd bij 1 t/m 17 jaar, zodat
 //    "Feest voor 30 jaar buurthuis" wel een jubileum is.
 
-const REGEL_VERSIE = "2026-10-28-1";
+const { standaardFilter } = require("./agenda-filter");
+
+const REGEL_VERSIE = standaardFilter.versie;
 
 const MAANDEN = {
   januari: 1, jan: 1, februari: 2, feb: 2, maart: 3, mrt: 3, april: 4, apr: 4, mei: 5,
@@ -48,58 +52,17 @@ const WEEKDAGEN = { zondag: 0, maandag: 1, dinsdag: 2, woensdag: 3, donderdag: 4
 const MAAND_PATROON = Object.keys(MAANDEN).sort((a, b) => b.length - a.length).join("|");
 const WEEKDAG_PATROON = Object.keys(WEEKDAGEN).join("|");
 
-const LEEFTIJD = /\(?\b\d{1,2}\s*[-–]\s*\d{1,2}\s*jaar\b\)?|\b(?:vanaf|van|t\/m|tot|v\.a\.|voor)\s*(?:[1-9]|1[0-7])\s*jaar\b|\b\d{1,2}\s*jaar\s*(?:en ouder|\+|of ouder)/gi;
-
-const EERSTE_KEER = /\b(?:voor het eerst|eerste keer|eerste editie|1e editie|eerste maal|primeur|premi[eè]re|debuut|debuteert|unicum|nooit eerder)\b/i;
-
-const JUBILEUM = new RegExp(
-  [
-    "\\bjubile\\w+",
-    "\\blustrum\\b",
-    "\\b\\d{1,3}[- ]?jarig(?:e)?\\s+(?:bestaan|jubileum)",
-    "\\bjarig bestaan\\b",
-    "\\b\\d{1,3}\\s*jaar\\s+(?:bestaan|geleden|sinds|na)\\b",
-    "\\b(?:viert|vieren|bestaat)\\b[^.]{0,30}\\b\\d{1,3}\\s*jaar\\b",
-    "\\bherdenk\\w+",
-    "\\bverjaardag\\b",
-    "\\bsterfdag\\b",
-  ].join("|"),
-  "i"
-);
-
-// "10 jaar", "20 jaar", "25 jaar", "150 jaar": een rond getal voor "jaar" is een
-// jubileum, tenzij het een leeftijd is. Leeftijden met een streepje of "vanaf"
-// zijn al weggehaald (LEEFTIJD); hier sluiten we ook "kinderen van 10 jaar",
-// "leeftijd 10 jaar" en "10 jaar oud" uit.
-const RONDE_JAREN = /(?<![\d,.])(\d{1,3}(?:,5)?)\s*jaar\b(?!\s*(?:oud|en ouder|of ouder|\+))/gi;
-const LEEFTIJD_CONTEXT = /\b(?:kinderen|kind|jongeren|jeugd|leeftijd|leeftijden|groep|peuters|kleuters|tieners|vanaf|vanaf een leeftijd van|jarigen)\W+(?:\w+\W+){0,3}$/i;
-
-function jubileumJaren(hooi) {
-  RONDE_JAREN.lastIndex = 0;
-  let m;
-  while ((m = RONDE_JAREN.exec(hooi)) !== null) {
-    const getal = Number(m[1].replace(",", "."));
-    const rond = getal === 12.5 || (Number.isInteger(getal) && getal >= 10 && getal <= 500 && getal % 5 === 0);
-    if (!rond) continue;
-    const ervoor = hooi.slice(Math.max(0, m.index - 40), m.index);
-    if (LEEFTIJD_CONTEXT.test(ervoor)) continue;
-    return m[0];
-  }
-  return null;
+/**
+ * Is dit agenda-item interessant? Zie agenda-filter.js voor de regels en config/agenda-filter.json voor de
+ * woordenlijsten. Teruggegeven: { zichtbaar, regel, woorden, regelVersie, filter } en bij een treffer ook
+ * fragment en fragmentHash (voor de AI-controle). Bij uitgesloten treffers staat de reden in genegeerd.
+ */
+function beoordeelAgendaRelevantie(titel, tekst, filter) {
+  return standaardFilter.beoordeel(titel, tekst, filter);
 }
 
-function beoordeelAgendaRelevantie(titel, tekst, filter) {
-  if (filter !== "eerste-of-jubileum") {
-    return { zichtbaar: true, regel: null, woorden: null, regelVersie: REGEL_VERSIE };
-  }
-  const hooi = `${titel || ""} ${tekst || ""}`.replace(LEEFTIJD, " ");
-  let m = hooi.match(EERSTE_KEER);
-  if (m) return { zichtbaar: true, regel: "eerste-keer", woorden: m[0], regelVersie: REGEL_VERSIE };
-  m = hooi.match(JUBILEUM);
-  if (m) return { zichtbaar: true, regel: "jubileum", woorden: m[0], regelVersie: REGEL_VERSIE };
-  const jaren = jubileumJaren(hooi);
-  if (jaren) return { zichtbaar: true, regel: "jubileum", woorden: jaren, regelVersie: REGEL_VERSIE };
-  return { zichtbaar: false, regel: null, woorden: null, regelVersie: REGEL_VERSIE };
+function jubileumJaren(hooi) {
+  return standaardFilter.jubileumJaren(hooi);
 }
 
 function dagNaarDate(dag) {

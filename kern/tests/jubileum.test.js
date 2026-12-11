@@ -89,3 +89,45 @@ test("het jubileum van een agenda-item komt ook uit de woorden van het agendafil
   });
   assert.equal(uit.agendaItems[0].rood.label, "jubileum 75 jaar");
 });
+
+// ---------- configureerbare jaren (config/agenda-filter.json, rood.jaren) ----------
+
+const { maakJubileumRegel, leesRoodJaren, STANDAARD_JAREN } = require("../signalering/jubileum");
+
+test("de standaard blijft 50, 75 en 100, ook met de echte config", () => {
+  assert.deepEqual(STANDAARD_JAREN, [50, 75, 100]);
+  assert.deepEqual(leesRoodJaren(), [50, 75, 100]);
+});
+
+test("met extra jaren worden ook 125, 150 en 200 rood, voluit geschreven en in cijfers", () => {
+  const regel = maakJubileumRegel([50, 75, 100, 125, 150, 200]);
+  for (const [tekst, jaren] of [
+    ["Het museum bestaat 150 jaar", 150],
+    ["Zaanse Schans viert 125 jaar", 125],
+    ["Honderdvijftig jaar bestaan van de Zaansche Molen", 150],
+    ["Twee eeuwen: tweehonderd jaar jubileum", 200],
+    ["Het museum bestaat honderd jaar", 100],
+  ]) {
+    const o = regel.beoordeelJubileum(tekst);
+    assert.ok(o && o.rood, tekst);
+    assert.equal(o.jaren, jaren, tekst);
+  }
+});
+
+test("een jaar dat niet in de lijst staat wordt nooit rood, en een groter getal bevat het kleinere niet", () => {
+  const standaard = maakJubileumRegel([50, 75, 100]);
+  assert.equal(standaard.beoordeelJubileum("Het museum bestaat 150 jaar"), null);
+  assert.equal(standaard.beoordeelJubileum("Het museum bestaat honderdvijftig jaar"), null, "honderdvijftig is geen honderd");
+  const alleen150 = maakJubileumRegel([150]);
+  assert.equal(alleen150.beoordeelJubileum("Het museum bestaat 50 jaar"), null);
+  assert.equal(alleen150.beoordeelJubileum("Het museum bestaat 1150 jaar"), null, "geen onderdeel van een groter getal");
+  assert.equal(alleen150.beoordeelJubileum("Eeuwfeest van de molen"), null, "eeuwfeest is alleen 100 jaar");
+});
+
+test("ook met extra jaren blijven personen, leeftijdsgrenzen en huwelijken uitgesloten", () => {
+  const regel = maakJubileumRegel([50, 75, 100, 150]);
+  assert.equal(regel.beoordeelJubileum("Vanaf 150 jaar jubileum"), null);
+  assert.equal(regel.beoordeelJubileum("Het echtpaar viert 50 jaar huwelijk").rood, false);
+  const persoon = regel.beoordeelJubileum("Mevrouw Jansen wordt 100 jaar oud: een jubileum");
+  assert.ok(persoon === null || persoon.rood === false, "de leeftijd van een persoon is geen jubileum");
+});

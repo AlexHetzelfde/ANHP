@@ -1,0 +1,109 @@
+{
+  "uitleg": [
+    "Dit bestand stuurt het agendafilter 'eerste-of-jubileum' (kern/verwerking/agenda-filter.js).",
+    "Het geldt voor ELKE agendabron met agendaFilter 'eerste-of-jubileum' in haar profiel, in elke gemeente.",
+    "Een woord of zin mag een * bevatten (jubile* = jubileum, jubilea). Hoofdletters maken niet uit.",
+    "Een wijziging in eersteKeer of jubileum verandert automatisch de regelversie: alle opgeslagen beoordelingen worden dan eenmalig opnieuw gedaan. rood en register zijn instellingen en doen dat niet.",
+    "rood.jaren: bij welke jubileumjaren een item rood wordt (signalering/jubileum.js). Standaard 50, 75 en 100. Voor grotere jubilea kun je 125, 150 en 200 toevoegen.",
+    "eersteKeer.woorden en jubileum.woorden: dit zijn de treffers.",
+    "uitsluiten: een treffer telt NIET mee als in dezelfde zin een van deze zinnen vlak ervoor (voor), vlak erna (achter) of eromheen (rondom) staat.",
+    "  voorBereik, achterBereik en bereik zijn aantallen tekens. geldtVoor beperkt de uitsluiting tot treffers die met een van deze woorden beginnen.",
+    "Alles wat het filter doorlaat, wordt daarna nog door de AI-controle gelezen (ai/agenda-claim-ai.js). Dit bestand hoeft dus niet perfect te zijn.",
+    "Tegenbewijs uit het register (verwerking/evenementen-register.js): zag NH-ANP hetzelfde evenement minstens minimaleAfstandDagen eerder, dan gaat dat mee naar de AI."
+  ],
+
+  "eersteKeer": {
+    "woorden": ["voor het eerst", "eerste keer", "eerste editie", "1e editie", "eerste maal", "primeur", "première", "premiere", "debuut", "debuteert", "unicum", "nooit eerder"],
+    "uitsluiten": [
+      {
+        "reden": "verwijst naar iets uit het verleden (na het debuut, sinds de première)",
+        "geldtVoor": ["debuut", "debuteert", "primeur", "première", "premiere"],
+        "voor": ["na het", "na de", "na zijn", "na haar", "na hun", "sinds het", "sinds de", "sinds zijn", "sinds haar", "sinds hun"],
+        "voorBereik": 14
+      },
+      {
+        "reden": "vervolg op een eerder succes, dus niet het eerste",
+        "geldtVoor": ["debuut", "debuteert", "primeur", "première", "premiere"],
+        "voor": ["succes van", "succes met", "succes na", "vervolg op", "vervolg van", "opvolger van", "naast het", "na het succes"],
+        "voorBereik": 50
+      },
+      {
+        "reden": "het debuut was een succes of is al geweest",
+        "geldtVoor": ["debuut", "debuteert"],
+        "achter": ["succes", "bekroond", "genomineerd", "uitverkocht", "vorig jaar"],
+        "achterBereik": 40
+      },
+      {
+        "reden": "terugkeer na een tijd, geen eerste keer",
+        "geldtVoor": ["voor het eerst", "eerste keer"],
+        "achter": ["sinds", "in * jaar", "in * jaren", "in de afgelopen", "in de laatste"],
+        "achterBereik": 20
+      },
+      {
+        "reden": "de tekst zegt juist dat het niet de eerste keer is",
+        "geldtVoor": ["voor het eerst", "eerste keer", "eerste editie", "1e editie"],
+        "voor": ["niet", "al eerder", "al vaker", "ook al"],
+        "voorBereik": 10
+      },
+      {
+        "reden": "de eerste editie is al geweest",
+        "geldtVoor": ["eerste editie", "1e editie"],
+        "achter": ["vorig jaar", "was een succes", "bleek een succes"],
+        "achterBereik": 40
+      }
+    ]
+  },
+
+  "jubileum": {
+    "woorden": ["jubile*", "lustrum", "jarig bestaan", "herdenk*", "verjaardag", "sterfdag"],
+    "patronen": [
+      "\\b\\d{1,3}[- ]?jarig(?:e)?\\s+(?:bestaan|jubileum)",
+      "\\b\\d{1,3}\\s*jaar\\s+(?:bestaan|geleden|sinds|na)\\b",
+      "\\b(?:viert|vieren|bestaat)\\b[^.]{0,30}\\b\\d{1,3}\\s*jaar\\b"
+    ],
+    "rondeJaren": {
+      "minimum": 10,
+      "maximum": 500,
+      "veelvoud": 5,
+      "extra": [12.5],
+      "uitsluitenNa": ["oud", "en ouder", "of ouder", "+"],
+      "leeftijdWoordenErvoor": ["kinderen", "kind", "jongeren", "jeugd", "leeftijd", "leeftijden", "groep", "peuters", "kleuters", "tieners", "vanaf", "vanaf een leeftijd van", "jarigen"]
+    },
+    "uitsluiten": [
+      {
+        "reden": "huwelijk van personen",
+        "rondom": ["getrouwd", "gehuwd", "huwelijk*", "bruiloft", "bruidspaar", "echtpaar", "trouwdag"],
+        "bereik": 70
+      },
+      {
+        "reden": "dienstverband of lidmaatschap van een persoon",
+        "rondom": ["in dienst", "dienstjubileum", "dienstverband", "ambtsjubileum", "werkzaam", "lid sinds", "lidmaatschap"],
+        "bereik": 70
+      },
+      {
+        "reden": "een periode, geen jubileum (in 15 jaar, binnen 20 jaar)",
+        "voor": ["in", "binnen"],
+        "voorBereik": 8
+      },
+      {
+        "reden": "ervaring of leeftijd van een persoon of product",
+        "achter": ["ervaring", "garantie", "in het vak", "in de branche", "oud", "jarige"],
+        "achterBereik": 16
+      },
+      {
+        "reden": "verjaardag van een persoon of kinderfeestje",
+        "geldtVoor": ["verjaardag", "sterfdag"],
+        "rondom": ["kinderfeest*", "feestje", "cadeau", "kado", "jarige", "gefeliciteerd"],
+        "bereik": 70
+      }
+    ]
+  },
+
+  "rood": {
+    "jaren": [50, 75, 100]
+  },
+
+  "register": {
+    "minimaleAfstandDagen": 150
+  }
+}
