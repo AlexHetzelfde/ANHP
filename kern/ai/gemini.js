@@ -56,7 +56,7 @@ const SOORTEN = Object.freeze(["incident", "uitkomst", "gepland", "overig"]);
 // Aanpassen zonder code: de variabelen NHANP_MODELLEN_LICHT en NHANP_MODELLEN_ZWAAR
 // (namen gescheiden door komma's) in de GitHub-instellingen.
 const KETENS_STANDAARD = {
-  licht: ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"],
+  licht: ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"], // 2.5-flash-lite geeft sinds dec 2026 HTTP 404 ("no longer available to new users")
   zwaar: ["gemini-flash-latest", "gemini-3.6-flash", "gemini-3-flash"],
 };
 const MODELLEN = {
@@ -68,10 +68,10 @@ const MODELLEN = {
 };
 
 // Hoeveel verzoeken per dag we hoogstens aan één model vragen. De echte limieten (gratis
-// account, 22 nov 2026): Flash-Lite 500, Flash 20, 2.5 Flash-Lite 20. We blijven eronder,
+// account, 22 nov 2026): Flash-Lite 500, Flash 20, reserve Flash-Lite 20. We blijven eronder,
 // zodat er ruimte is voor herhalingen en voor wat je zelf in AI Studio doet.
 const CAP_STANDAARD = { licht: 300, zwaar: 15 };
-const CAP_PER_MODEL = { "gemini-2.5-flash-lite": 15 };
+const CAP_PER_MODEL = { "gemini-3.5-flash-lite": 15 };
 const MIN_UITVOER_ZWAAR = 16384; // Flash-modellen "denken" eerst: ruimte voor het antwoord
 const TIJDSLIMIET_MS = { licht: 90_000, zwaar: 180_000 };
 const ZWAAR_PAUZE_MS = 13_000; // Flash: 5 verzoeken per minuut, dus ruim 12 seconden ertussen
@@ -365,6 +365,7 @@ async function roepGeminiWire(prompt, apiKey, maxTokens = MAX_OUTPUT_TOKENS_BATC
   let quotumGeraakt = false;
   let quotumTekst = "";
   const wachtTijden = [];
+  const mislukt = []; // per model waarom het faalde, zodat de log niet alleen de laatste (vaak 404-)fout toont
 
   for (const klasse of klassen) {
     const keten = werkKeten(klasse);
@@ -434,6 +435,7 @@ async function roepGeminiWire(prompt, apiKey, maxTokens = MAX_OUTPUT_TOKENS_BATC
         });
       } catch (fout) {
         laatsteFout = fout;
+        mislukt.push({ model, tekst: fout.message, status: fout.status });
         if (fout.status === 429) {
           quotumGeraakt = true;
           quotumTekst = fout.message;
@@ -449,6 +451,7 @@ async function roepGeminiWire(prompt, apiKey, maxTokens = MAX_OUTPUT_TOKENS_BATC
         return { data, verzoeken, model, modelVersie: uit.modelVersie, klasse };
       }
       laatsteFout = new Error("antwoord is geen geldige JSON");
+      mislukt.push({ model, tekst: laatsteFout.message, status: undefined });
       console.warn(`  Gemini (${model}) gaf geen geldige JSON.`);
     }
   }
@@ -462,6 +465,14 @@ async function roepGeminiWire(prompt, apiKey, maxTokens = MAX_OUTPUT_TOKENS_BATC
     fout.status = 429;
   } else {
     fout = laatsteFout || new Error("alle modellen faalden");
+    if (mislukt.length > 1) {
+      // De laatste fout is vaak een 404 van een verdwenen reservemodel en zegt niets over waarom de eerste modellen
+      // faalden. Toon de eerste echte fout vooraan, met alle pogingen erachter.
+      const echt = mislukt.find((m) => m.status !== 404) || mislukt[mislukt.length - 1];
+      const kort = (t) => String(t).replace(/\s+/g, " ").slice(0, 70);
+      fout.message = `${echt.tekst} [alle pogingen: ${mislukt.map((m) => `${m.model}: ${kort(m.tekst)}`).join(" | ")}]`;
+      fout.status = echt.status;
+    }
   }
   fout.verzoeken = verzoeken;
   throw fout;

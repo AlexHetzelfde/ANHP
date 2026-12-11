@@ -193,14 +193,14 @@ function metDeels(n, code) {
 test("quotum: zonder NHANP_AI_DEELS (een gemeente) verandert er niets aan de grenzen", () => {
   const uit = metDeels(undefined, `
     const g = require("./ai/gemini"); const z = require("./nh-anp");
-    console.log(JSON.stringify({ deels: g.deels(), licht: g.capVoor("licht", "gemini-flash-lite-latest"), zwaar: g.capVoor("zwaar", "gemini-flash-latest"), klein: g.capVoor("licht", "gemini-2.5-flash-lite"), dagcap: z.leesInstellingen({}).dagcap }));`);
+    console.log(JSON.stringify({ deels: g.deels(), licht: g.capVoor("licht", "gemini-flash-lite-latest"), zwaar: g.capVoor("zwaar", "gemini-flash-latest"), klein: g.capVoor("licht", "gemini-3.5-flash-lite"), dagcap: z.leesInstellingen({}).dagcap }));`);
   assert.deepEqual(uit, { deels: 1, licht: 300, zwaar: 15, klein: 15, dagcap: 80 });
 });
 
 test("quotum: veertien gemeenten delen elke grens, en samen blijven ze onder de limiet van een enkele run", () => {
   const uit = metDeels(14, `
     const g = require("./ai/gemini"); const z = require("./nh-anp");
-    console.log(JSON.stringify({ deels: g.deels(), licht: g.capVoor("licht", "gemini-flash-lite-latest"), zwaar: g.capVoor("zwaar", "gemini-flash-latest"), klein: g.capVoor("licht", "gemini-2.5-flash-lite"), dagcap: z.leesInstellingen({ NHANP_AI_DEELS: "14" }).dagcap }));`);
+    console.log(JSON.stringify({ deels: g.deels(), licht: g.capVoor("licht", "gemini-flash-lite-latest"), zwaar: g.capVoor("zwaar", "gemini-flash-latest"), klein: g.capVoor("licht", "gemini-3.5-flash-lite"), dagcap: z.leesInstellingen({ NHANP_AI_DEELS: "14" }).dagcap }));`);
   assert.deepEqual(uit, { deels: 14, licht: 21, zwaar: 1, klein: 1, dagcap: 5 });
   assert.ok(14 * uit.licht <= 300 && 14 * uit.dagcap <= 80, "samen niet meer dan een enkele run");
 });

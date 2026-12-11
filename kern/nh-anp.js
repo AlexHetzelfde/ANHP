@@ -1628,7 +1628,7 @@ function logAiFouten(nieuwe, resultaten, log) {
     }
     const categorie = aiFoutCategorie(res);
     log.tel("ai", `fout-${categorie}`);
-    const reden = kortTekst(res.fout, 200);
+    const reden = kortTekst(res.fout, 450);
     const rij = perReden.get(reden) || { categorie, aantal: 0, bronnen: new Set() };
     rij.aantal++;
     rij.bronnen.add(n.record.bronId);

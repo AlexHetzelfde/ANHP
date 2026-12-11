@@ -45,7 +45,7 @@ De piek van NH-ANP op Flash-Lite was 36 verzoeken per dag (28 dagen). Het quotum
 
 | Klasse | Eerste keus | Reserve 1 | Reserve 2 | Voor |
 |---|---|---|---|---|
-| licht | `gemini-flash-lite-latest` | `gemini-3.1-flash-lite` | `gemini-2.5-flash-lite` | koppen, tags, checklists, agendapunten, dubbel nieuws, verhalen indelen, dossiers |
+| licht | `gemini-flash-lite-latest` | `gemini-3.1-flash-lite` | `gemini-3.5-flash-lite` | koppen, tags, checklists, agendapunten, dubbel nieuws, verhalen indelen, dossiers |
 | zwaar | `gemini-flash-latest` | `gemini-3.6-flash` | `gemini-3-flash` | rode controle (met terugval op licht), samengesteld nieuws, besluitenlijst en raadsverslag |
 
 - `roepGeminiWire(prompt, sleutel, maxTokens, { klasse, terugval })` probeert de reeks van boven naar onder. Een model dat vol is (429 of dagcap) of niet antwoordt (fout, 90 s licht, 180 s zwaar) wordt overgeslagen; pas als alle modellen falen komt er een fout, met status 429 als dat door het quotum kwam.
