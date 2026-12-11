@@ -269,6 +269,21 @@ test("schrijver: een nieuwe bron kan in _regio of in een andere gemeente, ook ee
   assert.ok(o.gemeenten.bronnenVoor("zaanstad").some((b) => b.id === "regio-agenda"), "_regio hoort bij elke gemeente");
   assert.deepEqual(o.valideerBronnen(o.gemeenten.gewoneBronnenAlle()), []);
 });
+test("schrijver: een nieuwe bron krijgt zelf een unieke volgorde achteraan, ook als de aanroeper er geen geeft", async () => {
+  const o = omgeving();
+  const hoogste = Math.max(...o.gemeenten.alleRecords().filter((r) => r.record.lijst !== "bewijs" && Number.isFinite(r.record.volgorde)).map((r) => r.record.volgorde));
+  const bron = { id: "volgorde-a", naam: "A", categorie: "lokaal", type: "rss", url: "https://a.nl/rss" };
+  await o.schrijver.schrijfBron(bron, "zaanstad", { profiel: PROF });
+  await o.schrijver.schrijfBron({ ...bron, id: "volgorde-b", url: "https://b.nl/rss" }, "zaanstad", { doelMap: "_regio", profiel: PROF });
+  assert.equal(o.lees("gemeenten", "zaanstad", "bronnen", "volgorde-a.json").volgorde, hoogste + 10);
+  assert.equal(o.lees("gemeenten", "_regio", "bronnen", "volgorde-b.json").volgorde, hoogste + 20);
+  // Een opgegeven volgorde blijft zoals die is, en een vervanging laat de volgorde van de bron staan.
+  await o.schrijver.schrijfBron({ ...bron, id: "volgorde-c", url: "https://c.nl/rss" }, "zaanstad", { profiel: PROF, volgorde: hoogste + 5 });
+  assert.equal(o.lees("gemeenten", "zaanstad", "bronnen", "volgorde-c.json").volgorde, hoogste + 5);
+  await o.schrijver.schrijfBron({ ...bron, naam: "A2" }, "zaanstad");
+  assert.equal(o.lees("gemeenten", "zaanstad", "bronnen", "volgorde-a.json").volgorde, hoogste + 10);
+  assert.deepEqual(o.valideerBronnen(o.gemeenten.gewoneBronnenAlle()), []);
+});
 test("schrijver: een bestaande bron wordt ook gevonden in een andere gemeente dan de opgegeven", async () => {
   const o = omgeving();
   maakEigenMap(o, "purmerend", "Purmerend");

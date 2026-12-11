@@ -69,6 +69,19 @@ function controleerNaSchrijven({ bronId, map, gemeenteId, bestandNaam }) {
   if (fouten.length) throw new Error(`${bestandNaam} is na het schrijven ongeldig: ${fouten.join("; ")}`);
 }
 
+// De volgorde voor een nieuwe bron: 10 boven de hoogste volgorde van alle gewone bronnen in alle mappen (gemeenten
+// en _regio, want een bron uit _regio hoort bij elke gemeente). Bewijsbronnen staan achteraan en tellen niet mee.
+// Een bewijsbron krijgt geen volgorde van hier, want die hoort achter alle scrapers (zie de test "volgorde").
+const VOLGORDE_STAP = 10;
+function volgendeVolgorde(lijst) {
+  if (lijst === "bewijs") return undefined;
+  const getallen = gemeenten
+    .alleRecords()
+    .filter((r) => r.record.lijst !== "bewijs" && Number.isFinite(r.record.volgorde))
+    .map((r) => r.record.volgorde);
+  return (getallen.length ? Math.max(...getallen) : 0) + VOLGORDE_STAP;
+}
+
 async function schrijfBron(bron, gemeenteId = gemeenten.STANDAARD_GEMEENTE, opties = {}) {
   const bestaand = vindBron(bron.id, gemeenteId);
   if (bestaand && gemeenten.EIGEN_SCRAPER_TYPES.has(bestaand.record.scraper.type)) {
@@ -87,7 +100,10 @@ async function schrijfBron(bron, gemeenteId = gemeenten.STANDAARD_GEMEENTE, opti
     map = doelMap;
     actie = "toegevoegd";
     record = { id, lijst: opties.lijst || (bron.soort === "agenda" ? "agenda" : "nieuws"), scraper };
-    if (opties.volgorde !== undefined) record.volgorde = opties.volgorde;
+    // Elke gewone bron heeft een uniek volgordegetal (een test bewaakt dat): zonder opgegeven getal komt een nieuwe
+    // bron achteraan, 10 boven de hoogste van alle gewone bronnen.
+    const volgorde = opties.volgorde !== undefined ? opties.volgorde : volgendeVolgorde(record.lijst);
+    if (volgorde !== undefined) record.volgorde = volgorde;
     if (opties.rollen) record.rollen = opties.rollen;
   }
   // Profiel en koppeling aan gemeenten mogen bij een toevoeging én bij een vervanging worden meegegeven.
