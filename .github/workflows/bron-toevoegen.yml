@@ -27,6 +27,11 @@ name: Bron toevoegen
 # De AI die hierbij helpt is bewust het lichte Flash-Lite-model (GEMINI_MODELLEN hieronder), niet
 # Flash: dat heeft een veel kleiner dagquotum, dat ook de NH-ANP-run nodig heeft.
 #
+# Hoe een bron wordt uitgezocht (zie ook gemeenten/README.md): het platform wordt herkend (iBabs krijgt een eigen
+# ontdekking zonder Gemini), alle methodes (feed, REST, JSON-LD, patronen, Gemini-recept) worden gemeten, jaarloze
+# datums worden gerepareerd, en Gemini kiest als scheidsrechter de beste. Het volledige logboek staat in deze run;
+# onder het issue staat de samenvatting. De run duurt daardoor langer dan vroeger; dat is bedoeld.
+#
 # Is een rubriek nieuw, dan staat die in config/rubrieken.json (voor alle gemeenten gelijk). De lijst in het formulier wordt
 # daaruit gemaakt: meteen na het toevoegen door deze workflow zelf (een push met het standaardtoken start geen
 # andere workflow), en bij elke andere wijziging door de workflow "Formulier bijwerken". De lijst hieronder voor de handmatige start moet je
@@ -150,6 +155,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODELLEN: gemini-flash-lite-latest
+          # Welk model kiest als scheidsrechter tussen werkende methodes? 0 = het eerste van GEMINI_MODELLEN.
+          # Zet GEMINI_MODELLEN op "gemini-flash-lite-latest,gemini-flash-latest" en dit op 1 voor het zwaardere model.
+          BRON_SCHEIDSRECHTER_MODEL_INDEX: "0"
           MAX_BRONNEN_PER_RUN: "10"
           RESULTAAT_BESTAND: ${{ runner.temp }}/resultaat.md
           ISSUE_BODY: ${{ github.event.issue.body }}
