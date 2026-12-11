@@ -36,8 +36,20 @@ try {
   pdfParse = null;
 }
 
-const BASE_URL = require("../basis/gemeenten").gemeente().ibabs;
+// Het adres van het iBabs-portaal komt uit de url van de bron zelf (https://<portaal>/Reports/Details/<id>), niet meer uit de
+// gemeente waarvoor de run draait. Zo werkt een rapport van een andere gemeente, de provincie of een regionale organisatie
+// op zijn eigen portaal, en kan één gemeente meer portalen hebben. Alleen als de url niet te lezen is, geldt het adres
+// van de gemeente (het oude gedrag).
+const STANDAARD_BASIS = require("../basis/gemeenten").gemeente().ibabs;
+function basisUrlVoor(bron) {
+  try {
+    return new URL(bron.url).origin;
+  } catch {
+    return STANDAARD_BASIS;
+  }
+}
 const PAGE_SIZE = 100;
+const TEST_MAX_BERICHTEN = 10; // alleen in de testmodus van "Bron toevoegen"
 
 const GEBRUIKERSAGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
@@ -98,6 +110,9 @@ function leesIbabsConfig(bron, log = console) {
   }
   return {
     kolommen: cfg.kolommen,
+    // Het veld met de titel van een stuk. Bijna altijd "title"; een rapport dat het anders noemt (bijvoorbeeld "onderwerp")
+    // zet hier de juiste naam (bron "Bron toevoegen" leest dat zelf af).
+    titelVeld: typeof cfg.titelVeld === "string" && cfg.titelVeld ? cfg.titelVeld : "title",
     sorteerKolom: cfg.sorteerKolom || cfg.kolommen[0].data,
     sorteerRichting: cfg.sorteerRichting === "asc" ? "asc" : "desc",
     datumVelden:
@@ -115,9 +130,14 @@ async function scrapeIbabs(bron) {
     return [];
   }
   const guid = guidMatch[1];
+  const BASE_URL = basisUrlVoor(bron);
   const lijstPageUrl = bron.url;
   const lijstDataUrl = `${BASE_URL}/Reports/GetReportData/${guid}`;
   const config = leesIbabsConfig(bron);
+  console.log(
+    `[${bron.id}] iBabs-rapport ${guid} op ${BASE_URL}; ${config.kolommen.length} kolom(men) (${config.kolommen.map((k) => k.data).join(", ")}), ` +
+      `sortering ${config.sorteerKolom} ${config.sorteerRichting}, datumvelden: ${config.datumVelden.join(", ") || "geen"}, samenvattingsvelden: ${config.samenvattingVelden.join(", ") || "geen"}.`
+  );
 
   let cookie = "";
   try {
@@ -127,6 +147,7 @@ async function scrapeIbabs(bron) {
       "text"
     );
     cookie = verzamelCookies(sessieResponse);
+    console.log(`[${bron.id}] Rapportpagina: HTTP ${sessieResponse.status}, ${cookie ? "sessiecookie ontvangen" : "geen sessiecookie"}.`);
   } catch (fout) {
     console.warn(`[${bron.id}] Sessie ophalen mislukt (${fout.message}${oorzaakTekst(fout)}) — doorgaan zonder cookie.`);
   }
@@ -152,6 +173,10 @@ async function scrapeIbabs(bron) {
     );
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     rijen = data.data || [];
+    console.log(
+      `[${bron.id}] Lijst: HTTP ${response.status}, ${rijen.length} rij(en) ontvangen${data.recordsTotal !== undefined ? ` van ${data.recordsTotal} in totaal` : ""}` +
+        `${rijen[0] ? `; velden in een rij: ${Object.keys(rijen[0]).join(", ")}` : ""}.`
+    );
   } catch (fout) {
     console.error(`[${bron.id}] Lijst ophalen mislukt: ${fout.message}${oorzaakTekst(fout)}`);
     return [];
@@ -175,9 +200,17 @@ async function scrapeIbabs(bron) {
     }
   }
 
-  const recenteBerichten = alleBerichten.filter((b) => binnenLeeftijdsgrens(b.gepubliceerdOp));
+  // Testmodus ("Bron toevoegen" bewijst een nieuwe bron): het leeftijdsvenster van de dagelijkse run (nu: gisteren en vandaag)
+  // zou bij een rustig rapport niets overlaten om te beoordelen. Dan worden de nieuwste stukken genomen, ongeacht hun leeftijd.
+  // De lijst staat nieuwste eerst (zo is de bron ingesteld en gecontroleerd), dus de eerste rijen zijn de nieuwste.
+  const testModus = bron.testModus === true;
+  const recenteBerichten = testModus
+    ? alleBerichten.filter((b) => b.gepubliceerdOp).slice(0, TEST_MAX_BERICHTEN)
+    : alleBerichten.filter((b) => binnenLeeftijdsgrens(b.gepubliceerdOp));
   const aantalTeOud = alleBerichten.length - recenteBerichten.length;
-  if (aantalTeOud > 0) {
+  if (testModus) {
+    console.log(`[${bron.id}] Testmodus: de ${recenteBerichten.length} nieuwste stuk(ken) met een datum worden beoordeeld, ongeacht hun leeftijd.`);
+  } else if (aantalTeOud > 0) {
     console.log(`[${bron.id}] ${aantalTeOud} bericht(en) ouder dan ${MAX_LEEFTIJD_DAGEN} dagen overgeslagen.`);
   }
 
@@ -187,7 +220,7 @@ async function scrapeIbabs(bron) {
   let teller = 0;
   for (const bericht of recenteBerichten) {
     teller++;
-    const berichtMetInhoud = await voegDocumentInhoudToe(bericht, cookie);
+    const berichtMetInhoud = await voegDocumentInhoudToe(bericht, cookie, BASE_URL);
     if (teller % 10 === 0) {
       console.log(`[${bron.id}] documentinhoud opgehaald: ${teller}/${recenteBerichten.length}`);
     }
@@ -252,7 +285,24 @@ function bouwLijstBody(start, draw, config) {
   return params.toString();
 }
 
+// Sommige rapporten leveren de titel als een stukje HTML (een link om de tekst). Alleen de tekst telt.
+function schoonTitel(ruw) {
+  const tekst = String(ruw === undefined || ruw === null ? "" : ruw);
+  if (!/<[a-z\/][^>]*>/i.test(tekst)) return tekst.trim();
+  return tekst
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function normaliseerRij(rij, bron, config) {
+  const BASE_URL = basisUrlVoor(bron);
   let gepubliceerdOp = null;
   for (const veld of config.datumVelden) {
     gepubliceerdOp = parseerNlDatum(rij[veld]);
@@ -267,7 +317,7 @@ function normaliseerRij(rij, bron, config) {
     bronId: bron.id,
     bronNaam: bron.naam,
     categorie: bron.categorie,
-    titel: (rij.title || "").trim(),
+    titel: schoonTitel(rij[(config && config.titelVeld) || "title"]),
     itemId,
     url: itemId ? `${BASE_URL}/Reports/Item/${itemId}` : bron.url,
     samenvatting,
@@ -344,7 +394,8 @@ function haalDetailTekstUitHtml(html) {
   return stukken.length > 0 ? stukken.join(" — ").slice(0, MAX_DOCUMENT_TEKST_LENGTE) : null;
 }
 
-async function voegDocumentInhoudToe(bericht, cookie) {
+async function voegDocumentInhoudToe(bericht, cookie, basis) {
+  const BASE_URL = basis || STANDAARD_BASIS;
   if (!bericht.itemId) {
     console.warn(`[${bericht.bronId}] Geen itemId voor "${bericht.titel}" — detailpagina overgeslagen.`);
     return { ...bericht, documentInhoudOpgehaald: false };
@@ -373,6 +424,10 @@ async function voegDocumentInhoudToe(bericht, cookie) {
 
   const htmlFallback = haalDetailTekstUitHtml(html);
   const documentId = vindDocumentId(html, bericht.itemId);
+  console.log(
+    `[${bericht.bronId}] Detailpagina ${bericht.itemId}: ${html.length} tekens, documentId ${documentId || "niet gevonden"}, ` +
+      `HTML-velden ${htmlFallback ? `${htmlFallback.length} tekens` : "geen"}.`
+  );
 
   if (!documentId) {
     if (htmlFallback) {
@@ -418,6 +473,7 @@ async function voegDocumentInhoudToe(bericht, cookie) {
       if (buf.subarray(0, 4).toString() === "%PDF") {
         buffer = buf;
         pdfUrl = kandidaat;
+        console.log(`[${bericht.bronId}] PDF gevonden op ${kandidaat} (${buf.length} bytes).`);
         break;
       }
       laatsteFout = `geen PDF-header (kreeg "${buf.subarray(0, 8).toString().replace(/\s/g, " ")}")`;
@@ -507,4 +563,11 @@ module.exports = {
   bouwLijstBody,
   normaliseerRij,
   leesIbabsConfig,
+  basisUrlVoor,
+  vindDocumentId,
+  haalDetailTekstUitHtml,
+  verzamelCookies,
+  fetchMetTimeout,
+  GEBRUIKERSAGENT,
+  PAGE_SIZE,
 };

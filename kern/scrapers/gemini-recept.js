@@ -113,7 +113,8 @@ function leesPagina($, bron, paginaUrl) {
     // redmiddel ook in de url zelf (sommige agenda's zetten de datum in het
     // pad, zoals /agenda/2026-09-29-lezing/).
     const agenda = bron.soort === "agenda";
-    const opties = { zonderJaar: agenda };
+    // Nieuwslijsten met jaarloze datums ("30 sep") hebben bron.datumZonderJaar: het jaar wordt dan afgeleid, nooit in de toekomst.
+    const opties = { zonderJaar: agenda || bron.datumZonderJaar === true, verleden: !agenda && bron.datumZonderJaar === true };
     const nieuweUrl = new URL(link, paginaUrl).toString();
     //
     // Bij een agenda kan de datum een bereik zijn ("30 sep 11 okt"): dan

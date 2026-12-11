@@ -77,7 +77,10 @@ async function scrapeGeneriekeLijst(bron) {
 }
 
 function probeerGeneriekePatronen($, bron, opties = {}) {
-  const datumOpties = { zonderJaar: bron.soort === "agenda" };
+  // Agenda's hebben vaak datums zonder jaar ("30 sep"): dan wordt het jaar afgeleid. Nieuwslijsten met jaarloze datums
+  // (bron.datumZonderJaar, door "Bron toevoegen" gezet na een reparatie) krijgen het jaar ook, maar nooit in de toekomst.
+  const agenda = bron.soort === "agenda";
+  const datumOpties = { zonderJaar: agenda || bron.datumZonderJaar === true, verleden: !agenda && bron.datumZonderJaar === true };
   const minimum = opties.minimum ?? 3;
   const paginaUrl = opties.paginaUrl || bron.url;
   for (const selector of opties.selector ? [opties.selector] : ITEM_SELECTORS) {

@@ -183,6 +183,16 @@ const sleutelVan = (url) => {
 
 const GEEN_PAGINA = /\.(pdf|docx?|xlsx?|pptx?|zip|jpe?g|png|gif)(\?|#|$)/i;
 
+// Is deze url een document (pdf, Word, iBabs-bijlage of iBabs-stuk) in plaats van een artikelpagina? Daar valt geen
+// tekstvak uit af te leiden. Geeft { document: true, uitleg } of { document: false }.
+function soortVoorbeeld(url) {
+  const u = String(url || "");
+  if (GEEN_PAGINA.test(u)) return { document: true, uitleg: "document (pdf, Word of ander bestand)" };
+  if (/\/Reports\/Document\/|\/Document\/View\//i.test(u)) return { document: true, uitleg: "iBabs-bijlage (document)" };
+  if (/\/Reports\/Item\/[0-9a-f-]{36}/i.test(u)) return { document: true, uitleg: "iBabs-stuk (de inhoud zit in de bijlage, niet in de pagina)" };
+  return { document: false };
+}
+
 // Stap 1 en 2: haalt het voorbeeldartikel op en leidt er de selector uit af. Geeft { selector, tekens,
 // waarschuwingen } of { fout }.
 async function leidAfUitVoorbeeld(voorbeeldUrl, { haalHtml }) {
@@ -252,7 +262,68 @@ async function bewijsOpAndereBerichten(selector, { items = [], uitgesloten = [],
   return { ok, gecontroleerd, treffers, onbereikbaar, gemist, waarschuwingen };
 }
 
+// Leidt het tekstvak af uit MEERDERE berichten van de bron, voor als het voorbeeldartikel niets opleverde (bijvoorbeeld
+// omdat het een heel kort bericht is) of er geen voorbeeld is. Elk bericht levert een kandidaat-selector; de selector
+// die op de meeste berichten bruikbare tekst geeft, wint (minstens MIN_DEKKING). items: [{ url }].
+// Geeft { selector, dekking, bekeken, tekens, waarschuwingen, logregels } of { fout, logregels }.
+async function leidAfUitMeerdere(items, { uitgesloten = [], haalHtml, max = 6 } = {}) {
+  const logregels = [];
+  const buiten = new Set(uitgesloten.map(sleutelVan));
+  const gezien = new Set();
+  const urls = [];
+  for (const item of items || []) {
+    const url = item && item.url;
+    if (!url || !/^https?:/i.test(url) || GEEN_PAGINA.test(url) || soortVoorbeeld(url).document) continue;
+    const sleutel = sleutelVan(url);
+    if (buiten.has(sleutel) || gezien.has(sleutel)) continue;
+    gezien.add(sleutel);
+    urls.push(url);
+  }
+  const gekozen = kiesVerdeeld(urls, max);
+  const paginas = [];
+  for (const url of gekozen) {
+    try {
+      paginas.push({ url, html: await haalHtml(url) });
+    } catch (fout) {
+      logregels.push(`  ${url}: niet op te halen (${fout.message})`);
+    }
+  }
+  if (paginas.length < 2) {
+    return { fout: `Te weinig berichten om een tekstvak uit af te leiden (${paginas.length} bereikbaar van ${gekozen.length}; minstens 2 nodig).`, logregels };
+  }
+
+  const kandidaten = new Map(); // selector -> aantal pagina's waar hij uit is afgeleid
+  for (const p of paginas) {
+    const af = leidSelectorAf(p.html);
+    if (af.fout) {
+      logregels.push(`  ${p.url}: geen tekstvak afgeleid (${af.fout})`);
+      continue;
+    }
+    logregels.push(`  ${p.url}: kandidaat \`${af.selector}\` (${af.tekens} tekens)`);
+    kandidaten.set(af.selector, (kandidaten.get(af.selector) || 0) + 1);
+  }
+  if (kandidaten.size === 0) return { fout: `Uit geen enkel van de ${paginas.length} berichten is een tekstvak af te leiden.`, logregels };
+
+  let beste = null;
+  for (const selector of kandidaten.keys()) {
+    const tekens = paginas.map((p) => tekstBijSelector(p.html, selector));
+    const treffers = tekens.filter((t) => t >= MIN_TEKENS).length;
+    const dekking = treffers / paginas.length;
+    const totaal = tekens.reduce((a, b) => a + b, 0);
+    logregels.push(`  selector \`${selector}\`: bruikbare tekst op ${treffers} van ${paginas.length} berichten`);
+    if (!beste || dekking > beste.dekking || (dekking === beste.dekking && totaal > beste.totaal)) beste = { selector, dekking, totaal, treffers };
+  }
+  if (beste.dekking < MIN_DEKKING) {
+    return { fout: `Geen tekstvak geeft bij minstens ${Math.round(MIN_DEKKING * 100)}% van de berichten bruikbare tekst (beste: \`${beste.selector}\` bij ${beste.treffers} van ${paginas.length}).`, logregels };
+  }
+  const waarschuwingen = [];
+  if (beste.dekking < 1) waarschuwingen.push(`Het tekstvak \`${beste.selector}\` geeft bij ${beste.treffers} van de ${paginas.length} bekeken berichten bruikbare tekst; de rest valt terug op de algemene tekstherkenning.`);
+  return { selector: beste.selector, dekking: beste.dekking, bekeken: paginas.length, tekens: Math.round(beste.totaal / paginas.length), waarschuwingen, logregels };
+}
+
 module.exports = {
+  soortVoorbeeld,
+  leidAfUitMeerdere,
   leidSelectorAf,
   leidAfUitVoorbeeld,
   bewijsOpAndereBerichten,

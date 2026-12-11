@@ -50,7 +50,15 @@ try {
 // Zelfde map als gedeeld.js (hier niet geïmporteerd: gedeeld.js laadt het register, dat deze scraper).
 const DATA_MAP = require("../basis/gemeenten").dataMap();
 
-const BASE_URL = require("../basis/gemeenten").gemeente().ibabs;
+// Het adres van het iBabs-portaal komt uit de url van de bron zelf (zie ibabs.js); alleen bij een onleesbare url geldt dat van de gemeente.
+const STANDAARD_BASIS = require("../basis/gemeenten").gemeente().ibabs;
+function basisUrlVoor(bron) {
+  try {
+    return new URL(bron.url).origin;
+  } catch {
+    return STANDAARD_BASIS;
+  }
+}
 const PAGE_SIZE = 100;
 const MAX_PAGINAS = 5;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -285,7 +293,8 @@ function bekendeMoties(berichtenPad) {
   return bekend;
 }
 
-async function haalPdfTekst(motie, documentId, cookie, bronId) {
+async function haalPdfTekst(motie, documentId, cookie, bronId, basis) {
+  const BASE_URL = basis || STANDAARD_BASIS;
   if (!pdfParse) {
     console.warn(`[${bronId}] pdf-parse niet beschikbaar; PDF van "${motie.titel}" overgeslagen.`);
     return "";
@@ -338,6 +347,7 @@ async function scrapeMoties(bron) {
     console.warn(`[${bron.id}] Geen rapport-id in de url: ${bron.url}`);
     return [];
   }
+  const BASE_URL = basisUrlVoor(bron);
   const lijstPagina = bron.url;
   const lijstData = `${BASE_URL}/Reports/GetReportData/${guid}`;
 
@@ -458,7 +468,7 @@ async function scrapeMoties(bron) {
     // De strekking: PDF, anders de toelichting op de pagina.
     let strekking = { strekking: "", aanleiding: null, bron: "geen" };
     if (detail.documentId) {
-      const pdfTekst = await haalPdfTekst(motie, detail.documentId, cookie, bron.id);
+      const pdfTekst = await haalPdfTekst(motie, detail.documentId, cookie, bron.id, BASE_URL);
       if (pdfTekst) strekking = knipStrekking(pdfTekst, motie.titel);
     }
     if (!strekking.strekking && detail.toelichting) {

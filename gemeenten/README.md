@@ -82,6 +82,51 @@ Bronnen met een rol kunnen niet via "Bron verwijderen" worden weggehaald, want N
 - Met de hand: maak `gemeenten/<map>/bronnen/<id>.json`, draai daarna
   `node kern/gereedschap/valideer-configuratie.js` en `node kern/gereedschap/bouw-menu.js`.
 
+### Hoe "Bron toevoegen" een bron uitzoekt
+
+1. **Platform.** Is de url van iBabs (`*.bestuurlijkeinformatie.nl`, een rapport of de kalender), dan gebruikt de bot
+   zijn eigen iBabs-ontdekking (zonder Gemini). Anders worden de algemene methodes doorlopen.
+2. **Alle methodes meten.** Feed, WordPress-REST, JSON-LD, generieke patronen en het recept van Gemini worden allemaal
+   geprobeerd, ook als een eerdere al werkt. Elke methode moet door de poort (titel, link, datum, tekst, volledigheid).
+3. **Eerst repareren.** Staan de datums zonder jaar ("30 sep") in een nieuwslijst, dan wordt het jaar afgeleid (nooit in de
+   toekomst) en wordt de methode opnieuw gemeten.
+4. **Kiezen.** Elke werkende methode krijgt een score; Gemini kiest als scheidsrechter uit de beste en geeft een reden.
+   Is er maar één, of geeft Gemini geen bruikbaar antwoord, dan wint de hoogste score.
+5. **Tekst.** Geeft een voorbeeldartikel geen tekstvak, dan wordt het uit meerdere berichten van de bron afgeleid. Lukt
+   dat niet, dan geldt de algemene tekstherkenning. Staat er op de berichtpagina's echt geen bruikbare tekst, dan komt de bron er
+   toch in als "alleen kop en link" (met een waarschuwing).
+
+Het volledige logboek (elke stap, aanroep en keuze) staat in de run op de **Actions**-tab bij "Bron toevoegen"; onder het issue staat de
+samenvatting. In het bronbestand staat een `_opmerking` met hoe de bron tot stand kwam.
+
+### iBabs-bronnen
+
+Geef als url het **rapport** (`https://<portaal>.bestuurlijkeinformatie.nl/Reports/Details/<id>`), of de kalender
+(`.../Calendar`). Het adres van het portaal komt uit de url, dus dit werkt voor elke gemeente en voor de provincie. Een link naar een
+document of los stuk (`/Reports/Document/...`, `/Reports/Item/...`) is geen bron: zet die als **voorbeeld**, dan bewijst de bot dat de
+pdf-bijlagen te lezen zijn. De kolommen worden zelf uitgezocht; lukt dat niet, dan staat in het logboek welke aanroepen zijn gedaan en
+wat iBabs antwoordde. Met de hand kan het ook, in het bronbestand onder `ibabs`:
+
+```json
+"ibabs": {
+  "kolommen": [{ "data": "title", "searchable": false }, { "data": "datumbericht" }],
+  "titelVeld": "title",
+  "sorteerKolom": "datumbericht",
+  "sorteerRichting": "desc",
+  "datumVelden": ["datumbericht"],
+  "samenvattingVelden": ["typeselectie"]
+}
+```
+
+### Velden die "Bron toevoegen" kan zetten
+
+| Veld | Betekenis |
+|---|---|
+| `datumZonderJaar` | de datums staan zonder jaar; het jaar wordt afgeleid (nooit in de toekomst) |
+| `geenTekstOphalen` | op de berichtpagina's is geen tekst te vinden: alleen kop en link, de AI herschrijft niets |
+| `ibabs.titelVeld` | het veld met de titel in een iBabs-rapport (standaard `title`) |
+| `_opmerking` | toelichting voor mensen; de code negeert velden met een underscore |
+
 ## Een gemeente toevoegen
 
 1. Maak `gemeenten/<id>/gemeente.json` met `id` (gelijk aan de mapnaam), `naam` en `kernen` (de woonplaatsen,

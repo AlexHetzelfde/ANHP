@@ -19,6 +19,8 @@ const { haalOp, oorzaakTekst, startResponsCache, stopResponsCache } = require(".
 const { testBron, normaliseerUrl, voorbeeldRegels, SELECTOR_TYPES, MIN_DEKKING } = require("./bron-poort");
 const { probeerGeneriekePatronen } = require("../scrapers/generieke-lijst");
 const { feedKandidaten } = require("../scrapers/feed-varianten");
+const { herkenPlatform } = require("./platform-herkenning");
+const { kiesBeste } = require("./bron-scoring");
 
 const GEMINI_VERPLICHT_MELDING =
   "GEMINI_API_KEY ontbreekt. Een bron toevoegen of herstellen heeft Gemini altijd nodig: Gemini leest de hele pagina en geeft de lijst van berichten waartegen elke methode wordt gecontroleerd. Zet het secret GEMINI_API_KEY in de repo-instellingen (Settings > Secrets and variables > Actions).";
@@ -131,12 +133,16 @@ async function restKandidaten($, url) {
 function bouwEindBron(basis, kandidaat, oordeel, soort, behoud = {}) {
   const bron = { id: basis.id, naam: basis.naam, categorie: basis.categorie, type: kandidaat.type, url: kandidaat.url };
   if (soort) bron.soort = soort;
-  if (oordeel.rustig) bron.rustig = true;
+  else if (kandidaat.soort) bron.soort = kandidaat.soort;
+  if (oordeel.rustig || kandidaat.rustig) bron.rustig = true;
   const detailSelector = kandidaat.detailSelector || behoud.detailSelector;
   if (detailSelector) bron.detailSelector = detailSelector;
   if (kandidaat.selectors) bron.selectors = kandidaat.selectors;
   if (kandidaat.paginering) bron.paginering = kandidaat.paginering;
   if (kandidaat.json) bron.json = kandidaat.json;
+  if (kandidaat.datumZonderJaar) bron.datumZonderJaar = true;
+  if (kandidaat.ibabs) bron.ibabs = kandidaat.ibabs;
+  if (kandidaat.geenTekstOphalen) bron.geenTekstOphalen = true;
   return bron;
 }
 
@@ -166,15 +172,164 @@ async function ontdekBron(opties) {
   }
 }
 
+// Types waarvan een lijst met jaarloze datums ("30 sep") automatisch gerepareerd kan worden (zie scrapers/generieke-lijst.js
+// en scrapers/gemini-recept.js: bron.datumZonderJaar).
+const DATUM_REPARATIE_TYPES = ["generieke-lijst", "gemini-recept"];
+
+const seconden = (t0) => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
+
 async function ontdekBronIntern(opties) {
   const { url, id, categorie = "lokaal", soort: soortKeuze = "auto", apiKey, vraagGemini, log = console } = opties;
   const naam = opties.naam || id;
   const basis = { id, naam, categorie };
   const verslag = [];
   const behoud = { detailSelector: opties.detailSelector };
+  const tStart = Date.now();
 
-  // NIEUW: is de URL zelf een feed? Dan is er niets uit te zoeken, en is
-  // Gemini niet nodig. Dit moet VOOR de Gemini-verplichting hieronder.
+  // Wat tijdens het uitzoeken is verzameld.
+  const geslaagden = []; // alle werkende methodes (door de poort), voor de keuze aan het eind
+  const tekstReserves = []; // methodes die alleen op de tekst afvielen (lijst klopt wel)
+  let reserve = null; // een twijfelachtige methode (slaagt, maar staat niet als link op de pagina)
+  let infraGezien = false;
+  let platformInfo = null;
+
+  const rondAf = async ({ analyse, geminiSoort, agendaVoorkeur }) => {
+    // 1. één of meer werkende methodes: kies de beste
+    if (geslaagden.length) {
+      const lus = require("./gemini-recept-lus");
+      const basisVraag = analyse ? analyse.vraag : vraagGemini || (apiKey ? lus.maakStandaardVraag(apiKey, log) : null);
+      const modelIndex = Math.max(0, Math.min(Number(process.env.BRON_SCHEIDSRECHTER_MODEL_INDEX || 0), lus.MODELLEN.length - 1));
+      const vraag = basisVraag ? (prompt) => basisVraag({ model: lus.MODELLEN[modelIndex], modelIndex, prompt, poging: 0 }) : null;
+      const keuze = await kiesBeste({
+        kandidaten: geslaagden,
+        url,
+        platform: platformInfo && platformInfo.naam,
+        soortKeuze,
+        geminiSoort,
+        agenda: soortKeuze === "agenda" || agendaVoorkeur,
+        vraag,
+        log,
+      });
+      const g = keuze.gekozen;
+      g.oordeel.keuzeReden = keuze.reden;
+      log.log(`\n✔ Gekozen: ${g.id} — ${g.bron.type} (${g.stap}), score ${g.score}. Reden: ${keuze.reden}. Totale duur ${seconden(tStart)}.`);
+      return {
+        bron: g.bron,
+        oordeel: g.oordeel,
+        verslag,
+        platform: platformInfo,
+        keuze: {
+          methode: keuze.methode,
+          reden: keuze.reden,
+          geminiKeuze: keuze.geminiKeuze,
+          afwijkend: keuze.afwijkend,
+          regels: keuze.verslag,
+          rangorde: keuze.rangorde.map((k) => ({ id: k.id, stap: k.stap, type: k.bron.type, score: k.score, aantal: k.oordeel.aantal, gekozen: k.id === g.id, uitleg: k.uitleg })),
+        },
+      };
+    }
+
+    // 2. alleen een twijfelachtige methode
+    if (reserve) {
+      log.log("\nAlleen een twijfelachtige kandidaat gevonden (slaagt de poort, maar staat niet als link op de pagina).");
+      return { bron: reserve.bron, oordeel: reserve.oordeel, verslag, twijfelachtig: true, platform: platformInfo };
+    }
+
+    // 3. de lijst klopt, alleen de tekst ontbreekt: toevoegen als "alleen kop en link"
+    if (tekstReserves.length) {
+      const { rangschik } = require("./bron-scoring");
+      const kand = tekstReserves.map((t) => ({ stap: t.stap, bron: t.resultaat.kandidaat, oordeel: t.resultaat.oordeel, datumSoort: t.datumSoort, _t: t }));
+      const beste = rangschik(kand.map((k) => ({ ...k, bron: { type: k.bron.type, url: k.bron.url } })), {})[0];
+      const gekozen = tekstReserves[beste.volgorde];
+      const klaar = maakKlaar(gekozen.stap, gekozen.resultaat, gekozen.datumSoort);
+      klaar.bron.geenTekstOphalen = true;
+      const o = klaar.oordeel;
+      const tekstReden = o.redenen.slice();
+      o.redenen = [];
+      o.geslaagd = true;
+      o.alleenKopEnLink = true;
+      o.waarschuwingen.push(
+        `Op de berichtpagina's is geen bruikbare tekst te vinden (${o.tekstTekst || "te weinig tekst"}). De bron is toegevoegd als "alleen kop en link": de lijst, de datums en de links kloppen, maar de nieuwsdienst ziet alleen de titels. ${tekstReden.join(" ")}`.trim()
+      );
+      log.log(`\n⚠️  Geen methode met bruikbare tekst, wel een kloppende lijst: ${gekozen.stap} wordt toegevoegd als "alleen kop en link".`);
+      return { bron: klaar.bron, oordeel: o, verslag, lijstAlleen: true, platform: platformInfo };
+    }
+
+    if (infraGezien) {
+      return {
+        bron: null,
+        oordeel: null,
+        verslag,
+        platform: platformInfo,
+        fout: "De site was tijdens het testen (deels) niet bereikbaar vanaf GitHub, dus niet alle methodes konden eerlijk worden beoordeeld. Probeer het over een paar minuten opnieuw.",
+      };
+    }
+    return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: "Geen enkele methode haalde de poort." };
+  };
+
+  // Bouwt de eindbron voor een geslaagde (of op tekst na geslaagde) kandidaat. Bepaalt ook de soort (nieuws of agenda).
+  let geminiSoortRef = null;
+  let agendaVoorkeurRef = false;
+  function maakKlaar(stap, resultaat, datumSoort) {
+    let soort;
+    if (datumSoort === "publicatie") {
+      soort = undefined;
+      if (soortKeuze === "agenda" || agendaVoorkeurRef) {
+        const w = "Deze methode levert de publicatiedatum van berichten, niet de datum van het evenement. De bron wordt daarom als gewoon nieuws opgeslagen: nieuw geplaatste evenementen verschijnen, evenementen die al lang op de site staan niet.";
+        resultaat.oordeel.waarschuwingen.push(w);
+        log.log(`    ⚠️  ${w}`);
+      }
+    } else {
+      const keuze = bepaalSoort(soortKeuze, resultaat.gebruiktSoort, url, resultaat.oordeel, geminiSoortRef);
+      soort = keuze.soort;
+      if (soort === "agenda" && soortKeuze === "auto") {
+        const m = `Soort automatisch herkend als agenda: ${keuze.redenen.join("; ")}.`;
+        resultaat.oordeel.soortReden = m;
+        log.log(`    ℹ️  ${m}`);
+      }
+      if (keuze.waarschuwing) {
+        resultaat.oordeel.waarschuwingen.push(keuze.waarschuwing);
+        log.log(`    ⚠️  ${keuze.waarschuwing}`);
+      }
+    }
+    const bron = bouwEindBron(basis, resultaat.kandidaat, resultaat.oordeel, soort, behoud);
+    return { stap, bron, oordeel: resultaat.oordeel, verslag, datumSoort };
+  }
+
+  // ---- Laag 1: het platform. Een platform met een eigen adapter (iBabs) hoeft de algemene methodes niet te doorlopen.
+  const platformUitUrl = herkenPlatform({ url });
+  platformInfo = platformUitUrl.platform ? { id: platformUitUrl.platform, naam: platformUitUrl.naam, zekerheid: platformUitUrl.zekerheid, bewijs: platformUitUrl.bewijs } : null;
+  if (platformInfo) {
+    log.log(`Platform herkend: ${platformInfo.naam} (zekerheid ${Math.round(platformInfo.zekerheid * 100)}%; ${platformInfo.bewijs.join("; ")}).`);
+  }
+  if (platformUitUrl.platform === "ibabs" && platformUitUrl.adapter) {
+    log.log("Voor iBabs is een eigen ontdekking: de algemene methodes lezen alleen statische HTML en zien in een iBabs-rapport niets.");
+    const { ontdekIbabs } = require("./ibabs-ontdekking");
+    const uit = await ontdekIbabs({ url, id, naam, categorie, voorbeeld: opties.voorbeeld, log, testBron: opties.testBron, bekendeBronnen: opties.bekendeBronnen });
+    if (uit) {
+      verslag.push(...(uit.verslag || []));
+      if (uit.info && uit.info.length) uit.info.forEach((i) => log.log(`  ℹ️  ${i}`));
+      if (!uit.bron) return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: uit.fout, info: uit.info || [] };
+      const o = uit.oordeel;
+      (uit.waarschuwingen || []).forEach((w) => o.waarschuwingen.push(w));
+      noteer(verslag.slice(0, 0), log, "ibabs-adapter", uit.bron, o); // alleen het logboek; het verslag heeft de adapter al
+      const klaar = { stap: "ibabs-adapter", bron: uit.bron, oordeel: o, verslag, datumSoort: "gebeurtenis" };
+      if (o.geslaagd) {
+        geslaagden.push(klaar);
+      } else if (o.alleenTekstFout) {
+        tekstReserves.push({ stap: "ibabs-adapter", resultaat: { kandidaat: uit.bron, oordeel: o, gebruiktSoort: undefined }, datumSoort: "gebeurtenis" });
+      } else {
+        if (o.infra) infraGezien = true;
+        return { bron: null, oordeel: o, verslag, platform: platformInfo, fout: `iBabs-rapport gevonden, maar de proef mislukte: ${o.redenen.join("; ") || "onbekende reden"}`, info: uit.info || [] };
+      }
+      const afgerond = await rondAf({ analyse: null, geminiSoort: null, agendaVoorkeur: false });
+      afgerond.info = uit.info || [];
+      return afgerond;
+    }
+  }
+
+  // ---- Is de URL zelf een feed? Dan is er niets uit te zoeken, en is Gemini niet nodig.
+  // Dit moet VOOR de Gemini-verplichting hieronder.
   log.log(`Controleren of ${url} een feed is...`);
   if (await isDirecteFeed(url)) {
     log.log(`  Ja — de URL is een RSS/Atom-feed. Direct testen als rss-bron (geen Gemini nodig).`);
@@ -185,13 +340,14 @@ async function ontdekBronIntern(opties) {
       const bron = { ...basis, type: "rss", url };
       if (soortKeuze === "agenda") bron.soort = "agenda";
       if (oordeel.rustig) bron.rustig = true;
-      return { bron, oordeel, verslag };
+      return { bron, oordeel, verslag, platform: platformInfo };
     }
     log.log(`  De feed gaf geen bruikbare berichten: ${oordeel.redenen[0] || "onbekende reden"}`);
     return {
       bron: null,
       oordeel: null,
       verslag,
+      platform: platformInfo,
       fout: `De URL is een geldige RSS/Atom-feed, maar bevat geen bruikbare berichten (${oordeel.redenen.join("; ") || "geen titel, link of datum"}).`,
     };
   }
@@ -199,7 +355,7 @@ async function ontdekBronIntern(opties) {
 
   if (!apiKey && !vraagGemini) {
     verslag.push({ stap: "gemini", kandidaat: "gemini", uitkomst: "afgekeurd", redenen: [GEMINI_VERPLICHT_MELDING], waarschuwingen: [], aantal: 0 });
-    return { bron: null, oordeel: null, verslag, fout: GEMINI_VERPLICHT_MELDING };
+    return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: GEMINI_VERPLICHT_MELDING };
   }
 
   log.log(`Bron ophalen: ${url}`);
@@ -207,13 +363,21 @@ async function ontdekBronIntern(opties) {
   try {
     html = await haalOp(url);
   } catch (fout) {
-    return { bron: null, oordeel: null, verslag, fout: `Kon de pagina niet ophalen: ${fout.message}${oorzaakTekst(fout)}` };
+    return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: `Kon de pagina niet ophalen: ${fout.message}${oorzaakTekst(fout)}` };
   }
   const $ = cheerio.load(html);
   const paginaLinks = verzamelPaginaLinks($, url);
+  log.log(`  Pagina opgehaald: ${html.length} tekens, ${paginaLinks.size} verschillende links.`);
 
-  let infraGezien = false;
-  let reserve = null;
+  // Het platform ook uit de pagina zelf (WordPress, Drupal, ...): alleen voor het logboek en de keuze.
+  const platformUitPagina = herkenPlatform({ url, html, $ });
+  if (platformUitPagina.platform && (!platformInfo || platformUitPagina.zekerheid > platformInfo.zekerheid)) {
+    platformInfo = { id: platformUitPagina.platform, naam: platformUitPagina.naam, zekerheid: platformUitPagina.zekerheid, bewijs: platformUitPagina.bewijs };
+    log.log(`Platform herkend: ${platformInfo.naam} (zekerheid ${Math.round(platformInfo.zekerheid * 100)}%; ${platformInfo.bewijs.join("; ")}).`);
+    if (!platformUitPagina.adapter) log.log("  Voor dit platform is geen eigen ontdekking nodig; de algemene methodes worden doorlopen.");
+  } else if (!platformInfo) {
+    log.log("Platform: niet herkend; de algemene methodes worden doorlopen.");
+  }
 
   log.log("\nStap 0: Gemini laat de volledige paginacode lezen (referentie voor alle methodes)");
   const { geminiAnalyse, geminiPad } = require("./gemini-recept-lus");
@@ -227,9 +391,10 @@ async function ontdekBronIntern(opties) {
   const referentie = analyse ? analyse.referentie : [];
   const geminiSoort = analyse ? analyse.soort : null;
   const totaalGezien = analyse ? analyse.totaalGezien : null;
+  geminiSoortRef = geminiSoort;
   if (referentie.length > 0) {
-    const totaalTekst = totaalGezien && totaalGezien > referentie.length ? ` (Gemini zegt ${totaalGezien} berichten te zien; ${referentie.length} titels worden als referentie gebruikt)` : "";
-    log.log(`  Referentie: Gemini ziet ${referentie.length} bericht(en) op de pagina${totaalTekst}. Elke methode moet er minstens ${Math.round(MIN_DEKKING * 100)}% van terugvinden.`);
+    const dekt = totaalGezien && totaalGezien > referentie.length ? ` Gemini zegt ${totaalGezien} berichten te zien en noemde er ${referentie.length} bij naam (${Math.round((referentie.length / totaalGezien) * 100)}%): de controle op volledigheid rust op dat deel.` : "";
+    log.log(`  Referentie: Gemini ziet ${referentie.length} bericht(en) op de pagina. Elke methode moet er minstens ${Math.round(MIN_DEKKING * 100)}% van terugvinden.${dekt}`);
     verslag.push({ stap: "gemini-analyse", kandidaat: "gemini: lijst van berichten op de pagina", uitkomst: "geslaagd", redenen: [], waarschuwingen: [], aantal: referentie.length });
   } else {
     const w = "Gemini gaf geen (gecontroleerde) lijst van berichten op de pagina. Elke methode kan nu alleen als twijfel slagen, omdat de volledigheid niet te bewijzen is.";
@@ -238,8 +403,10 @@ async function ontdekBronIntern(opties) {
   }
   const refExtra = { verwacht: referentie, zonderReferentie: referentie.length === 0, totaalGezien };
   const padKandidaten = analyse ? analyse.padKandidaten : [];
+  log.log(`  Structuur van de pagina: ${padKandidaten.length} link(s) onder hetzelfde pad als de lijstpagina (extra controle op volledigheid).`);
 
   const agendaVoorkeur = soortKeuze === "agenda" || (soortKeuze === "auto" && (agendaAchtig(url) || geminiSoort === "agenda"));
+  agendaVoorkeurRef = agendaVoorkeur;
 
   async function testKandidaat(kandidaat, extra = {}) {
     let eerste = null;
@@ -249,8 +416,33 @@ async function ontdekBronIntern(opties) {
     for (const variant of soortVarianten(kandidaat.type, soortKeuze, url, geminiSoort)) {
       const testBronConfig = { ...basis, ...kandidaat, ...(variant ? { soort: variant } : {}) };
       if (behoud.detailSelector && !testBronConfig.detailSelector) testBronConfig.detailSelector = behoud.detailSelector;
-      const oordeel = await testBron(testBronConfig, { siteUrl: url, ...extra });
-      const resultaat = { kandidaat, oordeel, gebruiktSoort: variant };
+      let oordeel = await testBron(testBronConfig, { siteUrl: url, ...extra });
+      let gebruikt = kandidaat;
+
+      // Eerst repareren, dan beoordelen: staan de datums zonder jaar ("30 sep") in een nieuwslijst, dan wordt het jaar
+      // afgeleid (nooit in de toekomst) en opnieuw gemeten, in plaats van de methode af te keuren.
+      const st = oordeel.statistieken || {};
+      if (!oordeel.geslaagd && st.datumFout && (st.geldig || 0) >= 3 && variant !== "agenda" && DATUM_REPARATIE_TYPES.includes(kandidaat.type) && !kandidaat.datumZonderJaar) {
+        log.log(`    ↻ Reparatie: ${st.metDatum || 0} van ${st.geldig} berichten hebben een leesbare datum. Staan de datums zonder jaar? Opnieuw proberen met het jaar afgeleid (nooit in de toekomst).`);
+        const hersteld = await testBron({ ...testBronConfig, datumZonderJaar: true }, { siteUrl: url, ...extra });
+        const hst = hersteld.statistieken || {};
+        log.log(`    ↻ Na de reparatie: ${hst.metDatum || 0} van ${hst.geldig || 0} berichten met datum — ${hersteld.geslaagd ? "de poort wordt gehaald" : "de poort wordt nog niet gehaald"}.`);
+        verslag.push({
+          stap: "reparatie",
+          kandidaat: `reparatie: jaar afleiden bij ${kandidaat.type}`,
+          uitkomst: hersteld.geslaagd ? "geslaagd" : "afgekeurd",
+          redenen: hersteld.redenen,
+          waarschuwingen: [],
+          aantal: hersteld.aantal,
+        });
+        if (hersteld.geslaagd) {
+          hersteld.waarschuwingen.push(`De datums bij deze berichten staan zonder jaar (bijvoorbeeld "30 sep"). Het jaar wordt afgeleid: de meest recente datum die niet in de toekomst ligt. Controleer in de voorbeelden of de datums kloppen.`);
+          oordeel = hersteld;
+          gebruikt = { ...kandidaat, datumZonderJaar: true };
+        }
+      }
+
+      const resultaat = { kandidaat: gebruikt, oordeel, gebruiktSoort: variant };
       if (oordeel.geslaagd) return resultaat;
       if (!eerste) eerste = resultaat;
     }
@@ -260,34 +452,16 @@ async function ontdekBronIntern(opties) {
   function verwerk(stap, resultaat, datumSoort = "gebeurtenis") {
     noteer(verslag, log, stap, resultaat.kandidaat, resultaat.oordeel);
     if (resultaat.oordeel.infra) infraGezien = true;
-    if (!resultaat.oordeel.geslaagd) return null;
-    let soort;
-    if (datumSoort === "publicatie") {
-      soort = undefined;
-      if (soortKeuze === "agenda" || agendaVoorkeur) {
-        const w = "Deze methode levert de publicatiedatum van berichten, niet de datum van het evenement. De bron wordt daarom als gewoon nieuws opgeslagen: nieuw geplaatste evenementen verschijnen, evenementen die al lang op de site staan niet.";
-        resultaat.oordeel.waarschuwingen.push(w);
-        log.log(`    ⚠️  ${w}`);
-      }
-    } else {
-      const keuze = bepaalSoort(soortKeuze, resultaat.gebruiktSoort, url, resultaat.oordeel, geminiSoort);
-      soort = keuze.soort;
-      if (soort === "agenda" && soortKeuze === "auto") {
-        const m = `Soort automatisch herkend als agenda: ${keuze.redenen.join("; ")}.`;
-        resultaat.oordeel.soortReden = m;
-        log.log(`    ℹ️  ${m}`);
-      }
-      if (keuze.waarschuwing) {
-        resultaat.oordeel.waarschuwingen.push(keuze.waarschuwing);
-        log.log(`    ⚠️  ${keuze.waarschuwing}`);
-      }
-    }
-    const bron = bouwEindBron(basis, resultaat.kandidaat, resultaat.oordeel, soort, behoud);
-    if (resultaat.oordeel.twijfel) {
-      if (!reserve) reserve = { bron, oordeel: resultaat.oordeel };
+    if (!resultaat.oordeel.geslaagd) {
+      if (resultaat.oordeel.alleenTekstFout) tekstReserves.push({ stap, resultaat, datumSoort });
       return null;
     }
-    return { bron, oordeel: resultaat.oordeel, verslag };
+    const klaar = maakKlaar(stap, resultaat, datumSoort);
+    if (resultaat.oordeel.twijfel) {
+      if (!reserve) reserve = klaar;
+      return null;
+    }
+    return klaar;
   }
 
   const stappen = {
@@ -297,6 +471,7 @@ async function ontdekBronIntern(opties) {
       for (const feedUrl of feeds) {
         const tekst = await probeerTekst(feedUrl);
         if (!tekst || !/<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000))) continue;
+        log.log(`  Feed gevonden: ${feedUrl} (${tekst.length} tekens)`);
         const klaar = verwerk("feed", await testKandidaat({ type: "rss", url: feedUrl }, { paginaLinks, ...refExtra }), "publicatie");
         if (klaar) return klaar;
       }
@@ -339,47 +514,49 @@ async function ontdekBronIntern(opties) {
         log.log("  (overgeslagen: de Gemini-analyse van stap 0 is mislukt)");
         return null;
       }
-      log.log("Het recept van Gemini testen (en zo nodig laten bijsturen)...");
-      const uitkomst = await geminiPad({ $, url, paginaLinks, analyse, testKandidaat, verwerk, verslag, log });
+      const alWerkend = geslaagden.length > 0;
+      log.log(alWerkend ? "Het recept van Gemini meten (poging 1; er werkt al een methode, dus geen verbeterpogingen)..." : "Het recept van Gemini testen (en zo nodig laten bijsturen)...");
+      const uitkomst = await geminiPad({ $, url, paginaLinks, analyse, testKandidaat, verwerk, verslag, log, maxPogingen: alWerkend ? 1 : undefined });
       return uitkomst.klaar || null;
     },
   };
 
+  // Alle methodes worden doorlopen, ook als een eerdere al werkt: de beste wordt aan het eind gekozen (kiesBeste).
   const volgorde = agendaVoorkeur ? ["json-ld", "generiek", "gemini", "feed", "wp-rest"] : ["feed", "wp-rest", "json-ld", "generiek", "gemini"];
   if (agendaVoorkeur) {
-    log.log("\nDit lijkt een agenda: eerst methodes die de datum van het evenement geven, feed en REST (publicatiedatum) als laatste redmiddel.");
+    log.log("\nDit lijkt een agenda: methodes die de datum van het evenement geven gaan voor; feed en REST (publicatiedatum) worden gemeten maar tellen minder.");
   }
   let stapNummer = 0;
   for (const naamStap of volgorde) {
     stapNummer++;
     log.log(`\nStap ${stapNummer}/${volgorde.length}: ${naamStap}`);
+    const tStap = Date.now();
     const klaar = await stappen[naamStap]();
-    if (klaar) return klaar;
+    if (klaar) {
+      geslaagden.push(klaar);
+      log.log(`  → ${naamStap} levert een werkende methode op (${klaar.stap}). De overige methodes worden ook gemeten. [${seconden(tStap)}]`);
+    } else {
+      log.log(`  → ${naamStap}: geen werkende methode. [${seconden(tStap)}]`);
+    }
   }
-
-  if (reserve) {
-    log.log("\nAlleen een twijfelachtige kandidaat gevonden (slaagt de poort, maar staat niet als link op de pagina).");
-    return { bron: reserve.bron, oordeel: reserve.oordeel, verslag, twijfelachtig: true };
-  }
-
-  if (infraGezien) {
-    return {
-      bron: null,
-      oordeel: null,
-      verslag,
-      fout: "De site was tijdens het testen (deels) niet bereikbaar vanaf GitHub, dus niet alle methodes konden eerlijk worden beoordeeld. Probeer het over een paar minuten opnieuw.",
-    };
-  }
-  return { bron: null, oordeel: null, verslag, fout: "Geen enkele methode haalde de poort." };
+  log.log(`\nAlle methodes zijn gemeten: ${geslaagden.length} werkend${reserve ? ", 1 twijfelachtig" : ""}${tekstReserves.length ? `, ${tekstReserves.length} alleen op tekst afgekeurd` : ""}.`);
+  return rondAf({ analyse, geminiSoort, agendaVoorkeur });
 }
 
-function maakRapport({ url, id, verslag, fout }) {
+function maakRapport({ url, id, verslag, fout, keuze, platform }) {
   const regels = [`## Bron ${id}: wat er geprobeerd is`, "", `Pagina: ${url}`, ""];
+  if (platform) regels.push(`Platform: ${platform.naam} (zekerheid ${Math.round(platform.zekerheid * 100)}%; ${platform.bewijs.join("; ")})`, "");
   if (fout) regels.push(`**Uitkomst:** ${fout}`, "");
   for (const v of verslag) {
     regels.push(`- **${v.uitkomst}** ${v.kandidaat}${v.aantal ? ` (${v.aantal} bericht(en)${v.tekst ? `, ${v.tekst}` : ""})` : ""}`);
     for (const r of v.redenen || []) regels.push(`  - ${r}`);
     for (const w of v.waarschuwingen || []) regels.push(`  - waarschuwing: ${w}`);
+  }
+  if (keuze && keuze.rangorde && keuze.rangorde.length) {
+    regels.push("", "### Keuze tussen de werkende methodes", "");
+    for (const k of keuze.rangorde) regels.push(`- ${k.gekozen ? "**gekozen** " : ""}${k.id} ${k.type} (${k.stap}): score ${k.score}/100, ${k.aantal} bericht(en)`);
+    regels.push("", `Gekozen door: ${keuze.methode === "gemini" ? "Gemini als scheidsrechter" : keuze.methode === "enig" ? "enige werkende methode" : "de hoogste score"}. Reden: ${keuze.reden}`);
+    if (keuze.afwijkend) regels.push("(Gemini week af van de hoogste score.)");
   }
   regels.push("");
   return regels.join("\n");
@@ -394,4 +571,4 @@ function schrijfStapSamenvatting(markdown) {
   }
 }
 
-module.exports = { ontdekBron, maakRapport, agendaAchtig, verzamelPaginaLinks, soortVarianten, schrijfStapSamenvatting, bepaalSoort, isDirecteFeed, GEMINI_VERPLICHT_MELDING };
+module.exports = { ontdekBron, maakRapport, DATUM_REPARATIE_TYPES, agendaAchtig, verzamelPaginaLinks, soortVarianten, schrijfStapSamenvatting, bepaalSoort, isDirecteFeed, GEMINI_VERPLICHT_MELDING };

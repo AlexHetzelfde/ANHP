@@ -296,7 +296,7 @@ function haalDatumUitTekst(tekst, opties = {}) {
     }
   }
 
-  if (opties.zonderJaar) return haalDatumZonderJaar(bronTekst, opties.nu);
+  if (opties.zonderJaar) return haalDatumZonderJaar(bronTekst, opties.nu, { verleden: opties.verleden === true });
   return null;
 }
 
@@ -322,7 +322,7 @@ function haalDatumUitUrlPad(url) {
   return haalDatumUitTekst(`${m[1]}-${m[2]}-${m[3]}`);
 }
 
-function haalDatumZonderJaar(tekst, nu = new Date()) {
+function haalDatumZonderJaar(tekst, nu = new Date(), opties = {}) {
   if (!tekst) return null;
   const m = String(tekst).match(new RegExp(`(?<!\\d)(\\d{1,2})\\s*(${MAAND_ALLES})\\.?(?![a-z])`, "i"));
   if (!m) return null;
@@ -330,6 +330,19 @@ function haalDatumZonderJaar(tekst, nu = new Date()) {
   const sleutel = m[2].toLowerCase();
   const maand = NEDERLANDSE_MAANDEN[sleutel] ?? MAANDEN_KORT[sleutel];
   if (maand === undefined || dag < 1 || dag > 31) return null;
+
+  // Standaard (agenda's): het jaar waarmee de datum het dichtst bij vandaag ligt.
+  // Met opties.verleden (nieuwslijsten): nooit in de toekomst. Een nieuwsbericht heeft geen datum van morgen,
+  // dus "30 dec" op 10 januari is 30 december van vorig jaar. Een marge van een dag vangt tijdzones op.
+  if (opties.verleden === true) {
+    const grens = new Date(nu.getTime() + 24 * 3600 * 1000);
+    for (const jaar of [nu.getFullYear(), nu.getFullYear() - 1, nu.getFullYear() - 2]) {
+      const d = new Date(jaar, maand, dag);
+      if (d.getMonth() !== maand) continue; // bijvoorbeeld 29 feb in een gewoon jaar
+      if (d <= grens) return d.toISOString();
+    }
+    return null;
+  }
 
   let beste = null;
   for (const jaar of [nu.getFullYear() - 1, nu.getFullYear(), nu.getFullYear() + 1]) {

@@ -525,6 +525,8 @@ function voorbeeldDeps(o, paginas, opties = {}) {
   };
   const ds = require("../gereedschap/detail-selector");
   deps.leidAfUitVoorbeeld = ds.leidAfUitVoorbeeld;
+  deps.leidAfUitMeerdere = ds.leidAfUitMeerdere;
+  deps.soortVoorbeeld = ds.soortVoorbeeld;
   deps.bewijsOpAndereBerichten = ds.bewijsOpAndereBerichten;
   deps.zetDetailSelector = o.schrijver.zetDetailSelector;
   const basis = deps.ontdekBron;
@@ -565,35 +567,57 @@ test("voorbeeld: de selector wordt afgeleid, bewezen op andere berichten en bij 
   }
 });
 
-test("voorbeeld: een voorbeeld zonder tekst of dat niet bereikbaar is mislukt vóór de AI, zonder iets te schrijven", async () => {
-  for (const [paginas, patroon] of [
-    [{}, /kon niet worden opgehaald/],
-    [{ "https://www.site.nl/nieuws/voorbeeld": "<html><body><p>kort</p></body></html>" }, /geen tekstvak/],
+test("voorbeeld: een voorbeeld zonder tekst of dat niet bereikbaar is blokkeert de bron niet: het tekstvak wordt uit andere berichten afgeleid", async () => {
+  // het voorbeeld is te kort / niet bereikbaar, maar de andere berichten van de bron zijn goed
+  for (const [voorbeeldHtml, patroon] of [
+    [null, /kon niet worden opgehaald/],
+    ["<html><body><p>kort</p></body></html>", /geen tekstvak/],
   ]) {
     const o = omgeving();
-    const voor = momentopname(o, "_regio");
+    const paginas = GOEDE_PAGINAS();
+    if (voorbeeldHtml === null) delete paginas["https://www.site.nl/nieuws/voorbeeld"];
+    else paginas["https://www.site.nl/nieuws/voorbeeld"] = voorbeeldHtml;
     const deps = voorbeeldDeps(o, paginas);
     const regels = rij(o, ["https://www.site.nl/nieuws"]).map((r) => ({ ...r, voorbeeld: "https://www.site.nl/nieuws/voorbeeld" }));
     const [uit] = await o.voeg.verwerkRij(regels, instellingen(), { deps, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
-    assert.equal(uit.status, "mislukt");
-    assert.match(uit.reden, patroon);
-    assert.deepEqual(deps.aangeroepen, [], "geen AI-verzoek voor een slecht voorbeeld");
-    assert.equal(momentopname(o, "_regio"), voor);
+    assert.equal(uit.status, "toegevoegd", uit.reden);
+    assert.ok(uit.waarschuwingen.some((t) => patroon.test(t)), uit.waarschuwingen.join("|"));
+    assert.ok(uit.info.some((t) => /afgeleid uit \d+ berichten van de bron/.test(t)), uit.info.join("|"));
+    const bron = o.gemeenten.alleBronnen().map((x) => x.bron).find((b) => b.id === uit.id);
+    assert.equal(bron.detailSelector, "div.news-content");
+    assert.equal(deps.ontdekSelectors[0], undefined, "bij het uitzoeken was er nog geen tekstvak");
   }
 });
-test("voorbeeld: werkt de selector niet op andere berichten, dan wordt er niets geschreven", async () => {
+test("voorbeeld: zonder bruikbaar tekstvak in welk bericht dan ook wordt de bron toch toegevoegd, met de algemene tekstherkenning", async () => {
+  const o = omgeving();
+  const deps = voorbeeldDeps(o, {}); // niets is bereikbaar
+  const regels = rij(o, ["https://www.site.nl/nieuws"]).map((r) => ({ ...r, voorbeeld: "https://www.site.nl/nieuws/voorbeeld" }));
+  const [uit] = await o.voeg.verwerkRij(regels, instellingen(), { deps, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+  assert.equal(uit.status, "toegevoegd", uit.reden);
+  assert.ok(uit.waarschuwingen.some((t) => /algemene tekstherkenning/.test(t)), uit.waarschuwingen.join("|"));
+  const bron = o.gemeenten.alleBronnen().map((x) => x.bron).find((b) => b.id === uit.id);
+  assert.equal(bron.detailSelector, undefined);
+});
+test("voorbeeld: een document (pdf of iBabs-bijlage) als voorbeeld wordt niet als artikel behandeld", async () => {
+  const o = omgeving();
+  const deps = voorbeeldDeps(o, {});
+  const regels = rij(o, ["https://www.site.nl/nieuws"]).map((r) => ({ ...r, voorbeeld: "https://www.site.nl/bijlagen/besluit.pdf" }));
+  const [uit] = await o.voeg.verwerkRij(regels, instellingen(), { deps, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+  assert.equal(uit.status, "toegevoegd", uit.reden);
+  assert.ok(uit.info.some((t) => /geen artikelpagina/.test(t)), uit.info.join("|"));
+  assert.ok(!deps.gevraagd.includes("https://www.site.nl/bijlagen/besluit.pdf"), "een document wordt niet als artikel opgehaald");
+});
+test("voorbeeld: werkt de selector uit het voorbeeld niet op andere berichten, dan wordt er een beter tekstvak uit die berichten afgeleid", async () => {
   const o = omgeving();
   const paginas = GOEDE_PAGINAS();
   for (const x of ["a", "b", "c", "d"]) paginas[`https://www.site.nl/nieuws/${x}`] = artikelHtml(x, { klasse: "heel-andere-klasse" });
   const deps = voorbeeldDeps(o, paginas);
-  const voor = momentopname(o, "_regio");
   const regels = rij(o, ["https://www.site.nl/nieuws"]).map((r) => ({ ...r, voorbeeld: "https://www.site.nl/nieuws/voorbeeld" }));
   const [uit] = await o.voeg.verwerkRij(regels, instellingen(), { deps, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
-  assert.equal(uit.status, "mislukt");
-  assert.match(uit.reden, /niet op de andere berichten/);
-  assert.match(uit.reden, /Er is niets gewijzigd/);
-  assert.equal(momentopname(o, "_regio"), voor);
-  assert.ok(!fs.readFileSync(path.join(o.dir, "gemeenten.json"), "utf-8").includes("site-nieuws"));
+  assert.equal(uit.status, "toegevoegd", uit.reden);
+  assert.ok(uit.waarschuwingen.some((t) => /niet op de andere berichten/.test(t)), uit.waarschuwingen.join("|"));
+  const bron = o.gemeenten.alleBronnen().map((x) => x.bron).find((b) => b.id === uit.id);
+  assert.equal(bron.detailSelector, "div.heel-andere-klasse");
 });
 test("voorbeeld: andere berichten onbereikbaar of er zijn er geen: toegevoegd met een waarschuwing", async () => {
   const o = omgeving();
@@ -648,4 +672,50 @@ test("regel: opties in kolom 9 worden gelezen, een onbekende optie wordt geweige
   assert.deepStrictEqual(goed.regels[0].opties, ["vervang", "alles"]);
   assert.strictEqual(goed.regels[0].naam, undefined);
   assert.strictEqual(leesRegels("https://voorbeeld.nl | | WON | | | | | | onzin").fouten.length, 1);
+});
+
+// ---------------------------------------------------------------- iBabs: eigen ontdekking, zonder Gemini
+
+test("iBabs-rapport: zonder Gemini-sleutel gevonden, bewezen en met de gevonden kolommen weggeschreven; een document als voorbeeld telt als bewijs", async () => {
+  const { startMockIbabs } = require("./hulp/mock-ibabs");
+  const portaal = await startMockIbabs({ modus: "alles-terug" });
+  try {
+    const o = omgeving();
+    const ontdekking = require("../gereedschap/bron-ontdekking");
+    const poort = require("../gereedschap/bron-poort");
+    const deps = {
+      ...nepDeps(),
+      isDirecteFeed: async () => false,
+      ontdekBron: (arg) => ontdekking.ontdekBron({ ...arg, bekendeBronnen: [], testBron: (b, op) => poort.testBron(b, { ...op, tekstPauzeMs: 0 }) }),
+      testBron: poort.testBron,
+      maakRapport: ontdekking.maakRapport,
+      voorbeeldRegels: poort.voorbeeldRegels,
+      telBinnenVenster: poort.telBinnenVenster,
+      soortVoorbeeld: require("../gereedschap/detail-selector").soortVoorbeeld,
+    };
+    const regels = rij(o, [portaal.rapportUrl]).map((r) => ({ ...r, voorbeeld: portaal.documentUrl, id: "provincie-statenstukken" }));
+    const logregels = [];
+    const [uit] = await o.voeg.verwerkRij(regels, instellingen({ apiKey: undefined }), {
+      deps,
+      log: { log: (t) => logregels.push(String(t)), warn: () => {}, error: () => {} },
+      menu: o.gemeenten.gemeentenMenu(),
+      pauzeMs: 0,
+    });
+    assert.equal(uit.status, "toegevoegd", uit.reden);
+    assert.ok(uit.info.some((t) => /Platform herkend: iBabs/.test(t)), uit.info.join("|"));
+    assert.ok(uit.info.some((t) => /geen artikelpagina/.test(t)), "het document is niet als tekstvak-voorbeeld gebruikt");
+    assert.ok(uit.info.some((t) => /Voorbeeld-bijlage gelezen/.test(t)), uit.info.join("|"));
+    const bron = o.gemeenten.alleBronnen().map((x) => x.bron).find((b) => b.id === "provincie-statenstukken");
+    assert.equal(bron.type, "ibabs");
+    assert.equal(bron.url, portaal.rapportUrl);
+    assert.ok(Array.isArray(bron.ibabs.kolommen) && bron.ibabs.datumVelden.length >= 1);
+    assert.equal(bron.testModus, undefined);
+    assert.equal(bron.detailSelector, undefined);
+    // de toelichting voor mensen staat in het bronbestand zelf (de loader negeert velden met een underscore)
+    const bestand = path.join(o.dir, uit.details.bestand);
+    assert.match(JSON.parse(fs.readFileSync(bestand, "utf-8")).scraper._opmerking, /Bron toevoegen.*iBabs/);
+    assert.match(logregels.join("\n"), /Platform herkend: iBabs/);
+  } finally {
+    await portaal.sluit();
+  }
 });

@@ -145,9 +145,11 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
   const metDatum = geldig.filter((b) => b.gepubliceerdOp && dagSleutel(b.gepubliceerdOp));
   const datumDekking = metDatum.length / aantal;
   statistieken.metDatum = metDatum.length;
+  statistieken.datumDekking = datumDekking;
   if (datumDekking < MIN_DATUMDEKKING) {
+    statistieken.datumFout = true;
     redenen.push(
-      `Slechts ${metDatum.length} van ${aantal} berichten hebben een leesbare datum. De dagelijkse run weert berichten zonder datum als "te oud", dus deze bron zou vrijwel niets opleveren. Staan de datums zonder jaar (zoals "30 sep")? Kies dan soort "agenda" in plaats van "nieuws".`
+      `Slechts ${metDatum.length} van ${aantal} berichten hebben een leesbare datum. De dagelijkse run weert berichten zonder datum als "te oud", dus deze bron zou vrijwel niets opleveren. Staan de datums zonder jaar (zoals "30 sep")? Bij een nieuwslijst leidt "Bron toevoegen" het jaar zelf af (en probeert dat vóór het afkeurt); blijft het hierbij, dan staat er echt geen leesbare datum bij de berichten.`
     );
   } else if (metDatum.length < aantal) {
     waarschuwingen.push(`${aantal - metDatum.length} van ${aantal} berichten hebben geen leesbare datum; die worden 's nachts als "te oud" geweerd.`);
@@ -263,6 +265,16 @@ function isVerbindingsFout(fout) {
   return isNetwerkFout(fout) && !/HTTP \d{3}/.test(String(fout && fout.message));
 }
 
+// Types waarvan de scraper de tekst zelf levert (zelfde lijst als GEEN_TEKSTOPHAAL_TYPES in basis/gedeeld.js).
+const TYPES_MET_EIGEN_TEKST_STANDAARD = new Set(["ibabs", "ibabs-dashboard", "moties", "schriftelijke-vragen", "camera", "ted", "tenderned", "stroomstoringen"]);
+function typeMetEigenTekst(type) {
+  try {
+    return require("../basis/gedeeld").GEEN_TEKSTOPHAAL_TYPES.has(type);
+  } catch {
+    return TYPES_MET_EIGEN_TEKST_STANDAARD.has(type);
+  }
+}
+
 async function controleerTekst(oordeel, bron, opties = {}) {
   const indexen = kiesSteekproef(oordeel.geldig, TEKST_STEEKPROEF);
   const monsters = indexen.map((i) => ({
@@ -272,7 +284,11 @@ async function controleerTekst(oordeel, bron, opties = {}) {
   }));
   let verbindingsFouten = 0;
   const haalTekst = opties.haalTekst || haalArtikelTekst;
+  // Bronnen met een eigen tekstmethode (iBabs leest de pdf zelf, moties, camera, ...) of zonder tekstophalen
+  // krijgen de tekst die hun scraper al meegeeft; er wordt dan niets bijgehaald dat die tekst overschrijft.
+  const eigenTekst = typeMetEigenTekst(bron.type) || bron.geenTekstOphalen === true;
   const { perBron } = await vulBerichtenAanMetTekst(monsters, {
+    nietOphalen: () => eigenTekst,
     haalTekst: async (url, tekstOpties) => {
       try {
         return await haalTekst(url, tekstOpties);
@@ -327,6 +343,8 @@ async function controleerTekst(oordeel, bron, opties = {}) {
   oordeel.geslaagd = false;
   oordeel.twijfel = false;
   oordeel.rustig = false;
+  // Als dit de ENIGE reden is (de lijst zelf is in orde), kan de bron als "alleen kop en link" worden toegevoegd.
+  oordeel.alleenTekstFout = oordeel.redenen.length === 0;
   oordeel.redenen.push(
     `Te weinig berichten leveren bruikbare tekst op: ${oordeel.tekstTekst}, minimaal ${Math.round(MIN_TEKST_DEKKING * 100)}% met ${MIN_TEKST_TEKENS} tekens of meer nodig${details.length ? ` (${details.join(", ")})` : ""}. Gemini zou van deze bron vooral titels zien en kan het gevolg voor mensen dan niet beoordelen.`
   );

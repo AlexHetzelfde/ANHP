@@ -114,7 +114,7 @@ alleen die aan.
 | `bronstatus/` | doen de bronnen het nog? `classificeer.js`, `beoordeel.js`, `voorbeeld.js`, `index.js` en `melding.js` (zie het hoofdstuk Bronstatus hieronder) |
 | `signalering/` | wat een bericht rood of belangrijk maakt: `alert-regels.js`, `bron-rood.js`, `jubileum.js`, `bewijs.js` (aandacht in andere media), `samengesteld.js`, `dossiers.js`, `cluster.js` (dubbel nieuws herkennen) en `prioriteit/` (score, routes, verhalen, geheugen) |
 | `functies/` | `agenda-signalering.js` (agendapunten uit het nieuws), en de raadsvergaderingen: `besluitenlijst.js` en `verslag.js` |
-| `gereedschap/` | bronnen beheren: `voeg-bron-toe.js`, `herstel-bronnen.js`, `valideer-bronnen.js`, `valideer-rubrieken.js` en hun hulpbestanden (`bron-ontdekking.js`, `bron-poort.js`, `bronnen-schrijver.js`, `gemini-recept-lus.js`, en voor "Bron toevoegen": `bronnen-invoer.js`, `bron-formulier.js`, `dekking.js`, `detail-selector.js`; voor "Bron verwijderen": `verwijder-bron.js`, `bron-verwijderbaar.js`) |
+| `gereedschap/` | bronnen beheren: `voeg-bron-toe.js`, `herstel-bronnen.js`, `valideer-bronnen.js`, `valideer-rubrieken.js` en hun hulpbestanden (`bron-ontdekking.js`, `bron-poort.js`, `bronnen-schrijver.js`, `gemini-recept-lus.js`, `platform-herkenning.js`, `ibabs-ontdekking.js`, `bron-scoring.js`, en voor "Bron toevoegen": `bronnen-invoer.js`, `bron-formulier.js`, `dekking.js`, `detail-selector.js`; voor "Bron verwijderen": `verwijder-bron.js`, `bron-verwijderbaar.js`) |
 | `tests/` | alle unittests (`npm test` in `kern/`) |
 
 ## data/<gemeente>/

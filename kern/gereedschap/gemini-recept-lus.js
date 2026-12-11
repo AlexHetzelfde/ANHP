@@ -681,12 +681,15 @@ async function geminiAnalyse(ctx) {
 async function geminiPad(ctx) {
   const { $, url, paginaLinks, analyse, testKandidaat, verwerk, verslag, log } = ctx;
   const { vraag, schoon, padKandidaten, referentie, totaalGezien } = analyse;
+  // ctx.maxPogingen: "Bron toevoegen" verzamelt alle werkende methodes en vraagt Gemini pas om verbeterpogingen
+  // als nog niets werkt. Is er al een werkende methode, dan wordt alleen het recept van poging 1 nog gemeten.
+  const maxPogingen = Math.max(1, Math.min(Number(ctx.maxPogingen) || MAX_POGINGEN, MAX_POGINGEN));
 
   const geschiedenis = [];
   let laatsteGezien = referentie;
   let geenAchtereen = 0;
 
-  for (let poging = 1; poging <= MAX_POGINGEN; poging++) {
+  for (let poging = 1; poging <= maxPogingen; poging++) {
     const modelIndex = Math.min(poging - 1, MODELLEN.length - 1);
     const model = MODELLEN[modelIndex];
 
@@ -771,4 +774,5 @@ module.exports = {
   leesAntwoord,
   MODELLEN,
   MAX_POGINGEN,
+  maakStandaardVraag,
 };

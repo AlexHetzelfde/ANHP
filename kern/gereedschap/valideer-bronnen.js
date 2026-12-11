@@ -84,6 +84,28 @@ function valideerBronnen(lijst) {
       fouten.push(`${label}: type "moties" heeft een iBabs-rapport-url nodig (…/Reports/Details/<id>) — deze bron zou 0 berichten opleveren.`);
     }
 
+    if (bron.type === "ibabs") {
+      if (!/Reports\/Details\/[a-f0-9-]{36}/i.test(bron.url || "")) {
+        fouten.push(`${label}: type "ibabs" heeft een iBabs-rapport-url nodig (…/Reports/Details/<id>) — deze bron zou 0 berichten opleveren.`);
+      }
+      const cfg = bron.ibabs;
+      if (cfg !== undefined) {
+        if (!cfg || typeof cfg !== "object" || !Array.isArray(cfg.kolommen) || cfg.kolommen.length === 0 || cfg.kolommen.some((k) => !k || typeof k.data !== "string" || !k.data)) {
+          fouten.push(`${label}: "ibabs.kolommen" moet een lijst zijn van objecten met een "data"-naam.`);
+        } else {
+          if (cfg.titelVeld !== undefined && (typeof cfg.titelVeld !== "string" || !cfg.titelVeld)) fouten.push(`${label}: "ibabs.titelVeld" moet een veldnaam zijn.`);
+          if (cfg.sorteerRichting !== undefined && !["asc", "desc"].includes(cfg.sorteerRichting)) fouten.push(`${label}: "ibabs.sorteerRichting" moet asc of desc zijn.`);
+          if (cfg.sorteerKolom !== undefined && !cfg.kolommen.some((k) => k.data === cfg.sorteerKolom)) fouten.push(`${label}: "ibabs.sorteerKolom" (${JSON.stringify(cfg.sorteerKolom)}) staat niet in de kolommen.`);
+          for (const lijstNaam of ["datumVelden", "samenvattingVelden"]) {
+            if (cfg[lijstNaam] !== undefined && (!Array.isArray(cfg[lijstNaam]) || cfg[lijstNaam].some((v) => typeof v !== "string"))) fouten.push(`${label}: "ibabs.${lijstNaam}" moet een lijst met veldnamen zijn.`);
+          }
+        }
+      }
+    }
+    for (const vlag of ["datumZonderJaar", "geenTekstOphalen"]) {
+      if (bron[vlag] !== undefined && typeof bron[vlag] !== "boolean") fouten.push(`${label}: "${vlag}" moet true of false zijn.`);
+    }
+
     if (bron.type === "json-api" && !(bron.json && bron.json.titelVeld && bron.json.linkVeld)) {
       fouten.push(`${label}: type "json-api" mist "json" met minstens "titelVeld" en "linkVeld" — deze bron zou 0 berichten opleveren.`);
     }

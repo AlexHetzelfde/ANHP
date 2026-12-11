@@ -306,6 +306,57 @@ Twee aanvullingen op "Bron toevoegen". Zie `gemeenten/README.md` voor hoe je ze 
   door de workflow en het sluiten van het issue na het mergen. Wel getest met een echte lokale git-repo en
   met een nagebootste `gh` (`kern/tests/bron-verwijderen.test.js`), en de popup in een echte browser.
 
+### Bron toevoegen slimmer 2026-12-11 (buiten de fasen om)
+
+Aanleiding: de issues #4 (iBabs van de provincie) en #5 (zaandamzuid.info, protestantse-gemeente-zaandam.nl,
+zaans.nl). Doel: een bron toevoegen werkt dynamisch voor elke nieuwe bron, ook van andere gemeenten en platforms,
+en een mislukking laat zien wat er geprobeerd is. Zie `gemeenten/README.md` ("Een bron toevoegen") voor het gebruik.
+
+Wat er mis was (uit de code en de logboeken):
+- De ontdekking nam de **eerste** methode die slaagde (feed, REST, JSON-LD, patronen, Gemini), niet de beste.
+- iBabs kwam er niet in voor: een rapport is een lege tabel die zijn rijen via een aparte aanroep laadt, dus de
+  algemene methodes zagen niets. Het iBabs-adres was bovendien dat van de gemeente van de run, niet van de bron-url.
+- Een voorbeeld dat een document was (een `/Reports/Document/...`-link, 0 tekens tekst) of een kort artikel (114
+  tekens, minimaal 150) liet de hele bron mislukken, nog voordat de lijst was beoordeeld.
+- Datums zonder jaar ("30 sep") werkten alleen bij soort agenda; bij nieuws viel de bron af op "geen leesbare datum",
+  met het advies "kies agenda", dat voor een nieuwslijst niet klopt.
+- De referentie (wat Gemini op de pagina ziet) dekte steeds maar 7 tot 12 procent van de berichten (10 van 136, 24
+  van 197, 50 van 628).
+
+Wat er nu is:
+- **Platform herkennen** (`gereedschap/platform-herkenning.js`): iBabs, Notubiz, WordPress, Drupal; een nieuw platform is
+  een object in de lijst `PLATFORMEN`. Alleen platformen met `adapter: true` hebben een eigen ontdekking.
+- **iBabs-adapter** (`gereedschap/ibabs-ontdekking.js`): geen Gemini nodig. Het portaaladres komt uit de bron-url
+  (`scrapers/ibabs.js` en `moties.js`: `basisUrlVoor`). Kolommen worden uitgezocht (pagina, één kolom `title`, de kolommen van bestaande
+  iBabs-bronnen, de standaardset) tot een aanroep een titel en een datum oplevert; datumvelden, samenvattingsvelden,
+  titelveld (`ibabs.titelVeld`) en sortering (nieuwste eerst, gecontroleerd) volgen uit de rijen. Een voorbeeld dat een
+  document of stuk is, bewijst dat de pdf-bijlagen leesbaar zijn. Een kalender (`/Calendar`) wordt `ibabs-kalender`.
+  De proef gebeurt in testmodus (`bron.testModus`, alleen in de test): de 10 nieuwste stukken, ongeacht leeftijd, want
+  het venster van de dagelijkse run (gisteren en vandaag) laat bij een rustig rapport niets over om te beoordelen.
+- **Alle methodes meten, dan kiezen** (`bron-ontdekking.js`, `bron-scoring.js`): elke methode wordt gemeten, ook als een
+  eerdere al werkt. Per kandidaat komt een score (tekst 30, datum 20, volledigheid 25, foto 5, stabiliteit 15, aftrek
+  voor waarschuwingen en twijfel). **Gemini is scheidsrechter**: hij krijgt de cijfers en voorbeelden en kiest uit de
+  kandidaten die minstens 75% van de hoogste score hebben; een onbruikbaar antwoord betekent de hoogste score. De
+  poort blijft het veto. Zijn er al werkende methodes, dan doet de Gemini-lus geen verbeterpogingen meer (`maxPogingen`).
+  Het model van de scheidsrechter: `BRON_SCHEIDSRECHTER_MODEL_INDEX` (0 = eerste van `GEMINI_MODELLEN`, nu Flash-Lite).
+- **Eerst repareren, dan beoordelen**: jaarloze datums in een nieuwslijst krijgen het jaar afgeleid, nooit in de
+  toekomst (`bron.datumZonderJaar`, `haalDatumZonderJaar(..., { verleden: true })`), en de methode wordt opnieuw gemeten.
+- **Het tekstvak is geen poort meer**: een voorbeeld dat niets oplevert blokkeert niets; het tekstvak wordt dan uit meerdere
+  berichten van de bron afgeleid (`leidAfUitMeerdere`), en lukt dat niet, dan geldt de algemene tekstherkenning. Een
+  bron waarvan alleen de tekst ontbreekt, wordt toegevoegd als "alleen kop en link" (`bron.geenTekstOphalen`, geen AI-herschrijving).
+  Bronnen met een eigen tekstmethode (iBabs, moties, ...) worden niet meer op bijgehaalde tekst beoordeeld.
+- **Logboek**: per stap duur en uitkomst, per poging de aanroep en het antwoord (iBabs), de rangorde met uitleg, en de
+  reden van de keuze. In het issue staat een samenvatting; het volledige logboek staat in de run (Actions-tab).
+  Elke toegevoegde bron krijgt een `_opmerking` in zijn bestand met hoe hij tot stand kwam.
+- Nieuwe validatie in `valideer-bronnen.js`: iBabs-url en -configuratie, `datumZonderJaar`, `geenTekstOphalen`.
+- Getest met een nagebootst iBabs-portaal en een lokale nieuwssite (`tests/hulp/mock-ibabs.js`, `tests/ibabs-ontdekking.test.js`,
+  `tests/bron-ontdekking.test.js`, `tests/bron-scoring.test.js`, `tests/datum-zonder-jaar.test.js`).
+- **Nog niet op GitHub zelf geprobeerd**, en dat is belangrijk: het echte iBabs-portaal is niet vanuit de bouwomgeving
+  bereikbaar, dus de kolomzoeker is getest tegen een nagebootst portaal. Of de rapportpagina van de provincie een
+  bruikbaar columns-blok heeft, of dat `title` als enige kolom rijen geeft, blijkt pas in de eerste echte run; daarom
+  logt de adapter elke poging. Voer issue #4 opnieuw in en stuur het logboek terug als het niet lukt. Ook nog niet
+  geprobeerd met echte Gemini-aanroepen: de scheidsrechter en de lengte van de prompt.
+
 ### Bronnen toegevoegd 2026-11-16 (buiten de fasen om)
 
 - `veiligheidsregio-nieuws` (bronnen.js, type gemini-recept met selectors): nieuws van de Veiligheidsregio Zaanstreek-Waterland. Tag 112, herkomst officieel, prio 3, AI herschrijft. Gekoppeld in gemeenten.json aan zaanstad, waterland, wormerland, oostzaan, landsmeer, purmerend en edam-volendam (alleen de eerste pagina van de lijst wordt gelezen).

@@ -633,9 +633,11 @@ async function draai(deps = {}) {
   }
 
   const opties = {
+    // geenTekstOphalen: "Bron toevoegen" zet dit bij een bron waarvan de berichtpagina's geen tekst geven (alleen kop en link).
     nietOphalen: (b) =>
       gedeeld.GEEN_TEKSTOPHAAL_TYPES.has(bronPerId[b.bronId] && bronPerId[b.bronId].type) ||
-      gedeeld.GEEN_TEKSTOPHAAL_BRONNEN.has(b.bronId),
+      gedeeld.GEEN_TEKSTOPHAAL_BRONNEN.has(b.bronId) ||
+      (bronPerId[b.bronId] && bronPerId[b.bronId].geenTekstOphalen === true),
     detailSelectorVoor: (b) => {
       const bron = bronPerId[b.bronId];
       return bron && bron.detailSelector ? bron.detailSelector : null;

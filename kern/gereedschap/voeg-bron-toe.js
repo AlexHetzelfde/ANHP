@@ -47,6 +47,7 @@ const { leesRegels, maakId } = require("./bronnen-invoer");
 const { leesIssue } = require("./bron-formulier");
 const { stelDekkingVoor } = require("./dekking");
 const detailSelector = require("./detail-selector");
+const { herkenPlatform } = require("./platform-herkenning");
 
 const GELDIGE_HERKOMSTEN = ["signaal", "officieel", "organisatie"];
 const GELDIGE_AGENDAFILTERS = ["alles", "eerste-of-jubileum"];
@@ -74,6 +75,8 @@ function echteDeps() {
     beoordeelAgendaRelevantie: require("../verwerking/agenda-regels").beoordeelAgendaRelevantie,
     haalHtml: (url) => require("../basis/hulpmiddelen").haalOp(url, 2, { stil: true, timeoutMs: 20_000 }),
     leidAfUitVoorbeeld: detailSelector.leidAfUitVoorbeeld,
+    leidAfUitMeerdere: detailSelector.leidAfUitMeerdere,
+    soortVoorbeeld: detailSelector.soortVoorbeeld,
     bewijsOpAndereBerichten: detailSelector.bewijsOpAndereBerichten,
     zetDetailSelector,
   };
@@ -81,7 +84,7 @@ function echteDeps() {
 
 // Bepaalt de NH-ANP-instellingen van de bron: wat je opgeeft, anders wat er al is, anders de veilige
 // standaard (rubriek Zonder tag, herkomst onbekend, alleen kop en link).
-function bepaalNhanpProfiel({ id, rubriek, herkomst, agendaFilter, soort }) {
+function bepaalNhanpProfiel({ id, rubriek, herkomst, agendaFilter, soort, geenHerschrijf = false }) {
   const huidig = rubrieken.isBekendeBron(id) ? rubrieken.profielVoor(id) : null;
   const kies = (waarde, bestaandeWaarde, standaard) =>
     waarde && waarde !== "behouden" ? waarde : bestaandeWaarde !== undefined && bestaandeWaarde !== null ? bestaandeWaarde : standaard;
@@ -90,7 +93,8 @@ function bepaalNhanpProfiel({ id, rubriek, herkomst, agendaFilter, soort }) {
   const gekozenHerkomst = kies(herkomst, huidig && huidig.herkomst, "onbekend");
   const gekozenFilter = soort === "agenda" ? kies(agendaFilter, huidig && huidig.agendaFilter, STANDAARD_AGENDAFILTER) : undefined;
   const mag = gekozenHerkomst === "officieel" || gekozenHerkomst === "organisatie";
-  const herschrijf = huidig && huidig.herkomst === gekozenHerkomst ? huidig.herschrijf === true && mag : mag;
+  // Een bron zonder bruikbare tekst ("alleen kop en link") mag niet door de AI worden herschreven: er is niets om te herschrijven.
+  const herschrijf = geenHerschrijf ? false : huidig && huidig.herkomst === gekozenHerkomst ? huidig.herschrijf === true && mag : mag;
   const prio =
     huidig && huidig.herkomst === gekozenHerkomst && Number.isInteger(huidig.prio) ? huidig.prio : gekozenHerkomst === "organisatie" ? 4 : 3;
   return { rubriek: gekozenRubriek, herkomst: gekozenHerkomst, herschrijf, prio, ...(gekozenFilter ? { agendaFilter: gekozenFilter } : {}) };
@@ -184,30 +188,43 @@ async function verwerk(regel, basisCtx, uit) {
   }
 
   const isFeed = ctx.feedStatus.has(regel.url) ? ctx.feedStatus.get(regel.url) : await deps.isDirecteFeed(regel.url);
-  if (!isFeed && !instellingen.apiKey) {
+  // Een iBabs-rapport of -kalender heeft een eigen ontdekking zonder Gemini (zie ibabs-ontdekking.js).
+  const platformVooraf = herkenPlatform({ url: regel.url });
+  const eigenOntdekking = platformVooraf.platform !== null && platformVooraf.adapter === true;
+  if (!isFeed && !eigenOntdekking && !instellingen.apiKey) {
     uit.status = "mislukt";
     uit.reden = deps.GEMINI_VERPLICHT_MELDING || "GEMINI_API_KEY ontbreekt. Voor een gewone HTML-pagina heeft het toevoegen van een bron Gemini nodig.";
     return;
   }
-  if (!isFeed && ctx.breaker.gestopt) {
+  if (!isFeed && !eigenOntdekking && ctx.breaker.gestopt) {
     uit.status = "uitgesteld";
     uit.reden = "Gemini meldde eerder in deze run dat het quotum op is (HTTP 429). Stuur deze url later opnieuw in.";
     return;
   }
 
-  // Het voorbeeldartikel: daaruit leiden we af waar de tekst van een bericht staat. Dat kost geen AI-verzoek,
-  // en een slecht voorbeeld melden we nu al, voordat er iets wordt uitgezocht.
+  // Het voorbeeldartikel: daaruit leiden we af waar de tekst van een bericht staat. Dat kost geen AI-verzoek.
+  // Het tekstvak is een extraatje, geen poort: lukt het niet, dan wordt de bron toch uitgezocht (zie hieronder) en wordt
+  // het tekstvak daarna uit meerdere berichten van de bron geprobeerd. Een voorbeeld dat een document is (pdf, iBabs-bijlage)
+  // heeft geen tekstvak en wordt niet als artikel behandeld.
   let afgeleid = null;
+  let zoekTekstvakAlsnog = false;
+  const bepaalVoorbeeldSoort = deps.soortVoorbeeld || detailSelector.soortVoorbeeld;
   if (voorbeeld) {
-    const af = await deps.leidAfUitVoorbeeld(voorbeeld, { haalHtml: deps.haalHtml });
-    if (af.fout) {
-      uit.status = "mislukt";
-      uit.reden = af.fout;
-      return;
+    const sv = bepaalVoorbeeldSoort(voorbeeld);
+    if (sv.document) {
+      uit.info.push(`Het voorbeeld is een ${sv.uitleg}, geen artikelpagina: daar valt geen tekstvak uit af te leiden. ${eigenOntdekking ? "Het wordt gebruikt om te bewijzen dat de bijlagen van dit platform te lezen zijn." : "Het wordt overgeslagen."}`);
+    } else {
+      const af = await deps.leidAfUitVoorbeeld(voorbeeld, { haalHtml: deps.haalHtml });
+      if (af.fout) {
+        log.log(`Het voorbeeldartikel gaf geen tekstvak: ${af.fout}`);
+        uit.waarschuwingen.push(`${af.fout} De bron wordt toch uitgezocht; daarna wordt het tekstvak uit meerdere berichten van de bron afgeleid.`);
+        zoekTekstvakAlsnog = true;
+      } else {
+        afgeleid = af;
+        uit.info.push(`Tekstvak afgeleid uit het voorbeeldartikel: \`${af.selector}\` (${af.tekens} tekens).`);
+        uit.waarschuwingen.push(...(af.waarschuwingen || []));
+      }
     }
-    afgeleid = af;
-    uit.info.push(`Tekstvak afgeleid uit het voorbeeldartikel: \`${af.selector}\` (${af.tekens} tekens).`);
-    uit.waarschuwingen.push(...(af.waarschuwingen || []));
   }
 
   // De log doorgeven zodat een 429 van Gemini opvalt.
@@ -228,6 +245,7 @@ async function verwerk(regel, basisCtx, uit) {
     soort: signalering ? "nieuws" : soort,
     apiKey: instellingen.apiKey,
     detailSelector: afgeleid ? afgeleid.selector : bestaand ? bestaand.detailSelector : undefined,
+    voorbeeld: voorbeeld || undefined,
     log: kijkLog,
   });
   if (ctx.breaker.zag429) ctx.breaker.gestopt = true;
@@ -235,7 +253,8 @@ async function verwerk(regel, basisCtx, uit) {
   if (!gevonden.bron) {
     uit.status = "mislukt";
     uit.reden = gevonden.fout || "Geen enkele methode kon deze bron bewijsbaar ophalen.";
-    uit.rapport = deps.maakRapport ? String(deps.maakRapport({ url: regel.url, id, verslag: gevonden.verslag, fout: gevonden.fout }) || "").slice(0, 3000) : "";
+    uit.rapport = deps.maakRapport ? String(deps.maakRapport({ url: regel.url, id, verslag: gevonden.verslag, fout: gevonden.fout, platform: gevonden.platform, keuze: gevonden.keuze }) || "").slice(0, 6000) : "";
+    (gevonden.info || []).forEach((t) => uit.info.push(t));
     return;
   }
   if (gevonden.twijfelachtig && !instellingen.accepteerTwijfel) {
@@ -245,21 +264,64 @@ async function verwerk(regel, basisCtx, uit) {
     return;
   }
 
-  if (afgeleid) {
-    // Een directe feed geeft de detailSelector niet door; daarom zetten we hem hier altijd zelf.
-    gevonden.bron.detailSelector = afgeleid.selector;
-    const bewijs = await deps.bewijsOpAndereBerichten(afgeleid.selector, {
-      items: (gevonden.oordeel && gevonden.oordeel.geldig) || [],
-      uitgesloten: [voorbeeld, regel.url],
-      haalHtml: deps.haalHtml,
-    });
-    if (!bewijs.ok) {
-      uit.status = "mislukt";
-      uit.reden = redenSelectorFout(afgeleid.selector, bewijs);
-      return;
+  // Platform en keuze: wat er is herkend en waarom deze methode is gekozen (het volledige logboek staat in de Action).
+  if (gevonden.platform) uit.info.push(`Platform herkend: ${gevonden.platform.naam} (${gevonden.platform.bewijs.join("; ")}).`);
+  (gevonden.info || []).forEach((t) => uit.info.push(t));
+  if (gevonden.keuze && gevonden.keuze.rangorde && gevonden.keuze.rangorde.length > 1) {
+    const door = gevonden.keuze.methode === "gemini" ? "Gemini als scheidsrechter" : "de hoogste score";
+    uit.info.push(
+      `${gevonden.keuze.rangorde.length} methodes werkten; gekozen door ${door}: ${gevonden.bron.type}. Reden: ${gevonden.keuze.reden}. ` +
+        `Rangorde: ${gevonden.keuze.rangorde.map((k) => `${k.id} ${k.type} (${k.stap}) ${k.score}/100${k.gekozen ? " ← gekozen" : ""}`).join("; ")}.`
+    );
+    if (gevonden.keuze.afwijkend) uit.waarschuwingen.push("Gemini koos niet de methode met de hoogste score; de reden staat hierboven. Controleer de voorbeelden.");
+  } else if (gevonden.keuze && gevonden.keuze.rangorde && gevonden.keuze.rangorde.length === 1) {
+    uit.info.push(`Er werkte één methode: ${gevonden.bron.type} (${gevonden.keuze.rangorde[0].stap}).`);
+  }
+  if (gevonden.lijstAlleen) {
+    uit.info.push('Toegevoegd als "alleen kop en link": de lijst, datums en links kloppen, maar op de berichtpagina\'s is geen bruikbare tekst gevonden.');
+  }
+
+  // Het tekstvak (detailSelector). Eerst het afgeleide uit het voorbeeld controleren op andere berichten; werkt dat niet
+  // (of is er geen bruikbaar voorbeeld), dan wordt het uit meerdere berichten van de bron afgeleid; lukt ook dat niet, dan
+  // gebruikt de bron de algemene tekstherkenning. Het tekstvak blokkeert de bron niet meer.
+  const lijstItems = (gevonden.oordeel && gevonden.oordeel.geldig) || [];
+  if ((afgeleid || zoekTekstvakAlsnog) && !gevonden.lijstAlleen && !eigenOntdekking) {
+    let gekozenSelector = null;
+    if (afgeleid) {
+      const bewijs = await deps.bewijsOpAndereBerichten(afgeleid.selector, { items: lijstItems, uitgesloten: [voorbeeld, regel.url], haalHtml: deps.haalHtml });
+      if (bewijs.ok) {
+        gekozenSelector = afgeleid.selector;
+        uit.info.push(`Tekstvak \`${afgeleid.selector}\` bewezen op ${bewijs.treffers} van ${bewijs.gecontroleerd} andere bericht(en).`);
+        uit.waarschuwingen.push(...bewijs.waarschuwingen);
+      } else {
+        uit.waarschuwingen.push(`${redenSelectorFout(afgeleid.selector, bewijs).replace(/ Kies een ander voorbeeldartikel.*$/, "")} Het tekstvak wordt daarom opnieuw afgeleid uit meerdere berichten van de bron.`);
+      }
     }
-    uit.info.push(`Tekstvak \`${afgeleid.selector}\` bewezen op ${bewijs.treffers} van ${bewijs.gecontroleerd} andere bericht(en).`);
-    uit.waarschuwingen.push(...bewijs.waarschuwingen);
+    if (!gekozenSelector && deps.leidAfUitMeerdere) {
+      const meer = await deps.leidAfUitMeerdere(lijstItems, { uitgesloten: [voorbeeld, regel.url].filter(Boolean), haalHtml: deps.haalHtml });
+      (meer.logregels || []).forEach((r) => log.log(r));
+      if (meer.selector) {
+        gekozenSelector = meer.selector;
+        uit.info.push(`Tekstvak \`${meer.selector}\` afgeleid uit ${meer.bekeken} berichten van de bron (bruikbare tekst bij ${Math.round(meer.dekking * 100)}%).`);
+        uit.waarschuwingen.push(...(meer.waarschuwingen || []));
+      } else {
+        uit.waarschuwingen.push(`Er is geen betrouwbaar tekstvak gevonden (${meer.fout}). De bron gebruikt de algemene tekstherkenning; controleer in de voorbeelden of de tekst goed is.`);
+      }
+    }
+    if (gekozenSelector) gevonden.bron.detailSelector = gekozenSelector;
+    else delete gevonden.bron.detailSelector;
+  }
+
+  // Een toelichting voor mensen in het bronbestand (de code negeert velden met een underscore): hoe is deze bron tot stand gekomen?
+  {
+    const delen = [`Toegevoegd via "Bron toevoegen" op ${new Date().toISOString().slice(0, 10)}`];
+    if (gevonden.platform) delen.push(`platform ${gevonden.platform.naam}`);
+    if (gevonden.keuze && gevonden.keuze.rangorde && gevonden.keuze.rangorde.length > 1) {
+      delen.push(`gekozen uit ${gevonden.keuze.rangorde.length} werkende methodes door ${gevonden.keuze.methode === "gemini" ? "Gemini" : "de score"}: ${gevonden.keuze.reden}`);
+    }
+    if (gevonden.bron.datumZonderJaar) delen.push("datums staan zonder jaar: het jaar wordt afgeleid");
+    if (gevonden.lijstAlleen) delen.push("geen bruikbare tekst op de berichtpagina's: alleen kop en link");
+    gevonden.bron._opmerking = `${delen.join("; ")}.`;
   }
 
   if (bestaand && bestaand.rustig && !gevonden.bron.rustig) gevonden.bron.rustig = true;
@@ -283,7 +345,7 @@ async function verwerk(regel, basisCtx, uit) {
   const doelMap = bestaand ? undefined : kiesMap(dekking);
   // Eén bestand per bron: de scraper, het profiel en de koppeling aan gemeenten worden in een keer geschreven.
   // Andermans artikelen: een signaleringsbron krijgt altijd herkomst "signaal" (alleen kop en link, nooit herschreven).
-  const nhanp = bepaalNhanpProfiel({ id, rubriek, herkomst: signalering ? "signaal" : herkomst, agendaFilter: instellingen.agendaFilter, soort: gevonden.bron.soort });
+  const nhanp = bepaalNhanpProfiel({ id, rubriek, herkomst: signalering ? "signaal" : herkomst, agendaFilter: instellingen.agendaFilter, soort: gevonden.bron.soort, geenHerschrijf: gevonden.lijstAlleen === true });
   if (signalering) {
     gevonden.bron.alleenAgenda = true;
     uit.info.push("Signaleringsbron: telt mee voor de agenda en de dossiers; de berichten komen niet in de nieuwsstroom.");
@@ -327,6 +389,8 @@ async function verwerk(regel, basisCtx, uit) {
     aantal: gevonden.oordeel ? gevonden.oordeel.aantal : 0,
     binnenVenster: `${venster.binnen} van ${venster.totaal}`,
     detailSelector: gevonden.bron.detailSelector || null,
+    platform: gevonden.platform ? gevonden.platform.naam : null,
+    lijstAlleen: gevonden.lijstAlleen === true,
   };
 }
 
