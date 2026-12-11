@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-11T15:01:02.780Z",
+  "gegenereerdOp": "2026-12-11T17:01:02.733Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -52,6 +52,83 @@
   "cameraReeksen": [],
   "berichten": [
     {
+      "id": "4fd8cd4526-v1",
+      "groepId": "4fd8cd4526",
+      "versie": 1,
+      "url": "https://www.noord-holland.nl/Actueel/Archief/2026/December_2026/Commissaris_van_de_Koning_bezoekt_Bloemendaal",
+      "kop": "Commissaris van de Koning Arthur van Dijk brengt ambtsbezoek aan Bloemendaal",
+      "tekst": null,
+      "rubriek": "GEM",
+      "tagBron": "ai",
+      "herkomst": "officieel",
+      "prio": 4,
+      "tijd": "2026-12-11T16:20:06.000Z",
+      "heeftTijd": true,
+      "woorden": 525,
+      "afgekapt": false,
+      "bronId": "nh-actueel",
+      "bronNaam": "Provincie Noord-Holland — Actueel",
+      "ai": true,
+      "controle": "cijfers-ok",
+      "eerstGezienOp": "2026-12-11T17:01:02.733Z",
+      "gecontroleerdOp": "2026-12-11T17:01:02.733Z",
+      "bronTitel": "Commissaris van de Koning bezoekt Bloemendaal",
+      "bronLengte": 3507,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "persType": {
+        "soort": "overig"
+      }
+    },
+    {
+      "id": "ada64b388e-v1",
+      "groepId": "ada64b388e",
+      "versie": 1,
+      "url": "https://www.stroomstoringkaart.nl/storing/2026/zaandam-2026-12-11-ca7cc3",
+      "kop": "Stroomstoring in Zaandam",
+      "tekst": null,
+      "rubriek": "112",
+      "tagBron": "bron",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-11T15:55:00.000Z",
+      "heeftTijd": true,
+      "woorden": 54,
+      "afgekapt": false,
+      "bronId": "stroomstoringkaart",
+      "bronNaam": "Stroomstoringkaart: stroomstoringen Zaanstreek-Waterland",
+      "ai": false,
+      "controle": "geen-ai",
+      "eerstGezienOp": "2026-12-11T17:01:02.733Z",
+      "gecontroleerdOp": "2026-12-11T17:01:02.733Z",
+      "bronTitel": "Stroomstoring in Zaandam",
+      "bronLengte": 380,
+      "huishoudens": 500,
+      "ernst": {
+        "huishoudens": 500,
+        "piek": 500,
+        "percentage": 100
+      },
+      "rood": {
+        "sinds": "2026-12-11T17:01:02.733Z",
+        "score": 1,
+        "route": "stroom-ernst",
+        "reden": "Stroomstoring in Zaanstreek-Waterland: 500 huishoudens, de grootste storing tot nu toe",
+        "label": "stroomstoring"
+      }
+    },
+    {
       "id": "f42ad600f3-v1",
       "groepId": "f42ad600f3",
       "versie": 1,
@@ -77,39 +154,8 @@
       "huishoudens": 25,
       "ernst": {
         "huishoudens": 25,
-        "piek": 300,
-        "percentage": 8
-      },
-      "tagVersie": 2
-    },
-    {
-      "id": "83d2fcf7b0-v1",
-      "groepId": "83d2fcf7b0",
-      "versie": 1,
-      "url": "https://www.stroomstoringkaart.nl/storing/2026/zaandam-2026-12-11-bda243",
-      "kop": "Stroomstoring in Zaandam",
-      "tekst": null,
-      "rubriek": "112",
-      "tagBron": "bron",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-11T02:42:00.000Z",
-      "heeftTijd": true,
-      "woorden": 48,
-      "afgekapt": false,
-      "bronId": "stroomstoringkaart",
-      "bronNaam": "Stroomstoringkaart: stroomstoringen Zaanstreek-Waterland",
-      "ai": false,
-      "controle": "geen-ai",
-      "eerstGezienOp": "2026-12-11T03:01:01.465Z",
-      "gecontroleerdOp": "2026-12-11T15:01:02.780Z",
-      "bronTitel": "Stroomstoring in Zaandam",
-      "bronLengte": 345,
-      "huishoudens": 100,
-      "ernst": {
-        "huishoudens": 100,
-        "piek": 300,
-        "percentage": 33
+        "piek": 500,
+        "percentage": 5
       },
       "tagVersie": 2
     },
@@ -139,39 +185,8 @@
       "huishoudens": 200,
       "ernst": {
         "huishoudens": 200,
-        "piek": 300,
-        "percentage": 67
-      },
-      "tagVersie": 2
-    },
-    {
-      "id": "68a69f5d90-v1",
-      "groepId": "68a69f5d90",
-      "versie": 1,
-      "url": "https://www.stroomstoringkaart.nl/storing/2026/volendam-2026-12-10-43578f",
-      "kop": "Stroomstoring in Volendam",
-      "tekst": null,
-      "rubriek": "112",
-      "tagBron": "bron",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-10T20:22:00.000Z",
-      "heeftTijd": true,
-      "woorden": 49,
-      "afgekapt": false,
-      "bronId": "stroomstoringkaart",
-      "bronNaam": "Stroomstoringkaart: stroomstoringen Zaanstreek-Waterland",
-      "ai": false,
-      "controle": "geen-ai",
-      "eerstGezienOp": "2026-12-11T10:38:20.198Z",
-      "gecontroleerdOp": "2026-12-11T15:01:02.780Z",
-      "bronTitel": "Stroomstoring in Volendam",
-      "bronLengte": 349,
-      "huishoudens": 100,
-      "ernst": {
-        "huishoudens": 100,
-        "piek": 300,
-        "percentage": 33
+        "piek": 500,
+        "percentage": 40
       },
       "tagVersie": 2
     },
