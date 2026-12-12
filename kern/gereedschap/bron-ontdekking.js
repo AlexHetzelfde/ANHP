@@ -137,6 +137,7 @@ function bouwEindBron(basis, kandidaat, oordeel, soort, behoud = {}) {
   if (oordeel.rustig || kandidaat.rustig) bron.rustig = true;
   const detailSelector = kandidaat.detailSelector || behoud.detailSelector;
   if (detailSelector) bron.detailSelector = detailSelector;
+  if (kandidaat.berichtSelector) bron.berichtSelector = kandidaat.berichtSelector;
   if (kandidaat.selectors) bron.selectors = kandidaat.selectors;
   if (kandidaat.paginering) bron.paginering = kandidaat.paginering;
   if (kandidaat.json) bron.json = kandidaat.json;
@@ -535,7 +536,8 @@ async function ontdekBronIntern(opties) {
         return null;
       }
       log.log(`  Patroon "${generiek.selector}" vond ${generiek.berichten.length} bericht(en), nu testen met de echte scraper...`);
-      return verwerk("generieke-lijst", await testKandidaat({ type: "generieke-lijst", url }, { ...refExtra, padKandidaten }));
+      // Het gevonden patroon wordt onthouden: de test draait zo net als de echte run (zonder opnieuw naar een feed te zoeken).
+      return verwerk("generieke-lijst", await testKandidaat({ type: "generieke-lijst", url, berichtSelector: generiek.selector }, { ...refExtra, padKandidaten }));
     },
 
     gemini: async () => {

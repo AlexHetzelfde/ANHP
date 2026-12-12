@@ -16,6 +16,7 @@ const CATEGORIEEN = {
   certificaat: { tekst: "Het beveiligingscertificaat van de site klopt niet.", tijdelijk: false, soort: "wachten", oorzaak: "Het certificaat is verlopen of verkeerd ingesteld door de site." },
   leeg: { tekst: "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd." },
   "lijst-leeg": { tekst: "De site antwoordde, maar de scraper zag geen enkele rij in de lijst. De opbouw van de pagina of het rapport is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De lijst of het rapport is anders opgebouwd." },
+  "patroon-kwijt": { tekst: "De site antwoordde, maar het onthouden patroon vindt geen berichten meer. De opbouw van de pagina is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De pagina is anders opgebouwd: het patroon dat bij het toevoegen is onthouden past niet meer." },
   opbouw: { tekst: "De site antwoordde, maar de gegevens zien er anders uit dan verwacht.", tijdelijk: false, soort: "opbouw", oorzaak: "De site of de koppeling is vernieuwd." },
   "verzoek-geweigerd": { tekst: "De site keurt ons verzoek af (HTTP 4xx).", tijdelijk: false, soort: "opbouw", oorzaak: "De site verwacht het verzoek nu in een andere vorm." },
   instelling: { tekst: "Er klopt iets niet in de instelling van deze bron.", tijdelijk: false, soort: "adres", oorzaak: "De url in het bronbestand is onvolledig of verkeerd." },
@@ -44,6 +45,7 @@ function classificeer(bericht) {
     else if (/certificate|\bssl\b|\btls\b|self.signed|CERT_/i.test(tekst)) categorie = "certificaat";
     else if (/ECONNREFUSED|ECONNRESET|EHOSTUNREACH|socket|fetch failed|network/i.test(tekst)) categorie = "verbinding";
     // Hieronder alleen fouten die niet vanzelf overgaan (nooit "tijdelijk").
+    else if (/onthouden patroon/i.test(tekst)) categorie = "patroon-kwijt";
     else if (/rapport-GUID|in de url/i.test(tekst)) categorie = "instelling";
     else if (/onverwacht veel resultaten/i.test(tekst)) categorie = "te-veel";
     else if (code && code >= 400) categorie = "verzoek-geweigerd";

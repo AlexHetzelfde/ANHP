@@ -42,9 +42,13 @@ async function scrapeGeneriekeLijst(bron) {
     const html = await haalOp(bron.url);
     const $ = cheerio.load(html);
 
+    // Een bron die via "Bron toevoegen" is uitgezocht, heeft zijn patroon onthouden (bron.berichtSelector).
+    // Dan is al vastgesteld dat er geen bruikbare feed is, en slaan we het zoeken daarnaar over: bij trage
+    // sites kostte dat meer dan de tijdslimiet van de run. Oudere bronnen hebben dit veld niet en werken als voorheen.
+    //
     // Stap 1: alle bekende feed-plekken proberen. De eerste 5 krijgen 2
     // pogingen, de rest 1. De eerste die een geldige feed teruggeeft wint.
-    const kandidaten = feedKandidaten(bron.url, $);
+    const kandidaten = bron.berichtSelector ? [] : feedKandidaten(bron.url, $);
     for (let i = 0; i < kandidaten.length; i++) {
       const feedUrl = kandidaten[i];
       const pogingen = i < MAX_KANDIDATEN_MET_RETRY ? 2 : 1;
@@ -68,7 +72,7 @@ async function scrapeGeneriekeLijst(bron) {
     }
 
     // Stap 2: HTML-scrape met de bredere patronenset, over alle pagina's.
-    console.log(`[${bron.id}] Geen bruikbare feed in ${kandidaten.length} varianten, generieke HTML-scrape gebruikt.`);
+    if (kandidaten.length > 0) console.log(`[${bron.id}] Geen bruikbare feed in ${kandidaten.length} varianten, generieke HTML-scrape gebruikt.`);
     return await scrapeHtml($, bron, html);
   } catch (fout) {
     console.error(`[${bron.id}] Generieke lijst-scraper mislukt: ${fout.message}${oorzaakTekst(fout)}`);
@@ -81,9 +85,11 @@ function probeerGeneriekePatronen($, bron, opties = {}) {
   // (bron.datumZonderJaar, door "Bron toevoegen" gezet na een reparatie) krijgen het jaar ook, maar nooit in de toekomst.
   const agenda = bron.soort === "agenda";
   const datumOpties = { zonderJaar: agenda || bron.datumZonderJaar === true, verleden: !agenda && bron.datumZonderJaar === true };
-  const minimum = opties.minimum ?? 3;
+  // Een onthouden patroon (bron.berichtSelector) gaat voor: dan hoeft er niets meer uitgezocht te worden.
+  const vast = opties.selector || bron.berichtSelector;
+  const minimum = opties.minimum ?? (vast ? 1 : 3);
   const paginaUrl = opties.paginaUrl || bron.url;
-  for (const selector of opties.selector ? [opties.selector] : ITEM_SELECTORS) {
+  for (const selector of vast ? [vast] : ITEM_SELECTORS) {
     const berichten = [];
     $(selector).each((_, el) => {
       const titelEl = $(el).find("h1, h2, h3, h4").first();
@@ -124,7 +130,11 @@ function probeerGeneriekePatronen($, bron, opties = {}) {
 async function scrapeHtml($, bron, eersteHtml) {
   const resultaat = probeerGeneriekePatronen($, bron);
   if (!resultaat) {
-    console.warn(`[${bron.id}] Geen van de generieke patronen leverde berichten op — deze bron heeft waarschijnlijk maatwerk nodig.`);
+    if (bron.berichtSelector) {
+      console.warn(`[${bron.id}] Het onthouden patroon "${bron.berichtSelector}" vindt geen berichten meer: de pagina is waarschijnlijk veranderd.`);
+    } else {
+      console.warn(`[${bron.id}] Geen van de generieke patronen leverde berichten op — deze bron heeft waarschijnlijk maatwerk nodig.`);
+    }
     return [];
   }
 

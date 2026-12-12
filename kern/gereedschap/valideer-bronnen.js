@@ -76,6 +76,14 @@ function valideerBronnen(lijst) {
       }
     }
 
+    if (bron.berichtSelector !== undefined && bron.berichtSelector !== null) {
+      if (typeof bron.berichtSelector !== "string" || !bron.berichtSelector.trim()) {
+        fouten.push(`${label}: "berichtSelector" moet een niet-lege CSS-selector zijn (${JSON.stringify(bron.berichtSelector)}).`);
+      } else if (!geldigeCssSelector(bron.berichtSelector)) {
+        fouten.push(`${label}: "berichtSelector" is geen geldige CSS-selector (${JSON.stringify(bron.berichtSelector)}).`);
+      }
+    }
+
     if (bron.type === "gemini-recept" && !bron.selectors) {
       fouten.push(`${label}: type "gemini-recept" maar geen "selectors" aanwezig — deze bron zou 0 berichten opleveren.`);
     }

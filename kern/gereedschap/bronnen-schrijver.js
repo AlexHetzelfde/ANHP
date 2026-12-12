@@ -11,8 +11,8 @@
 // Een bestaande bron wordt vervangen in het bestand waar hij al staat, in welke gemeente of in _regio ook.
 // Bronnen met een eigen scraper (moties, camera, ...) worden nooit overschreven.
 //
-// detailSelector staat in de VOLGORDE tussen rustig en selectors, zodat het veld netjes
-// wordt weggeschreven als een bron opnieuw wordt uitgezocht.
+// detailSelector en berichtSelector staan in de VOLGORDE tussen rustig en selectors, zodat de velden netjes
+// worden weggeschreven als een bron opnieuw wordt uitgezocht.
 
 const fs = require("fs");
 const fsp = require("fs/promises");
@@ -20,7 +20,7 @@ const path = require("path");
 const gemeenten = require("../basis/gemeenten");
 const rubrieken = require("../basis/rubrieken");
 
-const VOLGORDE = ["id", "naam", "categorie", "type", "url", "soort", "rustig", "detailSelector", "selectors", "paginering", "json"];
+const VOLGORDE = ["id", "naam", "categorie", "type", "url", "soort", "rustig", "detailSelector", "berichtSelector", "selectors", "paginering", "json"];
 
 function ordenSleutels(bron) {
   const sleutels = [...VOLGORDE.filter((k) => bron[k] !== undefined), ...Object.keys(bron).filter((k) => !VOLGORDE.includes(k) && bron[k] !== undefined)];
