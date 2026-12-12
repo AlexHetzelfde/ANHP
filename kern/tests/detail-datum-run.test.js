@@ -11,7 +11,10 @@ gemeenten.bronnenVoor = (...a) => [...echt(...a), bron];
 const z = require("../nh-anp");
 
 test("run: vers bericht komt binnen, oud bericht niet, en de pagina's worden onthouden", async () => {
-  const nu = new Date("2026-12-11T10:00:00Z");
+  // Alles relatief aan nu: met vaste datums verliep deze test zodra de echte klok een dag verder stond
+  // (het nieuwsvenster is één dag). Gisteren is "vers", ruim een maand geleden is "oud".
+  const nu = new Date();
+  const dagTekst = (dagenTerug) => new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }).format(new Date(nu.getTime() - dagenTerug * 24 * 3600 * 1000));
   const geopend = [];
   const draai = () =>
     z.draai({
@@ -20,7 +23,7 @@ test("run: vers bericht komt binnen, oud bericht niet, en de pagina's worden ont
         ["vers", "oud"].map((n) => ({ bronId: bron.id, bronNaam: bron.naam, titel: `Bericht ${n} over de wijk`, url: `https://voorbeeld.nl/${n}`, gepubliceerdOp: null, samenvatting: "" })),
       haalDetailHtml: async (url) => {
         geopend.push(url);
-        return `<article><h1>x</h1><span>Geplaatst op ${url.endsWith("vers") ? "10 december" : "1 november"} 2026</span></article>`;
+        return `<article><h1>x</h1><span>Geplaatst op ${url.endsWith("vers") ? dagTekst(1) : dagTekst(40)}</span></article>`;
       },
     });
   await draai();
