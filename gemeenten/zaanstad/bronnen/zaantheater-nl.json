@@ -1,0 +1,31 @@
+{
+  "id": "zaantheater-nl",
+  "lijst": "nieuws",
+  "volgorde": 320,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "CUL",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "zaantheater-nl",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://zaantheater.nl/nl/theater/nieuws/",
+    "detailSelector": "div.rte",
+    "selectors": {
+      "itemSelector": "a.widget-news-item",
+      "titelSelector": "h3",
+      "linkSelector": "self",
+      "datumSelector": null,
+      "datumAttribuut": null,
+      "samenvattingSelector": "p",
+      "fotoSelector": "img",
+      "fotoAttribuut": "src"
+    },
+    "datumVanDetail": true,
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-12; de datum komt van de berichtpagina."
+  }
+}
