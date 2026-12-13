@@ -1,0 +1,39 @@
+# P2000 van het NH-dashboard. Alles van deze bron staat in p2000/.
+# Wordt elk kwartier gestart door een externe cron-job (workflow_dispatch).
+name: P2000
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: p2000-run
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  p2000:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test de formule
+        run: node --test p2000/rood.test.js
+      - name: Ophalen en beoordelen
+        run: node p2000/run.js
+      - name: Opslaan
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add p2000/data
+          git diff --cached --quiet && exit 0
+          git commit -m "P2000: $(TZ=Europe/Amsterdam date '+%F %H:%M')"
+          for poging in 1 2 3 4 5; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push && exit 0
+            sleep $((poging * 5))
+          done
+          exit 1
