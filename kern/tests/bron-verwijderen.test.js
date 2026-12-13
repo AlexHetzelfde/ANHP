@@ -1,5 +1,5 @@
 // "Bron verwijderen": wat wel en niet weg mag, wat er allemaal verdwijnt, het terugzetten als er iets misgaat,
-// het inlezen van het formulier en de pull request (met nagebootste git en gh, plus een echte lokale git-repo).
+// het inlezen van het formulier en het echte script (direct verwijderen, zonder pull request).
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -219,124 +219,76 @@ test("formulier: zonder verwijderbare bronnen blijft het formulier geldig (de ke
   assert.match(tekst, /er is geen bron die verwijderd kan worden/);
 });
 
-// ---------------------------------------------------------------- uitkomst en pull request
+// ---------------------------------------------------------------- uitkomst en directe verwijdering
 
-test("resultaat: wat er gebeurt staat erin, met de link naar de pull request of de uitleg zonder", () => {
+test("resultaat: wat er gebeurt staat erin, zonder pull request of merge", () => {
   const o = omgeving();
   const uitkomsten = [
     { id: "a", status: "verwijderd", wijzigingen: ["bron uit `gemeenten/_regio/nieuws.json`"] },
     { id: "b", status: "geweigerd", reden: "De code zelf gebruikt de bron \"b\"", wijzigingen: [] },
   ];
-  const met = o.verwijder.maakResultaat(uitkomsten, { url: "https://github.com/x/y/pull/5", branch: "verwijder/a" });
-  assert.match(met, /1 klaargezet, 1 niet/);
-  assert.match(met, /Nog niets is verwijderd\.\*\* Controleer en klik op "Merge".*pull\/5/);
+  const met = o.verwijder.maakResultaat(uitkomsten);
+  assert.match(met, /1 verwijderd, 1 niet/);
+  assert.match(met, /Verwijderd: bron uit/);
   assert.match(met, /oude berichten.*blijven/);
-  const zonder = o.verwijder.maakResultaat(uitkomsten, { branch: "verwijder/a", vergelijk: "https://github.com/x/y/compare/main...verwijder/a?expand=1", reden: "GitHub Actions is not permitted to create or approve pull requests" });
-  assert.match(zonder, /kon worden gemaakt|geen pull request/);
-  assert.match(zonder, /compare\/main\.\.\.verwijder\/a/);
-  assert.match(zonder, /Allow GitHub Actions to create and approve pull requests/);
-  assert.doesNotMatch(o.verwijder.maakResultaat([uitkomsten[1]], null), /Merge/);
+  assert.doesNotMatch(met, /pull request|Merge/i, "er is geen merge meer nodig");
+  assert.doesNotMatch(o.verwijder.maakResultaat([uitkomsten[1]]), /oude berichten/, "zonder verwijderde bron geen uitleg over oude berichten");
 });
 
-test("branchnaam: één bron krijgt zijn eigen naam, meerdere het issuenummer of een tijdstempel", () => {
-  const { branchNaam } = omgeving().verwijder;
-  assert.equal(branchNaam(["Nh-Actueel"]), "verwijder/nh-actueel");
-  assert.equal(branchNaam(["a", "b"], { issueNummer: "12" }), "verwijder/issue-12");
-  assert.equal(branchNaam(["a", "b"], { nu: new Date("2026-11-30T08:15:00Z") }), "verwijder/202611300815");
-});
-
-function nepGit(opties = {}) {
-  const aanroepen = [];
-  return {
-    aanroepen,
-    git: (...args) => {
-      aanroepen.push(["git", ...args]);
-      if (args[0] === "rev-parse") return "main";
-      if (opties.pushFout && args[0] === "push") throw new Error("push geweigerd");
-      return "";
-    },
-    gh: (...args) => {
-      aanroepen.push(["gh", ...args]);
-      if (args[1] === "list") return opties.bestaandePr || "";
-      if (opties.ghFout) throw Object.assign(new Error("gh mislukte"), { stderr: opties.ghFout });
-      return "https://github.com/x/y/pull/7\n";
-    },
-  };
+// Draait het echte script, zoals de workflow dat doet, op een eigen kopie van de bronbestanden (zonder git).
+function draaiScript(o, env) {
+  const resultaat = path.join(o.dir, "resultaat.md");
+  const uitvoer = path.join(o.dir, "uitvoer.txt");
+  fs.rmSync(resultaat, { force: true });
+  fs.rmSync(uitvoer, { force: true });
+  let status = 0;
+  try {
+    execFileSync("node", [path.join(REPO, "kern", "gereedschap", "verwijder-bron.js")], {
+      env: { ...process.env, NHANP_GEMEENTEN_DIR: o.pad("gemeenten"), NHANP_DEKKING_BESTAND: o.pad("gemeenten.json"), RESULTAAT_BESTAND: resultaat, GITHUB_OUTPUT: uitvoer, ...env },
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } catch (fout) {
+    status = fout.status;
+  }
+  const lees = (pad) => (fs.existsSync(pad) ? fs.readFileSync(pad, "utf-8") : "");
+  return { status, resultaat: lees(resultaat), uitvoer: lees(uitvoer) };
 }
-const klaar = [{ id: "nh-actueel", type: "rss", soort: "nieuws", status: "verwijderd", wijzigingen: ["bron uit `gemeenten/_regio/nieuws.json`"] }];
 
-test("pull request: branch, commit, push en pr create, en daarna terug naar main", () => {
-  const { maakPullRequest } = omgeving().verwijder;
-  const d = nepGit();
-  const pr = maakPullRequest(klaar, { deps: d, issueNummer: "9", repo: "x/y" });
-  assert.equal(pr.url, "https://github.com/x/y/pull/7");
-  const cmd = d.aanroepen.map((a) => a.slice(0, 3).join(" "));
-  assert.deepEqual(cmd.filter((c) => c.startsWith("git")), ["git rev-parse --abbrev-ref", "git checkout -B", "git add gemeenten", "git commit -m", "git push --force", "git checkout main"]);
-  const hele = (naam) => d.aanroepen.find((x) => x[0] === "git" && x[1] === naam).join(" ");
-  assert.equal(hele("checkout"), "git checkout -B verwijder/nh-actueel");
-  assert.equal(hele("add"), "git add gemeenten gemeenten.json");
-  assert.equal(hele("push"), "git push --force origin verwijder/nh-actueel");
-  const create = d.aanroepen.find((a) => a[0] === "gh" && a[2] === "create");
-  assert.ok(create.includes("--base") && create[create.indexOf("--base") + 1] === "main");
-  assert.match(create[create.indexOf("--body") + 1], /Closes #9/);
-  assert.ok(!d.aanroepen.some((a) => a[0] === "git" && a.includes("main") && a[1] === "push"), "nooit pushen naar main");
-});
-
-test("pull request: mag Actions er geen maken, dan blijft de branch staan en komt er een uitleg met een vergelijkingslink", () => {
-  const { maakPullRequest } = omgeving().verwijder;
-  const d = nepGit({ ghFout: "GitHub Actions is not permitted to create or approve pull requests" });
-  const pr = maakPullRequest(klaar, { deps: d, repo: "x/y" });
-  assert.equal(pr.url, undefined);
-  assert.equal(pr.branch, "verwijder/nh-actueel");
-  assert.match(pr.vergelijk, /compare\/main\.\.\.verwijder\/nh-actueel/);
-  assert.match(pr.reden, /not permitted/);
-  assert.ok(d.aanroepen.some((a) => a[0] === "git" && a[1] === "checkout" && a[2] === "main"), "ook dan terug naar main");
-});
-
-test("pull request: bestaat die al (opnieuw gestart), dan wordt de bestaande gebruikt", () => {
-  const { maakPullRequest } = omgeving().verwijder;
-  const d = nepGit({ ghFout: "a pull request for branch already exists", bestaandePr: "https://github.com/x/y/pull/3" });
-  assert.equal(maakPullRequest(klaar, { deps: d }).url, "https://github.com/x/y/pull/3");
-});
-
-test("pull request: lukt de push niet, dan gooit het, zodat de bron niet als klaargezet wordt gemeld", () => {
-  const { maakPullRequest } = omgeving().verwijder;
-  const d = nepGit({ pushFout: true });
-  assert.throws(() => maakPullRequest(klaar, { deps: d }), /push geweigerd/);
-  assert.deepEqual(d.aanroepen.at(-1), ["git", "checkout", "main"], "ook na een mislukte push terug op main");
-});
-
-test("pull request met echte git: de wijziging staat op de branch, main blijft ongewijzigd", () => {
+test("script: verwijdert direct, schrijft de uitkomst en de uitvoer voor de workflow", () => {
   const o = omgeving();
-  const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  const remote = fs.mkdtempSync(path.join(os.tmpdir(), "remote-"));
-  git(remote, "init", "--bare", "-b", "main");
-  git(o.dir, "init", "-b", "main");
-  git(o.dir, "config", "user.email", "test@example.com");
-  git(o.dir, "config", "user.name", "test");
-  git(o.dir, "add", "-A");
-  git(o.dir, "commit", "-m", "start");
-  git(o.dir, "remote", "add", "origin", remote);
-  git(o.dir, "push", "origin", "main");
+  const bestand = (id) => o.pad("gemeenten", "_regio", "bronnen", `${id}.json`);
+  assert.ok(fs.existsSync(bestand("nh-actueel")));
 
-  const uit = o.verwijder.verwijderBron("nh-actueel");
-  assert.equal(uit.status, "verwijderd");
-  const calls = [];
-  const deps = {
-    git: (...args) => git(o.dir, ...args),
-    gh: (...args) => {
-      calls.push(args);
-      return "https://github.com/x/y/pull/1";
-    },
-  };
-  const pr = o.verwijder.maakPullRequest([uit], { deps, repo: "x/y" });
-  assert.equal(pr.url, "https://github.com/x/y/pull/1");
-  assert.equal(git(o.dir, "rev-parse", "--abbrev-ref", "HEAD"), "main", "terug op main");
-  assert.equal(git(remote, "rev-parse", "main"), git(o.dir, "rev-parse", "main"), "main op de remote is niet aangeraakt");
-  const verschil = git(remote, "diff", "--name-only", "main", "verwijder/nh-actueel").split("\n").sort();
-  assert.deepEqual(verschil, ["gemeenten/_regio/bronnen/nh-actueel.json"], "alleen het bestand van de bron is verdwenen");
-  assert.match(git(remote, "log", "-1", "--format=%s", "verwijder/nh-actueel"), /Bron verwijderen: nh-actueel/);
-  assert.equal(calls.length, 1);
+  // Een bron mag weg, een andere wordt geweigerd: de eerste is weg, de workflow commit, het issue blijft open.
+  const deels = draaiScript(o, { VERWIJDER_BRONNEN: "nh-actueel bekendmakingen" });
+  assert.equal(deels.status, 0);
+  assert.ok(!fs.existsSync(bestand("nh-actueel")), "de bron is meteen weg");
+  assert.match(deels.resultaat, /1 verwijderd, 1 niet/);
+  assert.doesNotMatch(deels.resultaat, /pull request|Merge/i);
+  assert.match(deels.uitvoer, /alles_gelukt=false/);
+  assert.match(deels.uitvoer, /geslaagd=true/);
+  assert.match(deels.uitvoer, /bronnen=nh-actueel\b/);
+  assert.deepEqual(o.valideerBronnen(o.gemeenten.gewoneBronnenAlle()), []);
+
+  // Alles gelukt: de workflow sluit het issue.
+  const alles = draaiScript(o, { VERWIJDER_BRONNEN: "rechtspraak-noord-holland" });
+  assert.equal(alles.status, 0);
+  assert.match(alles.uitvoer, /alles_gelukt=true/);
+  assert.match(alles.uitvoer, /bronnen=rechtspraak-noord-holland/);
+  assert.ok(!fs.existsSync(bestand("rechtspraak-noord-holland")));
 });
 
+test("script: uit het formulier (issue) en een geweigerde bron verandert niets en geeft een foutcode", () => {
+  const o = omgeving();
+  const voor = o.alleTekst();
+  const geweigerd = draaiScript(o, { ISSUE_BODY: ["### Bronnen om te verwijderen", "", "_No response_", "", "### Of typ de bron-id's (één per regel)", "", "zaanstad-moties", "", "### Bevestiging", "", "- [x] ok"].join("\n") });
+  assert.equal(geweigerd.status, 1, "niets verwijderd: de workflow mag niet committen");
+  assert.equal(o.alleTekst(), voor);
+  assert.match(geweigerd.uitvoer, /alles_gelukt=false/);
+  assert.match(geweigerd.uitvoer, /geslaagd=false/);
 
+  const uitIssue = draaiScript(o, { ISSUE_BODY: ["### Bronnen om te verwijderen", "", "nh-cultuur · rss · _regio", "", "### Bevestiging", "", "- [x] ok"].join("\n") });
+  assert.equal(uitIssue.status, 0, uitIssue.resultaat);
+  assert.ok(!fs.existsSync(o.pad("gemeenten", "_regio", "bronnen", "nh-cultuur.json")));
+});

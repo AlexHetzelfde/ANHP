@@ -293,8 +293,8 @@ Twee aanvullingen op "Bron toevoegen". Zie `gemeenten/README.md` voor hoe je ze 
 - **Bron verwijderen.** Formulier "Bron verwijderen" (gemaakt door `bron-formulier.js`, met alleen de
   bronnen die weg mogen), de link onderaan de popup en de workflow `bron-verwijderen.yml`. Het script
   `verwijder-bron.js` haalt de bron uit `nieuws.json`/`agenda.json`, zijn regel uit `rubrieken.json`, zijn
-  koppeling uit `gemeenten.json` en zijn plek uit `bronvolgorde`, en zet dat op een branch `verwijder/...`
-  met een pull request. Niets gaat rechtstreeks op main; pas na "Merge" is de bron weg. De oude berichten in
+  koppeling uit `gemeenten.json` en zijn plek uit `bronvolgorde`. Sinds 2026-12-13 commit de workflow dat direct
+  op main (eerst ging het via een branch `verwijder/...` met een pull request die je moest mergen). De oude berichten in
   `data/` blijven staan en krijgen de standaardinstellingen. Niet weg kunnen: bronnen met een eigen scraper,
   uit `signalering.json` en bronnen die de code bij naam noemt (`bron-verwijderbaar.js` zoekt dat zelf in
   `kern/`, dus een nieuwe verwijzing beschermt een bron vanzelf).

@@ -19,8 +19,8 @@
 // van een bericht staat, zodat bij een gewone pagina niet alleen de kop maar ook de tekst meekomt. De opties
 // (kolom 9) staan in de regel omdat GitHub vinkjes niet vooraf kan invullen.
 //
-// Onderaan staat een link naar het formulier "Bron verwijderen" op GitHub (een bron weghalen gaat via een
-// pull request die je zelf merget; zie .github/workflows/bron-verwijderen.yml).
+// Onderaan staat een link naar het formulier "Bron verwijderen" op GitHub (een bron weghalen gaat direct
+// door na het versturen van het formulier; zie .github/workflows/bron-verwijderen.yml).
 
 (function () {
   "use strict";

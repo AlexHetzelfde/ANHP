@@ -39,7 +39,7 @@ const OPTIE_VERVANG = "Een bestaande bron met dezelfde url of hetzelfde id verva
 // zet de bron op "alles" (nodig bij bronnen met vergaderingen, zoals een gemeentelijke kalender). Bij een
 // nieuwsbron doet het vakje niets. Het filter dat dubbelen weghaalt staat altijd aan en heeft geen vakje.
 const OPTIE_GEEN_AGENDAFILTER = "Alleen voor agendabronnen: het jubileum- en debuutfilter overslaan (alle evenementen van deze bron tonen, bijvoorbeeld bij vergaderingen)";
-const OPTIE_BEVESTIG = "Ik weet dat dit een pull request maakt: pas na het mergen zijn de bronnen weg, en de oude berichten blijven staan";
+const OPTIE_BEVESTIG = "Ik weet dat de bronnen hiermee direct worden verwijderd, en dat de oude berichten blijven staan";
 const GEEN_BRON_TE_VERWIJDEREN = "(er is geen bron die verwijderd kan worden)";
 const SCHEIDING = " · ";
 
@@ -137,15 +137,15 @@ function maakVerwijderFormulierTekst({ bronnen }) {
   return `# Dit bestand wordt GEMAAKT door kern/gereedschap/bron-formulier.js (workflow "Formulier bijwerken"),
 # uit de bronbestanden in gemeenten/. De lijst met bronnen wordt vanzelf bijgewerkt. Wijzig hem daar, niet hier.
 name: Bron verwijderen
-description: ${q("Haal een of meer bronnen weg uit de repo. Er komt eerst een pull request; pas na het mergen zijn ze weg.")}
+description: ${q("Haal een of meer bronnen weg uit de repo. Dit gaat direct door, zonder pull request.")}
 title: "Bron verwijderen: "
 body:
   - type: markdown
     attributes:
       value: |
         Kies de bron(nen) die je wilt weghalen. Alleen jij (of een medewerker van de repo) kan dit laten uitvoeren.
-        Er wordt **niets direct verwijderd**: je krijgt een pull request om te bekijken. Pas na "Merge" zijn de
-        bronnen weg. De oude berichten blijven in de data staan.
+        De bronnen worden **direct verwijderd** zodra je het formulier verstuurt; er hoeft niets gemerged te worden.
+        De oude berichten blijven in de data staan.
         Bronnen met een eigen scraper (moties, camera, stroomstoringen, ...) en bronnen die de code zelf noemt
         staan niet in de lijst: die kunnen hier niet worden verwijderd.
   - type: dropdown

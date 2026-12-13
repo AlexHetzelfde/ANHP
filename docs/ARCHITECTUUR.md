@@ -148,7 +148,7 @@ geheugen verloren). Beide kunnen weg zodra alle omgevingen gemigreerd zijn.
 |---|---|
 | `nh-anp-run.yml` | plan (controleren, gemeenten kiezen), een job per gemeente (`node nh-anp.js`), en een commit-job die alle `data/<gemeente>/` samen committen en daarna de bronstatus meldt (issues, herstelpoging; mag falen zonder de run te stoppen) |
 | `bron-toevoegen.yml` | via het formulier (issue) of handmatig: een of meer bronnen toevoegen, een voor een, en de bronbestanden en `gemeenten.json` committen |
-| `bron-verwijderen.yml` | via het formulier (issue) of handmatig: een of meer bronnen weghalen, als pull request (nooit rechtstreeks op main) |
+| `bron-verwijderen.yml` | via het formulier (issue) of handmatig: een of meer bronnen weghalen en de verwijdering direct op main committen (geen pull request; het vinkje in het formulier is de bevestiging) |
 | `formulier-bijwerken.yml` | maakt de formulieren "Bron toevoegen" en "Bron verwijderen" opnieuw uit `gemeenten.json`, `config/rubrieken.json` en de bronbestanden |
 | `bron-herstellen.yml` | een kapotte bron laten herstellen (maakt een pull request). Handmatig, of dagelijks gestart door de stap "Bronstatus melden" |
 | `controle.yml` | bij elke push: syntaxis, bronnen, rubrieken en alle tests |
@@ -181,8 +181,8 @@ en is te zien op de tab **Bronstatus** van de website.
 5. Een issue sluit zichzelf zodra de bron weer werkt of uit de bronbestanden is verwijderd.
 
 **Bron verwijderen:** de tab heeft bij een verwijderbare bron een knop die het formulier "Bron verwijderen" opent
-met de bron al ingevuld. Na het mergen van het voorstel verdwijnt de bron bij de eerstvolgende run uit de
-bronstatus, en een open issue "Bron kapot: <id>" wordt gesloten.
+met de bron al ingevuld. De bron is weg zodra het formulier is verstuurd (de workflow commit de verwijdering
+direct). Bij de eerstvolgende run verdwijnt hij uit de bronstatus, en een open issue "Bron kapot: <id>" wordt gesloten.
 
 ## Wat nog NIET per gemeente is
 

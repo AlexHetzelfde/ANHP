@@ -6,8 +6,8 @@ Pak dit ZIP-bestand uit in de hoofdmap van de repo (NH-ANP-her), zodat de mappen
 overschreven; er worden geen bestanden verwijderd. Commit en push daarna.
 
 Na het pushen:
- 1. Zet eenmalig aan: Settings > Actions > General > "Allow GitHub Actions to create and approve
-    pull requests" (nodig voor Bron verwijderen; staat die al aan voor Bron herstellen, dan klaar).
+ 1. Voor Bron herstellen moet eenmalig aan staan: Settings > Actions > General > "Allow GitHub Actions
+    to create and approve pull requests". Voor Bron verwijderen is dat niet meer nodig.
  2. Het formulier "Bron verwijderen" staat al in dit ZIP (.github/ISSUE_TEMPLATE/bron-verwijderen.yml).
     De workflow "Formulier bijwerken" houdt de keuzelijst daarna zelf actueel.
  3. Eerste proef: voeg een feed of gewone pagina toe met een voorbeeldartikel als zevende veld,
