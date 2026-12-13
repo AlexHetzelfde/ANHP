@@ -1,0 +1,30 @@
+{
+  "id": "zaansmedischcentrum-actueel",
+  "lijst": "nieuws",
+  "volgorde": 340,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "ZMC",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://www.zaansmedischcentrum.nl/actueel/nieuwsberichten/",
+    "detailSelector": "div.modal-body",
+    "selectors": {
+      "itemSelector": ".news-item.pager-element",
+      "titelSelector": ".news-title",
+      "linkSelector": "a",
+      "datumSelector": ".news-date",
+      "datumAttribuut": null,
+      "samenvattingSelector": ".news-excerpt",
+      "fotoSelector": ".news-image img",
+      "fotoAttribuut": "src"
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-13."
+  }
+}
