@@ -137,8 +137,11 @@ const state = {
 async function laadSamen(bestand) {
   const mappen = await laadJson("data/mappen.json");
   const delen = await Promise.all(mappen.map((m) => laadJson(`data/${m}/${bestand}`).catch(() => null)));
+  // P2000 heeft een eigen map (p2000/) en eigen workflow; alleen de berichten doen mee.
+  const p2000 = bestand === "berichten.json" ? await laadJson("p2000/data/berichten.json").catch(() => null) : null;
   // regio eerst: bij dezelfde url wint die (oude regioberichten staan nog even in gemeentemappen)
   const goed = mappen.map((m, i) => [m, delen[i]]).filter(([, d]) => d).sort((a, b) => (b[0] === "regio") - (a[0] === "regio")).map(([, d]) => d);
+  if (p2000 && goed.length) goed.push(p2000);
   if (!goed.length) throw new Error(`${bestand} kon niet geladen worden`);
   return goed.reduce(voegSamen);
 }
