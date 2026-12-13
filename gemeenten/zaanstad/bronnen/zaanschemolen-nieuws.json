@@ -1,0 +1,30 @@
+{
+  "id": "zaanschemolen-nieuws",
+  "lijst": "nieuws",
+  "volgorde": 350,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "CUL",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "zaanschemolen-nieuws",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://www.zaanschemolen.nl/nieuws/",
+    "detailSelector": "div.wpb_text_column.wpb_content_element div.wpb_wrapper",
+    "selectors": {
+      "itemSelector": "div.articles-list article.post",
+      "titelSelector": "h3.entry-title a",
+      "linkSelector": "h3.entry-title a",
+      "datumSelector": "time.entry-date",
+      "datumAttribuut": "datetime",
+      "samenvattingSelector": null,
+      "fotoSelector": "img.blog-thumb-lazy-load",
+      "fotoAttribuut": "data-src"
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-13; platform WordPress; gekozen uit 2 werkende methodes door Gemini: K1 heeft een hogere score en betere tekstdekking dan K2, terwijl beide methodes dezelfde berichten en waarschuwingen opleveren.."
+  }
+}
