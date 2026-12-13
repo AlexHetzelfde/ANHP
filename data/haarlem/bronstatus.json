@@ -1,9 +1,9 @@
 {
-  "gegenereerdOp": "2026-12-13T05:54:31.970Z",
+  "gegenereerdOp": "2026-12-13T07:01:05.261Z",
   "samenvatting": {
     "totaal": 2,
-    "gezond": 2,
-    "letOp": 0,
+    "gezond": 1,
+    "letOp": 1,
     "stuk": 0,
     "onbekend": 0
   },
@@ -17,8 +17,8 @@
       "status": "gezond",
       "sinds": "2026-12-08T09:25:05.158Z",
       "reden": null,
-      "laatsteScrape": "2026-12-13T05:54:31.970Z",
-      "laatsteSucces": "2026-12-13T05:54:31.970Z",
+      "laatsteScrape": "2026-12-13T07:01:05.261Z",
+      "laatsteSucces": "2026-12-13T07:01:05.261Z",
       "gevonden": 6,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -35,20 +35,31 @@
       "type": "generieke-lijst",
       "soort": "nieuws",
       "url": "https://haarlem.nl/nieuws-en-mededelingen",
-      "status": "gezond",
-      "sinds": "2026-12-08T11:09:01.806Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-13T05:54:31.970Z",
+      "status": "letop",
+      "sinds": "2026-12-13T07:01:05.261Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-13T07:01:05.261Z",
       "laatsteSucces": "2026-12-13T05:54:31.970Z",
-      "gevonden": 10,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "laatsteBericht": {
         "kop": "Landelijk vuurwerkverbod van kracht",
         "url": "https://haarlem.nl/landelijk-vuurwerkverbod-van-kracht",
         "tijd": "2026-12-10T12:00:00.000Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": true
+      }
     }
   }
 }
