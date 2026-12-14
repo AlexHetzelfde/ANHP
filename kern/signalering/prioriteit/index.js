@@ -54,7 +54,7 @@ const { beoordeelVerhalen, pasRoodToe } = require("./routes");
 const { beslis } = require("./beslis");
 const { cameraRood, vraagRood } = require("./regels");
 const tekstarchief = require("../../verwerking/tekstarchief");
-const { maakWerklijst, haalTeksten, agendaKomt, laatstePerGroep } = require("./tekst");
+const { maakWerklijst, haalTeksten, agendaKomt, laatstePerGroep, stukTijdstip } = require("./tekst");
 const {
   mapVan,
   leesGeheugen,
@@ -200,7 +200,7 @@ async function routesStap({ geheugen, records, agendaItems, agendaKandidaten, in
     if (fp.k.startsWith("a:") && !agendaStart.has(fp.k)) continue;
     if (fp.k.startsWith("b:") && !inst.bewijs) continue;
     const r = recVanKey.get(fp.k);
-    stukken.push(r ? { ...fp, type: r.persType || null, rubriek: r.rubriek || fp.rubriek } : fp);
+    stukken.push(r ? { ...fp, datum: stukTijdstip(r, fp.datum), type: r.persType || null, rubriek: r.rubriek || fp.rubriek } : fp);
   }
   const agendaKoppen = agendaItems.filter((i) => i.afkomst === "bron").map((i) => i.kop || "");
   const ctx = bouwContext(stukken, agendaKoppen, F);

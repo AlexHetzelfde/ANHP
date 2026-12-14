@@ -64,6 +64,29 @@ test("brekend: een incident met twee onafhankelijke bronnen binnen zes uur wordt
   assert.equal(JSON.stringify(uit).includes("b:https://b.nl"), false, "geen bewijsstuk in de uitvoer");
 });
 
+test("brekend: een medium zonder tijdstip (De Orkaan) telt met het moment van eerst gezien, niet met middernacht", async () => {
+  // De Orkaan geeft alleen een datum: tijd = middernacht van 18 november (13 uur geleden), maar wij zagen het 2 uur geleden.
+  const middernacht = "2026-11-17T23:00:00.000Z";
+  const orkaan = rec("ork", "DeOrkaan", "Brand verwoest loods Janssonwerf Krommenie", BRAND, 2, {
+    alleenAgenda: true, tijd: middernacht, heeftTijd: false, eerstGezienOp: uur(2),
+  });
+  const vr = rec("vr", "veiligheidsregio-nieuws", "Grote brand bij Janssonwerf in Krommenie", BRAND, 1, { rubriek: "112" });
+  const uit = await draai({ records: [vr, orkaan] });
+  const r = rood(uit, "vr");
+  assert.ok(r, "veiligheidsregio (1 uur geleden) en De Orkaan (eerst gezien 2 uur geleden) zijn twee bronnen binnen zes uur");
+  assert.match(r.reden, /Brekend: .*2 bronnen/);
+});
+
+test("brekend: een bericht zonder tijdstip dat we pas de volgende dag binnenhaalden houdt zijn datum", async () => {
+  const middernacht = "2026-11-16T23:00:00.000Z"; // 17 november 00:00 Amsterdam
+  const orkaan = rec("ork", "DeOrkaan", "Brand verwoest loods Janssonwerf Krommenie", BRAND, 2, {
+    alleenAgenda: true, tijd: middernacht, heeftTijd: false, eerstGezienOp: uur(2), // 18 november: andere dag dan de datum
+  });
+  const vr = rec("vr", "veiligheidsregio-nieuws", "Grote brand bij Janssonwerf in Krommenie", BRAND, 1, { rubriek: "112" });
+  const uit = await draai({ records: [vr, orkaan] });
+  assert.equal(rood(uit, "vr"), undefined, "eerst gezien op een andere dag dan de datum zegt niets over het publicatiemoment");
+});
+
 test("brekend: één bron is geen persalarm", async () => {
   const records = [rec("vr", "veiligheidsregio-nieuws", "Grote brand bij Janssonwerf in Krommenie", BRAND, 1, { rubriek: "112" })];
   const uit = await draai({ records });
@@ -121,16 +144,18 @@ test("breed: twee media is te weinig", async () => {
   assert.equal(rood(uit, "g1"), undefined);
 });
 
-test("breed: een herschreven overheidsbericht (echo) telt niet als extra medium", async () => {
+test("breed: een medium dat de kop van de gemeente overneemt telt gewoon als medium (de redactie kiest ervoor)", async () => {
   const kop = "Gemeente onderzoekt scheuren Westerwateringtunnel";
   const records = [
     rec("g1", "ibabs-collegeberichten", kop, TUNNEL, 3),
     rec("o1", "DeOrkaan", "Westerwateringtunnel dicht door scheuren", TUNNEL, 5, { alleenAgenda: true }),
   ];
-  // zaanstad-nieuws schrijft de kop van de gemeente over: echo
+  // zaanstad-nieuws neemt de kop van de gemeente over: dat is geen echo meer, het is een redactiekeuze
   const bewijs = [bew("r1", "rodi-zaanstad", "Scheuren in Westerwateringtunnel", TUNNEL, 8), bew("z1", "zaanstad-nieuws", kop, TUNNEL, 10)];
   const uit = await draai({ records, bewijs });
-  assert.equal(rood(uit, "g1"), undefined, "zonder het echo-stuk blijven er twee media over");
+  const r = rood(uit, "g1");
+  assert.ok(r, "drie media, ook al heeft Zaanstad Nieuws de kop van de gemeente overgenomen");
+  assert.match(r.reden, /3 media in/);
 });
 
 test("uitkomst: een beslissing van een verhaal dat al aandacht had wordt rood", async () => {

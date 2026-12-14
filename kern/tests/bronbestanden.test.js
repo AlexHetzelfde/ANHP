@@ -120,7 +120,7 @@ test("rollen: de lijsten die de code gebruikt zijn gelijk aan de handgeschreven 
   assert.deepEqual(echt.bronIdsMetRol("media"), ["DeOrkaan", "rodi-zaanstad", "zaanstad-nieuws"]);
   assert.deepEqual(echt.bronIdsMetRol("hulpdienst"), ["veiligheidsregio-nieuws", "stroomstoringkaart"]);
   assert.deepEqual(echt.spiegelGroepen(), [["bekendmakingen", "wetenregelgeving"]]);
-  assert.deepEqual(echt.bronIdsMetRol("echo"), ["zaanstad-nieuws"]);
+  assert.deepEqual(echt.bronIdsMetRol("echo"), [], "geen enkel medium heeft de echo-rol: elk medium dat publiceert telt mee");
   assert.deepEqual(echt.bronIdsMetRol("geen-ai-kop").sort(), ["stroomstoringkaart", "zaanstad-camera"]);
   assert.deepEqual(echt.bronIdsMetRol("camera"), ["zaanstad-camera"]);
   assert.deepEqual(echt.bronIdsMetRol("vergaderkalender"), ["zaanstad-kalender"]);
@@ -178,7 +178,7 @@ test("signaleringsmedia: een bron met lijst signalering telt als medium voor het
 });
 
 test("rollen: rollenVan, heeftRol, zonderBewijs, kortNaamVan en profielenVoor", () => {
-  assert.deepEqual(echt.rollenVan("zaanstad-nieuws"), ["media", "echo"]);
+  assert.deepEqual(echt.rollenVan("zaanstad-nieuws"), ["media"]);
   assert.deepEqual(echt.rollenVan("nh-actueel"), []);
   assert.deepEqual(echt.rollenVan("bestaat-niet"), []);
   assert.equal(echt.heeftRol("DeOrkaan", "media"), true);

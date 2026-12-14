@@ -59,6 +59,18 @@ function plusDagen(dag, n) {
   return d.toISOString().slice(0, 10);
 }
 
+// Bronnen als De Orkaan geven alleen een datum, geen tijdstip: `tijd` is dan middernacht. De routes
+// rekenen met uren (brekend: zes uur), dus daar gebruiken we het moment waarop wij het bericht
+// voor het eerst zagen (`eerstGezienOp`, hooguit één run na publicatie). Alleen als dat op dezelfde
+// Amsterdamse dag valt als de datum; een bericht dat we pas een dag later binnenhaalden (een eerste
+// ronde bij een nieuwe bron) houdt zijn datum, want dan zegt eerstGezienOp niets over publicatie.
+function stukTijdstip(r, datum) {
+  if (!r || r.heeftTijd !== false || !r.eerstGezienOp) return datum;
+  const dag = kalenderdagAmsterdam(datum);
+  if (!dag || kalenderdagAmsterdam(r.eerstGezienOp) !== dag) return datum;
+  return r.eerstGezienOp;
+}
+
 function laatstePerGroep(records) {
   const laatste = new Map();
   for (const r of records) {
@@ -274,4 +286,4 @@ async function haalTeksten(werklijst, ctx) {
   return { resultaten, stats };
 }
 
-module.exports = { maakWerklijst, haalTeksten, agendaKomt, agendaTekstKomt, agendaArchiefDag, plusDagen, laatstePerGroep };
+module.exports = { maakWerklijst, haalTeksten, agendaKomt, agendaTekstKomt, agendaArchiefDag, plusDagen, laatstePerGroep, stukTijdstip };
