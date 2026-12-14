@@ -1,275 +1,7 @@
 {
-  "gegenereerdOp": "2026-12-14T15:01:00.565Z",
+  "gegenereerdOp": "2026-12-14T16:01:09.581Z",
   "uitleg": "Per run per onderdeel: tellers (optellend), waarden (meting van die run), voorbeelden en regels. De laatste 24 runs hebben voorbeelden en regels; 'dagen' telt de tellers per dag op.",
   "runs": [
-    {
-      "tijd": "2026-12-08T15:26:48.719Z",
-      "duurMs": 170168,
-      "onderdelen": {
-        "spelling": {
-          "tellers": {},
-          "waarden": {}
-        },
-        "ai": {
-          "tellers": {},
-          "waarden": {
-            "modellenBeschikbaar": [
-              "gemini-2.5-flash",
-              "gemini-2.5-flash-lite",
-              "gemini-2.5-pro",
-              "gemini-3-flash-preview",
-              "gemini-3.1-flash-lite",
-              "gemini-3.1-flash-lite-preview",
-              "gemini-3.1-pro-preview",
-              "gemini-3.1-pro-preview-customtools",
-              "gemini-3.5-flash",
-              "gemini-3.5-flash-lite",
-              "gemini-3.6-flash",
-              "gemini-3.7-flash",
-              "gemini-3.8-flash",
-              "gemini-flash-latest",
-              "gemini-flash-lite-latest",
-              "gemini-pro-latest",
-              "nano-banana-pro-preview"
-            ],
-            "perModelVandaag": {
-              "gemini-flash-lite-latest": 17,
-              "gemini-flash-latest": 0,
-              "gemini-3.6-flash": 2
-            }
-          }
-        },
-        "bronnen": {
-          "tellers": {
-            "nieuwePoging": 2,
-            "nieuwePogingGelukt": 0,
-            "gescrapet": 11,
-            "fout": 1,
-            "leegZonderFout": 2
-          },
-          "waarden": {
-            "leegZonderFoutLijst": [
-              "zaanstad-schriftelijke-vragen",
-              "zaanstad-camera"
-            ],
-            "lijstGezien": {
-              "ibabs-collegeberichten": 100,
-              "ibabs-ingekomen-stukken": 100,
-              "zaanstad-moties": 0,
-              "zaanstad-schriftelijke-vragen": 300,
-              "zaanstad-camera": 87
-            },
-            "bronstatus": {
-              "totaal": 11,
-              "gezond": 10,
-              "letOp": 1,
-              "stuk": 0,
-              "onbekend": 0
-            }
-          }
-        },
-        "tekst": {
-          "tellers": {
-            "aangeboden": 11,
-            "geschreven": 9,
-            "teOudOvergeslagen": 0,
-            "leegOvergeslagen": 0,
-            "rommelRegelsWeg": 1,
-            "alineasHerleid": 2,
-            "titelHerhalingWeg": 0,
-            "methode-agenda": 2,
-            "methode-run": 2,
-            "methode-artikel": 7,
-            "oudeBestandenOvergezet": 0,
-            "dagbestandenVerwijderd": 0,
-            "bytesVerwijderd": 0
-          },
-          "waarden": {
-            "oudsteDagbestand": "2026-12-07",
-            "dekkingPct": 100,
-            "berichtenZonderTekst": 0,
-            "dekkingPerBron": {
-              "stroomstoringkaart": {
-                "berichten": 5,
-                "metTekst": 5,
-                "pct": 100,
-                "gemTekens": 344
-              },
-              "zaanstad-schriftelijke-vragen": {
-                "berichten": 2,
-                "metTekst": 2,
-                "pct": 100,
-                "gemTekens": 10782
-              },
-              "DeOrkaan": {
-                "berichten": 18,
-                "metTekst": 18,
-                "pct": 100,
-                "gemTekens": 2701
-              },
-              "bekendmakingen": {
-                "berichten": 2,
-                "metTekst": 2,
-                "pct": 100,
-                "gemTekens": 449
-              },
-              "vervoerregio-overzichten": {
-                "berichten": 1,
-                "metTekst": 1,
-                "pct": 100,
-                "gemTekens": 2465
-              },
-              "nh-actueel": {
-                "berichten": 1,
-                "metTekst": 1,
-                "pct": 100,
-                "gemTekens": 1795
-              },
-              "omgevingsdienstnoordzeekanaal": {
-                "berichten": 1,
-                "metTekst": 1,
-                "pct": 100,
-                "gemTekens": 5566
-              },
-              "ibabs-collegeberichten": {
-                "berichten": 2,
-                "metTekst": 2,
-                "pct": 100,
-                "gemTekens": 7916
-              },
-              "ibabs-ingekomen-stukken": {
-                "berichten": 3,
-                "metTekst": 3,
-                "pct": 100,
-                "gemTekens": 2858
-              }
-            }
-          }
-        },
-        "agenda-stap": {
-          "tellers": {},
-          "waarden": {
-            "nieuw": 3,
-            "metSignaal": 2,
-            "zonderSignaal": 1,
-            "wachtendVooraf": 0,
-            "aanAI": 2,
-            "klaar": 2,
-            "punten": 3,
-            "verledenGefilterd": 0,
-            "teruggezet": 0,
-            "fouten": 0,
-            "mislukt": 0,
-            "geenTekst": 0,
-            "verlopen": 0,
-            "aiReden": null,
-            "nogOpen": 0
-          }
-        },
-        "jubileum": {
-          "tellers": {
-            "nieuwsRood": 0,
-            "agendaRood": 0,
-            "uitgesloten": 0,
-            "alRoodDoorPrioriteit": 0
-          },
-          "waarden": {}
-        },
-        "bronRood": {
-          "tellers": {
-            "rood": 0,
-            "alRood": 0
-          },
-          "waarden": {}
-        },
-        "samengesteld": {
-          "tellers": {},
-          "waarden": {
-            "modus": "schaduw",
-            "stats": {
-              "stukken": 39,
-              "groepen": 2,
-              "nieuw": 0,
-              "bijgewerkt": 0,
-              "ongewijzigd": 0,
-              "afgewezenEerder": 0,
-              "aiGevraagd": 0,
-              "aiNee": 0,
-              "afgekeurd": 0,
-              "uitgesteld": 2,
-              "geenAI": 0
-            }
-          }
-        },
-        "besluitenlijst": {
-          "tellers": {},
-          "waarden": {
-            "modus": "schaduw",
-            "stats": {
-              "vergaderingen": 1,
-              "gecontroleerd": 0,
-              "besluitenlijstGevonden": 0,
-              "aiGevraagd": 0,
-              "alineasAI": 0,
-              "alineasCode": 0,
-              "afgekeurd": 0,
-              "klaar": 0,
-              "fouten": 0
-            }
-          }
-        },
-        "verslag": {
-          "tellers": {},
-          "waarden": {
-            "modus": "schaduw",
-            "stats": {
-              "vergaderingen": 1,
-              "gecontroleerd": 0,
-              "verslagGevonden": 0,
-              "aiGevraagd": 0,
-              "onderwerpen": 0,
-              "berichten": 0,
-              "overgeslagen": 0,
-              "afgekeurd": 0,
-              "klaar": 0,
-              "fouten": 0
-            }
-          }
-        },
-        "dossiers": {
-          "tellers": {
-            "stubsNieuw": 0,
-            "stubsVerlopen": 0,
-            "aiControles": 0,
-            "aiJa": 0,
-            "aiNee": 0,
-            "aiFout": 0,
-            "nieuweDossiers": 0,
-            "itemsToegevoegd": 0,
-            "dossiersVerlopen": 0
-          },
-          "waarden": {
-            "kandidatenDezeRun": [],
-            "stubsTotaal": 17,
-            "verhalen": 17,
-            "kandidaten": 0,
-            "dossiersActief": 0,
-            "modus": "log",
-            "dossiers": []
-          }
-        },
-        "run": {
-          "tellers": {},
-          "waarden": {
-            "berichten": 35,
-            "agendaItems": 144,
-            "aiVerzoeken": 4,
-            "geminiDagGebruikt": "19/26",
-            "duurSeconden": 170
-          }
-        }
-      }
-    },
     {
       "tijd": "2026-12-08T19:11:20.846Z",
       "duurMs": 101089,
@@ -13594,11 +13326,7 @@
       "onderdelen": {
         "spelling": {
           "tellers": {},
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": [
-            "Nederlands woordenboek geladen."
-          ]
+          "waarden": {}
         },
         "ai": {
           "tellers": {},
@@ -13629,11 +13357,7 @@
               "gemini-3.1-flash-lite": 0,
               "gemini-2.5-flash-lite": 0
             }
-          },
-          "voorbeelden": [],
-          "regels": [
-            "Google kent 52 modellen; Flash/Pro: gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-3.1-flash-lite-preview, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.…"
-          ]
+          }
         },
         "bronnen": {
           "tellers": {
@@ -13659,9 +13383,7 @@
               "stuk": 0,
               "onbekend": 0
             }
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "agenda-stap": {
           "tellers": {},
@@ -13681,32 +13403,20 @@
             "verlopen": 0,
             "aiReden": null,
             "nogOpen": 0
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "agenda-claim": {
           "tellers": {
             "metTegenbewijs": 0,
             "kandidaten": 0
           },
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": []
+          "waarden": {}
         },
         "agenda-filter": {
           "tellers": {},
           "waarden": {
             "dooruitsluitingGenegeerd": 1
-          },
-          "voorbeelden": [
-            {
-              "kop": "Eric Devries & The Song & Dance Trio",
-              "woorden": "debuut",
-              "reden": "verwijst naar iets uit het verleden (na het debuut, sinds de première)"
-            }
-          ],
-          "regels": []
+          }
         },
         "agenda-register": {
           "tellers": {
@@ -13715,9 +13425,7 @@
           },
           "waarden": {
             "evenementen": 207
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "tekst": {
           "tellers": {
@@ -13803,11 +13511,7 @@
                 "gemTekens": 5566
               }
             }
-          },
-          "voorbeelden": [],
-          "regels": [
-            "Dekking volledige tekst: 147/147 berichten (100%)."
-          ]
+          }
         },
         "jubileum": {
           "tellers": {
@@ -13816,18 +13520,14 @@
             "uitgesloten": 0,
             "alRoodDoorPrioriteit": 0
           },
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": []
+          "waarden": {}
         },
         "bronRood": {
           "tellers": {
             "rood": 0,
             "alRood": 0
           },
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": []
+          "waarden": {}
         },
         "samengesteld": {
           "tellers": {},
@@ -13846,9 +13546,7 @@
               "uitgesteld": 4,
               "geenAI": 0
             }
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "besluitenlijst": {
           "tellers": {},
@@ -13865,9 +13563,7 @@
               "klaar": 0,
               "fouten": 0
             }
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "verslag": {
           "tellers": {},
@@ -13885,9 +13581,7 @@
               "klaar": 0,
               "fouten": 0
             }
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "dossiers": {
           "tellers": {
@@ -13914,9 +13608,7 @@
             "dossiers": [
               "Vertrek wethouder Saskia Groenewoud (9)"
             ]
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "run": {
           "tellers": {},
@@ -13926,9 +13618,7 @@
             "aiVerzoeken": 0,
             "geminiDagGebruikt": "22/26",
             "duurSeconden": 12
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         }
       }
     },
@@ -22538,6 +22228,391 @@
           "regels": []
         }
       }
+    },
+    {
+      "tijd": "2026-12-14T16:01:09.581Z",
+      "duurMs": 124194,
+      "onderdelen": {
+        "spelling": {
+          "tellers": {},
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": [
+            "Nederlands woordenboek geladen."
+          ]
+        },
+        "ai": {
+          "tellers": {},
+          "waarden": {
+            "modellenBeschikbaar": [
+              "gemini-2.5-flash",
+              "gemini-2.5-flash-lite",
+              "gemini-2.5-pro",
+              "gemini-3-flash-preview",
+              "gemini-3.1-flash-lite",
+              "gemini-3.1-flash-lite-preview",
+              "gemini-3.1-pro-preview",
+              "gemini-3.1-pro-preview-customtools",
+              "gemini-3.5-flash",
+              "gemini-3.5-flash-lite",
+              "gemini-3.6-flash",
+              "gemini-3.7-flash",
+              "gemini-3.8-flash",
+              "gemini-flash-latest",
+              "gemini-flash-lite-latest",
+              "gemini-pro-latest",
+              "nano-banana-pro-preview"
+            ],
+            "perModelVandaag": {
+              "gemini-flash-lite-latest": 20,
+              "gemini-flash-latest": 3,
+              "gemini-3.6-flash": 0,
+              "gemini-3.1-flash-lite": 3,
+              "gemini-2.5-flash-lite": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": [
+            "Google kent 52 modellen; Flash/Pro: gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-3.1-flash-lite-preview, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.…"
+          ]
+        },
+        "bronnen": {
+          "tellers": {
+            "nieuwePoging": 3,
+            "nieuwePogingGelukt": 0,
+            "gescrapet": 14,
+            "fout": 1,
+            "leegZonderFout": 3
+          },
+          "waarden": {
+            "leegZonderFoutLijst": [
+              "zaanstad-moties",
+              "zaanstad-schriftelijke-vragen",
+              "zaanstad-camera"
+            ],
+            "lijstGezien": {
+              "zaanstad-moties": 500,
+              "zaanstad-schriftelijke-vragen": 300,
+              "zaanstad-camera": 87
+            },
+            "bronstatus": {
+              "totaal": 22,
+              "gezond": 20,
+              "letOp": 2,
+              "stuk": 0,
+              "onbekend": 0
+            }
+          },
+          "voorbeelden": [
+            {
+              "bron": "zaandamzuid-berichten",
+              "bericht": "fetch failed — oorzaak: Connect Timeout Error (attempted address: zaandamzuid.info:443, timeout: 10000ms) [UND_ERR_CONNECT_TIMEOUT]",
+              "duurSec": 34.5,
+              "opeenvolgendFout": 1
+            }
+          ],
+          "regels": [
+            "Nieuwe poging na een tijdelijke fout: 0 van 3 bron(nen) leverden nu wel iets op.",
+            "[zaandamzuid-berichten] scrapen mislukt na 34.5s (1x achter elkaar): fetch failed — oorzaak: Connect Timeout Error (attempted address: zaandamzuid.info:443, timeout: 10000ms) [UND_ERR_CONNECT_TIMEOUT]"
+          ]
+        },
+        "tekst": {
+          "tellers": {
+            "aangeboden": 3,
+            "geschreven": 3,
+            "teOudOvergeslagen": 0,
+            "leegOvergeslagen": 0,
+            "rommelRegelsWeg": 0,
+            "alineasHerleid": 0,
+            "titelHerhalingWeg": 0,
+            "methode-agenda": 1,
+            "methode-run": 2,
+            "oudeBestandenOvergezet": 0,
+            "dagbestandenVerwijderd": 0,
+            "bytesVerwijderd": 0
+          },
+          "waarden": {
+            "oudsteDagbestand": "2026-12-04",
+            "dekkingPct": 100,
+            "berichtenZonderTekst": 0,
+            "dekkingPerBron": {
+              "DeOrkaan": {
+                "berichten": 88,
+                "metTekst": 88,
+                "pct": 100,
+                "gemTekens": 3101
+              },
+              "zaanstad-schriftelijke-vragen": {
+                "berichten": 5,
+                "metTekst": 5,
+                "pct": 100,
+                "gemTekens": 9680
+              },
+              "ggdzw-category": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 1183
+              },
+              "zaantheater-nl": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 2494
+              },
+              "zaanstad-gemeente-pers": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 1459
+              },
+              "zaandamzuid-berichten": {
+                "berichten": 3,
+                "metTekst": 3,
+                "pct": 100,
+                "gemTekens": 720
+              },
+              "ibabs-collegeberichten": {
+                "berichten": 18,
+                "metTekst": 18,
+                "pct": 100,
+                "gemTekens": 7157
+              },
+              "bekendmakingen": {
+                "berichten": 22,
+                "metTekst": 22,
+                "pct": 100,
+                "gemTekens": 2615
+              },
+              "ibabs-ingekomen-stukken": {
+                "berichten": 16,
+                "metTekst": 16,
+                "pct": 100,
+                "gemTekens": 2310
+              },
+              "stroomstoringkaart": {
+                "berichten": 5,
+                "metTekst": 5,
+                "pct": 100,
+                "gemTekens": 344
+              },
+              "vervoerregio-overzichten": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 2465
+              }
+            }
+          },
+          "voorbeelden": [
+            {
+              "bron": "De Orkaan",
+              "methode": "agenda",
+              "kop": "Oudere man met scootmobiel te water in Wormerveer",
+              "tekensVoor": 878,
+              "tekensNa": 878,
+              "alineas": 1,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": false,
+              "begin": "Langs het fietspad bij de Ned Benedictweg in Wormerveer is maandagmiddag – 14 december – een oudere man met zijn scootmobiel te water geraakt. Het ongeluk gebeurde rond 14.45 uur. De man heeft een half uur tot driekwarti",
+              "eind": " kon raken, is niet duidelijk. Onder een slideshow met vijf foto’s (klik op de pijltjes of swipe): Door Michel Schermer."
+            },
+            {
+              "bron": "DeOrkaan",
+              "methode": "run",
+              "kop": "Oudere man met scootmobiel te water in Wormerveer",
+              "tekensVoor": 883,
+              "tekensNa": 883,
+              "alineas": 6,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": false,
+              "begin": "Langs het fietspad bij de Ned Benedictweg in Wormerveer is maandagmiddag – 14 december – een oudere man met zijn scootmobiel te water geraakt. Het ongeluk gebeurde rond 14.45 uur.\n\nDe man heeft een half uur tot driekwart",
+              "eind": "kon raken, is niet duidelijk. Onder een slideshow met vijf foto’s (klik op de pijltjes of swipe):\n\nDoor Michel Schermer."
+            }
+          ],
+          "regels": [
+            "Dekking volledige tekst: 161/161 berichten (100%)."
+          ]
+        },
+        "agenda-stap": {
+          "tellers": {},
+          "waarden": {
+            "nieuw": 2,
+            "metSignaal": 1,
+            "zonderSignaal": 1,
+            "wachtendVooraf": 0,
+            "aanAI": 1,
+            "klaar": 0,
+            "punten": 0,
+            "verledenGefilterd": 0,
+            "teruggezet": 0,
+            "fouten": 0,
+            "mislukt": 0,
+            "geenTekst": 0,
+            "verlopen": 0,
+            "aiReden": "dagcap",
+            "nogOpen": 1
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "agenda-claim": {
+          "tellers": {
+            "metTegenbewijs": 0,
+            "kandidaten": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "agenda-filter": {
+          "tellers": {},
+          "waarden": {
+            "dooruitsluitingGenegeerd": 1
+          },
+          "voorbeelden": [
+            {
+              "kop": "Eric Devries & The Song & Dance Trio",
+              "woorden": "debuut",
+              "reden": "verwijst naar iets uit het verleden (na het debuut, sinds de première)"
+            }
+          ],
+          "regels": []
+        },
+        "agenda-register": {
+          "tellers": {
+            "nieuw": 0,
+            "opgeruimd": 0
+          },
+          "waarden": {
+            "evenementen": 237
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "jubileum": {
+          "tellers": {
+            "nieuwsRood": 0,
+            "agendaRood": 0,
+            "uitgesloten": 0,
+            "alRoodDoorPrioriteit": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "bronRood": {
+          "tellers": {
+            "rood": 0,
+            "alRood": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "samengesteld": {
+          "tellers": {},
+          "waarden": {
+            "modus": "aan",
+            "stats": {
+              "stukken": 86,
+              "groepen": 1,
+              "nieuw": 0,
+              "bijgewerkt": 0,
+              "ongewijzigd": 1,
+              "afgewezenEerder": 0,
+              "aiGevraagd": 0,
+              "aiNee": 0,
+              "afgekeurd": 0,
+              "uitgesteld": 0,
+              "geenAI": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "besluitenlijst": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 2,
+              "gecontroleerd": 0,
+              "besluitenlijstGevonden": 0,
+              "aiGevraagd": 0,
+              "alineasAI": 0,
+              "alineasCode": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "verslag": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 2,
+              "gecontroleerd": 0,
+              "verslagGevonden": 0,
+              "aiGevraagd": 0,
+              "onderwerpen": 0,
+              "berichten": 0,
+              "overgeslagen": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "dossiers": {
+          "tellers": {
+            "stubsNieuw": 5,
+            "stubsVerlopen": 0,
+            "aiControles": 0,
+            "aiJa": 0,
+            "aiNee": 0,
+            "aiFout": 0,
+            "nieuweDossiers": 0,
+            "itemsToegevoegd": 0,
+            "agendaToegevoegd": 0,
+            "regioItemsToegevoegd": 0
+          },
+          "waarden": {
+            "kandidatenDezeRun": [],
+            "stubsTotaal": 245,
+            "stubsSignalering": 190,
+            "stubsRegio": 0,
+            "verhalen": 235,
+            "kandidaten": 0,
+            "dossiersActief": 2,
+            "modus": "log",
+            "dossiers": [
+              "Vergunningsplicht glazenwassers Zaanstad (9)",
+              "Vertrek wethouder Saskia Groenewoud (9)"
+            ]
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "run": {
+          "tellers": {},
+          "waarden": {
+            "berichten": 168,
+            "agendaItems": 316,
+            "aiVerzoeken": 1,
+            "geminiDagGebruikt": "26/26",
+            "duurSeconden": 124
+          },
+          "voorbeelden": [],
+          "regels": []
+        }
+      }
     }
   ],
   "dagen": {
@@ -22932,7 +23007,7 @@
       }
     },
     "2026-12-14": {
-      "runs": 12,
+      "runs": 13,
       "tellers": {
         "spelling": {
           "gecontroleerd": 10,
@@ -22940,10 +23015,10 @@
         },
         "ai": {},
         "bronnen": {
-          "gescrapet": 184,
-          "fout": 3,
-          "leegZonderFout": 33,
-          "nieuwePoging": 7,
+          "gescrapet": 198,
+          "fout": 4,
+          "leegZonderFout": 36,
+          "nieuwePoging": 10,
           "nieuwePogingGelukt": 3
         },
         "agenda-stap": {},
@@ -22964,15 +23039,15 @@
           "oudeBestandenOvergezet": 0,
           "dagbestandenVerwijderd": 0,
           "bytesVerwijderd": 0,
-          "aangeboden": 24,
-          "geschreven": 24,
+          "aangeboden": 27,
+          "geschreven": 27,
           "teOudOvergeslagen": 0,
           "leegOvergeslagen": 0,
           "rommelRegelsWeg": 0,
           "alineasHerleid": 7,
           "titelHerhalingWeg": 0,
-          "methode-run": 15,
-          "methode-agenda": 7,
+          "methode-run": 17,
+          "methode-agenda": 8,
           "methode-artikel": 1,
           "methode-lijst": 1
         },
@@ -22990,7 +23065,7 @@
         "besluitenlijst": {},
         "verslag": {},
         "dossiers": {
-          "stubsNieuw": 21,
+          "stubsNieuw": 26,
           "stubsVerlopen": 0,
           "aiControles": 0,
           "aiJa": 0,
