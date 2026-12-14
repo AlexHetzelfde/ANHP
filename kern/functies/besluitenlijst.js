@@ -66,7 +66,9 @@ function leesModus(env = process.env) {
 }
 
 function leesMaxAI(env = process.env) {
-  const n = Number(env && env.NHANP_BESLUITENLIJST_MAX);
+  // De workflow geeft een niet-ingestelde variabele door als lege tekst. Number("") is 0, dus die eerst afvangen.
+  const ruw = String((env && env.NHANP_BESLUITENLIJST_MAX) ?? "").trim();
+  const n = ruw === "" ? NaN : Number(ruw);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : MAX_AI_PER_RUN;
 }
 
