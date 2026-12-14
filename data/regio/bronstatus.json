@@ -1,10 +1,10 @@
 {
-  "gegenereerdOp": "2026-12-14T07:00:58.987Z",
+  "gegenereerdOp": "2026-12-14T08:19:37.008Z",
   "samenvatting": {
     "totaal": 12,
-    "gezond": 11,
-    "letOp": 0,
-    "stuk": 1,
+    "gezond": 10,
+    "letOp": 2,
+    "stuk": 0,
     "onbekend": 0
   },
   "bronnen": {
@@ -17,8 +17,8 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
-      "laatsteSucces": "2026-12-14T07:00:58.987Z",
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
+      "laatsteSucces": "2026-12-14T08:19:37.008Z",
       "gevonden": 15,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -38,8 +38,8 @@
       "status": "gezond",
       "sinds": "2026-12-11T10:38:20.198Z",
       "reden": null,
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
-      "laatsteSucces": "2026-12-14T07:00:58.987Z",
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
+      "laatsteSucces": "2026-12-14T08:19:37.008Z",
       "gevonden": 15,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -56,20 +56,31 @@
       "type": "wordpress-html",
       "soort": "nieuws",
       "url": "https://odnzkg.nl/nieuws/",
-      "status": "gezond",
-      "sinds": "2026-12-08T11:58:01.111Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
+      "status": "letop",
+      "sinds": "2026-12-14T08:19:37.008Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "Kon de pagina niet ophalen: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
       "laatsteSucces": "2026-12-14T07:00:58.987Z",
-      "gevonden": 10,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "laatsteBericht": {
         "kop": "Tata Steel vraagt uitstel; planning verduurzamingsproject schuift opnieuw op",
         "url": "https://odnzkg.nl/nieuws/tata-steel-vraagt-uitstel-planning-verduurzamingsproject-schuift-opnieuw-op/",
         "tijd": "2026-12-09T14:04:55.000Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": true
+      }
     },
     "rechtspraak-noord-holland": {
       "id": "rechtspraak-noord-holland",
@@ -80,8 +91,8 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
-      "laatsteSucces": "2026-12-14T07:00:58.987Z",
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
+      "laatsteSucces": "2026-12-14T08:19:37.008Z",
       "gevonden": 3,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -101,10 +112,10 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
       "laatsteSucces": null,
       "gevonden": 0,
-      "opeenvolgendLeeg": 11,
+      "opeenvolgendLeeg": 12,
       "opeenvolgendFout": 0,
       "laatsteBericht": null,
       "kan": null
@@ -118,8 +129,8 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
-      "laatsteSucces": "2026-12-14T07:00:58.987Z",
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
+      "laatsteSucces": "2026-12-14T08:19:37.008Z",
       "gevonden": 10,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -136,20 +147,31 @@
       "type": "generieke-lijst",
       "soort": "nieuws",
       "url": "https://www.rekenkamer.amsterdam.nl/nieuws/",
-      "status": "gezond",
-      "sinds": "2026-12-13T10:24:15.579Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
+      "status": "letop",
+      "sinds": "2026-12-14T08:19:37.008Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
       "laatsteSucces": "2026-12-14T07:00:58.987Z",
-      "gevonden": 100,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "laatsteBericht": {
         "kop": "Brief naar gemeente Zaanstad over inzichten gebiedsontwikkeling Amsterdam",
         "url": "https://www.rekenkamer.amsterdam.nl/nieuws/brief-naar-gemeente-zaanstad-over-inzichten-gebiedsontwikkeling-amsterdam/",
         "tijd": "2026-09-16T08:19:45.000Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": true
+      }
     },
     "vervoerregio-overzichten": {
       "id": "vervoerregio-overzichten",
@@ -160,14 +182,14 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
-      "laatsteSucces": "2026-12-14T07:00:58.987Z",
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
+      "laatsteSucces": "2026-12-14T08:19:37.008Z",
       "gevonden": 3,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "meldtLijst": true,
       "gezien": 10,
-      "laatsteLijstGelezen": "2026-12-14T07:00:58.987Z",
+      "laatsteLijstGelezen": "2026-12-14T08:19:37.008Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteBericht": {
         "kop": "Status initiatiefvoorstel Gastvrije stations en haltes",
@@ -182,31 +204,20 @@
       "type": "stroomstoringen",
       "soort": "nieuws",
       "url": "https://www.stroomstoringkaart.nl/provincie/noord-holland",
-      "status": "stuk",
-      "sinds": "2026-12-13T19:01:00.175Z",
-      "reden": {
-        "categorie": "leeg",
-        "tekst": "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.",
-        "tijdelijk": false,
-        "aantal": 16,
-        "oorzaak": "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd.",
-        "actie": "Open de bron om te zien wat er is veranderd. Deze bron heeft een eigen scraper: dit vraagt een aanpassing in kern/."
-      },
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
-      "laatsteSucces": "2026-12-13T03:01:09.301Z",
-      "gevonden": 0,
-      "opeenvolgendLeeg": 16,
+      "status": "gezond",
+      "sinds": "2026-12-14T08:19:37.008Z",
+      "reden": null,
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
+      "laatsteSucces": "2026-12-14T08:19:37.008Z",
+      "gevonden": 1,
+      "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "laatsteBericht": {
-        "kop": "Stroomstoring in Oostzaan",
-        "url": "https://www.stroomstoringkaart.nl/storing/2026/oostzaan-2026-12-12-eb1a46",
-        "tijd": "2026-12-12T16:49:00.000Z"
+        "kop": "Stroomstoring in Oosthuizen",
+        "url": "https://www.stroomstoringkaart.nl/storing/2026/oosthuizen-2026-12-14-7162b8",
+        "tijd": "2026-12-14T07:00:00.000Z"
       },
-      "kan": {
-        "herstellen": false,
-        "verwijderen": false,
-        "uitleg": "De bron \"stroomstoringkaart\" heeft een eigen scraper (type stroomstoringen) en kan hier niet worden verwijderd."
-      }
+      "kan": null
     },
     "noordholland-bestuurlijkeinformatie-reports": {
       "id": "noordholland-bestuurlijkeinformatie-reports",
@@ -217,14 +228,14 @@
       "status": "gezond",
       "sinds": "2026-12-11T09:46:08.732Z",
       "reden": null,
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
-      "laatsteSucces": "2026-12-14T07:00:58.987Z",
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
+      "laatsteSucces": "2026-12-14T08:19:37.008Z",
       "gevonden": 1,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "meldtLijst": true,
       "gezien": 100,
-      "laatsteLijstGelezen": "2026-12-14T07:00:58.987Z",
+      "laatsteLijstGelezen": "2026-12-14T08:19:37.008Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteBericht": {
         "kop": "woningbouw in Purmerend Oostflank",
@@ -242,8 +253,8 @@
       "status": "gezond",
       "sinds": "2026-12-11T23:01:03.617Z",
       "reden": null,
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
-      "laatsteSucces": "2026-12-14T07:00:58.987Z",
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
+      "laatsteSucces": "2026-12-14T08:19:37.008Z",
       "gevonden": 8,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -263,15 +274,15 @@
       "status": "gezond",
       "sinds": "2026-12-13T10:24:15.579Z",
       "reden": null,
-      "laatsteScrape": "2026-12-14T07:00:58.987Z",
-      "laatsteSucces": "2026-12-14T07:00:58.987Z",
-      "gevonden": 16,
+      "laatsteScrape": "2026-12-14T08:19:37.008Z",
+      "laatsteSucces": "2026-12-14T08:19:37.008Z",
+      "gevonden": 15,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "laatsteBericht": {
-        "kop": "HHNK onderzoekt inbraak in digitale systemen",
-        "url": "https://www.hhnk.nl/hhnk-onderzoekt-inbraak-in-digitale-systemen",
-        "tijd": "2026-12-11T00:00:00.000Z"
+        "kop": "Update beveiligingsincident: mijnHHNK weer beschikbaar",
+        "url": "https://www.hhnk.nl/update-beveiligingsincident-mijnhhnk-weer-beschikbaar",
+        "tijd": "2026-12-14T00:00:00.000Z"
       },
       "kan": null
     }
