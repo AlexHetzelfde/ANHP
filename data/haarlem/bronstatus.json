@@ -1,9 +1,9 @@
 {
-  "gegenereerdOp": "2026-12-15T13:00:44.785Z",
+  "gegenereerdOp": "2026-12-15T14:00:53.281Z",
   "samenvatting": {
     "totaal": 2,
-    "gezond": 2,
-    "letOp": 0,
+    "gezond": 1,
+    "letOp": 1,
     "stuk": 0,
     "onbekend": 0
   },
@@ -17,8 +17,8 @@
       "status": "gezond",
       "sinds": "2026-12-08T09:25:05.158Z",
       "reden": null,
-      "laatsteScrape": "2026-12-15T13:00:44.785Z",
-      "laatsteSucces": "2026-12-15T13:00:44.785Z",
+      "laatsteScrape": "2026-12-15T14:00:53.281Z",
+      "laatsteSucces": "2026-12-15T14:00:53.281Z",
       "gevonden": 5,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -35,20 +35,31 @@
       "type": "generieke-lijst",
       "soort": "nieuws",
       "url": "https://haarlem.nl/nieuws-en-mededelingen",
-      "status": "gezond",
-      "sinds": "2026-12-13T09:01:04.002Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-15T13:00:44.785Z",
+      "status": "letop",
+      "sinds": "2026-12-15T14:00:53.281Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-15T14:00:53.281Z",
       "laatsteSucces": "2026-12-15T13:00:44.785Z",
-      "gevonden": 10,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "laatsteBericht": {
         "kop": "Cultuurstimuleringsfonds ondersteunt 24 projecten",
         "url": "https://haarlem.nl/cultuurstimuleringsfonds-ondersteunt-24-projecten",
         "tijd": "2026-12-14T12:00:00.000Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": true
+      }
     }
   }
 }
