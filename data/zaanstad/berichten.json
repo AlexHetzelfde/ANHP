@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-15T07:29:42.306Z",
+  "gegenereerdOp": "2026-12-15T09:00:49.236Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -433,14 +433,14 @@
   ],
   "berichten": [
     {
-      "id": "0521afbed5-v1",
-      "groepId": "0521afbed5",
+      "id": "0f61e67197-v1",
+      "groepId": "0f61e67197",
       "versie": 1,
-      "url": "https://www.deorkaan.nl/ruim-twee-keer-zoveel-daklozen-in-zaanse-opvang/",
-      "kop": "Ruim twee keer zoveel daklozen in Zaanse opvang",
+      "url": "https://www.deorkaan.nl/merel-kan-een-lullig-tunneltje/",
+      "kop": "Merel Kan: een ‘lullig tunneltje’",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "VER",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-14T23:00:00.000Z",
@@ -450,9 +450,48 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-15T09:00:49.236Z",
+      "gecontroleerdOp": "2026-12-15T09:00:49.236Z",
+      "bronTitel": "Merel Kan: een ‘lullig tunneltje’",
+      "bronLengte": 3002,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
+    },
+    {
+      "id": "0521afbed5-v1",
+      "groepId": "0521afbed5",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/ruim-twee-keer-zoveel-daklozen-in-zaanse-opvang/",
+      "kop": "Ruim twee keer zoveel daklozen in Zaanse opvang",
+      "tekst": null,
+      "rubriek": "WON",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-14T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 502,
+      "afgekapt": false,
+      "bronId": "DeOrkaan",
+      "bronNaam": "De Orkaan",
+      "ai": false,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-15T07:01:13.499Z",
-      "gecontroleerdOp": "2026-12-15T07:29:42.306Z",
+      "gecontroleerdOp": "2026-12-15T09:00:49.236Z",
       "bronTitel": "Ruim twee keer zoveel daklozen in Zaanse opvang",
       "bronLengte": 3083,
       "checklist": {
@@ -462,14 +501,15 @@
         "bestuurlijkeCrisis": false,
         "besluitMetGrootGevolg": false,
         "tijdkritisch": false,
-        "betrokkenen": 151,
+        "betrokkenen": null,
         "geldbedragEuro": null,
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "a997da416c-v2",
@@ -739,8 +779,8 @@
       "url": "https://www.deorkaan.nl/kerst-2026-hohoho/",
       "kop": "Kerst 2026: hohoho…",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "CUL",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-13T23:00:00.000Z",
@@ -750,9 +790,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-15T07:01:13.499Z",
-      "gecontroleerdOp": "2026-12-15T07:29:42.306Z",
+      "gecontroleerdOp": "2026-12-15T09:00:49.236Z",
       "bronTitel": "Kerst 2026: hohoho…",
       "bronLengte": 724,
       "checklist": {
@@ -767,9 +807,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "f017b1f233-v1",
@@ -808,7 +849,18 @@
         "inRegio": true
       },
       "checklistBron": "patroon",
-      "tagVersie": 2
+      "tagVersie": 2,
+      "agendapunten": [
+        {
+          "titel": "Definitief besluit over de voorkeursvariant door Provinciale Staten",
+          "dag": "2027-02-01",
+          "start": null,
+          "eind": null,
+          "plaats": null,
+          "zekerheid": "letterlijk"
+        }
+      ],
+      "agendapuntenBron": "ai"
     },
     {
       "id": "98d0937ad2-v1",
@@ -935,7 +987,7 @@
       "kop": "Het Zaanse voetbalweekend ⚽️ Kraker in 3e klasse onbeslist🎙",
       "tekst": null,
       "rubriek": "SPO",
-      "tagBron": "trefwoord",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-13T23:00:00.000Z",
@@ -945,9 +997,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-14T19:00:59.943Z",
-      "gecontroleerdOp": "2026-12-15T07:29:42.306Z",
+      "gecontroleerdOp": "2026-12-15T09:00:49.236Z",
       "bronTitel": "Het Zaanse voetbalweekend ⚽️ Kraker in 3e klasse onbeslist🎙",
       "bronLengte": 1425,
       "checklist": {
@@ -962,9 +1014,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "87db7b1209-v1",
@@ -973,8 +1026,8 @@
       "url": "https://www.deorkaan.nl/dubbeldekkerbobobussen-openen-frankentunnel-officieel-%f0%9f%93%b8-%f0%9f%8e%a5/",
       "kop": "Dubbeldekkerbobobussen openen Frankentunnel officieel 📸 🎥",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "VER",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-13T23:00:00.000Z",
@@ -984,9 +1037,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-14T18:00:59.848Z",
-      "gecontroleerdOp": "2026-12-15T07:29:42.306Z",
+      "gecontroleerdOp": "2026-12-15T09:00:49.236Z",
       "bronTitel": "Dubbeldekkerbobobussen openen Frankentunnel officieel 📸 🎥",
       "bronLengte": 1946,
       "checklist": {
@@ -1001,9 +1054,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "471e7f9913-v1",
@@ -1012,8 +1066,8 @@
       "url": "https://www.deorkaan.nl/snoep-voor-het-oog-mistige-zonsondergang/",
       "kop": "Snoep voor het oog: mistige zonsondergang",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "CUL",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-13T23:00:00.000Z",
@@ -1023,9 +1077,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-14T17:01:05.640Z",
-      "gecontroleerdOp": "2026-12-15T07:29:42.306Z",
+      "gecontroleerdOp": "2026-12-15T09:00:49.236Z",
       "bronTitel": "Snoep voor het oog: mistige zonsondergang",
       "bronLengte": 377,
       "checklist": {
@@ -1040,9 +1094,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "22818357b7-v1",
@@ -6740,44 +6795,6 @@
         "soort": "overig"
       },
       "tagVersie": 2
-    },
-    {
-      "id": "a548421b1d-v1",
-      "groepId": "a548421b1d",
-      "versie": 1,
-      "url": "https://www.stroomstoringkaart.nl/storing/2026/amsterdam-2026-12-08-c592b9",
-      "kop": "Stroomstoring in Amsterdam en Wormerveer",
-      "tekst": null,
-      "rubriek": "112",
-      "tagBron": "bron",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-08T07:55:00.000Z",
-      "heeftTijd": true,
-      "woorden": 59,
-      "afgekapt": false,
-      "bronId": "stroomstoringkaart",
-      "bronNaam": "Stroomstoringkaart: stroomstoringen Zaanstreek-Waterland",
-      "ai": false,
-      "controle": "geen-ai",
-      "eerstGezienOp": "2026-12-08T09:25:06.487Z",
-      "gecontroleerdOp": "2026-12-08T09:25:06.487Z",
-      "bronTitel": "Stroomstoring in Amsterdam en Wormerveer",
-      "bronLengte": 456,
-      "huishoudens": 300,
-      "ernst": {
-        "huishoudens": 300,
-        "piek": 300,
-        "percentage": 100
-      },
-      "tagVersie": 2,
-      "rood": {
-        "sinds": "2026-12-08T09:25:06.487Z",
-        "score": 1,
-        "route": "stroom-ernst",
-        "reden": "Stroomstoring in Zaanstreek-Waterland: 300 huishoudens, de grootste storing tot nu toe",
-        "label": "stroomstoring"
-      }
     },
     {
       "id": "80ae25a63f-v1",
