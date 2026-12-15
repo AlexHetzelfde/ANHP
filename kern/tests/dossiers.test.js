@@ -77,9 +77,9 @@ test("zoekKandidaten: vijf unieke verhalen over meerdere dagen geven een kandida
   assert.equal(z.kandidaten[0].aantal, 5);
 });
 
-test("zoekKandidaten: vier verhalen, of vijf op één dag, of een briefactie geven geen kandidaat", () => {
-  const vier = busbrugVijf().slice(0, 4);
-  let stubs = d.updateStubs({}, vier, NU).items;
+test("zoekKandidaten: twee verhalen, of vijf op één dag, of een briefactie geven geen kandidaat", () => {
+  const twee = busbrugVijf().slice(0, 2);
+  let stubs = d.updateStubs({}, twee, NU).items;
   assert.equal(d.zoekKandidaten({ stubs, sleutels: d.verhaalSleutels(stubs), dossiers: [] }).kandidaten.length, 0);
 
   const eenDag = busbrugVijf().map((r) => ({ ...r, tijd: dagen(1) }));
@@ -116,7 +116,7 @@ test("valideerDossierAntwoord", () => {
   assert.equal(goed.leden.length, 5);
 
   assert.deepEqual(d.valideerDossierAntwoord({ dossier: false }, kandidaat, tags), { dossier: false, reden: "ai-nee" });
-  assert.equal(d.valideerDossierAntwoord({ dossier: true, naam: "Busbrug", tag: "VER", zoektermen: ["busbrug"], horenErbij: [1, 2, 3] }, kandidaat, tags).reden, "te-weinig-bij-elkaar");
+  assert.equal(d.valideerDossierAntwoord({ dossier: true, naam: "Busbrug", tag: "VER", zoektermen: ["busbrug"], horenErbij: [1, 2] }, kandidaat, tags).reden, "te-weinig-bij-elkaar");
   assert.equal(d.valideerDossierAntwoord({ dossier: true, naam: "", horenErbij: [1, 2, 3, 4, 5] }, kandidaat, tags), null);
   assert.equal(d.valideerDossierAntwoord("onzin", kandidaat, tags), null);
   // onbekende tag: de meerderheid van de rubrieken van de berichten
@@ -325,7 +325,7 @@ test("een gemeentedossier neemt regiostukken mee, maar alleen van bronnen die vo
   // een andere gemeente die niet in de dekking staat, krijgt geen enkel regiostuk
   const haarlem = await d.draaiDossiers({ ...args, gemeente: "haarlem", regioToegestaan: d.regioBronToegestaan("haarlem", (id) => dekking[id]) });
   assert.equal(haarlem.stats.stubsRegio, 0);
-  assert.equal(haarlem.stats.nieuweDossiers, 0);
+  assert.ok(haarlem.dossiersBestand.dossiers.every((x) => x.items.every((i) => !i.r))); // geen enkel regiostuk in een dossier van Haarlem
 });
 
 test("het dossier-id bevat de gemeente: hetzelfde onderwerp in twee gemeenten botst niet", async () => {
@@ -456,4 +456,258 @@ test("dossier-aanmaken: een handmatig dossier pakt stubs, regiostukken van de ge
   assert.equal(vragen, 0);
   assert.equal(run.dossiersBestand.dossiers[0].items.length, 6);
   assert.equal(run.dossiersBestand.dossiers[0].handmatig, true);
+});
+
+// ---------------------------------------------------------------------------
+// De ankerregel (regelversie 3): namen en zeldzame woorden, nooit "vergunning" of "wethouder"
+// ---------------------------------------------------------------------------
+
+const algemeneWoorden = require("../signalering/algemene-woorden");
+const item = (k, dag, extra = {}) => ({ u: `https://x/${encodeURIComponent(k)}`, k, n: "B", b: "b", t: dagen(dag), toegevoegdOp: dagen(dag), ...extra });
+
+// De echte koppen uit de dossiers die in december 2026 vervuild waren (data/zaanstad/dossiers.json).
+const GROENEWOUD_GOED = [
+  "Julie van ’t Veer en Stephanie Onclin nemen werk van opgestapte wethouder Groenewoud over",
+  "Wethouder Saskia Groenewoud van Zaanstad legt functie per direct neer",
+  "D66-wethouder Saskia Groenewoud legt functie neer in Zaanstad vanwege persoonlijke omstandigheden",
+  "Wethouder Saskia Groenewoud per direct weg om privé redenen",
+  "Wethouder Saskia Groenewoud van Zaanstad neemt ontslag",
+  "Wethouder Saskia Groenewoud (D66) stapt per direct op",
+];
+const GROENEWOUD_FOUT = [
+  "Gesprek tussen wethouder Van 't Veer, Amsterdamse wethouder en gedeputeerde",
+  "Wethouder Şahin: opstappen directeuren PACT ‘gezond’, raad onrustig door ‘gebrek aan reflectie’",
+  "Overzicht moties en toezeggingen wethouder van der Laan afgedaan",
+];
+const GLAZENWASSERS_GOED = [
+  "Aanpak glazenwassers nu landelijk op tafel na Zaanse primeur",
+  "Juridische strijd over vergunningen voor glazenwassers nadert ontknoping",
+  "Rechter behandelt beroep van glazenwassers tegen vergunningsplicht in Zaanstad",
+  "Zaanstad weer voor de rechter over vergunningen glazenwassers",
+  "Jurist Hans Vis: een glazenwasser met een vergunning is niet per definitie betrouwbaar",
+];
+const GLAZENWASSERS_FOUT = [
+  "Bezwaarhoorzitting Zaanstad over geweigerde vergunning in- of uitrit Raaigras",
+  "Geen vergunning voor verbouwing al gesloopte voormalige coffeeshop",
+  "Sloop bij Hilko (Oostzijde) ligt stil in afwachting van vergunning",
+  "Omgevingsdienst Noordzeekanaalgebied verleent vergunning voor slibdrooginstallatie in Alkmaar",
+];
+const oudDossier = (naam, termen, koppen) => ({ id: `d${naam.length}`, naam, tag: "ALG", zoektermen: termen, aangemaaktOp: dagen(9), laatsteBericht: dagen(1), uitgesloten: [], items: koppen.map((k, i) => item(k, 8 - (i % 8))) });
+
+test("de woordenlijst is aanwezig: algemene woorden zijn geen onderwerp, namen en zeldzame woorden wel", () => {
+  for (const w of ["vergunning", "vergunningen", "wethouder", "vragen", "woning"]) assert.equal(d.isAlgemeen(w), true, w);
+  for (const w of ["glazenwasser", "groenewoud", "fluxus", "pact", "frankentunnel"]) assert.equal(d.isAlgemeen(w), false, w);
+});
+
+test("zonder woordenlijst werkt dossiers.js nog (niets is dan algemeen) en kan de lijst worden vervangen", () => {
+  try {
+    algemeneWoorden.zetWoorden([]);
+    assert.equal(d.isAlgemeen("vergunning"), false);
+    algemeneWoorden.zetWoorden(["bouwput"]);
+    assert.equal(d.isAlgemeen("bouwput"), true);
+    assert.equal(d.isAlgemeen("bouwputten"), true); // ook het meervoud van een woord uit de lijst
+    assert.equal(d.isAlgemeen("bouwplan"), false);
+  } finally {
+    algemeneWoorden.zetWoorden(null);
+  }
+});
+
+test("namenVan: hoofdletternamen en afkortingen, ook aan het begin van een kop als de naam elders midden in een zin staat", () => {
+  const lex = d.bouwLexicon(["Wethouder Saskia Groenewoud stapt op", "Raad onrustig over vertrek bij Pact Zaandam-Oost"]);
+  const namen = (t) => [...d.namenVan(t, lex).values()].sort();
+  assert.deepEqual(namen("Saskia Groenewoud neemt ontslag als wethouder"), ["groenewoud", "saskia"]);
+  assert.deepEqual(namen("Programmadirecteuren van Pact stoppen"), ["pact"]); // korte naam
+  assert.deepEqual(namen("Na 26 jaar wordt Fluxus NOOR, BRAK en LOCC"), ["brak", "fluxus", "locc", "noor"]); // ook afkortingen
+  assert.deepEqual(namen("PVV Zaanstad stelt vragen over de moskee"), []); // partij, plaats, algemene woorden: geen naam
+  assert.deepEqual(namen("De wethouder stelt vragen over vergunningen"), []);
+});
+
+test("zoekKandidaten: een algemeen woord is nooit een kandidaat, hoe vaak het ook voorkomt", () => {
+  const bronnen = ["bron-a", "bron-b", "bron-c", "bron-d", "bron-e"];
+  const koppen = ["Vergunning geweigerd voor dakkapel", "Nieuwe vergunning voor horecaterras", "Vergunning ingetrokken na klachten", "Vergunning verleend voor evenement", "Vergunning aangevraagd voor sloop"];
+  const records = koppen.map((k, i) => bericht(k, 6 - i, { bronId: bronnen[i], bronNaam: bronnen[i] }));
+  const stubs = d.updateStubs({}, records, NU).items;
+  assert.equal(d.zoekKandidaten({ stubs, sleutels: d.verhaalSleutels(stubs), dossiers: [] }).kandidaten.length, 0);
+});
+
+test("zoekKandidaten: een naam is een kandidaat bij drie verhalen uit meerdere bronnen, ook een korte naam", () => {
+  const records = [
+    bericht("Directeuren van Pact stoppen per direct", 5, { bronId: "bron-a", bronNaam: "A" }),
+    bericht("Raad stelt vragen over vertrek bij Pact", 4, { bronId: "bron-b", bronNaam: "B" }),
+    bericht("College beantwoordt vragen over onrust rond Pact", 2, { bronId: "bron-c", bronNaam: "C" }),
+  ];
+  const stubs = d.updateStubs({}, records, NU).items;
+  const z = d.zoekKandidaten({ stubs, sleutels: d.verhaalSleutels(stubs), dossiers: [] });
+  assert.equal(z.kandidaten.length, 1);
+  assert.equal(z.kandidaten[0].vorm, "pact");
+  assert.equal(z.kandidaten[0].soort, "naam");
+  assert.equal(z.kandidaten[0].bronnen, 3);
+});
+
+test("zoekKandidaten: één bron heeft een paar dagen nodig, twee bronnen volstaan al over twee dagen", () => {
+  const maak = (dagenLijst, bronIds) => dagenLijst.map((dag, i) => bericht(["Frankentunnel opent voor verkeer", "Proefrit door de Frankentunnel", "Frankentunnel officieel geopend"][i], dag, { bronId: bronIds[i], bronNaam: bronIds[i] }));
+  const aantal = (records) => {
+    const stubs = d.updateStubs({}, records, NU).items;
+    return d.zoekKandidaten({ stubs, sleutels: d.verhaalSleutels(stubs), dossiers: [] }).kandidaten.length;
+  };
+  assert.equal(aantal(maak([3, 3, 2], ["a", "a", "a"])), 0); // één bron, twee dagen
+  assert.equal(aantal(maak([4, 3, 2], ["a", "a", "a"])), 1); // één bron, drie dagen
+  assert.equal(aantal(maak([3, 3, 2], ["a", "b", "a"])), 1); // twee bronnen, twee dagen
+});
+
+test("pastBij met anker: alleen het anker koppelt, een algemeen zoekwoord niet", () => {
+  const dossier = { naam: "Glazenwassers", zoektermen: ["vergunningen", "glazenwassers"], anker: ["glazenwassers"] };
+  assert.equal(d.pastBij(dossier, { k: "Rechter spreekt zich uit over glazenwassers", bt: "" }), true);
+  assert.equal(d.pastBij(dossier, { k: "Een glazenwasser met vergunning", bt: "" }), true); // enkelvoud
+  assert.equal(d.pastBij(dossier, { k: "Beroep ingesteld", bt: "Zaak over de glazenwassers in Zaanstad" }), true); // brontitel
+  assert.equal(d.pastBij(dossier, { k: "Geen vergunning voor verbouwing coffeeshop", bt: "vergunningen" }), false);
+  assert.equal(d.pastBij(dossier, { k: "Nieuwsbrief glazenwassers: nieuwe editie verschenen", bt: "" }), false); // nieuwsbrief
+  assert.equal(d.pastBij({ ...dossier, anker: [] }, { k: "Glazenwassers", bt: "" }), false); // geen anker: niets nieuws
+  // zonder anker geldt de oude regel (handmatige dossiers): één zoekwoord in de kop
+  assert.equal(d.pastBij({ naam: "Handmatig", zoektermen: ["busbrug"] }, { k: "Busbrug dicht", bt: "" }), true);
+});
+
+test("pastBij met een korte naam: Pact koppelt Pact-directeuren, maar niet impact", () => {
+  const dossier = { naam: "Pact", zoektermen: ["pact"], anker: ["pact"] };
+  assert.equal(d.pastBij(dossier, { k: "Pact-professionals uiten zorgen", bt: "" }), true);
+  assert.equal(d.pastBij(dossier, { k: "Stikstof heeft grote impact op bouwplannen", bt: "" }), false);
+});
+
+test("leidAnkerAf en ruimOp: de twee vervuilde dossiers van december 2026 worden schoon", () => {
+  const nu = NU;
+  const vanDossier = (naam, termen, goed, fout) => {
+    const dossier = oudDossier(naam, termen, [...goed, ...fout]);
+    const lex = d.bouwLexicon(dossier.items.map((i) => i.k));
+    dossier.anker = d.leidAnkerAf(dossier, { lex });
+    const weg = d.ruimOp(dossier, new Map(), nu);
+    return { dossier, weg };
+  };
+  const g = vanDossier("Vertrek wethouder Saskia Groenewoud", ["wethouder"], GROENEWOUD_GOED, GROENEWOUD_FOUT);
+  assert.equal(g.dossier.anker.length, 1);
+  assert.equal(d.pastBij(g.dossier, { k: "Opvolger voor Groenewoud gevonden", bt: "" }), true);
+  assert.deepEqual(g.weg.map((i) => i.k).sort(), GROENEWOUD_FOUT.slice().sort());
+  assert.deepEqual(g.dossier.items.map((i) => i.k).sort(), GROENEWOUD_GOED.slice().sort());
+  assert.equal(g.dossier.uitgesloten.length, 3); // ze komen niet terug
+
+  const w = vanDossier("Vergunningsplicht glazenwassers Zaanstad", ["vergunningen", "glazenwassers"], GLAZENWASSERS_GOED, GLAZENWASSERS_FOUT);
+  assert.equal(d.pastBij(w.dossier, { k: "Een glazenwasser aan de deur", bt: "" }), true);
+  assert.deepEqual(w.weg.map((i) => i.k).sort(), GLAZENWASSERS_FOUT.slice().sort());
+  assert.equal(w.dossier.items.length, 5);
+});
+
+test("ruimOp: de brontitel telt mee als de stub er nog is, en een item dat we niet meer kunnen nalopen blijft staan", () => {
+  const dossier = { naam: "Glazenwassers", zoektermen: ["glazenwassers"], anker: ["glazenwassers"], uitgesloten: [], items: [
+    item("Beroep ingesteld", 3, { u: "https://x/a" }), // anker alleen in de brontitel
+    item("Rechter beslist later", 3, { u: "https://x/b" }), // geen anker, wel stub: weg
+    item("Iets over de zaak", 200, { u: "https://x/c" }), // geen anker, geen stub meer, ouder dan de stubs: blijft
+  ] };
+  const stubs = new Map([["https://x/a", { u: "https://x/a", bt: "De zaak over de glazenwassers" }], ["https://x/b", { u: "https://x/b", bt: "" }]]);
+  const weg = d.ruimOp(dossier, stubs, NU);
+  assert.deepEqual(weg.map((i) => i.u), ["https://x/b"]);
+  assert.deepEqual(dossier.items.map((i) => i.u).sort(), ["https://x/a", "https://x/c"]);
+});
+
+test("een bestaand dossier zonder anker krijgt er bij de eerste run een, wordt opgeschoond en is daarna stabiel", async () => {
+  const dossier = oudDossier("Vertrek wethouder Saskia Groenewoud", ["wethouder"], [...GROENEWOUD_GOED, ...GROENEWOUD_FOUT]);
+  const log = maakLog();
+  const eerst = await d.draaiDossiers({ records: [], nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [dossier], afgewezen: {} }, vraagAI: null, tags: [], log });
+  const na = eerst.dossiersBestand.dossiers[0];
+  assert.equal(eerst.stats.ankerAfgeleid, 1);
+  assert.equal(eerst.stats.itemsOpgeruimd, 3);
+  assert.equal(na.items.length, 6);
+  assert.equal(na.ankerBron, "afgeleid");
+  assert.equal(na.regelVersie, d.REGELVERSIE);
+  assert.equal(log.samenvatting().onderdelen.dossiers.voorbeelden[0].besluit, "anker afgeleid");
+  const tweede = await d.draaiDossiers({ records: [], nu: NU, stubsBestand: eerst.stubsBestand, dossiersBestand: eerst.dossiersBestand, vraagAI: null, tags: [], log: maakLog() });
+  assert.equal(tweede.stats.ankerAfgeleid, 0);
+  assert.equal(tweede.stats.itemsOpgeruimd, 0);
+  assert.equal(tweede.dossiersBestand.dossiers[0].items.length, 6);
+});
+
+test("een handmatig dossier houdt zijn zoektermen en wordt niet opgeschoond", async () => {
+  const dossier = { ...oudDossier("Busbrug", ["busbrug"], ["Busbrug dicht", "Busbrug weer open", "Iets heel anders"]), handmatig: true };
+  const r = await d.draaiDossiers({ records: [], nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [dossier], afgewezen: {} }, vraagAI: null, tags: [], log: maakLog() });
+  assert.equal(r.stats.ankerAfgeleid, 0);
+  assert.equal(r.dossiersBestand.dossiers[0].anker, undefined);
+  assert.equal(r.dossiersBestand.dossiers[0].items.length, 3);
+});
+
+test("een dossier met te weinig items krijgt zijn anker uit de zoektermen, maar nooit uit een algemeen zoekwoord", async () => {
+  const dossier = oudDossier("Iets", ["vergunning", "dakkapel"], ["Eén bericht over een dakkapel"]);
+  const r = await d.draaiDossiers({ records: [], nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [dossier], afgewezen: {} }, vraagAI: null, tags: [], log: maakLog() });
+  assert.deepEqual(r.dossiersBestand.dossiers[0].anker, ["dakkapel"]);
+  const alleenAlgemeen = oudDossier("Anders", ["vergunning"], ["Eén bericht over een vergunning"]);
+  const r2 = await d.draaiDossiers({ records: [], nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [alleenAlgemeen], afgewezen: {} }, vraagAI: null, tags: [], log: maakLog() });
+  assert.deepEqual(r2.dossiersBestand.dossiers[0].anker, []);
+  assert.equal(r2.stats.ankerOntbreekt, 1);
+});
+
+test("naamVan: de naam uit de koppen, zonder gewone woorden ervoor of erachter", () => {
+  assert.equal(d.naamVan("groenewoud", GROENEWOUD_GOED), "Saskia Groenewoud");
+  assert.equal(d.naamVan("pact", ["Programmadirecteuren van Pact Zaandam-Oost stoppen", "Raad stelt vragen over Pact Zaandam-Oost", "Pact-professionals uiten zorgen"]), "Pact Zaandam-Oost");
+  assert.equal(d.naamVan("glazenwassers", GLAZENWASSERS_GOED), "Glazenwassers"); // geen naam in hoofdletters: het woord zelf
+});
+
+// Zonder AI: het script maakt zelf het dossier, maar alleen bij een onderwerp uit minstens drie bronnen.
+const pactRecords = () => [
+  bericht("Programmadirecteuren van Pact Zaandam-Oost stoppen per direct", 5, { bronId: "bron-a", bronNaam: "A" }),
+  bericht("Raad stelt vragen over vertrek bij Pact Zaandam-Oost", 4, { bronId: "bron-b", bronNaam: "B" }),
+  bericht("College beantwoordt vragen over onrust rond Pact Zaandam-Oost", 3, { bronId: "bron-c", bronNaam: "C" }),
+  bericht("Wethouder: opstappen directeuren Pact ‘gezond’", 2, { bronId: "bron-b", bronNaam: "B" }),
+  bericht("Nieuwe editie van Pact Post verschenen met informatie over verduurzamen", 1, { bronId: "bron-d", bronNaam: "D" }),
+];
+
+test("zonder AI maakt het script een dossier bij drie bronnen, met naam uit de koppen, en laat een nieuwsbrief erbuiten", async () => {
+  const log = maakLog();
+  const r = await d.draaiDossiers({ records: pactRecords(), nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: null, tags: [{ code: "GEM", naam: "Gemeente" }], maxControles: 0, log });
+  assert.equal(r.stats.nieuweDossiers, 1);
+  assert.equal(r.stats.nieuweDossiersRegels, 1);
+  assert.equal(r.stats.aiControles, 0);
+  const dossier = r.dossiersBestand.dossiers[0];
+  assert.equal(dossier.naam, "Pact Zaandam-Oost");
+  assert.deepEqual(dossier.anker, ["pact"]);
+  assert.equal(dossier.herkomst, "regels");
+  assert.equal(dossier.regelVersie, d.REGELVERSIE);
+  assert.equal(dossier.tag, "ALG"); // "VER" staat niet in de tags van deze run
+  assert.equal(dossier.items.length, 4);
+  assert.ok(!dossier.items.some((i) => /Pact Post/.test(i.k))); // de nieuwsbrief noemt de naam, maar gaat niet over het onderwerp
+  assert.equal(dossier.uitgesloten.length, 1);
+  assert.equal(log.samenvatting().onderdelen.dossiers.voorbeelden[0].herkomst, "regels");
+});
+
+test("zonder AI geen dossier bij een onderwerp uit maar twee bronnen, en niet als het is uitgezet", async () => {
+  const tweeBronnen = pactRecords().slice(0, 3).map((r, i) => ({ ...r, bronId: i === 0 ? "bron-a" : "bron-b" }));
+  const r = await d.draaiDossiers({ records: tweeBronnen, nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: null, tags: [], maxControles: 0, log: maakLog() });
+  assert.equal(r.stats.kandidaten, 1);
+  assert.equal(r.stats.nieuweDossiers, 0);
+  const uit = await d.draaiDossiers({ records: pactRecords(), nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: null, tags: [], maxControles: 0, inst: { ...d.INST, zonderAI: { ...d.INST.zonderAI, aan: false } }, log: maakLog() });
+  assert.equal(uit.stats.nieuweDossiers, 0);
+});
+
+test("met een AI-controle maakt het script geen dossier op eigen houtje", async () => {
+  let vragen = 0;
+  const vraagAI = async () => { vragen++; return { data: { dossier: false }, verzoeken: 1 }; };
+  const r = await d.draaiDossiers({ records: pactRecords(), nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI, tags: [], maxControles: 3, log: maakLog() });
+  assert.equal(vragen, 1);
+  assert.equal(r.stats.nieuweDossiersRegels, 0);
+  assert.equal(r.stats.nieuweDossiers, 0);
+});
+
+test("een dossier dat de AI maakt krijgt het kandidaat-woord als anker en houdt de nieuwsbrief er ook buiten", async () => {
+  const vraagAI = async () => ({ data: { dossier: true, naam: "Pact Zaandam-Oost", tag: "GEM", zoektermen: ["pact"], horenErbij: [1, 2, 3, 4, 5] }, verzoeken: 1 });
+  const r = await d.draaiDossiers({ records: pactRecords(), nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI, tags: [{ code: "GEM", naam: "Gemeente" }], maxControles: 3, log: maakLog() });
+  const dossier = r.dossiersBestand.dossiers[0];
+  assert.deepEqual(dossier.anker, ["pact"]);
+  assert.equal(dossier.herkomst, "ai");
+  assert.equal(dossier.items.length, 4);
+  assert.ok(!dossier.items.some((i) => /Pact Post/.test(i.k)));
+});
+
+test("een nieuw bericht bij een dossier met anker komt erbij, een bericht met alleen een algemeen woord niet", async () => {
+  const dossier = { ...oudDossier("Vertrek wethouder Saskia Groenewoud", ["wethouder"], GROENEWOUD_GOED), anker: ["groenewoud"], regelVersie: d.REGELVERSIE };
+  const records = [bericht("Groenewoud krijgt afscheidsreceptie in Zaandam", 0), bericht("Wethouder opent nieuwe speeltuin aan de Zaan", 0)];
+  const r = await d.draaiDossiers({ records, nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [dossier], afgewezen: {} }, vraagAI: null, tags: [], log: maakLog() });
+  assert.equal(r.stats.itemsToegevoegd, 1);
+  assert.ok(r.dossiersBestand.dossiers[0].items.some((i) => /afscheidsreceptie/.test(i.k)));
+  assert.ok(!r.dossiersBestand.dossiers[0].items.some((i) => /speeltuin/.test(i.k)));
 });

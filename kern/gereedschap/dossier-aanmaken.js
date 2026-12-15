@@ -2,9 +2,10 @@
 //
 // Maakt met de hand een dossier, zonder te wachten op de automatische detectie en de AI-controle. Het dossier
 // pakt meteen alles uit de stubs van de gemeente (en uit de regiostubs van bronnen die expliciet voor deze gemeente
-// gelden) en de agenda dat bij de zoektermen past, volgens dezelfde regel als de automatische dossiers: een
-// zoekwoord in de kop, of twee verschillende zoekwoorden in kop of brontitel. Daarna houdt de volgende run het
-// dossier bij. Het dossier krijgt `handmatig: true`.
+// gelden) en de agenda dat bij de zoektermen past, met de ruime regel voor handmatige dossiers: een zoekwoord in
+// de kop, of twee verschillende zoekwoorden in kop of brontitel. (De automatische dossiers koppelen strenger:
+// alleen op hun anker, zie signalering/dossiers.js.) Daarna houdt de volgende run het dossier bij. Het dossier
+// krijgt `handmatig: true` en wordt niet automatisch opgeschoond: jij koos de zoektermen.
 //
 // Gebruik:
 //   node gereedschap/dossier-aanmaken.js <gemeente> "<naam>" <zoekterm[,zoekterm,...]> [--tag=CODE] [--proef]

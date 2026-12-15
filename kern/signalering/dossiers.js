@@ -25,16 +25,27 @@
 //      cluster uit cluster.js) of bijna dezelfde brontitel hebben (bij dezelfde
 //      bron: de vier inwonersbrieven; bij verschillende bronnen: een strengere
 //      drempel, zodat één gebeurtenis niet twee keer telt) tellen als één verhaal.
-//   3. Kandidaat. Een zeldzaam woord dat in minstens 5 unieke verhalen staat,
-//      verspreid over minstens 2 dagen, binnen 60 dagen, en dat nog bij geen
-//      dossier hoort, is een kandidaat. De woorden worden telkens op stam
-//      vergeleken (planten = plant). Agendapunten tellen hier niet mee.
+//   3. Kandidaat. Een NAAM (Groenewoud, Fluxus, Pact) of een zeldzaam woord
+//      (glazenwassers) dat in minstens 3 unieke verhalen staat, uit minstens 2
+//      bronnen (of verspreid over minstens 3 dagen bij één bron), en dat nog bij
+//      geen dossier hoort, is een kandidaat. Algemene woorden ("vergunning",
+//      "wethouder", "vragen") zijn nooit een kandidaat: ze staan in bijna elk
+//      bericht en een dossier eromheen trekt alles binnen (zie algemene-woorden.js).
+//      De woorden worden telkens op stam vergeleken (planten = plant). Agendapunten
+//      tellen hier niet mee.
 //   4. Eén AI-controle per kandidaat (geen batch). De AI zegt of het echt één
-//      onderwerp is, geeft het een naam en een tag en kiest 2 tot 3 zoekwoorden.
-//      Het script controleert die zoekwoorden zelf tegen de koppen.
-//   5. Daarna beslist alleen het script: een nieuw bericht (of agendapunt) hoort
-//      bij een dossier als een zoekwoord in de kop staat, of twee verschillende
-//      zoekwoorden in kop of brontitel.
+//      onderwerp is, geeft het een naam en een tag en haalt berichten eruit die er
+//      niet bij horen. Zonder AI (geen sleutel, geen quotum) maakt het script het
+//      dossier zelf, maar alleen bij een kandidaat uit minstens 3 bronnen
+//      (inst.zonderAI); de naam komt dan uit de koppen.
+//   5. Het dossier heeft een ANKER: de naam of het zeldzame woord waarmee het begon.
+//      Daarna beslist alleen het script: een nieuw bericht (of agendapunt) hoort
+//      bij een dossier als het anker in de kop of brontitel staat. Andere
+//      zoekwoorden koppelen niets meer op eigen houtje (dat deed "vergunningen"
+//      bij een dossier over glazenwassers). Alleen handmatige dossiers
+//      (gereedschap/dossier-aanmaken.js) houden de oude regel met zoektermen.
+//      Dossiers van vóór de ankerregel krijgen bij de eerste run een anker uit
+//      hun eigen items; wat er niet bij hoort gaat eruit (en komt niet terug).
 //   6. Sorteren. Elk item krijgt `toegevoegdOp` (het moment dat het aan het dossier
 //      werd gekoppeld; bij het aanmaken van een dossier de publicatiedatum, zodat
 //      een nieuw dossier niet meteen bovenaan springt). Het dossier krijgt
@@ -60,20 +71,29 @@ const runlog = require("../basis/runlog");
 const gemeenten = require("../basis/gemeenten");
 const context = require("../basis/context");
 const spelling = require("../ai/spelling");
+const algemeneWoorden = require("./algemene-woorden");
 const { kalenderdagAmsterdam } = require("../basis/hulpmiddelen");
 
 const DAG_MS = 24 * 3600 * 1000;
+// Bij elke wijziging van de koppelregels hoger: dossiers met een lagere versie krijgen opnieuw een anker.
+const REGELVERSIE = 3;
 
 const INST = {
   stubDagen: 60,
-  minVerhalen: 5,
+  minVerhalen: 3, // unieke verhalen voor een kandidaat (een naam of een zeldzaam woord)
   minDagen: 2,
+  minBronnen: 2, // ...uit minstens zoveel verschillende bronnen,
+  minDagenEenBron: 3, // ...of bij één bron verspreid over minstens zoveel dagen (een doorlopend verhaal van één krant)
   maxControlesPerRun: 3,
+  ankerMinItems: 3, // een anker dat uit de items wordt afgeleid, staat in minstens zoveel items...
+  ankerMinDeel: 0.4, // ...en in minstens dit deel van de nieuwsitems
+  zonderAI: { aan: true, minVerhalen: 3, minBronnen: 3, maxPerRun: 2 }, // zonder AI alleen kandidaten uit minstens 3 bronnen
   hervraagNaExtra: 3, // een afgewezen kandidaat opnieuw bekijken bij minstens +3 verhalen...
   hervraagFactor: 1.5, // ...en minstens anderhalf keer zoveel (een vaste naam komt anders steeds terug)
   minInKop: 3, // het woord moet in minstens 3 koppen staan, niet alleen in brontitels
   gedektDeel: 0.6, // zoveel van de verhalen al in een dossier: geen nieuwe kandidaat
   samenvoegAls: 0.7, // twee woorden met zoveel gelijke verhalen zijn één kandidaat
+  samenvoegIn: 0.8, // ...of als zoveel van de kleinste verhalenset in de grotere zit (minstens 3 verhalen)
   duplicaatDagen: 3,
   duplicaatGelijk: 0.8, // brontitels zo gelijk bij dezelfde bron: één verhaal
   duplicaatOverlapAndereBron: 0.5, // bij verschillende bronnen: deel van de kortste titel dat de andere titel ook bevat...
@@ -162,6 +182,113 @@ function dagVan(iso) {
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Namen, algemene woorden en het anker
+// ---------------------------------------------------------------------------
+
+// Partijen en dergelijke: wel een naam, maar nooit het onderwerp van een dossier.
+const NAAM_STOP = new Set(
+  `pvv vvd cda d66 sp groenlinks pvda sgp bbb volt denk nsc ja21 fvd partij coalitie oppositie`.split(/\s+/),
+);
+
+// Een bericht dat een naam noemt zonder over het onderwerp te gaan: de nieuwsbrief van een organisatie
+// ("Nieuwe editie van Pact Post") hoort niet in het dossier over die organisatie.
+const RUIS_KOP = /\b(nieuwsbrief|nieuwe editie)\b/iu;
+
+// De sleutel waarmee woorden worden vergeleken: de stam in kleine letters (korte namen als "pact" blijven zoals ze zijn).
+const ankerSleutel = (woord) => stam(String(woord || "").toLowerCase());
+
+/** Is dit woord (een sleutel) zo gewoon dat het geen onderwerp is? Kijkt ook naar meervoud en verbuiging. */
+function isAlgemeen(sleutel) {
+  const s = String(sleutel || "").toLowerCase();
+  return [s, stam(s)].some((basis) => [basis, `${basis}en`, `${basis}s`, `${basis}e`].some((v) => algemeneWoorden.isAlgemeen(v)));
+}
+
+// Woorden met hun plek in de tekst: hoofdletter of niet, en of het woord een zin of aanhaling opent.
+function leesTokens(tekst) {
+  const t = String(tekst || "");
+  const uit = [];
+  for (const m of t.matchAll(/\p{L}+/gu)) {
+    const voor = t.slice(0, m.index).trimEnd();
+    uit.push({ w: m[0], laag: m[0].toLowerCase(), hoofd: /^\p{Lu}/u.test(m[0]), begin: voor === "" || /[:?!.–—‘“"'(\[]$/u.test(voor) });
+  }
+  return uit;
+}
+
+/** Woorden die midden in een zin met een hoofdletter staan: dat zijn namen. Zo herkennen we ze ook aan het begin van een kop. */
+function bouwLexicon(teksten) {
+  const lex = new Set();
+  for (const tekst of teksten) for (const x of leesTokens(tekst)) if (x.hoofd && !x.begin && x.laag.length >= 3) lex.add(x.laag);
+  return lex;
+}
+
+/**
+ * Namen in een tekst: hoofdletterwoorden (aan het begin van een zin alleen als het woord elders midden in een zin ook
+ * met hoofdletter staat) en afkortingen (PACT, NOOR). Geen plaatsnamen, partijen of algemene woorden.
+ * @returns {Map<string,string>} sleutel -> vorm in kleine letters
+ */
+function namenVan(tekst, lex = new Set()) {
+  const uit = new Map();
+  for (const x of leesTokens(tekst)) {
+    if (!x.hoofd) continue;
+    const afkorting = x.w.length >= 3 && x.w === x.w.toUpperCase();
+    if (!afkorting && (x.laag.length < 4 || (x.begin && !lex.has(x.laag)))) continue;
+    const sleutel = ankerSleutel(x.laag);
+    // Een afkorting in hoofdletters (BRAK, NOOR) is een naam, ook als het woord in kleine letters gewoon Nederlands is.
+    if (STOP.has(x.laag) || STOP.has(sleutel) || NAAM_STOP.has(x.laag)) continue;
+    if (!afkorting && (isAlgemeen(sleutel) || isAlgemeen(x.laag))) continue;
+    if (!uit.has(sleutel)) uit.set(sleutel, x.laag);
+  }
+  return uit;
+}
+
+/** Alle woorden van een tekst als sleutels, om een anker in terug te vinden. */
+function woordenVan(tekst) {
+  const uit = new Set();
+  for (const m of String(tekst || "").toLowerCase().matchAll(/\p{L}{3,}/gu)) uit.add(ankerSleutel(m[0]));
+  return uit;
+}
+
+/** Wat een tekst als onderwerp kan hebben: zeldzame woorden (geen algemene) en namen. @returns {Map<string,string>} sleutel -> vorm */
+function termenVan(tekst, lex) {
+  const uit = new Map();
+  for (const [s, vorm] of stammenMetVorm(tekst)) if (!isAlgemeen(s)) uit.set(s, vorm);
+  for (const [s, vorm] of namenVan(tekst, lex)) if (!uit.has(s)) uit.set(s, vorm);
+  return uit;
+}
+
+/**
+ * Een naam voor een dossier zonder AI: de naam waarin het anker in de koppen het vaakst voorkomt
+ * ("Saskia Groenewoud", "Pact Zaandam-Oost"), zonder gewone woorden ervoor of erachter ("Wethouder").
+ */
+function naamVan(vorm, koppen) {
+  const sleutel = ankerSleutel(vorm);
+  const gewoon = (d) => {
+    const l = d.toLowerCase();
+    return STOP.has(l) || STOP.has(ankerSleutel(l)) || isAlgemeen(ankerSleutel(l)) || isAlgemeen(l);
+  };
+  const tel = new Map();
+  for (const kop of koppen) {
+    const delen = String(kop || "").split(/\s+/).map((d) => d.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
+    const hoofd = delen.map((d) => /^\p{Lu}/u.test(d));
+    delen.forEach((d, i) => {
+      if (!d || ankerSleutel(d) !== sleutel) return;
+      let a = i;
+      let b = i;
+      while (a > 0 && b - a < 3 && delen[a - 1] && hoofd[a - 1] && !gewoon(delen[a - 1])) a--;
+      while (b < delen.length - 1 && b - a < 3 && delen[b + 1] && hoofd[b + 1] && !gewoon(delen[b + 1])) b++;
+      const naam = capitaliseer(delen.slice(a, b + 1).join(" "));
+      const sl = naam.toLowerCase();
+      const x = tel.get(sl) || { naam, n: 0, delen: b - a + 1 };
+      x.n++;
+      tel.set(sl, x);
+    });
+  }
+  const beste = [...tel.values()].sort((p, q) => q.n - p.n || q.delen - p.delen || p.naam.localeCompare(q.naam))[0];
+  const naam = beste ? beste.naam : capitaliseer(vorm);
+  return naam.length > 60 ? capitaliseer(vorm) : naam;
 }
 
 // ---------------------------------------------------------------------------
@@ -263,9 +390,10 @@ function verhaalSleutels(stubs, inst = INST) {
 
 function verhalenVan(stubs, sleutels) {
   const verhalen = new Map();
+  const lex = bouwLexicon(Object.values(stubs).flatMap((x) => [x.k, x.bt]));
   for (const stub of Object.values(stubs)) {
     const s = sleutels.get(stub.g);
-    if (!verhalen.has(s)) verhalen.set(s, { s, stubs: [], kopWoorden: new Set(), alleWoorden: new Set(), dagen: new Set(), t: 0 });
+    if (!verhalen.has(s)) verhalen.set(s, { s, stubs: [], kopWoorden: new Set(), alleWoorden: new Set(), namen: new Map(), dagen: new Set(), t: 0 });
     const v = verhalen.get(s);
     v.stubs.push(stub);
     for (const w of stammen(stub.k)) {
@@ -273,6 +401,16 @@ function verhalenVan(stubs, sleutels) {
       v.alleWoorden.add(w);
     }
     for (const w of stammen(stub.bt)) v.alleWoorden.add(w);
+    // Namen (ook korte, zoals "Pact") tellen mee als woord: een naam is een onderwerp dat de stam-regel mist.
+    for (const [w, vorm] of namenVan(stub.k, lex)) {
+      v.kopWoorden.add(w);
+      v.alleWoorden.add(w);
+      v.namen.set(w, vorm);
+    }
+    for (const [w, vorm] of namenVan(stub.bt, lex)) {
+      v.alleWoorden.add(w);
+      v.namen.set(w, vorm);
+    }
     const d = dagVan(stub.t);
     if (d) v.dagen.add(d);
     v.t = Math.max(v.t, Date.parse(stub.t));
@@ -280,11 +418,23 @@ function verhalenVan(stubs, sleutels) {
   return verhalen;
 }
 
+// Twee woorden met (bijna) dezelfde verhalen zijn één onderwerp: veel gedeeld t.o.v. beide, of de kleinste zit er bijna in.
+function zelfdeVerhalen(a, b, inst = INST) {
+  if (jaccard(a, b) >= inst.samenvoegAls) return true;
+  const klein = a.size <= b.size ? a : b;
+  const groot = klein === a ? b : a;
+  if (klein.size < 3) return false;
+  let erin = 0;
+  for (const x of klein) if (groot.has(x)) erin++;
+  return erin / klein.size >= inst.samenvoegIn;
+}
+
 function dossierDekt(dossiers) {
   const termen = new Set();
   const urls = new Set();
   for (const d of dossiers) {
     for (const t of d.zoektermen || []) termen.add(stam(t.toLowerCase()));
+    for (const a of d.anker || []) termen.add(ankerSleutel(a));
     for (const i of d.items || []) urls.add(i.u);
     for (const u of d.uitgesloten || []) urls.add(u);
   }
@@ -311,6 +461,10 @@ function zoekKandidaten({ stubs, sleutels, dossiers, afgewezen = {}, inst = INST
         vormen.get(st).set(vorm, (vormen.get(st).get(vorm) || 0) + 1);
       }
     }
+    for (const [st, vorm] of v.namen) {
+      if (!vormen.has(st)) vormen.set(st, new Map());
+      vormen.get(st).set(vorm, (vormen.get(st).get(vorm) || 0) + 1);
+    }
   }
   const vormVan = (st) => {
     const m = vormen.get(st);
@@ -327,27 +481,32 @@ function zoekKandidaten({ stubs, sleutels, dossiers, afgewezen = {}, inst = INST
   const mogelijk = [];
   for (const [woord, set] of perWoord) {
     if (set.size < inst.minVerhalen || set.size > maxDf) continue;
-    if ((inKop.get(woord) || 0) < inst.minInKop) continue;
+    if ((inKop.get(woord) || 0) < Math.min(inst.minInKop, inst.minVerhalen)) continue;
     if (dekt.termen.has(woord)) continue;
+    if (isAlgemeen(woord)) continue; // "vergunning", "wethouder": staat overal, dus geen onderwerp
     const dagen = new Set();
+    const bronnen = new Set();
     let alInDossier = 0;
     for (const s of set) {
       const v = verhalen.get(s);
       for (const d of v.dagen) dagen.add(d);
+      for (const x of v.stubs) bronnen.add(x.b);
       if (v.stubs.some((x) => dekt.urls.has(x.u))) alInDossier++;
     }
     if (dagen.size < inst.minDagen) continue;
+    // Een onderwerp dat maar één bron meldt, moet dan wel een paar dagen doorlopen (een nieuwe tunnel in De Orkaan).
+    if (bronnen.size < inst.minBronnen && dagen.size < inst.minDagenEenBron) continue;
     if (alInDossier / set.size >= inst.gedektDeel) continue;
     const eerder = afgewezen[woord];
     if (eerder && set.size < Math.max(eerder.aantal + inst.hervraagNaExtra, Math.ceil(eerder.aantal * inst.hervraagFactor))) continue;
-    mogelijk.push({ woord, set });
+    mogelijk.push({ woord, set, bronnen: bronnen.size, dagen: dagen.size });
   }
 
   // Woorden die steeds in dezelfde verhalen staan, zijn één kandidaat.
   mogelijk.sort((a, b) => b.set.size - a.set.size || a.woord.localeCompare(b.woord));
   const gekozen = [];
   for (const m of mogelijk) {
-    const dubbel = gekozen.find((g) => jaccard(g.set, m.set) >= inst.samenvoegAls);
+    const dubbel = gekozen.find((g) => zelfdeVerhalen(g.set, m.set, inst));
     if (dubbel) dubbel.ook.push(m.woord);
     else gekozen.push({ ...m, ook: [] });
   }
@@ -360,9 +519,11 @@ function zoekKandidaten({ stubs, sleutels, dossiers, afgewezen = {}, inst = INST
         const nieuwste = v.stubs.slice().sort((a, b) => Date.parse(b.t) - Date.parse(a.t))[0];
         return { s: v.s, stubs: v.stubs, kop: nieuwste.k, bron: nieuwste.n || nieuwste.b, tijd: nieuwste.t, rubriek: nieuwste.r };
       });
-    return { woord: g.woord, vorm: vormVan(g.woord), ook: g.ook.map(vormVan), aantal: lijst.length, verhalen: lijst };
+    const isNaam = [...g.set].some((sl) => verhalen.get(sl).namen.has(g.woord));
+    return { woord: g.woord, vorm: vormVan(g.woord), ook: g.ook.map(vormVan), soort: isNaam ? "naam" : "woord", aantal: lijst.length, bronnen: g.bronnen, dagen: g.dagen, verhalen: lijst };
   });
-  kandidaten.sort((a, b) => b.aantal - a.aantal || Date.parse(b.verhalen[0].tijd) - Date.parse(a.verhalen[0].tijd));
+  // Eerst de onderwerpen die uit de meeste bronnen komen: dat is het sterkste teken van een echt dossier.
+  kandidaten.sort((a, b) => b.bronnen - a.bronnen || b.aantal - a.aantal || Date.parse(b.verhalen[0].tijd) - Date.parse(a.verhalen[0].tijd));
   return { kandidaten, verhalen: N, woorden: perWoord.size };
 }
 
@@ -381,7 +542,7 @@ function bouwDossierPrompt(kandidaat, tags, inst = INST, opties = {}) {
   const voor = opties.gemeenteNaam ? `\nHet dossier is voor de gemeente ${opties.gemeenteNaam}. De berichten komen uit de bronnen van die gemeente en uit regionale bronnen die voor die gemeente gelden.\n` : "";
   return `Je helpt een ${context.redactie()} bij het bijhouden van dossiers: een doorlopend onderwerp waar op verschillende momenten over is bericht, zoals een bouwproject, een conflict, een besluit dat nog niet klaar is of een langlopend incident.
 ${voor}
-Een rekenmodel vond ${kandidaat.aantal} berichten met het woord "${kandidaat.vorm || kandidaat.woord}"${ook}. Dit zijn de nieuwste ${lijst.length}:
+Een rekenmodel vond ${kandidaat.aantal} berichten met ${kandidaat.soort === "naam" ? "de naam" : "het zeldzame woord"} "${kandidaat.vorm || kandidaat.woord}"${ook}. Dit zijn de nieuwste ${lijst.length}:
 ${regels}
 
 Beoordeel of een deel van deze berichten echt over één en hetzelfde doorlopende onderwerp gaat.
@@ -455,7 +616,18 @@ function zoekStammen(dossier) {
   return (dossier.zoektermen || []).map((t) => stam(String(t).toLowerCase()));
 }
 
+/**
+ * Hoort deze stub (of dit agendapunt) bij het dossier?
+ * Met een anker: alleen als het anker in de kop of de brontitel staat. Zo trekt een algemeen woord als "vergunningen"
+ * niets meer binnen. Zonder anker (alleen handmatige dossiers, en dossiers die nog niet zijn bijgewerkt) geldt de
+ * oude regel: een zoekwoord in de kop, of twee verschillende zoekwoorden in kop of brontitel.
+ */
 function pastBij(dossier, stub) {
+  if (Array.isArray(dossier.anker)) {
+    if (!dossier.anker.length || RUIS_KOP.test(String(stub.k || ""))) return false;
+    const woorden = woordenVan(`${stub.k || ""} ${stub.bt || ""}`);
+    return dossier.anker.some((a) => woorden.has(ankerSleutel(a)));
+  }
   const st = zoekStammen(dossier);
   if (!st.length) return false;
   const kop = stammen(stub.k);
@@ -536,8 +708,7 @@ function agendaItemVan(punt, nu) {
 }
 
 /**
- * Koppelt agendapunten aan bestaande dossiers (zelfde regel als bij berichten: een zoekwoord in de kop, of twee
- * verschillende). Agendapunten maken zelf nooit een dossier en tellen niet mee voor een kandidaat: een kalender vol
+ * Koppelt agendapunten aan bestaande dossiers (zelfde regel als bij berichten: het anker in de kop). Agendapunten maken zelf nooit een dossier en tellen niet mee voor een kandidaat: een kalender vol
  * herhaalde evenementen zou anders onderwerpen opblazen. Doorlopende punten ("Langlopende evenementen") worden
  * overgeslagen. Het item bewaart kop, datum en link, ook als het punt later uit de agenda verdwijnt.
  */
@@ -596,16 +767,88 @@ function regioBronToegestaan(gemeenteId, dekkingVan, inst = INST) {
   };
 }
 
+/**
+ * Leidt het anker van een bestaand dossier af. Eerst uit zijn eigen nieuwsitems: de naam of het zeldzame woord dat in de
+ * meeste koppen staat (minstens `ankerMinItems` items en `ankerMinDeel` van het geheel). Algemene woorden tellen niet:
+ * "wethouder" stond in alle 9 koppen van het dossier over wethouder Groenewoud, de naam zelf in 6.
+ * Lukt dat niet (te weinig items, of geen woord dat boven de rest uitsteekt), dan het eerste zoekwoord van het dossier
+ * dat zelf niet algemeen is.
+ * @returns {string[]} [] als er geen onderwerp te vinden is
+ */
+function leidAnkerAf(dossier, { lex = new Set(), inst = INST } = {}) {
+  const nieuws = (dossier.items || []).filter((i) => i.y !== "agenda");
+  if (nieuws.length >= inst.ankerMinItems) {
+    const tel = new Map();
+    for (const i of nieuws) {
+      for (const [sleutel, vorm] of termenVan(i.k, lex)) {
+        const x = tel.get(sleutel) || { vorm, n: 0 };
+        x.n++;
+        tel.set(sleutel, x);
+      }
+    }
+    const minimaal = Math.max(inst.ankerMinItems, Math.ceil(nieuws.length * inst.ankerMinDeel));
+    const beste = [...tel.entries()]
+      .filter(([, x]) => x.n >= minimaal)
+      .sort((a, b) => b[1].n - a[1].n || b[1].vorm.length - a[1].vorm.length || a[1].vorm.localeCompare(b[1].vorm))[0];
+    if (beste) return [beste[1].vorm];
+  }
+  const zoekterm = (dossier.zoektermen || []).map((t) => String(t).toLowerCase()).find((t) => t.length >= 4 && !isAlgemeen(ankerSleutel(t)));
+  return zoekterm ? [zoekterm] : [];
+}
+
+/**
+ * Haalt de items uit een dossier die niet bij het anker horen en zet hun adres in `uitgesloten`, zodat ze niet terugkomen.
+ * Een item bewaart alleen de kop; de brontitel halen we uit de stub (`stubsOpUrl`) als die er nog is. Een item zonder stub
+ * dat ouder is dan de stubs bewaard worden, kunnen we niet meer nalopen en blijft staan.
+ * @returns {object[]} de verwijderde items
+ */
+function ruimOp(dossier, stubsOpUrl, nu, inst = INST) {
+  const grens = nu.getTime() - inst.stubDagen * DAG_MS;
+  const blijft = [];
+  const weg = [];
+  for (const i of dossier.items || []) {
+    const stub = stubsOpUrl.get(i.u);
+    if (pastBij(dossier, { k: i.k, bt: stub && stub.bt ? stub.bt : "" })) blijft.push(i);
+    else if (!stub && i.y !== "agenda" && tijdVan(i.t) < grens) blijft.push(i);
+    else weg.push(i);
+  }
+  dossier.items = blijft;
+  const uit = new Set(dossier.uitgesloten || []);
+  for (const i of weg) uit.add(i.u);
+  dossier.uitgesloten = [...uit];
+  return weg;
+}
+
+/**
+ * Het oordeel voor een kandidaat als er geen AI is: alle verhalen horen erbij, de naam komt uit de koppen en de tag is
+ * de meest voorkomende rubriek. De aanroeper eist vooraf dat de kandidaat uit genoeg bronnen komt.
+ */
+function oordeelZonderAI(kandidaat, tags = []) {
+  const koppen = kandidaat.verhalen.flatMap((v) => v.stubs.map((x) => x.k));
+  const codes = new Set((tags || []).map((t) => t.code).concat("ALG"));
+  const rubriek = meerderheid(kandidaat.verhalen.map((v) => v.rubriek));
+  return {
+    dossier: true,
+    herkomst: "regels",
+    naam: naamVan(kandidaat.vorm || kandidaat.woord, koppen),
+    tag: codes.has(rubriek) ? rubriek : "ALG",
+    zoektermen: [kandidaat.vorm || kandidaat.woord],
+    leden: kandidaat.verhalen,
+  };
+}
+
 function maakDossier({ kandidaat, oordeel, stubs, nu, gemeente = null }) {
   const naamControle = spelling.controleerKop(oordeel.naam, kandidaat.verhalen.map((v) => v.kop).join(" "), capitaliseer(kandidaat.vorm || kandidaat.woord));
   const naam = naamControle.kop;
   const leden = new Set(oordeel.leden.map((l) => l.s));
+  const anker = [String(kandidaat.vorm || kandidaat.woord).toLowerCase()];
   const items = [];
   const uitgesloten = [];
   for (const v of kandidaat.verhalen) {
     for (const stub of v.stubs) {
       // Terugwerkend: een nieuw dossier staat niet bovenaan alleen omdat het nu is aangemaakt.
-      if (leden.has(v.s)) items.push(itemVan(stub, stub.t));
+      // Ook de leden die de AI koos moeten door de ankerregel (een nieuwsbrief die de naam noemt, hoort er niet bij).
+      if (leden.has(v.s) && pastBij({ anker }, stub)) items.push(itemVan(stub, stub.t));
       else uitgesloten.push(stub.u);
     }
   }
@@ -617,6 +860,11 @@ function maakDossier({ kandidaat, oordeel, stubs, nu, gemeente = null }) {
     naam,
     tag: oordeel.tag,
     zoektermen: oordeel.zoektermen,
+    // Het anker is het onderwerp waarmee het dossier begon: een naam of een zeldzaam woord, nooit een algemeen woord.
+    anker,
+    ankerBron: "kandidaat",
+    herkomst: oordeel.herkomst || "ai",
+    regelVersie: REGELVERSIE,
     aangemaaktOp: nu.toISOString(),
     laatsteBericht: null,
     laatstToegevoegd: null,
@@ -665,7 +913,7 @@ async function draaiDossiers({
 }) {
   const stats = {
     stubsNieuw: 0, stubsVerlopen: 0, stubsTotaal: 0, stubsSignalering: 0, stubsRegio: 0, verhalen: 0, kandidaten: 0,
-    aiControles: 0, aiJa: 0, aiNee: 0, aiFout: 0, nieuweDossiers: 0, itemsToegevoegd: 0, agendaToegevoegd: 0, regioItemsToegevoegd: 0, dossiersActief: 0,
+    aiControles: 0, aiJa: 0, aiNee: 0, aiFout: 0, nieuweDossiers: 0, nieuweDossiersRegels: 0, ankerAfgeleid: 0, ankerOntbreekt: 0, itemsOpgeruimd: 0, itemsToegevoegd: 0, agendaToegevoegd: 0, regioItemsToegevoegd: 0, dossiersActief: 0,
   };
   let quotum = false;
 
@@ -720,6 +968,27 @@ async function draaiDossiers({
     }
   };
 
+  // Dossiers van vóór de ankerregel krijgen een anker uit hun eigen items; wat er niet bij hoort gaat eruit en komt niet
+  // terug. Handmatige dossiers houden hun zoektermen: de redactie koos die zelf.
+  const stubsOpUrl = new Map(Object.values(pool).map((x) => [x.u, x]));
+  const lexicon = bouwLexicon([...Object.values(pool).flatMap((x) => [x.k, x.bt]), ...dossiers.flatMap((d) => d.items.map((i) => i.k))]);
+  for (const d of dossiers) {
+    if (d.handmatig || Array.isArray(d.anker)) continue;
+    d.anker = leidAnkerAf(d, { lex: lexicon, inst });
+    d.ankerBron = "afgeleid";
+    d.regelVersie = REGELVERSIE;
+    stats.ankerAfgeleid++;
+    if (!d.anker.length) {
+      stats.ankerOntbreekt++;
+      log.regel("dossiers", `Dossier "${d.naam}": geen onderwerp te vinden dat in de meeste koppen staat. Het pakt niets nieuws meer tot het een anker heeft.`);
+      continue;
+    }
+    const weg = ruimOp(d, stubsOpUrl, nu, inst);
+    stats.itemsOpgeruimd += weg.length;
+    log.voorbeeld("dossiers", { besluit: "anker afgeleid", gemeente: gemeente || null, dossier: d.naam, anker: d.anker, opgeruimd: weg.length, koppen: weg.slice(0, 5).map((i) => i.k) });
+    log.regel("dossiers", `Dossier "${d.naam}": anker "${d.anker[0]}", ${weg.length} item(s) die er niet bij horen eruit.`);
+  }
+
   // 2 en 5. nieuwe berichten en agendapunten aan bestaande dossiers koppelen
   stats.itemsToegevoegd += koppelStubs(dossiers, pool, nu, { bijToevoeging });
   const agendaPool = [...(agendaItems || []), ...(regioAgendaItems || []).filter((p) => p && regioToegestaan(p.bronId)).map((p) => ({ ...p, _rg: true }))];
@@ -730,7 +999,17 @@ async function draaiDossiers({
   const zoek = zoekKandidaten({ stubs: pool, sleutels, dossiers, afgewezen, inst });
   stats.verhalen = zoek.verhalen;
   stats.kandidaten = zoek.kandidaten.length;
-  log.zet("dossiers", "kandidatenDezeRun", zoek.kandidaten.slice(0, 8).map((k) => `${k.woord} (${k.aantal})`));
+  log.zet("dossiers", "kandidatenDezeRun", zoek.kandidaten.slice(0, 8).map((k) => `${k.woord} (${k.aantal} verhalen, ${k.bronnen} bronnen${k.soort === "naam" ? ", naam" : ""})`));
+
+  // Een nieuw dossier (door de AI of door het script) pakt meteen de agendapunten die erbij passen.
+  const registreer = (dossier, spellingStatus) => {
+    stats.agendaToegevoegd += koppelAgenda([dossier], agendaPool, nu, { bijToevoeging });
+    dossiers.push(dossier);
+    stats.nieuweDossiers++;
+    stats.itemsToegevoegd += dossier.items.filter((i) => i.y !== "agenda").length;
+    log.voorbeeld("dossiers", { besluit: "nieuw dossier", herkomst: dossier.herkomst, gemeente: gemeente || null, naam: dossier.naam, tag: dossier.tag, anker: dossier.anker, zoektermen: dossier.zoektermen, berichten: dossier.items.length, regio: dossier.items.filter((i) => i.r).length, naamSpelling: spellingStatus, koppen: dossier.items.slice(0, 5).map((i) => i.k) });
+    log.regel("dossiers", `NIEUW DOSSIER "${dossier.naam}" [${dossier.tag}] anker: ${dossier.anker.join(", ")} (${dossier.herkomst}) — ${dossier.items.length} berichten.`);
+  };
 
   const teDoen = zoek.kandidaten.slice(0, Math.max(0, Math.min(maxControles, inst.maxControlesPerRun)));
   const teDoenLijst = zoek.kandidaten.slice(0, Math.max(0, Math.min(maxControles, inst.maxControlesPerRun)) + 12);
@@ -775,13 +1054,25 @@ async function draaiDossiers({
     }
     stats.aiJa++;
     const { dossier, spellingStatus } = maakDossier({ kandidaat, oordeel, stubs: pool, nu, gemeente });
-    // Een nieuw dossier pakt ook meteen de agendapunten die erbij passen.
-    stats.agendaToegevoegd += koppelAgenda([dossier], agendaPool, nu, { bijToevoeging });
-    dossiers.push(dossier);
-    stats.nieuweDossiers++;
-    stats.itemsToegevoegd += dossier.items.filter((i) => i.y !== "agenda").length;
-    log.voorbeeld("dossiers", { besluit: "nieuw dossier", gemeente: gemeente || null, naam: dossier.naam, tag: dossier.tag, zoektermen: dossier.zoektermen, berichten: dossier.items.length, regio: dossier.items.filter((i) => i.r).length, naamSpelling: spellingStatus, koppen: dossier.items.slice(0, 5).map((i) => i.k) });
-    log.regel("dossiers", `NIEUW DOSSIER "${dossier.naam}" [${dossier.tag}] zoektermen: ${dossier.zoektermen.join(", ")} — ${dossier.items.length} berichten.`);
+    registreer(dossier, spellingStatus);
+  }
+
+  // Zonder AI (geen sleutel of geen quotum) maakt het script zelf dossiers, maar alleen van onderwerpen die uit minstens
+  // `zonderAI.minBronnen` verschillende bronnen komen: dat is het sterkste teken dat het echt een onderwerp is.
+  if (inst.zonderAI && inst.zonderAI.aan && (!vraagAI || maxControles <= 0)) {
+    let gemaakt = 0;
+    for (const kandidaat of zoek.kandidaten) {
+      if (gemaakt >= inst.zonderAI.maxPerRun) break;
+      if (kandidaat.aantal < inst.zonderAI.minVerhalen || kandidaat.bronnen < inst.zonderAI.minBronnen) continue;
+      const dekt = dossierDekt(dossiers);
+      const gedekt = kandidaat.verhalen.filter((v) => v.stubs.some((x) => dekt.urls.has(x.u))).length;
+      if (dekt.termen.has(kandidaat.woord) || gedekt / kandidaat.aantal >= inst.gedektDeel) continue;
+      const oordeel = oordeelZonderAI(kandidaat, tags);
+      const { dossier, spellingStatus } = maakDossier({ kandidaat, oordeel, stubs: pool, nu, gemeente });
+      stats.nieuweDossiersRegels++;
+      gemaakt++;
+      registreer(dossier, spellingStatus);
+    }
   }
 
   // Alles opnieuw rekenen: de volgorde van de dossiers is die van het laatst toegevoegde item.
@@ -818,4 +1109,13 @@ module.exports = {
   pastBij,
   maakDossier,
   draaiDossiers,
+  REGELVERSIE,
+  isAlgemeen,
+  namenVan,
+  naamVan,
+  woordenVan,
+  bouwLexicon,
+  leidAnkerAf,
+  ruimOp,
+  oordeelZonderAI,
 };

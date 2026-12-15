@@ -3,7 +3,7 @@
 // Haalt een bericht of agendapunt met de hand uit een dossier, en zorgt dat het er niet vanzelf terugkomt.
 // Het adres komt in het veld `uitgesloten` van het dossier: de dossierlogica (signalering/dossiers.js) koppelt
 // een uitgesloten adres nooit meer. Met --terug haal je een adres weer uit `uitgesloten`; het kan dan bij de
-// eerstvolgende run opnieuw gekoppeld worden als het nog bij de zoektermen past.
+// eerstvolgende run opnieuw gekoppeld worden als het nog bij het anker past (of bij de zoektermen van een handmatig dossier).
 //
 // Gebruik:
 //   node gereedschap/dossier-uitsluiten.js <gemeente> <dossier-id of naam> <url> [--terug]

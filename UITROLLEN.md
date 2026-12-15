@@ -12,7 +12,7 @@ cron gepauzeerd is. Zet daarom de variabele klaar voordat je pusht.
 
 1. **Pauzeer je externe cron-job** en kijk in het tabblad Actions of de laatste run klaar is.
 2. **GitHub > Settings > Secrets and variables > Actions > Variables:** maak `NHANP_DOSSIER_MODUS` = `aan`
-   aan en verwijder `ZANP_DOSSIER_MODUS`. (Zonder dit valt de dossiers-functie stil terug op "uit".)
+   aan en verwijder `ZANP_DOSSIER_MODUS`. (De code leest alleen `NHANP_DOSSIER_MODUS`. Staat de oude naam nog in GitHub, dan blijft de dossiers-functie in de proefstand `log`: dossiers worden berekend en bewaard, maar de site toont ze niet.)
 3. In je lokale kopie: `git pull`.
 4. **Controleer dat je bronnen niet zijn veranderd** sinds de upload waar ik van uitging (`171586f`):
    ```
