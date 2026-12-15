@@ -1,0 +1,30 @@
+{
+  "id": "rochdale-over-ons",
+  "lijst": "nieuws",
+  "volgorde": 360,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "WON",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "Rochdale",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://www.rochdale.nl/over-ons/nieuws-publicaties/actueel/",
+    "detailSelector": "div.text-widget__text.text",
+    "selectors": {
+      "itemSelector": "article.card.js-clickable",
+      "titelSelector": "h2.title a",
+      "linkSelector": "h2.title a",
+      "datumSelector": "small time",
+      "datumAttribuut": null,
+      "samenvattingSelector": null,
+      "fotoSelector": "figure.card-media img",
+      "fotoAttribuut": "data-src"
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-15."
+  }
+}
