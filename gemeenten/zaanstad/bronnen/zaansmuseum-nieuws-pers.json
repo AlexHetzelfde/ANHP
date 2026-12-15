@@ -1,0 +1,20 @@
+{
+  "id": "zaansmuseum-nieuws-pers",
+  "lijst": "nieuws",
+  "volgorde": 370,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "CUL",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "zaansmuseum-nieuws-pers",
+    "categorie": "lokaal",
+    "type": "wp-rest",
+    "url": "https://zaansmuseum.nl/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt",
+    "detailSelector": "#main",
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-15; platform WordPress; gekozen uit 4 werkende methodes door Gemini: De wp-rest API methode heeft de hoogste score, vindt meer berichten (20 tegenover 10) en levert betrouwbare datums en volledige tekst op.."
+  }
+}
