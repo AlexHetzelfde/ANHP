@@ -1,0 +1,52 @@
+{
+  "id": "evean-nieuws",
+  "lijst": "nieuws",
+  "volgorde": 410,
+  "dekking": [
+    "zaanstad",
+    "purmerend",
+    "waterland"
+  ],
+  "profiel": {
+    "rubriek": "ALG",
+    "herkomst": "organisatie",
+    "prio": 4,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "evean-nieuws",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://www.evean.nl/nieuws",
+    "detailSelector": "div.field.field--name-field-text",
+    "selectors": {
+      "itemSelector": ".views-row",
+      "titelSelector": ".teaser__title",
+      "linkSelector": ".link--read-more",
+      "datumSelector": null,
+      "datumAttribuut": null,
+      "samenvattingSelector": ".field--name-field-intro-text",
+      "fotoSelector": "img",
+      "fotoAttribuut": "src"
+    },
+    "datumModus": "eerste-gezien",
+    "gezienBasis": {
+      "op": "2026-12-16T07:48:29.029Z",
+      "urls": [
+        "evean.nl/artikel/op-weg-naar-huis-een-praktisch-hulpmiddel-voor-gesprekken-over-de-terugkeer-naar-huis",
+        "evean.nl/artikel/evean-zet-zich-voor-meer-stageplaatsen-de-zorg",
+        "evean.nl/artikel/voortgang-nieuwbouw-festina-lente",
+        "evean.nl/artikel/warm-weer",
+        "evean.nl/artikel/jongeren-ontdekken-de-zorg-bij-evean-tijdens-zorgdiscovery",
+        "evean.nl/artikel/kwaliteitsbeeld-evean-2025",
+        "evean.nl/artikel/burgemeester-zaanstad-jan-hamming-bezoekt-evean-rietvelden-tijden-nldoet",
+        "evean.nl/artikel/hoe-zorgtechnologie-echt-onderdeel-wordt-van-ons-dagelijks-werk",
+        "evean.nl/artikel/vrijwilligers-halen-de-buitenwereld-naar-binnen",
+        "evean.nl/artikel/evean-bedankt-de-vrijwilligers-van-festina-lente",
+        "evean.nl/artikel/positieve-ervaringen-wijkteam-met-passende-zorg-project-zaandam-noord",
+        "evean.nl/artikel/evean-locatie-festina-lente-1-maart-2026-gesloten"
+      ]
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-16; platform Drupal; geen leesbare datums: nieuwe berichten krijgen de datum van de run (datumModus eerste-gezien)."
+  }
+}

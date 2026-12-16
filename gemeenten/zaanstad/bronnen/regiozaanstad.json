@@ -1,0 +1,32 @@
+{
+  "id": "regiozaanstad",
+  "lijst": "signalering",
+  "volgorde": 440,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "ALG",
+    "herkomst": "signaal",
+    "prio": 3,
+    "herschrijf": false
+  },
+  "scraper": {
+    "naam": "regiozaanstad",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://regiozaanstad.nl/",
+    "detailSelector": "div.elementor-element.e-con-full",
+    "selectors": {
+      "itemSelector": "div.e-loop-item.post",
+      "titelSelector": "h1.elementor-heading-title a",
+      "linkSelector": "h1.elementor-heading-title a",
+      "datumSelector": ".rp-time-ago",
+      "datumAttribuut": "data-time",
+      "samenvattingSelector": null,
+      "fotoSelector": null,
+      "fotoAttribuut": null
+    },
+    "datumVanDetail": true,
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-16; platform WordPress; de datum komt van de berichtpagina.",
+    "alleenAgenda": true
+  }
+}

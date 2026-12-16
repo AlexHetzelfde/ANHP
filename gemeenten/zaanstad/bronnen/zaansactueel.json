@@ -1,0 +1,21 @@
+{
+  "id": "zaansactueel",
+  "lijst": "signalering",
+  "volgorde": 450,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "ALG",
+    "herkomst": "signaal",
+    "prio": 3,
+    "herschrijf": false
+  },
+  "scraper": {
+    "naam": "zaansactueel",
+    "categorie": "lokaal",
+    "type": "wp-rest",
+    "url": "https://zaansactueel.nl/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt",
+    "detailSelector": "div.entry.group",
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-16; platform WordPress; gekozen uit 4 werkende methodes door Gemini: De wp-rest methode heeft de hoogste score, levert de meeste berichten op (20 stuks in plaats van 10) en is als API-koppeling zeer stabiel voor WordPress-bronnen..",
+    "alleenAgenda": true
+  }
+}
