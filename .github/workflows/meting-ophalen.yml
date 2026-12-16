@@ -1,0 +1,34 @@
+name: Meting ophalen
+
+# Alleen met de hand te starten. Verandert niets aan de nieuwsdienst;
+# schrijft de uitkomst naar docs/METING-OPHALEN.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  meten:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Installeren
+        run: cd kern && npm install --no-audit --no-fund
+      - name: Meten
+        run: cd kern && node gereedschap/meet-ophalen.js
+      - name: Uitkomst opslaan
+        run: |
+          git config user.name "nieuwsaggregator-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/METING-OPHALEN.md
+          git commit -m "Meting ophalen: $(TZ='Europe/Amsterdam' date '+%Y-%m-%d %H:%M')"
+          for poging in 1 2 3 4; do
+            if git pull --rebase origin "$GITHUB_REF_NAME" && git push; then exit 0; fi
+            sleep $((poging * 5))
+          done
+          exit 1
