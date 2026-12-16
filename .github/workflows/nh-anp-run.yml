@@ -64,7 +64,9 @@ on:
         type: string
         default: ""
   schedule:
-    - cron: "7 * * * *"
+    # Alleen een reserve: de gewone runs start de externe cronjob. Dit is 1x per dag, om 04:37 UTC
+    # (05:37 in de winter, 06:37 in de zomer), voor het geval die dienst uitvalt.
+    - cron: "37 4 * * *"
 
 # Eén NH-ANP-run tegelijk (voor alle gemeenten samen). Een nieuwe run wacht op de lopende; wachten er al meer, dan
 # blijft alleen de nieuwste over (oude gegevens zijn niet nuttig).
