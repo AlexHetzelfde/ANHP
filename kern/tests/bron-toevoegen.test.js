@@ -734,3 +734,67 @@ test("iBabs-rapport: zonder Gemini-sleutel gevonden, bewezen en met de gevonden 
     await portaal.sluit();
   }
 });
+
+// ---------------------------------------------------------------- onbewezen en zonder datums
+
+test("rij: een site die zich niet laat lezen (403/520) wordt onbevestigd toegevoegd, en later opnieuw bewezen", async () => {
+  const o = omgeving();
+  const basisDeps = nepDeps();
+  const onbewezen = {
+    ...basisDeps,
+    ontdekBron: async ({ url, id }) => ({
+      bron: { id, naam: id, categorie: "lokaal", type: "generieke-lijst", url, onbevestigd: true },
+      oordeel: { geslaagd: true, aantal: 0, geldig: [], redenen: [], waarschuwingen: [], statistieken: { ruw: 0, geldig: 0 }, onbewezen: true },
+      verslag: [],
+      onbewezen: true,
+      onbewezenReden: "HTTP 403 voor https://www.dicht.nl/nieuws",
+    }),
+    telBinnenVenster: () => ({ binnen: 0, totaal: 0, vensterTekst: "14 dagen" }),
+  };
+  const regels = rij(o, ["https://www.dicht.nl/nieuws"], { gemeenten: ["zaanstad"] });
+  const uit = await o.voeg.verwerkRij(regels, instellingen(), { deps: onbewezen, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+  assert.equal(uit[0].status, "toegevoegd", uit[0].reden);
+  assert.equal(uit[0].details.onbewezen, true);
+  assert.ok(uit[0].waarschuwingen.some((w) => /ZONDER bewijs/.test(w) && /HTTP 403/.test(w)), uit[0].waarschuwingen.join(" | "));
+  assert.ok(!uit[0].waarschuwingen.some((w) => /Geen enkel van de/.test(w)), "het leeftijdsvenster zegt hier niets");
+  const record = o.lees("gemeenten", "zaanstad", "bronnen", `${uit[0].id}.json`);
+  assert.equal(record.scraper.onbevestigd, true);
+  assert.equal(record.scraper.type, "generieke-lijst");
+  assert.match(record.scraper._opmerking, /zonder bewijs/);
+  assert.match(o.voeg.maakResultaat(uit), /NIET bewezen/);
+  assert.deepEqual(o.valideerBronnen(o.gemeenten.gewoneBronnenAlle()), []);
+  assert.deepEqual(o.valideerConfiguratie.valideerConfiguratie().fouten, []);
+
+  // Opnieuw invoeren: de bron is onbevestigd, dus hij wordt opnieuw uitgezocht (ook zonder "vervangen") en nu bewezen.
+  const nu = nepDeps({ titels: ["Brug open", "School dicht", "Winkel nieuw"] });
+  const weer = await o.voeg.verwerkRij(rij(o, ["https://www.dicht.nl/nieuws"], { gemeenten: ["zaanstad"] }), instellingen(), { deps: nu, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+  assert.equal(weer[0].status, "vervangen", weer[0].reden);
+  assert.ok(weer[0].info.some((t) => /onbevestigd/.test(t)));
+  const vervangen = o.lees("gemeenten", "zaanstad", "bronnen", `${uit[0].id}.json`);
+  assert.equal(vervangen.scraper.onbevestigd, undefined, "bewezen: de vlag is weg");
+});
+
+test("rij: een bron zonder datums wordt toegevoegd met zijn basis, en meldt dat in de uitkomst", async () => {
+  const o = omgeving();
+  const basis = { op: "2026-12-15T05:00:00.000Z", urls: ["www.evean.nl/nieuws/a", "www.evean.nl/nieuws/b", "www.evean.nl/nieuws/c"] };
+  const deps = {
+    ...nepDeps(),
+    ontdekBron: async ({ url, id }) => ({
+      bron: { id, naam: id, categorie: "lokaal", type: "gemini-recept", url, selectors: { itemSelector: ".views-row", titelSelector: ".teaser__title", linkSelector: ".link--read-more" }, datumModus: "eerste-gezien", gezienBasis: basis },
+      oordeel: { geslaagd: true, aantal: 3, geldig: ["a", "b", "c"].map((t) => ({ titel: `Bericht ${t}`, samenvatting: "" })), redenen: [], waarschuwingen: [], statistieken: {} },
+      verslag: [],
+      datumModus: true,
+    }),
+    telBinnenVenster: () => ({ binnen: 0, totaal: 3, vensterTekst: "14 dagen" }),
+  };
+  const uit = await o.voeg.verwerkRij(rij(o, ["https://www.evean.nl/nieuws"], { gemeenten: ["zaanstad"] }), instellingen(), { deps, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+  assert.equal(uit[0].status, "toegevoegd", uit[0].reden);
+  assert.equal(uit[0].details.datumModus, "eerste-gezien");
+  assert.ok(uit[0].info.some((t) => /Bron zonder datums/.test(t) && /3 bericht/.test(t)), uit[0].info.join(" | "));
+  assert.ok(!uit[0].waarschuwingen.some((w) => /Geen enkel van de/.test(w)), "het leeftijdsvenster zegt hier niets");
+  const record = o.lees("gemeenten", "zaanstad", "bronnen", `${uit[0].id}.json`);
+  assert.equal(record.scraper.datumModus, "eerste-gezien");
+  assert.deepEqual(record.scraper.gezienBasis, basis);
+  assert.match(o.voeg.maakResultaat(uit), /Zonder datums/);
+  assert.deepEqual(o.valideerBronnen(o.gemeenten.gewoneBronnenAlle()), []);
+});

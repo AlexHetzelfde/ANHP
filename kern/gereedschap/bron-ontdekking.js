@@ -21,6 +21,7 @@ const { probeerGeneriekePatronen } = require("../scrapers/generieke-lijst");
 const { feedKandidaten } = require("../scrapers/feed-varianten");
 const { herkenPlatform } = require("./platform-herkenning");
 const { kiesBeste } = require("./bron-scoring");
+const eersteGezien = require("../basis/eerste-gezien");
 
 const GEMINI_VERPLICHT_MELDING =
   "GEMINI_API_KEY ontbreekt. Een bron toevoegen of herstellen heeft Gemini altijd nodig: Gemini leest de hele pagina en geeft de lijst van berichten waartegen elke methode wordt gecontroleerd. Zet het secret GEMINI_API_KEY in de repo-instellingen (Settings > Secrets and variables > Actions).";
@@ -145,6 +146,9 @@ function bouwEindBron(basis, kandidaat, oordeel, soort, behoud = {}) {
   if (kandidaat.datumVanDetail) bron.datumVanDetail = true;
   if (kandidaat.ibabs) bron.ibabs = kandidaat.ibabs;
   if (kandidaat.geenTekstOphalen) bron.geenTekstOphalen = true;
+  if (kandidaat.datumModus) bron.datumModus = kandidaat.datumModus;
+  if (kandidaat.gezienBasis) bron.gezienBasis = kandidaat.gezienBasis;
+  if (kandidaat.onbevestigd) bron.onbevestigd = true;
   return bron;
 }
 
@@ -181,6 +185,12 @@ const DATUM_REPARATIE_TYPES = ["generieke-lijst", "gemini-recept"];
 // Types met een lijst van berichten met elk een eigen pagina: daar kan de datum van die pagina komen (basis/detail-datum.js).
 const DETAIL_DATUM_TYPES = ["generieke-lijst", "gemini-recept", "wordpress-html", "json-ld", "json-api", "rss"];
 
+// Types die in "eerste-gezien"-modus kunnen draaien (een lijst waar de datum ontbreekt, zie basis/eerste-gezien.js).
+const DATUM_MODUS_TYPES = ["generieke-lijst", "gemini-recept", "json-ld"];
+
+// Serverfouten en blokkades bij het ophalen van de lijstpagina: de bron kan niet bewezen worden, maar hoeft niet te worden geweigerd.
+const ONBEWIJSBAAR = /HTTP (403|429|5\d\d)\b/;
+
 const seconden = (t0) => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 
 async function ontdekBronIntern(opties) {
@@ -195,6 +205,7 @@ async function ontdekBronIntern(opties) {
   const geslaagden = []; // alle werkende methodes (door de poort), voor de keuze aan het eind
   const tekstReserves = []; // methodes die alleen op de tekst afvielen (lijst klopt wel)
   let reserve = null; // een twijfelachtige methode (slaagt, maar staat niet als link op de pagina)
+  const datumReserves = []; // methodes die alleen op de datum afvielen (lijst klopt wel): kunnen als "eerste-gezien" draaien
   let infraGezien = false;
   let platformInfo = null;
 
@@ -238,6 +249,44 @@ async function ontdekBronIntern(opties) {
     if (reserve) {
       log.log("\nAlleen een twijfelachtige kandidaat gevonden (slaagt de poort, maar staat niet als link op de pagina).");
       return { bron: reserve.bron, oordeel: reserve.oordeel, verslag, twijfelachtig: true, platform: platformInfo };
+    }
+
+    // 3a. de lijst klopt, alleen de datum ontbreekt: toevoegen als bron zonder datums ("eerste-gezien"). Berichten die
+    // nieuw op de lijst komen, krijgen de datum van de run (zie basis/eerste-gezien.js).
+    if (datumReserves.length) {
+      const { rangschik } = require("./bron-scoring");
+      const kand = datumReserves.map((t) => ({ stap: t.stap, bron: t.resultaat.kandidaat, oordeel: t.resultaat.oordeel, datumSoort: t.datumSoort }));
+      const beste = rangschik(kand.map((k) => ({ ...k, bron: { type: k.bron.type, url: k.bron.url } })), {})[0];
+      const gekozen = datumReserves[beste.volgorde];
+      // Zonder datums is er geen reden om pagina's door te lezen of jaren af te leiden.
+      const { paginering, datumZonderJaar, datumVanDetail, ...zonder } = gekozen.resultaat.kandidaat;
+      const kandidaat = { ...zonder, datumModus: eersteGezien.MODUS };
+      const testConfig = { ...basis, ...kandidaat, ...(behoud.detailSelector && !kandidaat.detailSelector ? { detailSelector: behoud.detailSelector } : {}) };
+      log.log(`\nGeen methode met leesbare datums, wel een kloppende lijst: ${gekozen.stap} wordt opnieuw getest als bron zonder datums (berichten krijgen de datum van de run).`);
+      const oordeel = await testBron(testConfig, { siteUrl: url, ...refExtra, padKandidaten });
+      noteer(verslag, log, `${gekozen.stap}+zonder-datums`, kandidaat, oordeel);
+      let lijstAlleen = false;
+      if (!oordeel.geslaagd && oordeel.alleenTekstFout) {
+        // ook de tekst ontbreekt: dan alleen kop en link, zoals bij een bron met alleen een tekstprobleem
+        const tekstReden = oordeel.redenen.slice();
+        oordeel.redenen = [];
+        oordeel.geslaagd = true;
+        oordeel.alleenKopEnLink = true;
+        oordeel.waarschuwingen.push(`Op de berichtpagina's is geen bruikbare tekst te vinden. De bron is toegevoegd als "alleen kop en link". ${tekstReden.join(" ")}`.trim());
+        kandidaat.geenTekstOphalen = true;
+        lijstAlleen = true;
+      }
+      if (oordeel.geslaagd) {
+        const klaar = maakKlaar(`${gekozen.stap}+zonder-datums`, { kandidaat, oordeel, gebruiktSoort: undefined }, "publicatie");
+        klaar.bron.datumModus = eersteGezien.MODUS;
+        klaar.bron.gezienBasis = eersteGezien.maakBasis(oordeel.geldig);
+        oordeel.waarschuwingen.push(
+          `Bij deze berichten staat geen leesbare datum (ook niet op de berichtpagina). De bron is daarom toegevoegd als bron zonder datums: de huidige ${klaar.bron.gezienBasis.urls.length} berichten zijn nu vastgelegd en komen niet in de nieuwsdienst. Wat daarna nieuw op de lijst komt, krijgt de datum van de run. Controleer in de bron zelf of er echt nergens een datum staat.`
+        );
+        log.log(`  ✓ ${klaar.stap}: ${oordeel.aantal} bericht(en), ${klaar.bron.gezienBasis.urls.length} vastgelegd als basis.`);
+        return { bron: klaar.bron, oordeel, verslag, lijstAlleen, datumModus: true, platform: platformInfo };
+      }
+      log.log("  De lijst haalde de poort ook zonder datums niet; zie de redenen hierboven.");
     }
 
     // 3. de lijst klopt, alleen de tekst ontbreekt: toevoegen als "alleen kop en link"
@@ -368,6 +417,25 @@ async function ontdekBronIntern(opties) {
   try {
     html = await haalOp(url);
   } catch (fout) {
+    // Een blokkade (403, 429) of serverfout (5xx, zoals een Cloudflare 520): de site laat zich nu niet lezen, maar dat
+    // zegt niets over de bron zelf. De bron wordt dan toegevoegd zonder bewijs ("onbevestigd") en de dagelijkse run
+    // probeert hem gewoon. Blijft hij leeg, dan zoekt "Bron herstellen" zelf verder; of start Bron toevoegen later
+    // opnieuw met hetzelfde id (een onbevestigde bron wordt dan altijd opnieuw bewezen).
+    if (ONBEWIJSBAAR.test(String(fout && fout.message))) {
+      const reden = `${fout.message}${oorzaakTekst(fout)}`;
+      log.log(`  De pagina is niet te lezen (${reden}). De bron wordt toegevoegd zonder bewijs.`);
+      verslag.push({ stap: "pagina-ophalen", kandidaat: `pagina ophalen: ${url}`, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0 });
+      const bron = {
+        ...basis,
+        type: "generieke-lijst",
+        url,
+        ...(soortKeuze === "agenda" ? { soort: "agenda" } : {}),
+        ...(behoud.detailSelector ? { detailSelector: behoud.detailSelector } : {}),
+        onbevestigd: true,
+      };
+      const oordeel = { geslaagd: true, twijfel: false, rustig: false, aantal: 0, redenen: [], waarschuwingen: [], dekking: null, ontbrekend: [], geldig: [], statistieken: { ruw: 0, geldig: 0 }, onbewezen: true };
+      return { bron, oordeel, verslag, platform: platformInfo, onbewezen: true, onbewezenReden: reden };
+    }
     return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: `Kon de pagina niet ophalen: ${fout.message}${oorzaakTekst(fout)}` };
   }
   const $ = cheerio.load(html);
@@ -479,11 +547,29 @@ async function ontdekBronIntern(opties) {
     return eerste;
   }
 
+  // Viel deze methode ALLEEN af omdat de lijst geen leesbare datums heeft? Dan kan de bron als "eerste-gezien" draaien.
+  // Nooit voor een agenda: daar is de datum van het evenement het hele punt.
+  function alleenDatumFout(resultaat) {
+    const o = resultaat.oordeel;
+    const st = o.statistieken || {};
+    return (
+      DATUM_MODUS_TYPES.includes(resultaat.kandidaat.type) &&
+      (st.datumFout || st.datumGelijk) === true &&
+      o.redenen.length === 1 &&
+      (st.geldig || 0) >= 3 &&
+      !o.infra &&
+      resultaat.gebruiktSoort !== "agenda" &&
+      soortKeuze !== "agenda" &&
+      !agendaVoorkeurRef
+    );
+  }
+
   function verwerk(stap, resultaat, datumSoort = "gebeurtenis") {
     noteer(verslag, log, stap, resultaat.kandidaat, resultaat.oordeel);
     if (resultaat.oordeel.infra) infraGezien = true;
     if (!resultaat.oordeel.geslaagd) {
       if (resultaat.oordeel.alleenTekstFout) tekstReserves.push({ stap, resultaat, datumSoort });
+      else if (alleenDatumFout(resultaat)) datumReserves.push({ stap, resultaat, datumSoort });
       return null;
     }
     const klaar = maakKlaar(stap, resultaat, datumSoort);

@@ -306,6 +306,36 @@ Twee aanvullingen op "Bron toevoegen". Zie `gemeenten/README.md` voor hoe je ze 
   door de workflow en het sluiten van het issue na het mergen. Wel getest met een echte lokale git-repo en
   met een nagebootste `gh` (`kern/tests/bron-verwijderen.test.js`), en de popup in een echte browser.
 
+### Bron toevoegen: onbewezen en zonder datums 2026-12-15 (buiten de fasen om)
+
+Aanleiding: run #27 van "Bron toevoegen" (7 bronnen: 3 toegevoegd, 3 mislukt, 1 twijfel). Archief Zaanstad gaf HTTP 403,
+Zaan Primair HTTP 520, Evean had geen leesbare datums en Stadshart was alleen via JavaScript te lezen.
+
+Wat er nu is:
+- **Een site die zich niet laat lezen wordt toch toegevoegd** (`bron-ontdekking.js`, `ONBEWIJSBAAR`): HTTP 403, 429 en 5xx
+  op de lijstpagina (na de drie pogingen van `haalOp`) geven geen mislukking maar een bron met `onbevestigd: true`, type
+  `generieke-lijst` zonder `berichtSelector`. Er is dan niets getest (geen methode, tekstvak, datums of dekking); de uitkomst
+  zegt dat ("toegevoegd zonder bewijs"). 404, een onbekend domein en verbindingsfouten blijven een mislukking. Wordt dezelfde
+  bron opnieuw ingevoerd, dan wordt hij altijd opnieuw uitgezocht (ook zonder "vervangen"); lukt dat, dan verdwijnt de vlag.
+  Een 403 is geen serverfout maar een blokkade van de GitHub-runner en verdwijnt meestal niet vanzelf.
+- **Bronnen zonder datums** (`basis/eerste-gezien.js`, `bron.datumModus: "eerste-gezien"`): valt een lijst alleen af omdat de
+  datums ontbreken (`alleenDatumFout`: selector-types en json-ld, nooit een agenda), dan wordt dezelfde methode opnieuw
+  getest zonder datumeis, zonder paginering en zonder `datumZonderJaar`/`datumVanDetail`. Slaagt dat, dan staat de bron er
+  met `datumModus` en `gezienBasis` ({ op, urls }: de eerste pagina op het moment van toevoegen; er gaat niets naar de
+  nieuwsdienst). In de run (`gedeeld.scrapeAlleBronnen`, optie `eersteGezien`) is een bericht dat niet in
+  `data/<gemeente>/gezien.json` staat nieuw en krijgt het de datum van de run. De eerste run neemt `gezienBasis` over (of
+  legt zelf een basis vast als die ontbreekt). Zulke bronnen lezen alleen pagina 1 (`volgPaginas`), melden hun lijst aan het
+  leesverslag (een dag zonder nieuws is geen storing) en de poort stelt geen eisen aan datums.
+- **Veiligheid**: een lege lijst verandert niets; meer dan 10 "nieuwe" berichten in een run (`MAX_NIEUW_PER_RUN`) betekent
+  een herbouwde site, dan wordt de lijst opnieuw vastgelegd en komt er niets binnen; verdwenen berichten blijven tot 120
+  url's onthouden. Een vastgepind artikel dat wisselt geeft één vals nieuw bericht.
+- Validatie: `datumModus`, `gezienBasis`, `onbevestigd` in `valideer-bronnen.js`.
+- Getest: `tests/bron-zonder-datum.test.js`, `tests/zonder-datum-run.test.js` (hele run), en twee tests in
+  `tests/bron-toevoegen.test.js`. Alle 796 tests slagen.
+- **Nog niet op GitHub zelf geprobeerd**: de bouwomgeving bereikt de echte sites niet. Voer Evean en Zaan Primair opnieuw in
+  en kijk of Evean als bron zonder datums wordt toegevoegd. Bekend en niet opgelost: Stadshart Zaandam (agenda, de lijst komt
+  uit JavaScript) en de datumcontrole van de scheidsrechter-Gemini (bij HVC koos hij de verkeerde datum).
+
 ### Bron toevoegen slimmer 2026-12-11 (buiten de fasen om)
 
 Aanleiding: de issues #4 (iBabs van de provincie) en #5 (zaandamzuid.info, protestantse-gemeente-zaandam.nl,

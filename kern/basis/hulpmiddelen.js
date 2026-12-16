@@ -849,7 +849,10 @@ function vindVolgendePagina($, paginaUrl, huidigNummer, paginering) {
 }
 
 async function volgPaginas(bron, leesPagina, opties = {}) {
-  const { log = console, maxPaginas = MAX_PAGINAS, pauzeMs = PAGINA_PAUZE_MS, haal = haalOp } = opties;
+  // Een bron zonder datums (datumModus "eerste-gezien") leest alleen pagina 1: er is geen datum om op te stoppen,
+  // en nieuw staat bovenaan (zie basis/eerste-gezien.js).
+  const zonderDatums = bron.datumModus === "eerste-gezien";
+  const { log = console, maxPaginas = zonderDatums ? 1 : MAX_PAGINAS, pauzeMs = PAGINA_PAUZE_MS, haal = haalOp } = opties;
   const alle = [];
   const gezienBerichtUrls = new Set();
   const bezocht = new Set();
@@ -891,6 +894,10 @@ async function volgPaginas(bron, leesPagina, opties = {}) {
       break;
     }
     if (n >= maxPaginas) {
+      if (zonderDatums && opties.maxPaginas === undefined) {
+        reden = "bron zonder datums: alleen pagina 1 wordt gelezen";
+        break;
+      }
       reden = `harde bovengrens van ${maxPaginas} pagina's bereikt (instelbaar met MAX_PAGINAS) — er zijn mogelijk nog meer berichten`;
       log.warn(`[${bron.id}] ${reden}.`);
       break;

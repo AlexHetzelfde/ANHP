@@ -150,7 +150,12 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
   const datumDekking = gemeten.length ? metDatum.length / gemeten.length : 0;
   statistieken.metDatum = metDatum.length;
   statistieken.datumDekking = datumDekking;
-  if (bron.datumVanDetail && datumDekking < MIN_DETAIL_DATUMDEKKING) {
+  // Een bron zonder datums (datumModus "eerste-gezien", zie basis/eerste-gezien.js) krijgt de datum van de run:
+  // dan hoeft de lijst geen leesbare datum te tonen.
+  const zonderDatums = bron.datumModus === "eerste-gezien";
+  if (zonderDatums) {
+    statistieken.datumModus = "eerste-gezien";
+  } else if (bron.datumVanDetail && datumDekking < MIN_DETAIL_DATUMDEKKING) {
     statistieken.datumFout = true;
     redenen.push(`Ook op de berichtpagina's is de datum niet betrouwbaar te lezen: ${metDatum.length} van ${gemeten.length} in de steekproef (minimaal ${Math.round(MIN_DETAIL_DATUMDEKKING * 100)}% nodig).`);
   } else if (!bron.datumVanDetail && datumDekking < MIN_DATUMDEKKING) {
@@ -162,7 +167,9 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
     waarschuwingen.push(`${gemeten.length - metDatum.length} van ${gemeten.length} berichten hebben geen leesbare datum; die worden 's nachts als "te oud" geweerd.`);
   }
   const uniekeDagen = new Set(metDatum.map((b) => dagSleutel(b.gepubliceerdOp)));
-  if (metDatum.length >= 5 && uniekeDagen.size === 1) {
+  if (zonderDatums) {
+    // geen eisen aan datums
+  } else if (metDatum.length >= 5 && uniekeDagen.size === 1) {
     statistieken.datumGelijk = true;
     redenen.push(`Alle ${metDatum.length} berichten hebben dezelfde datum (${[...uniekeDagen][0]}); waarschijnlijk wordt de datum van de pagina gepakt in plaats van die van elk bericht.`);
   } else if (metDatum.length >= 2 && uniekeDagen.size === 1) {

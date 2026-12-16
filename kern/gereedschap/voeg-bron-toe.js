@@ -171,19 +171,24 @@ async function verwerk(regel, basisCtx, uit) {
   if (bestaand) {
     log.log(`Er bestaat al een bron met id "${id}" (${bestaand.type}, ${bestaand.url}). Controleren...`);
     const oordeel = await deps.testBron(bestaand, { siteUrl: bestaand.url });
-    if (oordeel.geslaagd && !instellingen.vervang && voorbeeld) {
+    // Een onbevestigde bron (toegevoegd toen de site zich niet liet lezen) is nooit bewezen: die wordt bij elke nieuwe
+    // aanvraag opnieuw uitgezocht, ook zonder "vervangen".
+    const vervang = instellingen.vervang === true || bestaand.onbevestigd === true;
+    if (oordeel.geslaagd && !vervang && voorbeeld) {
       await werkDetailSelectorBij({ regel, voorbeeld, id, bestaand, oordeel, ctx, uit });
       return;
     }
-    if (oordeel.geslaagd && !instellingen.vervang) {
+    if (oordeel.geslaagd && !vervang) {
       uit.status = "bestond";
       uit.reden = `De bestaande bron "${id}" werkt nog (${oordeel.aantal} bericht(en)). Zet "vervangen" aan om hem toch te vervangen.`;
       return;
     }
     uit.info.push(
-      oordeel.geslaagd
-        ? "De bestaande bron werkte, maar is op verzoek vervangen."
-        : `De bestaande bron was kapot (${(oordeel.redenen && oordeel.redenen[0]) || "geen bruikbare berichten"}) en is vervangen.`
+      bestaand.onbevestigd === true
+        ? "De bestaande bron was onbevestigd (de site liet zich bij het toevoegen niet lezen) en wordt nu opnieuw uitgezocht en bewezen."
+        : oordeel.geslaagd
+          ? "De bestaande bron werkte, maar is op verzoek vervangen."
+          : `De bestaande bron was kapot (${(oordeel.redenen && oordeel.redenen[0]) || "geen bruikbare berichten"}) en is vervangen.`
     );
   }
 
@@ -280,12 +285,25 @@ async function verwerk(regel, basisCtx, uit) {
   if (gevonden.lijstAlleen) {
     uit.info.push('Toegevoegd als "alleen kop en link": de lijst, datums en links kloppen, maar op de berichtpagina\'s is geen bruikbare tekst gevonden.');
   }
+  if (gevonden.onbewezen) {
+    uit.waarschuwingen.push(
+      `De site liet zich bij het toevoegen niet lezen (${gevonden.onbewezenReden}). De bron is toegevoegd ZONDER bewijs (onbevestigd): er is geen methode, tekstvak of datumcontrole getest. ` +
+        `De dagelijkse run probeert hem gewoon met de generieke lijst-scraper. Een blokkade (403) verdwijnt meestal niet vanzelf, een serverfout (5xx) vaak wel. ` +
+        `Levert de bron leeg op, dan zoekt "Bron herstellen" zelf verder; of start "Bron toevoegen" later opnieuw met hetzelfde id.`
+    );
+  }
+  if (gevonden.bron.datumModus) {
+    uit.info.push(
+      `Bron zonder datums: de lijst klopt, maar er staat geen leesbare datum bij de berichten. ${gevonden.bron.gezienBasis ? gevonden.bron.gezienBasis.urls.length : 0} bericht(en) zijn nu vastgelegd en komen niet in de nieuwsdienst. ` +
+        "Wat daarna nieuw op de lijst komt, krijgt de datum van de dag waarop de run het ziet."
+    );
+  }
 
   // Het tekstvak (detailSelector). Eerst het afgeleide uit het voorbeeld controleren op andere berichten; werkt dat niet
   // (of is er geen bruikbaar voorbeeld), dan wordt het uit meerdere berichten van de bron afgeleid; lukt ook dat niet, dan
   // gebruikt de bron de algemene tekstherkenning. Het tekstvak blokkeert de bron niet meer.
   const lijstItems = (gevonden.oordeel && gevonden.oordeel.geldig) || [];
-  if ((afgeleid || zoekTekstvakAlsnog) && !gevonden.lijstAlleen && !eigenOntdekking) {
+  if ((afgeleid || zoekTekstvakAlsnog) && !gevonden.lijstAlleen && !eigenOntdekking && !gevonden.onbewezen) {
     let gekozenSelector = null;
     if (afgeleid) {
       const bewijs = await deps.bewijsOpAndereBerichten(afgeleid.selector, { items: lijstItems, uitgesloten: [voorbeeld, regel.url], haalHtml: deps.haalHtml });
@@ -322,6 +340,8 @@ async function verwerk(regel, basisCtx, uit) {
     if (gevonden.bron.datumZonderJaar) delen.push("datums staan zonder jaar: het jaar wordt afgeleid");
     if (gevonden.bron.datumVanDetail) delen.push("de datum komt van de berichtpagina");
     if (gevonden.lijstAlleen) delen.push("geen bruikbare tekst op de berichtpagina's: alleen kop en link");
+    if (gevonden.bron.datumModus) delen.push("geen leesbare datums: nieuwe berichten krijgen de datum van de run (datumModus eerste-gezien)");
+    if (gevonden.onbewezen) delen.push(`de site liet zich niet lezen (${gevonden.onbewezenReden}): toegevoegd zonder bewijs (onbevestigd)`);
     gevonden.bron._opmerking = `${delen.join("; ")}.`;
   }
 
@@ -360,7 +380,8 @@ async function verwerk(regel, basisCtx, uit) {
   if (instellingen.categorie === "landelijk") uit.waarschuwingen.push("Een landelijke bron doet niet mee aan NH-ANP (die is regionaal) en levert dus niets op. Kies categorie lokaal.");
 
   const venster = deps.telBinnenVenster(gevonden.oordeel, gevonden.bron);
-  if (venster.binnen === 0) {
+  // Zonder bewijs (geen berichten gezien) of zonder datums (de datum komt van de run) zegt het venster niets.
+  if (venster.binnen === 0 && !gevonden.onbewezen && !gevonden.bron.datumModus) {
     uit.waarschuwingen.push(
       `Geen enkel van de ${venster.totaal} bewezen berichten valt binnen ${venster.vensterTekst}: vandaag zou deze bron dus niets opleveren. Controleer in de voorbeelden of de datums goed gelezen zijn.`
     );
@@ -392,6 +413,8 @@ async function verwerk(regel, basisCtx, uit) {
     detailSelector: gevonden.bron.detailSelector || null,
     platform: gevonden.platform ? gevonden.platform.naam : null,
     lijstAlleen: gevonden.lijstAlleen === true,
+    datumModus: gevonden.bron.datumModus || null,
+    onbewezen: gevonden.onbewezen === true,
   };
 }
 
@@ -491,7 +514,11 @@ function maakResultaat(uitkomsten) {
         `Onderwerp ${d.rubriek}, herkomst ${d.herkomst}, ${d.herschrijf ? "AI-tekst toegestaan" : "alleen kop en link"}. ` +
         `${d.gemeenten ? `Gemeente: ${d.gemeenten}. ` : u.status === "vervangen" ? "Koppeling aan gemeenten ongewijzigd. " : "Geen gemeente gekoppeld. "}` +
         `${d.detailSelector ? `Tekstvak: \`${d.detailSelector}\`. ` : ""}` +
-        `Bewezen met ${d.aantal} bericht(en), ${d.binnenVenster} binnen het venster.`;
+        (d.onbewezen
+          ? "NIET bewezen: de site liet zich niet lezen (zie details). De dagelijkse run probeert hem gewoon."
+          : d.datumModus
+            ? `Bewezen met ${d.aantal} bericht(en). Zonder datums: de huidige berichten zijn vastgelegd, nieuwe krijgen de datum van de run.`
+            : `Bewezen met ${d.aantal} bericht(en), ${d.binnenVenster} binnen het venster.`);
     } else {
       tekst = u.reden;
     }

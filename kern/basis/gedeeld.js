@@ -24,6 +24,8 @@ const path = require("path");
 
 const bronnen = require("./gemeenten").bronnenVoor();
 const { scraperVoorType } = require("../scrapers/scraper-register");
+const eersteGezien = require("./eerste-gezien");
+const { meldGelezen } = require("./leesverslag");
 const {
   oorzaakTekst,
   agendaUitDatums,
@@ -107,6 +109,24 @@ async function scrapeAlleBronnen(bronnenLijst = bronnen, opties = {}) {
         if (weg > 0) {
           console.log(`[${bron.id}] ${weg} van ${voorFilter} bericht(en) weggefilterd (geen filterTerm in titel of samenvatting).`);
         }
+      }
+
+      // Een bron zonder datums (datumModus "eerste-gezien", zie basis/eerste-gezien.js): alleen wat nieuw op de lijst
+      // staat gaat door, met de datum van deze run. Hoeveel rijen de lijst telde, gaat naar het leesverslag, zodat een
+      // dag zonder nieuws niet als "bron stuk" telt.
+      if (eersteGezien.isEersteGezien(bron) && opties.eersteGezien) {
+        const rijen = berichten.length;
+        meldGelezen(bron.id, rijen);
+        const r = eersteGezien.verwerk({ bron, berichten, staat: opties.eersteGezien, nu: opties.nu || new Date() });
+        berichten = r.berichten;
+        const uitleg = {
+          leeg: "de lijst was leeg: niets onthouden en niets toegevoegd",
+          "eerste-keer": `eerste keer gezien: ${rijen} bericht(en) onthouden, niets toegevoegd`,
+          "basis-uit-bronbestand": `${r.nieuw} nieuw sinds het toevoegen van de bron`,
+          gewoon: `${r.nieuw} nieuw sinds de vorige run`,
+          herbasis: `${r.overgeslagen} van ${rijen} lijken nieuw (meer dan ${eersteGezien.MAX_NIEUW_PER_RUN}): de site is waarschijnlijk veranderd, de lijst is opnieuw onthouden en er is niets toegevoegd`,
+        }[r.soort];
+        console.log(`[${bron.id}] Bron zonder datums: ${uitleg}.`);
       }
 
       const duurSec = ((Date.now() - startBron) / 1000).toFixed(1);

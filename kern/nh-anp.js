@@ -89,6 +89,7 @@ const gedeeld = require("./basis/gedeeld");
 const wire = require("./ai/wire");
 const runlog = require("./basis/runlog");
 const leesverslag = require("./basis/leesverslag");
+const eersteGezien = require("./basis/eerste-gezien");
 const bronstatus = require("./bronstatus");
 const { classificeer } = require("./bronstatus/classificeer");
 const { kiesVoorbeeld } = require("./bronstatus/voorbeeld");
@@ -496,11 +497,15 @@ async function draai(deps = {}) {
   // en de console.error-regels van de scrapers zelf (die vangen hun eigen fout vaak op).
   const scrapeFouten = new Map(); // bron-id -> { bericht, duurSec }
   leesverslag.vergeetGelezen(teScrapen.map((b) => b.id)); // meldingen "lijst gelezen" beginnen elke run leeg
+  // Bronnen zonder datums (datumModus "eerste-gezien"): welke berichten zijn al gezien? Zie basis/eerste-gezien.js.
+  const gezienStaat = eersteGezien.leesStaat(await leesJson("gezien.json", null));
   const { resultaat: ruwe, regelsPerBron: scraperFouten } = teScrapen.length
     ? await vangBronFouten(new Set(teScrapen.map((b) => b.id)), () =>
         scrape(teScrapenEffectief, {
           parallel: SCRAPE_PARALLEL,
           timeoutMs: SCRAPE_TIMEOUT_MS,
+          eersteGezien: gezienStaat,
+          nu,
           opFout: (bron, fout, duurSec) =>
             scrapeFouten.set(bron.id, { bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec }),
         })
@@ -538,6 +543,8 @@ async function draai(deps = {}) {
       scrape(herprobeer, {
         parallel: SCRAPE_PARALLEL,
         timeoutMs: SCRAPE_TIMEOUT_MS,
+        eersteGezien: gezienStaat,
+        nu,
         opFout: (bron, fout, duurSec) =>
           scrapeFouten.set(bron.id, { bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec }),
       })
@@ -550,6 +557,13 @@ async function draai(deps = {}) {
     runLog.regel("bronnen", `Nieuwe poging na een tijdelijke fout: ${gelukt} van ${ids.size} bron(nen) leverden nu wel iets op.`);
   }
   logDuur(startScrapen, `Scrapen van ${teScrapen.length} bronnen`);
+  if (teScrapen.some((b) => eersteGezien.isEersteGezien(b))) {
+    try {
+      await schrijfJson("gezien.json", gezienStaat);
+    } catch (fout) {
+      console.warn(`gezien.json schrijven mislukte (NH-ANP gaat door; bronnen zonder datums kunnen morgen berichten opnieuw als nieuw zien): ${fout.message}`);
+    }
+  }
 
   // Bronnen met datumVanDetail: de datum komt van de berichtpagina. Dit moet vóór elk filter op leeftijd.
   if (teScrapenEffectief.some((b) => b.datumVanDetail)) {
@@ -604,7 +618,7 @@ async function draai(deps = {}) {
     const fout = foutPerBron.get(bron.id);
     // Kon de scraper de lijst lezen? Dat staat los van de vraag of er nieuws was (zie basis/leesverslag.js).
     // Geen melding (fout, time-out, lege pagina) telt als 0 rijen.
-    const meldtLijst = leesverslag.meldtLijst(bron.type);
+    const meldtLijst = leesverslag.meldtLijst(bron.type) || eersteGezien.isEersteGezien(bron);
     const gezien = meldtLijst ? leesverslag.neemGelezen(bron.id) || 0 : 0;
     if (meldtLijst) lijstGezien[bron.id] = gezien;
     status.bronnen[bron.id] = {

@@ -110,8 +110,22 @@ function valideerBronnen(lijst) {
         }
       }
     }
-    for (const vlag of ["datumZonderJaar", "datumVanDetail", "geenTekstOphalen"]) {
+    for (const vlag of ["datumZonderJaar", "datumVanDetail", "geenTekstOphalen", "onbevestigd"]) {
       if (bron[vlag] !== undefined && typeof bron[vlag] !== "boolean") fouten.push(`${label}: "${vlag}" moet true of false zijn.`);
+    }
+    // Bronnen zonder datums (zie basis/eerste-gezien.js): alleen een lijst-scraper kan dit, en de basis moet een lijst url's zijn.
+    if (bron.datumModus !== undefined) {
+      if (bron.datumModus !== "eerste-gezien") fouten.push(`${label}: "datumModus" moet "eerste-gezien" zijn (${JSON.stringify(bron.datumModus)}).`);
+      else if (!["generieke-lijst", "gemini-recept", "json-ld", "wordpress-html"].includes(bron.type)) fouten.push(`${label}: "datumModus" kan niet bij type "${bron.type}".`);
+      else if (bron.soort === "agenda") fouten.push(`${label}: "datumModus" kan niet bij een agenda: daar telt de datum van het evenement.`);
+    }
+    if (bron.gezienBasis !== undefined) {
+      const b = bron.gezienBasis;
+      if (!b || typeof b !== "object" || !Array.isArray(b.urls) || b.urls.some((u) => typeof u !== "string") || (b.op !== undefined && Number.isNaN(Date.parse(b.op)))) {
+        fouten.push(`${label}: "gezienBasis" moet { op: datum, urls: [url's] } zijn.`);
+      } else if (bron.datumModus !== "eerste-gezien") {
+        fouten.push(`${label}: "gezienBasis" hoort alleen bij datumModus "eerste-gezien".`);
+      }
     }
 
     if (bron.type === "json-api" && !(bron.json && bron.json.titelVeld && bron.json.linkVeld)) {
