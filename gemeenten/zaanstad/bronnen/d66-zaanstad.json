@@ -1,0 +1,30 @@
+{
+  "id": "d66-zaanstad",
+  "lijst": "nieuws",
+  "volgorde": 470,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "D66",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://d66.nl/zaanstad/nieuws/",
+    "detailSelector": "main.main-content",
+    "selectors": {
+      "itemSelector": ".small-article-card, .mini-card",
+      "titelSelector": "h2",
+      "linkSelector": "self",
+      "datumSelector": ".block-point-of-view-grid-new__date, .mini-card__date",
+      "datumAttribuut": null,
+      "samenvattingSelector": ".mini-card__paragraph",
+      "fotoSelector": null,
+      "fotoAttribuut": null
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-16; platform WordPress; gekozen uit 2 werkende methodes door Gemini: K1 heeft een iets hogere score, vindt meer berichten (12 om 11) en dekt de pagina vollediger af dan K2.."
+  }
+}
