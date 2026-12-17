@@ -16,8 +16,8 @@
 # gemeenten dat meedoet); daardoor delen ze samen elke grens: de dagcap, de dagcap per model, de pauze tussen zware
 # verzoeken en het aantal verzoeken tegelijk. Zie kern/ai/gemini.js (deels) en docs/ARCHITECTUUR.md.
 #
-# Een run scrapet niet elke bron: rustige bronnen en agendabronnen een keer per dag, de rest elke run (zie
-# kern/nh-anp.js). Minuut 7 en niet 0: geplande runs rond het hele uur worden bij drukte op GitHub vaak vertraagd; de
+# Een run scrapet niet elke bron: elke bron heeft een ritme dat NH-ANP zelf bijhoudt (actief = elke run, rustig = 2x
+# per dag, extreem rustig = 1x per dag, zie kern/basis/bronritme.js); agendabronnen draaien een keer per dag. Minuut 7 en niet 0: geplande runs rond het hele uur worden bij drukte op GitHub vaak vertraagd; de
 # exacte starttijd is nooit gegarandeerd.
 #
 # Instellen (optioneel), in Settings > Secrets and variables > Actions > Variables. Elke variabele geldt voor ALLE
