@@ -11,6 +11,7 @@
 const { beoordeelBron } = require("./beoordeel");
 const { duiding } = require("./classificeer");
 const { voorbeeldUitRecords } = require("./voorbeeld");
+const bronritme = require("../basis/bronritme");
 
 // Bronnen waar automatisch herstellen (opnieuw ontdekken) niets kan doen: de eigen scrapers
 // staan in gemeenten.EIGEN_SCRAPER_TYPES, dit zijn de gewone brontypes die niet herstelbaar zijn.
@@ -35,6 +36,21 @@ function standaardKan(bron) {
   }
   const herstellen = !eigen && !NIET_HERSTELBAAR.has(bron.type);
   return { herstellen, verwijderen, ...(uitleg ? { uitleg } : {}) };
+}
+
+// Het ritme zoals het in de bronstatus komt. niveau: "actief", "rustig", "extreem-rustig", of "vast" voor
+// agendabronnen en bronnen met nooitVertragen (die verschuiven niet).
+function ritmeVoor(bron, tellers) {
+  const vast = bronritme.vastRitme(bron);
+  if (vast) return { niveau: "vast", reden: vast };
+  const r = tellers.ritme;
+  return {
+    niveau: bronritme.effectiefNiveau(bron, r),
+    snelheidPerDag: r && typeof r.snelheid === "number" ? r.snelheid : null,
+    nieuwLaatste2Dagen: r ? r.nieuw48u || 0 : 0,
+    laatsteNieuw: (r && r.laatsteNieuw) || null,
+    sindsNiveau: (r && r.sindsNiveau) || null,
+  };
 }
 
 // bronnen: lijst bronnen uit de bronbestanden ({ id, naam, type, soort, url, rustig }).
@@ -76,6 +92,8 @@ function bouwBronstatus({ bronnen, status, vorige, records, nu, kan = standaardK
           }
         : {}),
       laatsteBericht: tellers.laatsteBericht || voorbeeldUitRecords(records, bron.id) || null,
+      // Hoe vaak de bron aan de beurt komt (basis/bronritme.js): het niveau dat nu geldt en waarom.
+      ritme: ritmeVoor(bron, tellers),
       kan: mag,
     };
     teller.totaal += 1;

@@ -11,7 +11,8 @@
 //  - Bronnen die hun lijst melden (tellers.meldtLijst, zie basis/leesverslag.js): "geen nieuws" is
 //    gezond zolang de scraper rijen in de lijst blijft zien. Stuk wordt het pas bij fouten, of als
 //    de lijst zelf niet meer te lezen is (geen enkele rij).
-//  - Alle andere bronnen: het aantal lege scrapes achter elkaar, met rustige bronnen apart.
+//  - Alle andere bronnen: het aantal lege scrapes achter elkaar, met drempels per niveau van het ritme (actief,
+//    rustig, extreem rustig; zie basis/bronritme.js).
 
 const { classificeer, CATEGORIEEN } = require("./classificeer");
 const { korteFout } = require("./voorbeeld");
@@ -20,6 +21,7 @@ const FOUT_STUK = 3; // aantal fouten achter elkaar vanaf waar een bron "stuk" h
 const LEEG = {
   normaal: { letOp: 3, stuk: 10 }, // aantal lege scrapes achter elkaar
   rustig: { letOp: 14, stuk: 30 }, // rustige bronnen en agenda's publiceren nu eenmaal weinig
+  extreem: { letOp: 30, stuk: 60 }, // extreem rustige bronnen (1x per dag, minder dan ~1 bericht per 10 dagen)
 };
 // Bronnen die hun lijst melden (basis/leesverslag.js): daar gaat het niet om nieuws maar om de vraag
 // of de scraper de lijst nog kan lezen. Een lijst zonder één rij is nooit "rustig": de pagina of het
@@ -30,8 +32,12 @@ const LIJST = { letOp: 3, stuk: 10 }; // aantal scrapes achter elkaar zonder é�
 // reden is null bij een gezonde bron, anders { categorie, tekst, tijdelijk, nu?, hint? }.
 function beoordeelBron({ tellers, bron }) {
   if (!tellers || !tellers.laatsteScrape) return { status: "onbekend", reden: null };
-  const rustig = Boolean(bron && (bron.rustig || bron.soort === "agenda"));
-  const drempel = rustig ? LEEG.rustig : LEEG.normaal;
+  // Het niveau komt uit het dynamische ritme (basis/bronritme.js): wat een bron de laatste tijd echt plaatst.
+  // Het oude vlaggetje bron.rustig telt alleen nog mee zolang er geen ritme is (de eerste week van een bron
+  // staat niet op rustig: die draait gewoon actief).
+  const niveau = tellers.ritme && tellers.ritme.niveau;
+  const agenda = Boolean(bron && bron.soort === "agenda");
+  const drempel = niveau === "extreem-rustig" ? LEEG.extreem : niveau === "rustig" || agenda || (!niveau && bron && bron.rustig) ? LEEG.rustig : LEEG.normaal;
   const fouten = Number(tellers.opeenvolgendFout) || 0;
   const leeg = Number(tellers.opeenvolgendLeeg) || 0;
   const laatsteFout = tellers.laatsteFout || null;

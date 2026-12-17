@@ -108,7 +108,7 @@ alleen die aan.
 
 | Map | Inhoud |
 |---|---|
-| `basis/` | de basis die alles gebruikt: `gemeenten.js` (leest `gemeenten/` en bepaalt `data/<gemeente>/`), `context.js` (wat een run over zijn gemeente en de regio weet: namen, plaatswoorden, tekst voor de prompts), `gedeeld.js` (scrapen, effectieve bron), `hulpmiddelen.js` (gedeelde functies), `runlog.js` (logboek per run), `leesverslag.js` (scrapers melden hoeveel rijen ze in de lijst zagen), `rubrieken.js` (instellingen per bron) |
+| `basis/` | de basis die alles gebruikt: `gemeenten.js` (leest `gemeenten/` en bepaalt `data/<gemeente>/`), `context.js` (wat een run over zijn gemeente en de regio weet: namen, plaatswoorden, tekst voor de prompts), `gedeeld.js` (scrapen, effectieve bron), `hulpmiddelen.js` (gedeelde functies), `runlog.js` (logboek per run), `bronritme.js` (hoe vaak een bron aan de beurt komt: actief, rustig of extreem rustig), `leesverslag.js` (scrapers melden hoeveel rijen ze in de lijst zagen), `rubrieken.js` (instellingen per bron) |
 | `scrapers/` | één bestand per brontype (iBabs, RSS, WordPress, TenderNed, moties, camera, stroomstoringen, ...). `scraper-register.js` koppelt een `type` aan zijn scraper |
 | `ai/` | `gemini.js` (alle Gemini-aanroepen, modellen, quotum), `wire.js` (maakt `berichten.json` en `agenda.json`, met de AI-koppen), `agenda-ai.js` (de AI-kant van de agenda-signalering), `agenda-claim-ai.js` (de AI-controle op eerste-keer- en jubileumclaims), `brontrouw.js` (klopt de AI-tekst met de bron?), `spelling.js` |
 | `verwerking/` | berichten verwerken zonder AI: `tags.js`, `koppel.js`, `agenda-regels.js`, `agenda-filter.js` (het jubileum- en debuutfilter), `agenda-claim.js` (oordelen van de AI controleren en toepassen), `evenementen-register.js` (welke evenementen zagen we al?), `agenda-poort.js` (de poort: staat er een toekomstige datum in?), `aanbesteding-regels.js`, `camera-reeks.js`, `patronen.js`, `tekstarchief.js`, `tekstopschoning.js` |
@@ -153,6 +153,44 @@ geheugen verloren). Beide kunnen weg zodra alle omgevingen gemigreerd zijn.
 | `bron-herstellen.yml` | een kapotte bron laten herstellen (maakt een pull request). Handmatig, of dagelijks gestart door de stap "Bronstatus melden" |
 | `controle.yml` | bij elke push: syntaxis, bronnen, rubrieken en alle tests |
 
+## Ritme van een bron: actief, rustig, extreem rustig
+
+NH-ANP scrapet niet elke bron elke run. Hoe vaak een bron aan de beurt komt bepaalt `kern/basis/bronritme.js`
+zelf, per bron en bij elke run opnieuw. Er is niets per bron of per gemeente in te stellen: elke bron in elk
+bronbestand (van welke gemeente ook, of `_regio`) wordt vanzelf meegenomen, ook een bron die later wordt toegevoegd.
+
+| Niveau | Hoe vaak | Wanneer |
+|---|---|---|
+| `actief` | elke run (uurlijks) | begin van elke bron, en zolang de bron regelmatig plaatst |
+| `rustig` | 2x per dag (elke 12 uur) | de bron plaatst weinig |
+| `extreem-rustig` | 1x per dag (elke 24 uur) | de bron plaatst nog minder |
+
+**De formule.** Bij elke geslaagde scrape telt NH-ANP de *nieuwe* berichten (nog niet eerder gezien, en niet ouder
+dan 3 dagen) per kalenderdag, en bewaart dat 28 dagen in `status.json` (`bronnen.<id>.ritme`). Daaruit komt een
+snelheid in berichten per dag, als gewogen gemiddelde waarin een dag van 7 dagen geleden half zo zwaar telt als
+vandaag. Gemeten wordt wat de bron *publiceert*, niet hoe vaak wij kijken, dus een bron die minder vaak wordt
+opgehaald lijkt daardoor niet stiller.
+
+| Stap | Grens |
+|---|---|
+| actief -> rustig | snelheid onder 0,5 per dag (minder dan ~3,5 per week) |
+| rustig -> extreem rustig | snelheid onder 0,1 per dag (minder dan ~1 per 10 dagen) |
+| extreem rustig -> rustig | snelheid vanaf 0,25 per dag |
+| rustig -> actief | snelheid vanaf 1,0 per dag |
+| uitbarsting: 3 of meer nieuwe berichten in 2 dagen | meteen actief |
+| 2 nieuwe berichten in 2 dagen, bij extreem rustig | minstens rustig |
+
+Omhoog gaat meteen; omlaag voorzichtig: pas na 7 dagen waarnemen, hooguit een stap per run, en pas nadat het
+huidige niveau al 3 dagen duurt. De grenzen voor omhoog liggen hoger dan die voor omlaag, zodat een bron niet bij
+elk bericht heen en weer springt. Een mislukte scrape laat het ritme ongemoeid; fouten vertragen een bron apart
+(x2, x4, x8, hooguit 6 uur, nooit sneller dan het niveau toestaat). De eerste scrape van een bron is de
+uitgangssituatie en telt niet als nieuws.
+
+**Uitzonderingen.** Agendabronnen houden hun vaste dagelijkse ritme, en een bron met `nooitVertragen` blijft altijd
+actief. Het oude vlaggetje `rustig: true` in een bronbestand bepaalt het schema niet meer. Handmatig starten met
+"alles" scrapet ook de rustige bronnen. Het niveau staat per bron in `bronstatus.json` (`ritme`) en elke
+niveauwissel staat in het logboek van de run (`bronnen`, regel "ritme: ... -> ...").
+
 ## Bronstatus: doen de bronnen het nog?
 
 Elke run beoordeelt `kern/bronstatus/` alle bronnen die zijn opgehaald. Er is geen aparte test: de scrape zelf
@@ -162,7 +200,7 @@ en is te zien op de tab **Bronstatus** van de website.
 | Onderdeel | Doet |
 |---|---|
 | `classificeer.js` | zet een foutmelding om in een categorie (time-out, serverfout, geblokkeerd, verdwenen, dns, leeg, ...) en zegt of een nieuwe poging zin heeft |
-| `beoordeel.js` | status per bron: **gezond**, **let op** of **stuk**. Drempels bovenaan het bestand: 3 fouten achter elkaar is stuk; lege scrapes 3 / 10 (rustige bronnen en agenda's 14 / 30). Bronnen die hun lijst melden (zie `basis/leesverslag.js`) worden niet op lege scrapes beoordeeld maar op het kunnen lezen van de lijst: geen enkele rij 3 / 10 scrapes achter elkaar |
+| `beoordeel.js` | status per bron: **gezond**, **let op** of **stuk**. Drempels bovenaan het bestand: 3 fouten achter elkaar is stuk; lege scrapes 3 / 10 (rustige bronnen en agenda's 14 / 30, extreem rustige bronnen 30 / 60; het niveau komt uit het ritme, zie het hoofdstuk hieronder). Bronnen die hun lijst melden (zie `basis/leesverslag.js`) worden niet op lege scrapes beoordeeld maar op het kunnen lezen van de lijst: geen enkele rij 3 / 10 scrapes achter elkaar |
 | `voorbeeld.js` | het laatste goede bericht en een korte, schone versie van de foutmelding. Het laatste goede bericht staat ook in `status.json`, zodat het blijft bestaan als het uit `berichten.json` is verlopen |
 | `index.js` | `bouwBronstatus()`, aangeroepen aan het eind van `nh-anp.js`. Bepaalt ook per bron wat je ermee kunt (`kan.herstellen`, `kan.verwijderen`), met `bron-verwijderbaar.js` |
 | `melding.js` | losse stap na de run: samenvatting op de Actions-pagina, een issue "Bron kapot: <id>" per kapotte bron, en een herstelpoging |

@@ -42,15 +42,17 @@ test("wachttijd na een 429: dagquotum tot de reset, anders de genoemde tijd", ()
   assert.equal(z.wachtTotNaQuotum("HTTP 429", t), new Date(t.getTime() + 3600000).toISOString());
 });
 
-test("een bron die steeds leeg is komt minder vaak aan de beurt", () => {
+test("een bron die steeds een FOUT geeft komt minder vaak aan de beurt; leeg zijn alleen is daarvoor geen reden", () => {
   const snel = { id: "x", soort: "nieuws" };
   const min = (ms) => ms / 60000;
-  assert.equal(min(z.bronInterval(snel, { opeenvolgendLeeg: 0 })), 25);
-  assert.equal(min(z.bronInterval(snel, { opeenvolgendLeeg: 2 })), 25);
-  assert.equal(min(z.bronInterval(snel, { opeenvolgendLeeg: 3 })), 50);
-  assert.equal(min(z.bronInterval(snel, { opeenvolgendLeeg: 4 })), 100);
-  assert.ok(min(z.bronInterval(snel, { opeenvolgendLeeg: 50 })) <= 360);
-  assert.equal(min(z.bronInterval({ id: "y", rustig: true }, { opeenvolgendLeeg: 9 })), 20 * 60);
+  assert.equal(min(z.bronInterval(snel, { opeenvolgendFout: 0 })), 25);
+  assert.equal(min(z.bronInterval(snel, { opeenvolgendFout: 2 })), 25);
+  assert.equal(min(z.bronInterval(snel, { opeenvolgendFout: 3 })), 50);
+  assert.equal(min(z.bronInterval(snel, { opeenvolgendFout: 4 })), 100);
+  assert.ok(min(z.bronInterval(snel, { opeenvolgendFout: 50 })) <= 360);
+  assert.equal(min(z.bronInterval(snel, { opeenvolgendLeeg: 50 })), 25, "leeg zonder fout: het ritme beslist, niet de lege teller");
+  assert.equal(min(z.bronInterval({ id: "y", soort: "agenda" }, { opeenvolgendLeeg: 9 })), 20 * 60);
+  assert.equal(min(z.bronInterval({ id: "y", rustig: true }, {})), 25, "het oude vlaggetje rustig bepaalt het interval niet meer");
 });
 
 test("een run zonder API-sleutel levert tags, checklists en alleen de eigen bestanden", async () => {
