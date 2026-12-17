@@ -1,9 +1,9 @@
 {
-  "gegenereerdOp": "2026-12-16T23:00:47.822Z",
+  "gegenereerdOp": "2026-12-17T00:00:52.143Z",
   "samenvatting": {
     "totaal": 1,
-    "gezond": 1,
-    "letOp": 0,
+    "gezond": 0,
+    "letOp": 1,
     "stuk": 0,
     "onbekend": 0
   },
@@ -14,20 +14,31 @@
       "type": "generieke-lijst",
       "soort": "nieuws",
       "url": "https://haarlem.nl/nieuws-en-mededelingen",
-      "status": "gezond",
-      "sinds": "2026-12-16T17:00:45.398Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-16T23:00:47.822Z",
+      "status": "letop",
+      "sinds": "2026-12-17T00:00:52.143Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-17T00:00:52.143Z",
       "laatsteSucces": "2026-12-16T23:00:47.822Z",
-      "gevonden": 10,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "laatsteBericht": {
         "kop": "Prins Bernhardlaan weer open",
         "url": "https://haarlem.nl/prins-bernhardlaan-weer-open",
         "tijd": "2026-12-18T12:00:00.000Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": true
+      }
     }
   }
 }
