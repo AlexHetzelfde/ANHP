@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-17T09:00:50.838Z",
+  "gegenereerdOp": "2026-12-17T10:00:50.140Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -433,6 +433,51 @@
   ],
   "berichten": [
     {
+      "id": "s-f975114ea2-v1",
+      "groepId": "s-f975114ea2",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/de-38e-zaanse-fakkeloptocht-tegen-discriminatie/",
+      "kop": "Op kerstavond 38e Zaanse fakkeloptocht tegen discriminatie",
+      "tekst": "Op kerstavond 24 december wordt vanuit Wormerveer en door Krommenie de 38e fakkeloptocht tegen discriminatie, haat en fascisme gehouden. De tocht start om 19.30 uur bij De Groote Weiver aan de Industrieweg 1a en voert langs de oude burgemeesterswoning aan de Zuiderhoofdstraat en de bevrijdingsboom op het H.D. Arinkplein.\n\nVoormalig burgemeester van Wormerland Peter Tange houdt halverwege een toespraak bij de burgemeesterswoning, terwijl dichter Jacob Passander bij de start een voordracht verzorgt. Bij de bevrijdingsboom treedt het Alkmaars Straatorkest op en na afloop is er in De Groote Weiver muziek van Aura en een film van Selle Inti Sellink te zien. Politieke uitingen dienen tijdens de tocht achterwege te blijven.",
+      "rubriek": "ALG",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-17T10:00:50.140Z",
+      "heeftTijd": true,
+      "woorden": 110,
+      "afgekapt": false,
+      "bronId": "samengesteld",
+      "bronNaam": "Samengesteld nieuws",
+      "ai": true,
+      "controle": "samengesteld-ok",
+      "eerstGezienOp": "2026-12-17T10:00:50.140Z",
+      "gecontroleerdOp": "2026-12-17T10:00:50.140Z",
+      "bronTitel": "Op kerstavond 38e Zaanse fakkeloptocht tegen discriminatie",
+      "bronLengte": 726,
+      "samengesteld": {
+        "bronnen": [
+          {
+            "bronId": "DeOrkaan",
+            "bronNaam": "De Orkaan",
+            "url": "https://www.deorkaan.nl/de-38e-zaanse-fakkeloptocht-tegen-discriminatie/",
+            "titel": "De 38e Zaanse fakkeloptocht tegen discriminatie",
+            "datum": "2026-12-16T23:00:00.000Z"
+          },
+          {
+            "bronId": "zaanstad-nieuws",
+            "bronNaam": "Zaanstad Nieuws",
+            "url": "https://zaanstad.nieuws.nl/agenda/genoeg-redenen-voor-jaarlijkse-fakkeloptocht-tegen-discriminatie",
+            "titel": "Genoeg redenen voor jaarlijkse fakkeloptocht tegen discriminatie",
+            "datum": "2026-12-17T02:30:00.000Z"
+          }
+        ],
+        "eerste": "2026-12-16T23:00:00.000Z",
+        "laatste": "2026-12-17T02:30:00.000Z",
+        "model": "gemini-3.8-flash"
+      }
+    },
+    {
       "id": "s-5a0ba8ec09-v1",
       "groepId": "s-5a0ba8ec09",
       "versie": 1,
@@ -521,6 +566,59 @@
         "laatste": "2026-12-16T15:13:25.000Z",
         "model": "gemini-3.8-flash"
       }
+    },
+    {
+      "id": "f975114ea2-v1",
+      "groepId": "f975114ea2",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/de-38e-zaanse-fakkeloptocht-tegen-discriminatie/",
+      "kop": "De 38e Zaanse fakkeloptocht tegen discriminatie",
+      "tekst": null,
+      "rubriek": "CUL",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-16T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 325,
+      "afgekapt": false,
+      "bronId": "DeOrkaan",
+      "bronNaam": "De Orkaan",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-17T10:00:50.140Z",
+      "gecontroleerdOp": "2026-12-17T10:00:50.140Z",
+      "bronTitel": "De 38e Zaanse fakkeloptocht tegen discriminatie",
+      "bronLengte": 2078,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true,
+      "agendapunten": [
+        {
+          "titel": "38e Zaanse fakkeloptocht tegen discriminatie",
+          "dag": "2026-12-24",
+          "start": "2026-12-24T18:30:00.000Z",
+          "eind": null,
+          "plaats": "De Groote Weiver aan de Industrieweg 1a in Wormerveer",
+          "zekerheid": "afgeleid"
+        }
+      ],
+      "agendapuntenBron": "ai",
+      "agendaIds": [
+        "0b58670a8c"
+      ]
     },
     {
       "id": "7ac645e394-v1",
@@ -636,7 +734,8 @@
         "e06a6baf7c",
         "345a894b47",
         "9ff02fd93b"
-      ]
+      ],
+      "tagVersie": 2
     },
     {
       "id": "494aa4b830-v1",
@@ -676,7 +775,8 @@
       "checklistBron": "ai",
       "persType": {
         "soort": "overig"
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "41226e9c74-v1",
