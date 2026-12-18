@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-18T08:01:03.163Z",
+  "gegenereerdOp": "2026-12-18T09:00:55.315Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -433,6 +433,51 @@
   ],
   "berichten": [
     {
+      "id": "s-638e904e3c-v1",
+      "groepId": "s-638e904e3c",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/vertraging-en-tekort-van-e-33-miljoen-dreigen-voor-project-guisweg/",
+      "kop": "Aanbesteding project Guisweg in Zaanstad vertraagd door juridisch knelpunt",
+      "tekst": "De aanbesteding van het project Guisweg loopt vertraging op door een juridisch knelpunt en financiële onzekerheid. Het college van Zaanstad meldt aan de gemeenteraad dat het plan om zowel het ontwerp als de uitvoering door één aannemer te laten doen juridisch onmogelijk blijkt.\n\nDoor de obstakels zijn besluiten over voorbereidende werkzaamheden, zoals het verleggen van kabels en leidingen en stikstofcompensatie, uitgesteld. ProRail en het ministerie van Infrastructuur en Waterstaat willen meer financiële zekerheid voordat de aanbesteding begint. Wel is op 16 december een intentieovereenkomst met Ofi gesloten over de aankoop van ongeveer 3.600 vierkante meter grond.",
+      "rubriek": "ALG",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-18T09:00:55.315Z",
+      "heeftTijd": true,
+      "woorden": 96,
+      "afgekapt": false,
+      "bronId": "samengesteld",
+      "bronNaam": "Samengesteld nieuws",
+      "ai": true,
+      "controle": "samengesteld-ok",
+      "eerstGezienOp": "2026-12-18T09:00:55.315Z",
+      "gecontroleerdOp": "2026-12-18T09:00:55.315Z",
+      "bronTitel": "Aanbesteding project Guisweg in Zaanstad vertraagd door juridisch knelpunt",
+      "bronLengte": 673,
+      "samengesteld": {
+        "bronnen": [
+          {
+            "bronId": "DeOrkaan",
+            "bronNaam": "De Orkaan",
+            "url": "https://www.deorkaan.nl/vertraging-en-tekort-van-e-33-miljoen-dreigen-voor-project-guisweg/",
+            "titel": "Vertraging en tekort van € 33 miljoen dreigen voor project Guisweg",
+            "datum": "2026-12-16T23:00:00.000Z"
+          },
+          {
+            "bronId": "zaanstad-nieuws",
+            "bronNaam": "Zaanstad Nieuws",
+            "url": "https://zaanstad.nieuws.nl/gemeente/project-guisweg-stuit-op-juridische-en-financiele-obstakels",
+            "titel": "Project Guisweg stuit op juridische en financiële obstakels",
+            "datum": "2026-12-17T15:30:00.000Z"
+          }
+        ],
+        "eerste": "2026-12-16T23:00:00.000Z",
+        "laatste": "2026-12-17T15:30:00.000Z",
+        "model": "gemini-3.8-flash"
+      }
+    },
+    {
       "id": "34440abf71-v2",
       "groepId": "34440abf71",
       "versie": 2,
@@ -469,7 +514,8 @@
       },
       "checklistBron": "ai",
       "analyse": true,
-      "alleenAgenda": true
+      "alleenAgenda": true,
+      "tagVersie": 2
     },
     {
       "id": "s-ed0eca0b01-v1",
@@ -774,6 +820,45 @@
       "tagVersie": 2
     },
     {
+      "id": "4148192628-v1",
+      "groepId": "4148192628",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/borden-paaltjes-en-waarschuwingen-moet-sluipverkeer-zuiddijk-tegengaan/",
+      "kop": "Borden, paaltjes en waarschuwingen tegen sluipverkeer Zuiddijk",
+      "tekst": null,
+      "rubriek": "VER",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-17T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 343,
+      "afgekapt": false,
+      "bronId": "DeOrkaan",
+      "bronNaam": "De Orkaan",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-18T09:00:55.315Z",
+      "gecontroleerdOp": "2026-12-18T09:00:55.315Z",
+      "bronTitel": "Borden, paaltjes en waarschuwingen tegen sluipverkeer Zuiddijk",
+      "bronLengte": 2185,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
+    },
+    {
       "id": "e4e617a8ca-v1",
       "groepId": "e4e617a8ca",
       "versie": 1,
@@ -810,7 +895,8 @@
       },
       "checklistBron": "ai",
       "analyse": true,
-      "alleenAgenda": true
+      "alleenAgenda": true,
+      "tagVersie": 2
     },
     {
       "id": "b8f47fae5d-v1",
