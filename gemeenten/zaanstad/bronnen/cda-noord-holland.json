@@ -1,0 +1,57 @@
+{
+  "id": "cda-noord-holland",
+  "lijst": "nieuws",
+  "volgorde": 500,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "CD Zaanstad",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://www.cda.nl/noord-holland/zaanstad/nieuws/",
+    "detailSelector": "div.chunks.flex-col",
+    "selectors": {
+      "itemSelector": "article.news-card",
+      "titelSelector": "h2 a",
+      "linkSelector": "self",
+      "datumSelector": "p.text-12",
+      "datumAttribuut": null,
+      "samenvattingSelector": null,
+      "fotoSelector": "figure img",
+      "fotoAttribuut": null
+    },
+    "datumAanvullen": [
+      "detail",
+      "eerste-gezien"
+    ],
+    "gezienBasis": {
+      "op": "2026-12-18T09:59:43.874Z",
+      "urls": [
+        "cda.nl/noord-holland/zaanstad/nieuws/cda-zaanstad-wil-slimmer-en-toegankelijker-afvalbeleid",
+        "cda.nl/noord-holland/zaanstad/nieuws/algememene-beschouwingen",
+        "cda.nl/noord-holland/zaanstad/nieuws/afscheidsreceptie-voor-gerard-slegers",
+        "cda.nl/noord-holland/zaanstad/nieuws/cda-in-coalitie-zaanstad",
+        "cda.nl/noord-holland/zaanstad/nieuws/ons-cda-stripverhaal",
+        "cda.nl/noord-holland/zaanstad/nieuws/cda-gaat-in-gesprek",
+        "cda.nl/noord-holland/zaanstad/nieuws/gemeenteraadsverkiezingen-gaan-beginnen",
+        "cda.nl/noord-holland/zaanstad/nieuws/kandidatenlijst-cda-zaanstad-bekend-2",
+        "cda.nl/noord-holland/zaanstad/nieuws/pov-vvd-rosa-en-cda-zetten-samenwerking-voort-na-politiek-vertrek-binnen-coalitie",
+        "cda.nl/noord-holland/zaanstad/nieuws/julie-van-t-veer-en-walter-loonen-nieuwe-lijsttrekkers-voor-cda-zaanstad-en-voor-cda-wormerland",
+        "cda.nl/noord-holland/zaanstad/nieuws/wethouder-slegers-maakt-24-7-opening-busbrug-mogelijk",
+        "cda.nl/noord-holland/zaanstad/nieuws/cda-wormerland-draagt-marc-wit-voor-als-wethouder",
+        "cda.nl/noord-holland/zaanstad/nieuws/cda-onderzoek-naar-wonen-boven-winkels-in-assendelft",
+        "cda.nl/noord-holland/zaanstad/nieuws/algemene-ledenvergadering-cda-zaanstreek",
+        "cda.nl/noord-holland/zaanstad/nieuws/algemene-beschouwingen-cda-zaanstad",
+        "cda.nl/noord-holland/zaanstad/nieuws/cdas-kijk-op-voorjaarsnota-zaanstad",
+        "cda.nl/noord-holland/zaanstad/nieuws/tunnels-in-plaats-van-spoorbomen-bij-guisweg",
+        "cda.nl/noord-holland/zaanstad/nieuws/hardrijders-worden-verrast-met-flitspalen"
+      ]
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-18; berichten zonder datum in de lijst: eerst de berichtpagina, dan de datum van de eerste keer gezien (datumAanvullen)."
+  }
+}

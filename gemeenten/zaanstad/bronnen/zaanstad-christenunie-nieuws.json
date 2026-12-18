@@ -1,0 +1,31 @@
+{
+  "id": "zaanstad-christenunie-nieuws",
+  "lijst": "nieuws",
+  "volgorde": 480,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "CU Zaanstad",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://zaanstad.christenunie.nl/nieuws/",
+    "detailSelector": "div.layout-container.layout-container--content",
+    "selectors": {
+      "itemSelector": "a.news-block",
+      "titelSelector": "h3",
+      "linkSelector": "self",
+      "datumSelector": null,
+      "datumAttribuut": null,
+      "samenvattingSelector": null,
+      "fotoSelector": "img",
+      "fotoAttribuut": "src"
+    },
+    "datumVanDetail": true,
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-18; platform WordPress; de datum komt van de berichtpagina."
+  }
+}
