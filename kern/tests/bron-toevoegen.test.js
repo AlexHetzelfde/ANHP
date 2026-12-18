@@ -190,14 +190,19 @@ test("formulier: het bestand in de repo klopt met gemeenten.json en rubrieken.js
   for (const r of echteRubrieken.RUBRIEKEN) assert.ok(verwacht.includes(`(${r.code})`), r.code);
 });
 
-test("workflow: de keuzelijst voor het onderwerp bevat precies de echte rubrieken, en de AI is Flash-Lite", () => {
+test("workflow: de keuzelijst voor het onderwerp bevat precies de echte rubrieken, en de AI-modellen staan in het configbestand", () => {
   const yml = fs.readFileSync(path.join(REPO, ".github", "workflows", "bron-toevoegen.yml"), "utf-8");
   const blok = yml.slice(yml.indexOf("      rubriek:"), yml.indexOf("      herkomst:"));
   const opties = [...blok.matchAll(/^ {10}- (\S+)$/gm)].map((m) => m[1]);
   assert.deepEqual(opties, ["behouden", ...CODES]);
   for (const bestand of ["bron-toevoegen.yml", "bron-herstellen.yml"]) {
-    assert.match(fs.readFileSync(path.join(REPO, ".github", "workflows", bestand), "utf-8"), /GEMINI_MODELLEN: gemini-flash-lite-latest/, bestand);
+    const werkstroom = fs.readFileSync(path.join(REPO, ".github", "workflows", bestand), "utf-8");
+    // Een vastgezette enkele modelnaam in de workflow zou het configbestand en de reservemodellen omzeilen.
+    assert.doesNotMatch(werkstroom, /^\s*GEMINI_MODELLEN:/m, `${bestand}: de modellen horen in config/ai-modellen.json`);
   }
+  // De ontdekking mag alleen de lichte klasse: dat staat in het configbestand, niet in de code.
+  const ai = JSON.parse(fs.readFileSync(path.join(REPO, "config", "ai-modellen.json"), "utf-8"));
+  assert.deepEqual(ai.taken.ontdekking.klassen, ["licht"]);
   const aantalInvoervelden = [...yml.slice(yml.indexOf("    inputs:"), yml.indexOf("permissions:")).matchAll(/^ {6}[a-z_]+:$/gm)].length;
   assert.ok(aantalInvoervelden <= 10, `${aantalInvoervelden} invoervelden`);
 });

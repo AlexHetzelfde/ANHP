@@ -35,7 +35,7 @@
 //   node voeg-bron-toe.js <url> [bron-id] [categorie] [soort]   (oude manier, nog steeds mogelijk)
 //   Verder: GEMEENTEN, RUBRIEK, HERKOMST, SOORT, AGENDA_FILTER, VERVANG, ACCEPTEER_TWIJFEL,
 //   RESULTAAT_BESTAND (hier komt de uitkomst als tekst voor de reactie onder het issue),
-//   GEMINI_API_KEY en GEMINI_MODELLEN (de workflow zet dit op Flash-Lite).
+//   GEMINI_API_KEY. De modellen staan in config/ai-modellen.json (de ontdekking mag alleen de lichte klasse).
 
 "use strict";
 

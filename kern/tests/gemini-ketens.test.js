@@ -23,8 +23,11 @@ test.afterEach(() => {
   g.resetModelStaat();
 });
 
+// Elke keten heeft twee echte modellen en daarna een -latest-alias dat onder dezelfde teller valt als het
+// eerste (zie config/ai-modellen.json). Die alias valt weg: dezelfde teller twee keer proberen heeft geen zin.
+// De tests met drie verschillende modellen hieronder geven hun eigen namen op (NHANP_MODELLEN_*).
 const [LICHT1, LICHT2, LICHT3] = g.MODELLEN.licht;
-const [ZWAAR1, ZWAAR2, ZWAAR3] = g.MODELLEN.zwaar;
+const [ZWAAR1, ZWAAR2] = g.MODELLEN.zwaar;
 
 const modelUit = (url) => String(url).match(/models\/([^:/]+):generateContent/)[1];
 const goed = (obj = { ok: true }, modelVersion = "versie-1") => ({
@@ -98,9 +101,9 @@ test("alle modellen vol: een 429 die nh-anp.js kan lezen, en daarna geen enkele 
     assert.equal(f.verzoeken, 0);
     return true;
   });
-  assert.equal(google.gebeld.length, 3);
+  assert.equal(google.gebeld.length, 2, "twee echte modellen; het -latest-alias deelt de teller van het eerste en wordt niet nog eens gebeld");
 
-  // Tweede poging: alle drie wachten nog. Er mag niets naar Google gaan.
+  // Tweede poging: beide wachten nog. Er mag niets naar Google gaan.
   const nu = new Date();
   await assert.rejects(g.roepGeminiWire("prompt", "sleutel"), (f) => {
     assert.equal(f.status, 429);
@@ -108,7 +111,7 @@ test("alle modellen vol: een 429 die nh-anp.js kan lezen, en daarna geen enkele 
     assert.ok(tot > nu, `de wachttijd (${f.message}) moet in de toekomst liggen`);
     return true;
   });
-  assert.equal(google.gebeld.length, 3, "geen nieuwe aanroepen");
+  assert.equal(google.gebeld.length, 2, "geen nieuwe aanroepen");
 });
 
 test("klasse zwaar gebruikt de Flash-reeks en geeft het antwoord genoeg ruimte", async () => {
@@ -127,34 +130,33 @@ test("klasse licht houdt de gevraagde uitvoerlimiet", async () => {
 });
 
 test("zwaar: elke reserve volgt op de vorige", async () => {
+  process.env.NHANP_MODELLEN_ZWAAR = "zwaar-a, zwaar-b, zwaar-c";
   const google = nepGoogle({
-    [ZWAAR1]: fout(429, "quota (per day)"),
-    [ZWAAR2]: fout(429, "quota (per day)"),
-    [ZWAAR3]: goed({ derde: true }),
+    "zwaar-a": fout(429, "quota (per day)"),
+    "zwaar-b": fout(429, "quota (per day)"),
+    "zwaar-c": goed({ derde: true }),
   });
   const r = await g.roepGeminiWire("prompt", "sleutel", 2048, { klasse: "zwaar" });
-  assert.equal(r.model, ZWAAR3);
-  assert.deepEqual(google.gebeld, [ZWAAR1, ZWAAR2, ZWAAR3]);
+  assert.equal(r.model, "zwaar-c");
+  assert.deepEqual(google.gebeld, ["zwaar-a", "zwaar-b", "zwaar-c"]);
 });
 
 test("terugval: is zwaar helemaal vol, dan antwoordt het lichte model", async () => {
   const google = nepGoogle({
     [ZWAAR1]: fout(429, "quota (per day)"),
     [ZWAAR2]: fout(429, "quota (per day)"),
-    [ZWAAR3]: fout(429, "quota (per day)"),
     [LICHT1]: goed({ licht: true }),
   });
   const r = await g.roepGeminiWire("prompt", "sleutel", 2048, { klasse: "zwaar", terugval: "licht" });
   assert.equal(r.klasse, "licht");
   assert.equal(r.model, LICHT1);
-  assert.deepEqual(google.gebeld, [ZWAAR1, ZWAAR2, ZWAAR3, LICHT1]);
+  assert.deepEqual(google.gebeld, [ZWAAR1, ZWAAR2, LICHT1]);
 });
 
 test("zonder terugval komt zwaar nooit bij het lichte model", async () => {
   const google = nepGoogle({
     [ZWAAR1]: fout(429, "quota (per day)"),
     [ZWAAR2]: fout(429, "quota (per day)"),
-    [ZWAAR3]: fout(429, "quota (per day)"),
   });
   await assert.rejects(g.roepGeminiWire("prompt", "sleutel", 2048, { klasse: "zwaar" }), (f) => f.status === 429);
   assert.ok(!google.gebeld.includes(LICHT1));
@@ -183,7 +185,7 @@ test("een model dat niet binnen de tijdslimiet antwoordt, wordt overgeslagen", a
 });
 
 test("alle modellen falen zonder quotum: de fout is geen 429", async () => {
-  nepGoogle({ [LICHT1]: fout(400, "ongeldig"), [LICHT2]: fout(400, "ongeldig"), [LICHT3]: fout(400, "ongeldig") });
+  nepGoogle({ [LICHT1]: fout(400, "ongeldig"), [LICHT2]: fout(400, "ongeldig") });
   await assert.rejects(g.roepGeminiWire("prompt", "sleutel"), (f) => {
     assert.equal(f.status, 400);
     return true;

@@ -21,9 +21,9 @@ function antwoordVoorBatch(_url, opties) {
   });
 }
 
-test("NH-ANP heeft twee klassen modellen, elk met een eerste keus en twee reserves", () => {
-  assert.equal(g.MODELLEN.licht[0], "gemini-flash-lite-latest", "het lichte werk blijft op Flash-Lite");
-  assert.equal(g.MODELLEN.zwaar[0], "gemini-flash-latest", "het zware werk begint op Flash");
+test("NH-ANP heeft twee klassen modellen (uit config/ai-modellen.json), elk met een eerste keus en reserves", () => {
+  assert.match(g.MODELLEN.licht[0], /lite/, "het lichte werk blijft op Flash-Lite");
+  assert.ok(!/lite/.test(g.MODELLEN.zwaar[0]), "het zware werk begint op Flash");
   assert.equal(g.MODELLEN.licht.length, 3);
   assert.equal(g.MODELLEN.zwaar.length, 3);
   assert.deepEqual(g.MODELLEN.wire, g.MODELLEN.licht, "de oude naam wire wijst naar de lichte klasse");

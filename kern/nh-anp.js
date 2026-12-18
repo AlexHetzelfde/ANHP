@@ -136,6 +136,7 @@ const {
   BATCH_GROOTTE,
   ZELFDE_PER_VERZOEK,
 } = require("./ai/gemini");
+const geminiLimieten = require("./ai/gemini-limieten");
 
 const path = require("path");
 const fsp = require("fs/promises");
@@ -448,7 +449,19 @@ async function draai(deps = {}) {
   const quotaDag = quotumDag(nu);
   // Teller en onderbreker per AI-model (gemini.js): dezelfde quotumdag als hieronder. Dit moet
   // vóór de reset hieronder, want die maakt status.gemini opnieuw aan.
-  laadModelStaat({ dag: status.gemini.dag, modellen: status.gemini.modellen }, { dag: quotaDag, nu, wachtTotNaQuotum });
+  laadModelStaat({ dag: status.gemini.dag, modellen: status.gemini.modellen, aliassen: status.gemini.aliassen }, { dag: quotaDag, nu, wachtTotNaQuotum });
+  // Bron toevoegen en herstellen gebruiken dezelfde sleutel. Hun verbruik van vandaag staat in een eigen klein bestand;
+  // we laten het hier zien zodat het hele quotum in één logboek te volgen is. De grenzen zelf liggen vast in de
+  // aandelen van config/ai-modellen.json, dus dit verandert niets aan wat de nieuwsdienst mag.
+  try {
+    const ontdekkingVandaag = geminiLimieten.leesOntdekkingVerbruik(path.join(__dirname, "..", "data", "ai-verbruik-ontdekking.json"), quotaDag);
+    if (ontdekkingVandaag) {
+      runLog.zet("aiVerbruik", "ontdekkingVandaag", ontdekkingVandaag.modellen);
+      runLog.regel("aiVerbruik", `Bron toevoegen/herstellen heeft vandaag al gebruikt: ${geminiLimieten.verbruikTekst(ontdekkingVandaag)}.`);
+    }
+  } catch {
+    // alleen een extra regel in het logboek
+  }
   if (apiKey && !deps.scrape) {
     // Eén keer per run: welke modellen kent Google voor dit account? Een reservemodel dat niet
     // bestaat wordt overgeslagen. Een fout hier stopt niets.
@@ -1622,6 +1635,12 @@ async function draai(deps = {}) {
   runLog.zet("run", "aiVerzoeken", run.verzoeken);
   runLog.zet("run", "geminiDagGebruikt", `${status.gemini.gebruikt}/${inst.dagcap}`);
   const modelStaat = geefModelStaat();
+  const verbruikDezeRun = geminiLimieten.geefStatistiek();
+  if (verbruikDezeRun.length) {
+    // Meten: wat heeft deze run per model en per taak echt verbruikt (verzoeken, tokens, piek per minuut)?
+    runLog.zet("aiVerbruik", "verbruikDezeRun", verbruikDezeRun.map(({ taak, bucket, verzoeken, tokensIn, tokensUit, tokensDenk, piekVerzoeken, piekTokens }) => ({ taak, model: bucket, verzoeken, tokensIn, tokensUit, tokensDenk, piekVerzoekenPerMinuut: piekVerzoeken, piekTokensPerMinuut: piekTokens })));
+    runLog.regel("aiVerbruik", `Verbruik deze run: ${geminiLimieten.statistiekTekst(verbruikDezeRun)}.`);
+  }
   if (Object.keys(modelStaat.modellen).length) {
     // Alleen als er vandaag een model is gebruikt: anders krijgt het logboek een leeg AI-onderdeel.
     runLog.zet(
@@ -1647,7 +1666,8 @@ async function draai(deps = {}) {
     bronnenZonderRubriek: zonderRubriek,
     gemini: {
       ...status.gemini,
-      modellen: modelStaat.modellen, // teller en wachttijd per model, zie gemini.js
+      modellen: modelStaat.modellen, // teller, tokens en wachttijd per teller (bucket), zie gemini.js
+      aliassen: modelStaat.aliassen, // wat Google ons over -latest-namen vertelde (welk model erachter zit)
       dagcap: inst.dagcap,
       runcap: inst.runcap,
       verzoekenDezeRun: run.verzoeken,

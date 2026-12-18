@@ -194,15 +194,18 @@ test("quotum: zonder NHANP_AI_DEELS (een gemeente) verandert er niets aan de gre
   const uit = metDeels(undefined, `
     const g = require("./ai/gemini"); const z = require("./nh-anp");
     console.log(JSON.stringify({ deels: g.deels(), licht: g.capVoor("licht", "gemini-flash-lite-latest"), zwaar: g.capVoor("zwaar", "gemini-flash-latest"), klein: g.capVoor("licht", "gemini-3.5-flash-lite"), dagcap: z.leesInstellingen({}).dagcap }));`);
-  assert.deepEqual(uit, { deels: 1, licht: 300, zwaar: 15, klein: 15, dagcap: 80 });
+  // De caps volgen uit config/ai-modellen.json: de echte dagbegrenzing (500 voor Flash-Lite, 20 voor Flash) maal
+  // de veiligheid (0,8) en het aandeel van de nieuwsdienst (0,6 van licht; zwaar is helemaal van de nieuwsdienst).
+  // -latest en het model zelf delen een teller, dus ze krijgen dezelfde cap (voorheen stond 3.5 ten onrechte op 15).
+  assert.deepEqual(uit, { deels: 1, licht: 240, zwaar: 16, klein: 240, dagcap: 80 });
 });
 
 test("quotum: veertien gemeenten delen elke grens, en samen blijven ze onder de limiet van een enkele run", () => {
   const uit = metDeels(14, `
     const g = require("./ai/gemini"); const z = require("./nh-anp");
     console.log(JSON.stringify({ deels: g.deels(), licht: g.capVoor("licht", "gemini-flash-lite-latest"), zwaar: g.capVoor("zwaar", "gemini-flash-latest"), klein: g.capVoor("licht", "gemini-3.5-flash-lite"), dagcap: z.leesInstellingen({ NHANP_AI_DEELS: "14" }).dagcap }));`);
-  assert.deepEqual(uit, { deels: 14, licht: 21, zwaar: 1, klein: 1, dagcap: 5 });
-  assert.ok(14 * uit.licht <= 300 && 14 * uit.dagcap <= 80, "samen niet meer dan een enkele run");
+  assert.deepEqual(uit, { deels: 14, licht: 17, zwaar: 1, klein: 17, dagcap: 5 });
+  assert.ok(14 * uit.licht <= 240 && 14 * uit.dagcap <= 80, "samen niet meer dan een enkele run");
 });
 
 test("quotum: deelVan rondt naar beneden af, geeft minstens 1, en laat 0 (uit) ongemoeid", () => {

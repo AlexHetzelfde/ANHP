@@ -1,0 +1,37 @@
+{
+  "_uitleg": [
+    "Dit bestand regelt welke Gemini-modellen ANHP gebruikt en hoeveel. Het geldt voor ALLES wat Gemini aanroept:",
+    "de nieuwsdienst (koppen, tags, dubbel nieuws, rode controle, dossiers) en Bron toevoegen / Bron herstellen.",
+    "Aanpassen kan op GitHub (potlood-icoon), zonder code. Zie docs/AI-MODELLEN.md.",
+    "",
+    "modellen: de volgorde telt. Per klasse (licht of zwaar) wordt het eerste model gebruikt, en pas als dat tegen zijn grens zit het volgende.",
+    "Een model met 'isAliasVan' is een andere naam voor een model dat er al staat (bijvoorbeeld -latest). Het deelt dan de teller van dat model en telt dus niet dubbel.",
+    "De limieten komen uit Google AI Studio > Rate limits (laatst bijgewerkt 2026-12-18). Staat een model er niet bij, dan gelden de standaardLimieten van zijn klasse.",
+    "",
+    "veiligheid: we gebruiken hooguit dit deel van elke limiet (0.8 = 80%), zodat er ruimte blijft voor herhalingen en voor wat je zelf in AI Studio doet.",
+    "taken: welke klasse een taak mag gebruiken, en hoe de limiet over de taken wordt verdeeld. De ontdekking (Bron toevoegen/herstellen) mag alleen licht.",
+    "Het aandeel is een gewicht, geen percentage: 0.6 en 0.4 geven 60% en 40% van een model dat beide mogen gebruiken. Een klasse die maar een taak mag, gaat helemaal naar die taak (zwaar is dus volledig voor de nieuwsdienst).",
+    "De nieuwsdienst verdeelt zijn deel nog eens over alle gemeenten die tegelijk draaien (verdeeldOverGemeenten).",
+    "tekensPerToken: hoeveel tekens we gemiddeld per token rekenen om vooraf in te schatten hoe groot een aanroep is. Achteraf telt wat Google echt meldt.",
+    "telUitvoerMee: telt Gemini de tokens van het antwoord mee voor de minutelimiet? false = alleen de invoer (zo staat het in AI Studio). Zet op true als de meting laat zien dat het anders is."
+  ],
+  "veiligheid": 0.8,
+  "tekensPerToken": 3.5,
+  "telUitvoerMee": false,
+  "taken": {
+    "nieuwsdienst": { "klassen": ["licht", "zwaar"], "aandeel": 0.6, "verdeeldOverGemeenten": true },
+    "ontdekking": { "klassen": ["licht"], "aandeel": 0.4, "verdeeldOverGemeenten": false }
+  },
+  "standaardLimieten": {
+    "licht": { "verzoekenPerMinuut": 15, "tokensPerMinuut": 250000, "verzoekenPerDag": 500 },
+    "zwaar": { "verzoekenPerMinuut": 5, "tokensPerMinuut": 250000, "verzoekenPerDag": 20 }
+  },
+  "modellen": [
+    { "id": "gemini-3.5-flash-lite", "klasse": "licht", "verzoekenPerMinuut": 15, "tokensPerMinuut": 250000, "verzoekenPerDag": 500 },
+    { "id": "gemini-3.1-flash-lite", "klasse": "licht", "verzoekenPerMinuut": 15, "tokensPerMinuut": 250000, "verzoekenPerDag": 500 },
+    { "id": "gemini-flash-lite-latest", "klasse": "licht", "isAliasVan": "gemini-3.5-flash-lite" },
+    { "id": "gemini-3.8-flash", "klasse": "zwaar", "verzoekenPerMinuut": 5, "tokensPerMinuut": 250000, "verzoekenPerDag": 20 },
+    { "id": "gemini-3.6-flash", "klasse": "zwaar", "verzoekenPerMinuut": 5, "tokensPerMinuut": 250000, "verzoekenPerDag": 20 },
+    { "id": "gemini-flash-latest", "klasse": "zwaar", "isAliasVan": "gemini-3.8-flash" }
+  ]
+}

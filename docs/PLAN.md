@@ -261,10 +261,12 @@ meerdere urls tegelijk. Zie `gemeenten/README.md` voor hoe het werkt.
 - Meerdere urls in een run: `voeg-bron-toe.js` verwerkt een rij, een bron per keer, met een uitkomst per
   bron (toegevoegd, vervangen, bestond al, twijfel, mislukt, ongeldig, uitgesteld). Feeds eerst. Maximaal
   10 per run (`MAX_BRONNEN_PER_RUN`). Zegt Gemini HTTP 429, dan worden de overige pagina's uitgesteld.
-- De AI bij het toevoegen en herstellen is nu Flash-Lite (`GEMINI_MODELLEN: gemini-flash-lite-latest` in
-  beide workflows). Daarvoor gingen poging 2 tot 4 naar Flash, met een dagquotum van 20 dat de NH-ANP-run
+- De AI bij het toevoegen en herstellen gebruikt alleen de lichte Flash-Lite-modellen. Dat staat sinds
+  18 december 2026 niet meer in de workflows maar in `config/ai-modellen.json` (taak `ontdekking`, klasse `licht`),
+  samen met de modellen, hun limieten en het aandeel van de limiet dat de ontdekking mag gebruiken (standaard 40%,
+  de rest is voor de nieuwsdienst). Daarvoor gingen poging 2 tot 4 naar Flash, met een dagquotum van 20 dat de NH-ANP-run
   ook nodig heeft. Een bron die alleen met het zwaardere model te redden is, mislukt nu; zie je dat
-  vaak, kijk dan naar `GEMINI_MODELLEN`.
+  vaak, dan kun je `zwaar` bij `ontdekking.klassen` zetten. Zie `docs/AI-MODELLEN.md`.
 - Invoer: GitHub-issueformulier (`.github/ISSUE_TEMPLATE/bron-toevoegen.yml`, gemaakt door
   `bron-formulier.js` via de workflow "Formulier bijwerken") en de knop + popup op de website
   (`bron-popup.js`, `bron-popup.css`), die het formulier ingevuld opent. Alleen de eigenaar of een
@@ -368,7 +370,7 @@ Wat er nu is:
   voor waarschuwingen en twijfel). **Gemini is scheidsrechter**: hij krijgt de cijfers en voorbeelden en kiest uit de
   kandidaten die minstens 75% van de hoogste score hebben; een onbruikbaar antwoord betekent de hoogste score. De
   poort blijft het veto. Zijn er al werkende methodes, dan doet de Gemini-lus geen verbeterpogingen meer (`maxPogingen`).
-  Het model van de scheidsrechter: `BRON_SCHEIDSRECHTER_MODEL_INDEX` (0 = eerste van `GEMINI_MODELLEN`, nu Flash-Lite).
+  De scheidsrechter gebruikt dezelfde lichte keten als de rest van de ontdekking (`config/ai-modellen.json`); een eigen modelkeuze is er niet meer.
 - **Eerst repareren, dan beoordelen**: jaarloze datums in een nieuwslijst krijgen het jaar afgeleid, nooit in de
   toekomst (`bron.datumZonderJaar`, `haalDatumZonderJaar(..., { verleden: true })`), en de methode wordt opnieuw gemeten.
 - **Het tekstvak is geen poort meer**: een voorbeeld dat niets oplevert blokkeert niets; het tekstvak wordt dan uit meerdere

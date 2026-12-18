@@ -25,7 +25,7 @@ test("de eerste echte fout staat vooraan en een 404 van het laatste model verber
     (fout) => {
       assert.equal(fout.status, 400, "status van de eerste echte fout, niet van de 404");
       assert.match(fout.message, /^HTTP 400: ongeldig verzoek \[alle pogingen: /);
-      assert.match(fout.message, /gemini-flash-lite-latest: HTTP 400/);
+      assert.match(fout.message, /gemini-3\.1-flash-lite: HTTP 400/);
       assert.match(fout.message, /gemini-3\.5-flash-lite: HTTP 404/);
       return true;
     }

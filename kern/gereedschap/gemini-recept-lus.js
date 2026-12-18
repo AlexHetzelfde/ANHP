@@ -30,8 +30,10 @@
 //
 //   3. Afgekeurd? Dan probeert Gemini het opnieuw, met CONCRETE feedback:
 //      hoeveel elementen de selector matchte, welke berichten ontbraken en de
-//      HTML rondom die berichten. Poging 2 en 3 gebruiken een sterker model;
-//      vanaf poging 2 geeft de code ook kandidaat-blokken (herhalende
+//      HTML rondom die berichten. Alle pogingen gaan via de gedeelde Gemini-laag
+//      (ai/gemini.js, taak "ontdekking"): alleen lichte modellen, binnen het aandeel
+//      dat config/ai-modellen.json voor de ontdekking reserveert, zodat de nieuwsdienst
+//      er geen last van heeft. Vanaf poging 2 geeft de code ook kandidaat-blokken (herhalende
 //      elementen die de gezochte links bevatten) waaruit Gemini kan kiezen.
 //
 // Gemini kiest ook de ROUTE: selectors (CSS), een feed-url, of een JSON-API.
@@ -46,12 +48,16 @@ const cheerio = require("cheerio");
 const { normaliseerUrl, registreerbaarDomein } = require("./bron-poort");
 const { leesItem } = require("../scrapers/gemini-recept");
 
-const MAX_HTML_TEKENS = Number(process.env.MAX_HTML_TEKENS_VOOR_GEMINI || 400_000);
+const { roepGeminiWire, ontdekModellen } = require("../ai/gemini");
+const limieten = require("../ai/gemini-limieten");
+
+// Hoeveel HTML we in één aanroep meesturen: zoveel dat één aanroep het minuutbudget van de ontdekking
+// (config/ai-modellen.json) niet in zijn eentje opeet. MAX_HTML_TEKENS_VOOR_GEMINI wint van de berekening.
+const MAX_HTML_TEKENS = Number(process.env.MAX_HTML_TEKENS_VOOR_GEMINI || 0) || limieten.maxInvoerTekens("ontdekking");
 const MAX_POGINGEN = Number(process.env.MAX_GEMINI_POGINGEN || 4);
-const MODELLEN = (process.env.GEMINI_MODELLEN || "gemini-flash-lite-latest,gemini-flash-latest")
-  .split(",")
-  .map((m) => m.trim())
-  .filter(Boolean);
+// Welk model antwoordt, bepaalt de gedeelde laag (de keten "licht" uit config/ai-modellen.json). Deze lijst is
+// alleen een label voor het verslag en de scheidsrechter-index; GEMINI_MODELLEN bestaat niet meer.
+const MODELLEN = ["licht"];
 const MAX_GEZIEN = 50;
 const MAX_HTML_VOORBEELD = 1200;
 const MAX_TOTAAL_GEZIEN = 10000; // onzin-filter: groter dan dit negeren we
@@ -251,53 +257,26 @@ ${schoon.html}`;
 // 3. Gemini aanroepen
 // ---------------------------------------------------------------------------
 
-function wacht(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function roepGeminiAan(model, prompt, apiKey) {
-  // Tijdelijke fouten krijgen nieuwe kansen: 503/500 (overbelast) tot twee keer opnieuw met
-  // oplopende wachttijd, 429 (limiet bereikt) eenmaal. Daarna valt de aanroeper terug op een lichter model.
-  for (let poging = 1; poging <= 3; poging++) {
-    let response;
-    try {
-      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.1, responseMimeType: "application/json", maxOutputTokens: 16384 },
-        }),
-      });
-    } catch (fout) {
-      return { fout: `netwerkfout: ${fout.message}` };
-    }
-    if (response.ok) {
-      const data = await response.json();
-      const kandidaat = data?.candidates?.[0];
-      const delen = kandidaat?.content?.parts || [];
-      const tekst = delen.filter((d) => !d.thought && typeof d.text === "string").map((d) => d.text).join("");
-      return tekst ? { tekst, finishReason: kandidaat?.finishReason } : { fout: `leeg antwoord (finishReason: ${kandidaat?.finishReason || "onbekend"})` };
-    }
-    const wachttijd = [500, 503].includes(response.status) && poging < 3 ? (poging === 1 ? 5000 : 15000) : response.status === 429 && poging === 1 ? 10000 : null;
-    if (wachttijd === null) return { fout: `HTTP ${response.status}` };
-    await wacht(wachttijd);
-  }
-  return { fout: "onbekende fout" };
-}
-
-/** Standaard-aanroep: het gewenste model, en als dat niet lukt (niet beschikbaar, limiet) telkens het model eronder. */
+/**
+ * Standaard-aanroep van de ontdekking. Alles loopt via de gedeelde Gemini-laag (ai/gemini.js): die kiest het
+ * model vóór de aanroep op wat er nog past, wacht bij de minutegrens, leest een 429 en logt het verbruik.
+ * De ontdekking mag alleen de lichte klasse (config/ai-modellen.json); een model dat geen geldige JSON
+ * geeft, wordt overgeslagen en het volgende uit de keten probeert het.
+ */
 function maakStandaardVraag(apiKey, log) {
-  return async ({ modelIndex, prompt }) => {
-    for (let i = modelIndex; i >= 0; i--) {
-      const uit = await roepGeminiAan(MODELLEN[i], prompt, apiKey);
-      if (uit.tekst && leesAntwoord(uit.tekst)) return uit.tekst;
-      const reden = uit.tekst
-        ? `antwoord is geen geldige JSON (finishReason: ${uit.finishReason || "onbekend"}, ${uit.tekst.length} tekens, begint met: ${JSON.stringify(uit.tekst.slice(0, 120))})`
-        : uit.fout;
-      log.log(`  Gemini (${MODELLEN[i]}) mislukte: ${reden}${i > 0 ? `; terugvallen op ${MODELLEN[i - 1]}` : ""}`);
+  let namenGecontroleerd = false;
+  return async ({ prompt }) => {
+    if (!namenGecontroleerd) {
+      namenGecontroleerd = true; // één keer per proces: welke modellen kent Google? Een fout hier stopt niets
+      await ontdekModellen(apiKey).catch(() => null);
     }
-    return null;
+    try {
+      const uit = await roepGeminiWire(prompt, apiKey, 16384, { klasse: "licht", taak: "ontdekking", parseer: leesAntwoord, tijdslimietMs: 150_000 });
+      return uit.tekst;
+    } catch (fout) {
+      log.log(`  Gemini mislukte: ${fout.message}`);
+      return null;
+    }
   };
 }
 

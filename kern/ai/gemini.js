@@ -1,6 +1,11 @@
 // ai/gemini.js
 //
-// Roept Gemini aan voor de nieuwsdienst (NH-ANP):
+// Roept Gemini aan voor de nieuwsdienst (NH-ANP) en is sinds 2026-12-18 ook de enige plek die Gemini
+// aanroept voor Bron toevoegen/herstellen (taak "ontdekking", zie roepGeminiWire). De modellen, hun
+// limieten en de verdeling over de taken staan in config/ai-modellen.json; gemini-limieten.js bewaakt
+// de minuut- en daggrenzen VOOR elke aanroep, in plaats van pas na een 429.
+//
+// De nieuwsdienst doet:
 //   1. schrijfMeldingen — twee modi: "volledig" schrijft bij een officiële bron
 //      of een persbericht een korte, feitelijke kop en kiest prio, tag,
 //      en checklist; "analyse" schrijft ook geen kop en haalt
@@ -25,7 +30,7 @@
 //
 // Sinds 2026-10-29:
 //  - NH-ANP werkt in batches: tot BATCH_GROOTTE berichten per verzoek, want het
-//    quotum telt verzoeken. De cap van schrijfMeldingen en
+//    quotum telt verzoeken (en tokens). De cap van schrijfMeldingen en
 //    beslisZelfdeNieuwsfeit is dus een aantal VERZOEKEN. Het resultaat heeft
 //    een eigenschap "verzoeken" met het aantal beantwoorde verzoeken.
 //  - De melding bevat ook een tag (kolom) uit een gesloten lijst.
@@ -45,36 +50,32 @@ const PROMPT_VERSIE_WIRE = "2026-11-27-batch-tekst6000-kop-soort-tag-checklist";
 
 const SOORTEN = Object.freeze(["incident", "uitkomst", "gepland", "overig"]);
 
-// NH-ANP gebruikt twee klassen modellen, elk met een eerste keus en twee reserves (steeds
-// iets minder goed). Is een model vol of kapot, dan pakt roepGeminiWire het volgende.
-//   licht  koppen, tags, checklists, dubbel nieuws, verhalen indelen, dossiers
-//          (Flash-Lite: ruim quotum, 500 verzoeken per dag per model)
+// NH-ANP gebruikt twee klassen modellen. Welke modellen dat zijn, en hun limieten, staan in
+// config/ai-modellen.json (te wijzigen op GitHub, zonder code); de logica zit in gemini-limieten.js.
+//   licht  koppen, tags, checklists, dubbel nieuws, verhalen indelen, dossiers, en Bron toevoegen/herstellen
 //   zwaar  taken waar kwaliteit telt en die zelden voorkomen: de rode controle,
-//          samengesteld nieuws, raadsverslagen (Flash: 20 verzoeken per dag per model)
-// De namen met "-latest" bestaan zeker; de versies erachter zijn een gok die ontdekModellen()
-// bij de start van een run controleert. Een naam die niet bestaat wordt overgeslagen.
-// Aanpassen zonder code: de variabelen NHANP_MODELLEN_LICHT en NHANP_MODELLEN_ZWAAR
-// (namen gescheiden door komma's) in de GitHub-instellingen.
-const KETENS_STANDAARD = {
-  licht: ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"], // 2.5-flash-lite geeft sinds dec 2026 HTTP 404 ("no longer available to new users")
-  zwaar: ["gemini-flash-latest", "gemini-3.6-flash", "gemini-3-flash"],
-};
+//          samengesteld nieuws, raadsverslagen (alleen de nieuwsdienst)
+// Is een model vol (minuut of dag) of kapot, dan pakt roepGeminiWire het volgende in de keten.
+// Aanpassen zonder bestand kan nog steeds in noodgevallen: de variabelen NHANP_MODELLEN_LICHT en
+// NHANP_MODELLEN_ZWAAR (namen gescheiden door komma's) in de GitHub-instellingen winnen van het bestand.
+const limieten = require("./gemini-limieten");
+
 const MODELLEN = {
-  licht: [...KETENS_STANDAARD.licht],
-  zwaar: [...KETENS_STANDAARD.zwaar],
+  get licht() {
+    return limieten.ketenNamen("licht");
+  },
+  get zwaar() {
+    return limieten.ketenNamen("zwaar");
+  },
   get wire() {
     return this.licht; // oude naam: NH-ANP draaide eerst alleen op Flash-Lite
   },
 };
 
-// Hoeveel verzoeken per dag we hoogstens aan één model vragen. De echte limieten (gratis
-// account, 22 nov 2026): Flash-Lite 500, Flash 20, reserve Flash-Lite 20. We blijven eronder,
-// zodat er ruimte is voor herhalingen en voor wat je zelf in AI Studio doet.
-const CAP_STANDAARD = { licht: 300, zwaar: 15 };
-const CAP_PER_MODEL = { "gemini-3.5-flash-lite": 15 };
 const MIN_UITVOER_ZWAAR = 16384; // Flash-modellen "denken" eerst: ruimte voor het antwoord
 const TIJDSLIMIET_MS = { licht: 90_000, zwaar: 180_000 };
-const ZWAAR_PAUZE_MS = 13_000; // Flash: 5 verzoeken per minuut, dus ruim 12 seconden ertussen
+const MAX_RONDES = 3; // zit alles tegen de minutegrens: hoogstens zo vaak wachten en opnieuw kijken
+const KORTE_WACHT_MAX_MS = 75_000; // een wachttijd tot hier is "even wachten"; langer is "voor vandaag vol"
 
 const TEMPERATUUR_WIRE = 0.1; // feiten overnemen, niet fantaseren
 const PARALLEL = 3;
@@ -82,7 +83,7 @@ const PARALLEL = 3;
 function ketenVoor(klasse) {
   const ingesteld = process.env[`NHANP_MODELLEN_${String(klasse).toUpperCase()}`];
   if (ingesteld && ingesteld.trim()) return ingesteld.split(",").map((m) => m.trim()).filter(Boolean);
-  return MODELLEN[klasse] || MODELLEN.licht;
+  return limieten.ketenNamen(klasse);
 }
 
 function getalUitEnv(naam, standaard) {
@@ -95,7 +96,7 @@ function getalUitEnv(naam, standaard) {
 // Het gratis Gemini-quotum is van het hele project, niet van een gemeente. Draaien er meerdere gemeenten naast elkaar
 // (een matrixjob per gemeente), dan deelt de plan-stap van de workflow het quotum: NHANP_AI_DEELS is het aantal
 // gemeenten dat meedraait. Elke grens hieronder wordt daardoor gedeeld: de dagcap per model, de totale dagcap (in
-// nh-anp.js) en het tempo (de pauze tussen zware verzoeken en het aantal tegelijk). Samen blijven de gemeenten dan
+// nh-anp.js), het minuutbudget en het aantal verzoeken tegelijk. Samen blijven de gemeenten dan
 // binnen dezelfde limieten als een enkele run. Zonder de variabele (een gemeente, of lokaal) is het 1: niets verandert.
 function deels(env = process.env) {
   const n = Math.floor(Number(env && env.NHANP_AI_DEELS));
@@ -108,9 +109,18 @@ function deelVan(cap, env = process.env) {
   return cap === 0 ? 0 : Math.max(1, Math.floor(cap / deels(env)));
 }
 
+// Hoeveel verzoeken per dag we hoogstens aan één model vragen: de echte limiet van het model (config/ai-modellen.json),
+// maal de veiligheid (standaard 80%) en het aandeel van de nieuwsdienst, gedeeld door het aantal gemeenten.
+// NHANP_CAP_LICHT en NHANP_CAP_ZWAAR (GitHub-variabelen) winnen van het bestand, voor noodgevallen.
+// Het model mag een alias zijn (-latest): de cap geldt voor de teller waaronder Google hem telt.
 function capVoor(klasse, model) {
-  const klasseCap = getalUitEnv(`NHANP_CAP_${String(klasse).toUpperCase()}`, CAP_STANDAARD[klasse] ?? CAP_STANDAARD.licht);
-  return deelVan(CAP_PER_MODEL[model] !== undefined ? Math.min(klasseCap, CAP_PER_MODEL[model]) : klasseCap);
+  const k = limieten.KLASSEN.includes(klasse) ? klasse : "licht";
+  const ingesteld = process.env[`NHANP_CAP_${k.toUpperCase()}`];
+  if (ingesteld !== undefined && String(ingesteld).trim() !== "") {
+    const n = Number(ingesteld);
+    if (Number.isFinite(n) && n >= 0) return deelVan(n);
+  }
+  return deelVan(limieten.dagplafond(limieten.bucketVan(model), k, "nieuwsdienst"));
 }
 
 // Hoeveel verzoeken tegelijk: de gemeenten samen blijven op hetzelfde aantal als een enkele run.
@@ -119,43 +129,59 @@ const parallel = () => Math.max(1, Math.floor(PARALLEL / deels()));
 // ---------------------------------------------------------------------------
 // Teller en onderbreker per model
 // ---------------------------------------------------------------------------
-// Per model: hoeveel verzoeken vandaag beantwoord zijn en tot wanneer we het model
-// overslaan (na een 429 of als de dagcap bereikt is). nh-anp.js laadt dit uit
-// status.json bij de start van een run en bewaart het aan het eind.
+// Per teller (bucket): hoeveel verzoeken vandaag beantwoord zijn, hoeveel tokens dat kostte en tot wanneer we
+// het model overslaan (na een 429 of als de dagcap bereikt is). Een bucket is de naam waaronder Google een model
+// telt: gemini-flash-lite-latest en gemini-3.5-flash-lite zijn dezelfde bucket en tellen dus niet dubbel.
+// nh-anp.js laadt dit uit status.json bij de start van een run en bewaart het aan het eind.
 
 let modelStaat = { dag: null, modellen: {} };
 let wachtBerekening = (_tekst, nu) => new Date(nu.getTime() + 3600 * 1000).toISOString();
-const laatsteAanroep = new Map();
 let beschikbaarLijst = null; // Set met modelnamen die Google kent, of null als dat niet is nagegaan
 const gemeldeOntbrekend = new Set();
+const gemeldeAliassen = new Set();
+const gemeldeGroot = new Set();
 
 function laadModelStaat(opgeslagen, { dag = null, nu = new Date(), wachtTotNaQuotum = null } = {}) {
   if (typeof wachtTotNaQuotum === "function") wachtBerekening = wachtTotNaQuotum;
   const oud = opgeslagen && typeof opgeslagen === "object" ? opgeslagen : {};
   const zelfdeDag = oud.dag != null && oud.dag === dag;
+  limieten.zetAliassen(oud.aliassen); // wat eerdere runs over -latest-namen leerden
   modelStaat = { dag, modellen: {} };
   for (const [model, m] of Object.entries(oud.modellen || {})) {
     if (!m || typeof m !== "object") continue;
     const wachtTot = m.wachtTot && new Date(m.wachtTot) > nu ? m.wachtTot : null; // een wachttijd die loopt blijft gelden
-    modelStaat.modellen[model] = { gebruikt: zelfdeDag ? Number(m.gebruikt) || 0 : 0, wachtTot };
+    // Oudere statussen bewaarden de naam waarmee werd aangeroepen; dezelfde teller telt nu samen.
+    const bucket = limieten.bucketVan(model);
+    const doel = modelStaat.modellen[bucket] || (modelStaat.modellen[bucket] = { gebruikt: 0, wachtTot: null });
+    if (zelfdeDag) {
+      doel.gebruikt += Number(m.gebruikt) || 0;
+      for (const veld of ["tokensIn", "tokensUit", "tokensDenk"]) {
+        if (Number(m[veld]) > 0) doel[veld] = (doel[veld] || 0) + Number(m[veld]);
+      }
+    }
+    if (wachtTot && (!doel.wachtTot || wachtTot > doel.wachtTot)) doel.wachtTot = wachtTot;
   }
 }
 
 function geefModelStaat() {
-  return JSON.parse(JSON.stringify(modelStaat));
+  return { ...JSON.parse(JSON.stringify(modelStaat)), aliassen: limieten.geefAliassen() };
 }
 
-function staatVan(model) {
-  if (!modelStaat.modellen[model]) modelStaat.modellen[model] = { gebruikt: 0, wachtTot: null };
-  return modelStaat.modellen[model];
+function staatVan(bucket) {
+  if (!modelStaat.modellen[bucket]) modelStaat.modellen[bucket] = { gebruikt: 0, wachtTot: null };
+  return modelStaat.modellen[bucket];
 }
 
 /** Voor de tests: alles terug naar het begin. */
 function resetModelStaat() {
   modelStaat = { dag: null, modellen: {} };
-  laatsteAanroep.clear();
   beschikbaarLijst = null;
   gemeldeOntbrekend.clear();
+  gemeldeAliassen.clear();
+  gemeldeGroot.clear();
+  limieten.resetAliassen();
+  limieten.resetVensters();
+  limieten.resetStatistiek();
 }
 
 /** "retry in 1h2m3s": zo leest wachtTotNaQuotum (nh-anp.js) een wachttijd. */
@@ -221,17 +247,25 @@ async function ontdekModellen(apiKey) {
   }
 }
 
-// De keten voor een klasse met de echte namen. Een naam die Google niet kent valt weg.
+// De keten voor een klasse met de echte namen. Een naam die Google niet kent valt weg, en een
+// naam die onder dezelfde teller valt als een eerdere (een -latest-alias naast het model zelf) ook:
+// dezelfde bucket twee keer proberen is zinloos.
 function werkKeten(klasse) {
   const uit = [];
+  const buckets = new Set();
   for (const naam of ketenVoor(klasse)) {
     const echt = losOp(naam, beschikbaarLijst);
-    if (echt) {
-      if (!uit.includes(echt)) uit.push(echt);
-    } else if (!gemeldeOntbrekend.has(naam)) {
-      gemeldeOntbrekend.add(naam);
-      console.warn(`  Gemini-model "${naam}" bestaat niet voor dit account; overgeslagen.`);
+    if (!echt) {
+      if (!gemeldeOntbrekend.has(naam)) {
+        gemeldeOntbrekend.add(naam);
+        console.warn(`  Gemini-model "${naam}" bestaat niet voor dit account; overgeslagen.`);
+      }
+      continue;
     }
+    const bucket = limieten.bucketVan(echt);
+    if (buckets.has(bucket) || uit.includes(echt)) continue;
+    buckets.add(bucket);
+    uit.push(echt);
   }
   return uit;
 }
@@ -326,8 +360,9 @@ function parseAntwoord(tekst) {
 //               uit de scraper komt en die nooit langs de AI gingen)
 // Alles wat de AI teruggeeft wordt in wire.js gecontroleerd tegen de bron.
 //
-// BATCHES. Het gratis quotum telt VERZOEKEN, geen tokens. Daarom gaan er per
-// verzoek maximaal BATCH_GROOTTE berichten mee (van dezelfde modus). Elk
+// BATCHES. Het gratis quotum telt verzoeken per minuut en per dag, én tokens per minuut (zie
+// config/ai-modellen.json). Daarom gaan er per verzoek maximaal BATCH_GROOTTE berichten mee
+// (van dezelfde modus), met hoogstens BATCH_TEKENS_PER_ITEM tekens brontekst per bericht. Elk
 // bericht wordt apart gecontroleerd; een deels bruikbaar antwoord blijft
 // bruikbaar en wat ontbreekt wordt bij een volgende run opnieuw geprobeerd.
 //
@@ -339,26 +374,54 @@ const MAX_OUTPUT_TOKENS_BATCH = 8192; // een batch heeft meer uitvoer nodig dan 
 const ZELFDE_PER_VERZOEK = 10; // twijfelparen per verzoek (dubbel nieuws)
 
 /**
- * Eén Gemini-aanroep voor NH-ANP, met een eigen uitvoerlimiet.
- * Geeft { data, verzoeken, model, modelVersie } terug; "verzoeken" telt de aanroepen die
+ * Eén Gemini-aanroep, met een eigen uitvoerlimiet. Dit is de ENIGE plek in het project die
+ * generateContent aanroept: de nieuwsdienst (taak "nieuwsdienst") en Bron toevoegen/herstellen
+ * (taak "ontdekking") gebruiken dezelfde keten, dezelfde tellers en dezelfde regels.
+ * Geeft { data, tekst, verzoeken, model, modelVersie, klasse, bucket } terug; "verzoeken" telt de aanroepen die
  * Google heeft beantwoord (ook een antwoord dat geen geldige JSON bleek te zijn), want
  * die tellen mee voor het dagquotum. Een HTTP-fout telt niet.
  *
- * KETEN. opties.klasse ("licht", standaard, of "zwaar") kiest de reeks modellen. Is een
- * model vol (dagcap, of een 429) of mislukt het, dan volgt het volgende model in de reeks.
- * opties.terugval (bijvoorbeeld "licht" bij klasse "zwaar") is een tweede reeks voor als
- * de eerste helemaal vol of kapot is. Alleen als ALLE modellen falen komt er een fout, met
- * status 429 als dat door het quotum kwam.
+ * opties:
+ *   klasse     "licht" (standaard) of "zwaar": kiest de reeks modellen uit config/ai-modellen.json
+ *   terugval   een tweede klasse voor als de eerste helemaal vol of kapot is
+ *   taak       "nieuwsdienst" (standaard) of "ontdekking": bepaalt welke klassen mogen en welk
+ *              aandeel van de limieten de aanroep krijgt (config: taken)
+ *   parseer    functie die het antwoord (tekst) tot data maakt; null = onbruikbaar, dan volgt het
+ *              volgende model. Standaard: JSON lezen.
  *
- * Bij een tijdelijke Google-fout (HTTP 500, 502, 503, 504) probeert hij het
+ * KIEZEN VÓÓR DE AANROEP. Voor elk model in de keten kijkt de laag of de aanroep er nog bij past
+ * in de laatste minuut (verzoeken en geschatte tokens, binnen het budget van deze taak) en in
+ * de dag. Past hij niet, dan gaat hij naar het volgende model. Past hij nergens, dan wacht hij
+ * tot de minuut weer ruimte geeft (hoogstens MAX_RONDES keer), in plaats van een 429 te vragen.
+ *
+ * FOUTEN. Een 429 wordt gelezen: "per dag" zet het model voor de rest van de quotumdag uit,
+ * "per minuut" hooguit een minuut. Bij een tijdelijke Google-fout (HTTP 500, 502, 503, 504) probeert hij het
  * hoogstens HERPOGINGEN keer opnieuw, na 3 s en dan 9 s (zie metHerpogingen); daarna
  * volgt het volgende model. Een mislukte poging telt niet mee voor het dagquotum.
  * Blijft de fout staan, dan krijgt de fout "tijdelijk = true" en verandert de foutmelding niet.
+ * Alleen als ALLE modellen falen komt er een fout, met status 429 als dat door het quotum kwam.
  * Elke aanroep heeft een tijdslimiet (licht 90 s, zwaar 180 s; NHANP_AI_TIMEOUT_MS).
+ *
+ * METEN. Elke beantwoorde aanroep schrijft een regel in het logboek: model, tokens in en uit, en wat er
+ * de laatste minuut is verbruikt. Zo is zichtbaar wat het quotum opeet voordat er iets wordt ingekort.
  */
 async function roepGeminiWire(prompt, apiKey, maxTokens = MAX_OUTPUT_TOKENS_BATCH, opties = {}) {
-  const klassen = [opties.klasse === "zwaar" ? "zwaar" : "licht"];
-  if (opties.terugval && !klassen.includes(opties.terugval)) klassen.push(opties.terugval === "zwaar" ? "zwaar" : "licht");
+  const taak = opties.taak || "nieuwsdienst";
+  const parseer = typeof opties.parseer === "function" ? opties.parseer : parseAntwoord;
+  const gewenst = [opties.klasse === "zwaar" ? "zwaar" : "licht"];
+  if (opties.terugval && !gewenst.includes(opties.terugval)) gewenst.push(opties.terugval === "zwaar" ? "zwaar" : "licht");
+  const toegestaan = limieten.klassenVoorTaak(taak);
+  const klassen = gewenst.filter((k) => toegestaan.includes(k));
+  if (!klassen.length) {
+    const fout = new Error(`taak "${taak}" mag klasse ${gewenst.join("/")} niet gebruiken (zie "taken" in config/ai-modellen.json)`);
+    fout.verzoeken = 0;
+    throw fout;
+  }
+
+  const klok = limieten.geefKlok();
+  const wachten = limieten.wachtModus();
+  const schatting = limieten.schatTokens(prompt);
+  const telUitvoerMee = limieten.config().telUitvoerMee;
 
   let verzoeken = 0;
   let laatsteFout;
@@ -366,94 +429,163 @@ async function roepGeminiWire(prompt, apiKey, maxTokens = MAX_OUTPUT_TOKENS_BATC
   let quotumTekst = "";
   const wachtTijden = [];
   const mislukt = []; // per model waarom het faalde, zodat de log niet alleen de laatste (vaak 404-)fout toont
+  const uitgesloten = new Set(); // modellen die in deze aanroep een echte fout gaven: niet opnieuw proberen
 
-  for (const klasse of klassen) {
-    const keten = werkKeten(klasse);
-    const uitvoer = klasse === "zwaar" ? Math.max(maxTokens, MIN_UITVOER_ZWAAR) : maxTokens;
-    const limiet = getalUitEnv("NHANP_AI_TIMEOUT_MS", TIJDSLIMIET_MS[klasse]);
-    for (let i = 0; i < keten.length; i++) {
-      const model = keten[i];
-      const staat = staatVan(model);
-      const nu = new Date();
-      if (!(staat.wachtTot && new Date(staat.wachtTot) > nu) && staat.gebruikt >= capVoor(klasse, model)) {
-        staat.wachtTot = wachtBerekening("per day", nu); // dagcap bereikt: tot de volgende quotumdag
-        console.warn(`  Gemini (${model}) heeft de dagcap bereikt (${staat.gebruikt}); overgeslagen tot ${staat.wachtTot}.`);
-      }
-      if (staat.wachtTot && new Date(staat.wachtTot) > nu) {
-        quotumGeraakt = true;
-        wachtTijden.push(staat.wachtTot);
-        continue;
-      }
+  for (let ronde = 0; ronde < MAX_RONDES; ronde++) {
+    let korteWacht = null; // ms tot het eerste model weer ruimte heeft, als dat binnen "even wachten" valt
+    const korter = (ms) => {
+      korteWacht = korteWacht === null ? ms : Math.min(korteWacht, ms);
+    };
+    quotumGeraakt = false;
+    wachtTijden.length = 0;
 
-      await tempo(klasse, model);
-      let uit;
-      try {
-        uit = await metHerpogingen(model, async () => {
-          const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: {
-                temperature: TEMPERATUUR_WIRE,
-                responseMimeType: "application/json",
-                maxOutputTokens: uitvoer,
-              },
-            }),
-            signal: AbortSignal.timeout(limiet),
-          }).catch((fout) => {
-            if (fout && (fout.name === "TimeoutError" || fout.name === "AbortError")) {
-              throw new Error(`geen antwoord binnen ${Math.round(limiet / 1000)} s`);
-            }
-            throw fout;
-          });
-          if (!response.ok) {
-            let foutTekst = `HTTP ${response.status}`;
-            try {
-              const foutJson = await response.json();
-              if (foutJson.error && foutJson.error.message) foutTekst += `: ${foutJson.error.message}`;
-            } catch {
-              // geen JSON, laat de HTTP-status staan
-            }
-            const fout = new Error(foutTekst);
-            fout.status = response.status;
-            throw fout;
-          }
-          verzoeken++;
-          staat.gebruikt++;
-          const antwoord = await response.json();
-          const kandidaat = antwoord && antwoord.candidates && antwoord.candidates[0];
-          const delen = (kandidaat && kandidaat.content && kandidaat.content.parts) || [];
-          const uitTekst = delen
-            .filter((d) => !d.thought && typeof d.text === "string")
-            .map((d) => d.text)
-            .join("");
-          if (!uitTekst) {
-            throw new Error(`leeg antwoord (finishReason: ${(kandidaat && kandidaat.finishReason) || "onbekend"})`);
-          }
-          return { tekst: uitTekst, modelVersie: (antwoord && antwoord.modelVersion) || null };
-        });
-      } catch (fout) {
-        laatsteFout = fout;
-        mislukt.push({ model, tekst: fout.message, status: fout.status });
-        if (fout.status === 429) {
-          quotumGeraakt = true;
-          quotumTekst = fout.message;
-          staat.wachtTot = wachtBerekening(fout.message, new Date());
-          wachtTijden.push(staat.wachtTot);
+    for (const klasse of klassen) {
+      const keten = werkKeten(klasse);
+      const uitvoer = klasse === "zwaar" ? Math.max(maxTokens, MIN_UITVOER_ZWAAR) : maxTokens;
+      const limiet = getalUitEnv("NHANP_AI_TIMEOUT_MS", opties.tijdslimietMs || TIJDSLIMIET_MS[klasse]);
+      for (let i = 0; i < keten.length; i++) {
+        const model = keten[i];
+        const sleutel = `${klasse}|${model}`;
+        if (uitgesloten.has(sleutel)) continue;
+        const bucket = limieten.bucketVan(model);
+        const staat = staatVan(bucket);
+        const nu = new Date(klok.nu());
+
+        // 1. Dagcap en lopende wachttijd (bewaard in status.json)
+        if (!(staat.wachtTot && new Date(staat.wachtTot) > nu) && staat.gebruikt >= capVoor(klasse, bucket)) {
+          staat.wachtTot = wachtBerekening("per day", nu); // dagcap bereikt: tot de volgende quotumdag
+          console.warn(`  Gemini (${bucket}) heeft de dagcap bereikt (${staat.gebruikt}); overgeslagen tot ${staat.wachtTot}.`);
         }
-        console.warn(`  Gemini (${model}) mislukte: ${fout.message}`);
-        continue;
+        if (staat.wachtTot && new Date(staat.wachtTot) > nu) {
+          const rest = new Date(staat.wachtTot).getTime() - nu.getTime();
+          quotumGeraakt = true;
+          wachtTijden.push(staat.wachtTot);
+          if (wachten && rest <= KORTE_WACHT_MAX_MS) korter(rest);
+          continue;
+        }
+
+        // 2. De minutegrens: past deze aanroep er nog bij? (Alleen als we mogen wachten, zie wachtModus.)
+        const bud = limieten.budget(bucket, klasse, taak, deels());
+        if (wachten) {
+          const p = limieten.past(bucket, schatting, bud, nu.getTime());
+          if (!p.past) {
+            quotumGeraakt = true;
+            if (p.wachtMs === null) {
+              wachtTijden.push(wachtBerekening("per day", nu)); // budget 0: dit model staat uit voor deze taak
+            } else {
+              wachtTijden.push(new Date(nu.getTime() + p.wachtMs).toISOString());
+              korter(p.wachtMs);
+            }
+            continue;
+          }
+          if (schatting > bud.tpm && !gemeldeGroot.has(`${taak}|${bucket}`)) {
+            gemeldeGroot.add(`${taak}|${bucket}`);
+            console.warn(`  Gemini: een aanroep van ongeveer ${schatting} tokens is groter dan het minuutbudget van ${taak} voor ${bucket} (${bud.tpm}); kleinere invoer voorkomt dit.`);
+          }
+        }
+        // Meteen in het venster zetten (zonder wachten ertussen): gelijktijdige aanroepen rekenen er dan mee.
+        const reservering = limieten.reserveer(bucket, schatting);
+
+        let uit;
+        try {
+          uit = await metHerpogingen(model, async () => {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                  temperature: TEMPERATUUR_WIRE,
+                  responseMimeType: "application/json",
+                  maxOutputTokens: uitvoer,
+                },
+              }),
+              signal: AbortSignal.timeout(limiet),
+            }).catch((fout) => {
+              if (fout && (fout.name === "TimeoutError" || fout.name === "AbortError")) {
+                throw new Error(`geen antwoord binnen ${Math.round(limiet / 1000)} s`);
+              }
+              throw fout;
+            });
+            if (!response.ok) {
+              let foutTekst = `HTTP ${response.status}`;
+              let googleFout = null;
+              try {
+                const foutJson = await response.json();
+                if (foutJson.error) {
+                  googleFout = foutJson.error;
+                  if (foutJson.error.message) foutTekst += `: ${foutJson.error.message}`;
+                }
+              } catch {
+                // geen JSON, laat de HTTP-status staan
+              }
+              const fout = new Error(foutTekst);
+              fout.status = response.status;
+              fout.googleFout = googleFout;
+              throw fout;
+            }
+            verzoeken++;
+            staat.gebruikt++;
+            const antwoord = await response.json();
+            meetAanroep({ antwoord, model, bucket, klasse, taak, staat, reservering, bud, schatting, telUitvoerMee });
+            const kandidaat = antwoord && antwoord.candidates && antwoord.candidates[0];
+            const delen = (kandidaat && kandidaat.content && kandidaat.content.parts) || [];
+            const uitTekst = delen
+              .filter((d) => !d.thought && typeof d.text === "string")
+              .map((d) => d.text)
+              .join("");
+            if (!uitTekst) {
+              throw new Error(`leeg antwoord (finishReason: ${(kandidaat && kandidaat.finishReason) || "onbekend"})`);
+            }
+            return { tekst: uitTekst, modelVersie: (antwoord && antwoord.modelVersion) || null };
+          });
+        } catch (fout) {
+          laatsteFout = fout;
+          mislukt.push({ model, tekst: fout.message, status: fout.status });
+          if (fout.status === 429) {
+            // Google zegt dat dit model vol zit: de aanroep blijft in het venster staan.
+            const q = limieten.leesQuotumFout(fout.googleFout, fout.message);
+            const klokNu = klok.nu();
+            quotumGeraakt = true;
+            quotumTekst = fout.message;
+            fout.quotumSoort = q.soort;
+            if (q.soort === "dag") {
+              staat.wachtTot = wachtBerekening("per day", new Date(klokNu)); // voor de rest van de quotumdag
+            } else if (q.soort === "minuut") {
+              const rust = (q.wachtMs || 60_000) + 2000;
+              staat.wachtTot = new Date(klokNu + rust).toISOString();
+              if (wachten) korter(rust);
+            } else {
+              staat.wachtTot = wachtBerekening(fout.message, new Date(klokNu));
+            }
+            wachtTijden.push(staat.wachtTot);
+            console.warn(`  Gemini (${model}) mislukte: ${fout.message}${q.soort === "minuut" ? " [minutegrens]" : q.soort === "dag" ? " [dagquotum]" : ""}`);
+          } else {
+            limieten.geefVrij(bucket, reservering); // een mislukte poging telt niet mee voor de minutegrens
+            uitgesloten.add(sleutel);
+            console.warn(`  Gemini (${model}) mislukte: ${fout.message}`);
+          }
+          continue;
+        }
+        const data = parseer(uit.tekst);
+        if (data) {
+          if (i > 0 || klasse !== klassen[0]) console.log(`  Gemini: reservemodel ${model} gebruikt (${klasse}).`);
+          return { data, tekst: uit.tekst, verzoeken, model, bucket, modelVersie: uit.modelVersie, klasse };
+        }
+        laatsteFout = new Error("antwoord is geen geldige JSON");
+        mislukt.push({ model, tekst: laatsteFout.message, status: undefined });
+        uitgesloten.add(sleutel);
+        console.warn(`  Gemini (${model}) gaf geen geldige JSON.`);
       }
-      const data = parseAntwoord(uit.tekst);
-      if (data) {
-        if (i > 0 || klasse !== klassen[0]) console.log(`  Gemini: reservemodel ${model} gebruikt (${klasse}).`);
-        return { data, verzoeken, model, modelVersie: uit.modelVersie, klasse };
-      }
-      laatsteFout = new Error("antwoord is geen geldige JSON");
-      mislukt.push({ model, tekst: laatsteFout.message, status: undefined });
-      console.warn(`  Gemini (${model}) gaf geen geldige JSON.`);
     }
+
+    // Niets gelukt. Zit het alleen aan de minutegrens, dan is even wachten genoeg.
+    if (korteWacht !== null && wachten && ronde < MAX_RONDES - 1) {
+      console.log(`  Gemini: alle beschikbare modellen zitten aan hun minutegrens; ${Math.ceil(korteWacht / 1000)} s wachten.`);
+      await klok.wacht(korteWacht);
+      continue;
+    }
+    break;
   }
 
   let fout;
@@ -461,7 +593,7 @@ async function roepGeminiWire(prompt, apiKey, maxTokens = MAX_OUTPUT_TOKENS_BATC
     // Alle modellen waren vol. Een echte 429-melding van Google blijft staan (daar leest
     // nh-anp.js de wachttijd uit); anders maken we er een uit de vroegste wachttijd.
     const vroegste = wachtTijden.sort()[0];
-    fout = new Error(quotumTekst || `HTTP 429: alle modellen zijn vol; ${vroegste ? wachtTekst(vroegste, new Date()) : "retry in 1h0m0s"}`);
+    fout = new Error(quotumTekst || `HTTP 429: alle modellen zijn vol; ${vroegste ? wachtTekst(vroegste, new Date(klok.nu())) : "retry in 1h0m0s"}`);
     fout.status = 429;
   } else {
     fout = laatsteFout || new Error("alle modellen faalden");
@@ -478,12 +610,49 @@ async function roepGeminiWire(prompt, apiKey, maxTokens = MAX_OUTPUT_TOKENS_BATC
   throw fout;
 }
 
-async function tempo(klasse, model) {
-  if (klasse !== "zwaar" || process.env.NHANP_AI_PAUZE_MS === "0") return;
-  const pauze = getalUitEnv("NHANP_ZWAAR_PAUZE_MS", ZWAAR_PAUZE_MS) * deels(); // de minuutlimiet is voor alle gemeenten samen
-  const laatst = laatsteAanroep.get(model);
-  if (laatst) await wacht(Math.max(0, laatst + pauze - Date.now()));
-  laatsteAanroep.set(model, Date.now());
+/**
+ * Verwerkt wat Google over een beantwoorde aanroep meldt: past het minuutvenster aan met de echte tokens,
+ * telt ze op in de teller van vandaag (status.json), leert welk model achter een -latest-naam zit en
+ * schrijft één regel in het logboek.
+ */
+function meetAanroep({ antwoord, model, bucket, klasse, taak, staat, reservering, bud, schatting, telUitvoerMee }) {
+  const gebruik = (antwoord && antwoord.usageMetadata) || {};
+  const bekend = Number.isFinite(Number(gebruik.promptTokenCount));
+  const tIn = bekend ? Number(gebruik.promptTokenCount) : schatting;
+  const tUit = Number(gebruik.candidatesTokenCount) || 0;
+  const tDenk = Number(gebruik.thoughtsTokenCount) || 0;
+  if (bekend) limieten.pasAan(reservering, tIn + (telUitvoerMee ? tUit + tDenk : 0));
+
+  if (tIn) staat.tokensIn = (staat.tokensIn || 0) + tIn;
+  if (tUit) staat.tokensUit = (staat.tokensUit || 0) + tUit;
+  if (tDenk) staat.tokensDenk = (staat.tokensDenk || 0) + tDenk;
+
+  const stand = limieten.registreerGebruik({ taak, bucket, tokensIn: tIn, tokensUit: tUit, tokensDenk: tDenk });
+  console.log(
+    `  AI ${model}${bucket !== model ? ` (teller ${bucket})` : ""} [${taak}/${klasse}]: ${tIn} tokens in${bekend ? "" : " (geschat)"}, ${tUit} uit${tDenk ? `, ${tDenk} denk` : ""}; ` +
+      `laatste minuut ${stand.verzoeken}/${bud.rpm} verzoeken en ${stand.tokens}/${bud.tpm} tokens.`
+  );
+
+  const geleerd = limieten.leerAlias(model, antwoord && antwoord.modelVersion);
+  if (geleerd && !gemeldeAliassen.has(geleerd.alias)) {
+    gemeldeAliassen.add(geleerd.alias);
+    if (geleerd.gewijzigd) {
+      // De naam wijst naar een ander model dan we dachten. Alleen deze aanroep, die net bewees waar hij bij hoort,
+      // verhuist mee: wat eerder vandaag onder de oude teller is geteld kunnen we niet meer uit elkaar halen, en
+      // eerdere aanroepen van het oude model zelf horen daar gewoon te blijven. Vanaf nu staat de alias bewaard.
+      const doel = staatVan(geleerd.naar);
+      staat.gebruikt = Math.max(0, staat.gebruikt - 1);
+      doel.gebruikt += 1;
+      for (const [veld, aantal] of [["tokensIn", tIn], ["tokensUit", tUit], ["tokensDenk", tDenk]]) {
+        if (!aantal) continue;
+        staat[veld] = Math.max(0, (staat[veld] || 0) - aantal);
+        doel[veld] = (doel[veld] || 0) + aantal;
+      }
+      console.log(`  Gemini: ${geleerd.alias} blijkt ${geleerd.naar} te zijn (niet ${geleerd.van}); de tellers kloppen vanaf nu.`);
+    } else {
+      console.log(`  Gemini: ${geleerd.alias} is ${geleerd.naar} (door Google bevestigd).`);
+    }
+  }
 }
 
 const CHECKLIST_UITLEG = `CHECKLIST (feiten uit de bron; bij twijfel false of null):
