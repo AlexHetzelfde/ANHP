@@ -51,9 +51,8 @@ jobs:
         working-directory: kern
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          # Alleen het lichte model, zoals bij "Bron toevoegen": Flash heeft een klein dagquotum dat de
-          # NH-ANP-run nodig heeft.
-          GEMINI_MODELLEN: gemini-flash-lite-latest
+          # Alleen de lichte modellen, zoals bij "Bron toevoegen" (Flash heeft een klein dagquotum dat de
+          # NH-ANP-run nodig heeft). Dat staat in config/ai-modellen.json, niet meer in deze workflow.
           GH_TOKEN: ${{ github.token }}
           HERSTEL_BRON: ${{ inputs.bron_id }}
         run: node gereedschap/herstel-bronnen.js

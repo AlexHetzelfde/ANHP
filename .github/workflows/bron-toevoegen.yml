@@ -24,8 +24,10 @@ name: Bron toevoegen
 # bestand <id>.json met alles erin: de scraper, de instellingen (profiel) en de koppeling aan de gemeente(n).
 # Het menu van de website (gemeenten.json) wordt daaruit opnieuw gebouwd.
 #
-# De AI die hierbij helpt is bewust het lichte Flash-Lite-model (GEMINI_MODELLEN hieronder), niet
-# Flash: dat heeft een veel kleiner dagquotum, dat ook de NH-ANP-run nodig heeft.
+# De AI die hierbij helpt gebruikt alleen de lichte Flash-Lite-modellen, niet Flash: dat heeft een veel kleiner
+# dagquotum, dat ook de NH-ANP-run nodig heeft. Welke modellen en hoeveel van de limiet deze workflow mag
+# gebruiken (standaard 40%, de rest is voor de nieuwsdienst), staat in config/ai-modellen.json: daar kun je het
+# aanpassen zonder deze workflow te wijzigen. Het verbruik van deze run komt in data/ai-verbruik-ontdekking.json.
 #
 # Hoe een bron wordt uitgezocht (zie ook gemeenten/README.md): het platform wordt herkend (iBabs krijgt een eigen
 # ontdekking zonder Gemini), alle methodes (feed, REST, JSON-LD, patronen, Gemini-recept) worden gemeten, jaarloze
@@ -154,10 +156,8 @@ jobs:
         working-directory: kern
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODELLEN: gemini-flash-lite-latest
-          # Welk model kiest als scheidsrechter tussen werkende methodes? 0 = het eerste van GEMINI_MODELLEN.
-          # Zet GEMINI_MODELLEN op "gemini-flash-lite-latest,gemini-flash-latest" en dit op 1 voor het zwaardere model.
-          BRON_SCHEIDSRECHTER_MODEL_INDEX: "0"
+          # Het verbruik van deze run (modellen, tokens, piek per minuut) wordt hier bewaard en meegecommit.
+          AI_VERBRUIK_BESTAND: ${{ github.workspace }}/data/ai-verbruik-ontdekking.json
           MAX_BRONNEN_PER_RUN: "10"
           RESULTAAT_BESTAND: ${{ runner.temp }}/resultaat.md
           ISSUE_BODY: ${{ github.event.issue.body }}
@@ -196,6 +196,7 @@ jobs:
           # Mislukt dit, dan wordt de bron toch opgeslagen en zet de volgende handmatige push het recht.
           node kern/gereedschap/bron-formulier.js --schrijf || echo "::warning::Formulier bijwerken mislukte; start de workflow Formulier bijwerken handmatig."
           git add gemeenten gemeenten.json .github/ISSUE_TEMPLATE
+          [ -f data/ai-verbruik-ontdekking.json ] && git add data/ai-verbruik-ontdekking.json || true
           if [ -n "$ISSUE_NUMMER" ]; then bericht="Bronnen toegevoegd via formulier (issue #$ISSUE_NUMMER)"; else bericht="Bron toegevoegd of hersteld via workflow: $BRON_ID"; fi
           git diff --quiet --cached || git commit -m "$bericht"
           gelukt=0
