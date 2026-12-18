@@ -22,15 +22,59 @@ const { feedKandidaten } = require("../scrapers/feed-varianten");
 const { herkenPlatform } = require("./platform-herkenning");
 const { kiesBeste } = require("./bron-scoring");
 const eersteGezien = require("../basis/eerste-gezien");
+const crypto = require("crypto");
+const { leesBibliotheek, kiesPassendeRecepten } = require("./recept-bibliotheek");
+const { verrijkRecept } = require("./recept-varianten");
 
 const GEMINI_VERPLICHT_MELDING =
   "GEMINI_API_KEY ontbreekt. Een bron toevoegen of herstellen heeft Gemini altijd nodig: Gemini leest de hele pagina en geeft de lijst van berichten waartegen elke methode wordt gecontroleerd. Zet het secret GEMINI_API_KEY in de repo-instellingen (Settings > Secrets and variables > Actions).";
 
-const MAX_KANDIDATEN_REST = 6;
+// Hoeveel berichttypes de WordPress REST API hooguit probeert. Een proef kost een verzoek en een korte test; de poort
+// vangt een verkeerd type af, dus een te ruime limiet kost alleen een paar seconden. Zie ook rangschikRestTypes.
+const MAX_KANDIDATEN_REST = 8;
 const WP_NEGEER_TYPES = new Set([
   "attachment", "page", "nav_menu_item", "wp_block", "wp_template", "wp_template_part",
   "wp_navigation", "wp_global_styles", "wp_font_family", "wp_font_face", "revision",
 ]);
+
+// Berichttypes die nooit nieuws zijn: formulieren en hun inzendingen, menu's, sjablonen, lettertypen, plugin-instellingen.
+// Op gewone naamdelen, niet op een vaste lijst per site (dit moet voor elke WordPress-site gelden).
+const WP_NEGEER_PATROON = /(^|[-_])(forms?|menus?|templates?|blocks?|fonts?|navigation|styles?|revisions?|attachments?|submissions?|popups?|sliders?|oembed|acf|wpcf7)([-_]|$)/i;
+
+function isNegeerType(slug) {
+  return WP_NEGEER_TYPES.has(slug) || WP_NEGEER_PATROON.test(String(slug || ""));
+}
+
+/**
+ * Welk berichttype de pagina zelf noemt als hij een lijst toont: data-post-type="post" op een lijstblok, of de
+ * bodyklasse post-type-archive-<type>. Dat is de beste aanwijzing die een pagina kan geven.
+ */
+function paginaTypeHints($) {
+  const hints = new Set();
+  $("[data-post-type]").each((_, el) => {
+    const waarde = String($(el).attr("data-post-type") || "").trim().toLowerCase();
+    if (waarde && waarde !== "page") hints.add(waarde);
+  });
+  const bodyKlasse = String($("body").attr("class") || "");
+  for (const m of bodyKlasse.matchAll(/post-type-archive-([\w-]+)/g)) hints.add(m[1].toLowerCase());
+  return hints;
+}
+
+/**
+ * De volgorde waarin de berichttypes worden geprobeerd. Eerst wat de pagina zelf noemt (hints) of wat in het pad van de
+ * lijstpagina staat, dan het gewone WordPress-bericht ("post"), dan de rest. Het gewone bericht hoort vóór eigen types:
+ * het is het vaakst waar het nieuws staat, en een fout type valt toch af op de poort.
+ */
+function rangschikRestTypes(types, pad, hints = new Set()) {
+  const p = String(pad || "").toLowerCase();
+  const rang = (t) => {
+    const slug = t.slug.toLowerCase();
+    const basis = t.restBase.toLowerCase();
+    if (hints.has(slug) || hints.has(basis) || p.includes(slug) || p.includes(basis)) return 0;
+    return slug === "post" ? 1 : 2;
+  };
+  return [...types].sort((a, b) => rang(a) - rang(b));
+}
 
 /**
  * Is de opgegeven URL zelf een RSS/Atom/RDF-feed? Zo ja: haal hem op en
@@ -74,7 +118,7 @@ function soortVarianten(type, soortKeuze, url, geminiSoort) {
 function noteer(verslag, log, stap, kandidaat, oordeel) {
   const label = `${stap}: ${kandidaat.type}${kandidaat.url ? ` ${kandidaat.url}` : ""}`;
   const uitkomst = oordeel.geslaagd ? (oordeel.twijfel ? "twijfel" : "geslaagd") : "afgekeurd";
-  verslag.push({ stap, kandidaat: label, uitkomst, redenen: oordeel.redenen, waarschuwingen: oordeel.waarschuwingen, aantal: oordeel.aantal, tekst: oordeel.tekstTekst || null });
+  verslag.push({ stap, kandidaat: label, uitkomst, redenen: oordeel.redenen, waarschuwingen: oordeel.waarschuwingen, aantal: oordeel.aantal, tekst: oordeel.tekstTekst || null, codes: oordeel.codes || [] });
   if (oordeel.geslaagd) {
     log.log(`  ${oordeel.twijfel ? "?" : "✓"} ${label}: ${oordeel.aantal} bericht(en)${oordeel.tekstTekst ? `, ${oordeel.tekstTekst}` : ""}${oordeel.twijfel ? " (twijfel: hoort mogelijk niet bij deze pagina)" : ""}`);
     voorbeeldRegels(oordeel).forEach((r) => log.log(r));
@@ -113,7 +157,7 @@ async function restKandidaten($, url) {
     try {
       const json = JSON.parse(typesTekst);
       types = Object.entries(json)
-        .filter(([slug, t]) => t && t.rest_base && !WP_NEGEER_TYPES.has(slug))
+        .filter(([slug, t]) => t && t.rest_base && !isNegeerType(slug))
         .map(([slug, t]) => ({ slug, restBase: t.rest_base }));
     } catch {
       /* geen JSON */
@@ -123,10 +167,9 @@ async function restKandidaten($, url) {
   if (!types.some((t) => t.restBase === "posts")) types.push({ slug: "post", restBase: "posts" });
 
   const pad = new URL(url).pathname.toLowerCase();
-  const rang = (t) => (pad.includes(t.slug.toLowerCase()) || pad.includes(t.restBase.toLowerCase()) ? 0 : t.slug === "post" ? 2 : 1);
-  types.sort((a, b) => rang(a) - rang(b));
+  const gerangschikt = rangschikRestTypes(types, pad, paginaTypeHints($));
 
-  return types.slice(0, MAX_KANDIDATEN_REST).map(
+  return gerangschikt.slice(0, MAX_KANDIDATEN_REST).map(
     (t) => new URL(`wp/v2/${t.restBase}?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt`, apiRoot).toString()
   );
 }
@@ -144,6 +187,7 @@ function bouwEindBron(basis, kandidaat, oordeel, soort, behoud = {}) {
   if (kandidaat.json) bron.json = kandidaat.json;
   if (kandidaat.datumZonderJaar) bron.datumZonderJaar = true;
   if (kandidaat.datumVanDetail) bron.datumVanDetail = true;
+  if (Array.isArray(kandidaat.datumAanvullen) && kandidaat.datumAanvullen.length) bron.datumAanvullen = kandidaat.datumAanvullen;
   if (kandidaat.ibabs) bron.ibabs = kandidaat.ibabs;
   if (kandidaat.geenTekstOphalen) bron.geenTekstOphalen = true;
   if (kandidaat.datumModus) bron.datumModus = kandidaat.datumModus;
@@ -188,6 +232,11 @@ const DETAIL_DATUM_TYPES = ["generieke-lijst", "gemini-recept", "wordpress-html"
 // Types die in "eerste-gezien"-modus kunnen draaien (een lijst waar de datum ontbreekt, zie basis/eerste-gezien.js).
 const DATUM_MODUS_TYPES = ["generieke-lijst", "gemini-recept", "json-ld"];
 
+// Types waar een lijst berichten kan tonen waarvan een deel geen datum heeft: daar kan de datumketen draaien (zie
+// basis/detail-datum.js en basis/eerste-gezien.js, bron.datumAanvullen).
+const DATUM_AANVULLEN_TYPES = ["generieke-lijst", "gemini-recept", "wordpress-html", "json-ld"];
+const DATUM_AANVULLEN_KETEN = ["detail", "eerste-gezien"];
+
 // Serverfouten en blokkades bij het ophalen van de lijstpagina: de bron kan niet bewezen worden, maar hoeft niet te worden geweigerd.
 const ONBEWIJSBAAR = /HTTP (403|429|5\d\d)\b/;
 
@@ -197,6 +246,12 @@ async function ontdekBronIntern(opties) {
   const { url, id, categorie = "lokaal", soort: soortKeuze = "auto", apiKey, vraagGemini, log = console } = opties;
   const naam = opties.naam || id;
   const basis = { id, naam, categorie };
+  // Extra HTML-voorbeelden (bijvoorbeeld wat de site laadt na "Meer laden"): daarmee wordt een selector-recept gecontroleerd
+  // op kaartsoorten die nu niet op de eerste pagina staan (zie recept-varianten.js).
+  const extraFragmenten = (Array.isArray(opties.extraHtml) ? opties.extraHtml : opties.extraHtml ? [opties.extraHtml] : [])
+    .map(String)
+    .filter((t) => t.trim().length > 50)
+    .slice(0, 4);
   const verslag = [];
   const behoud = { detailSelector: opties.detailSelector };
   const tStart = Date.now();
@@ -540,6 +595,35 @@ async function ontdekBronIntern(opties) {
         }
       }
 
+      // Derde stap (alleen als de methode al slaagt): staan er berichten in de lijst zonder leesbare datum, dan krijgen die in
+      // de dagelijkse run eerst de datum van hun berichtpagina en anders de datum van de eerste keer dat ze op de lijst
+      // stonden, in plaats van als "te oud" weg te vallen. Berichten met een datum veranderen niet. Nooit bij een agenda.
+      const na = oordeel.statistieken || {};
+      const ongedateerd = (na.geldig || 0) - (na.metDatum || 0);
+      if (
+        oordeel.geslaagd &&
+        ongedateerd > 0 &&
+        !gebruikt.datumVanDetail &&
+        !gebruikt.datumModus &&
+        variant !== "agenda" &&
+        soortKeuze !== "agenda" &&
+        !agendaVoorkeurRef &&
+        DATUM_AANVULLEN_TYPES.includes(kandidaat.type)
+      ) {
+        const gemeten = await testBron({ ...testBronConfig, ...gebruikt, datumAanvullen: DATUM_AANVULLEN_KETEN }, { siteUrl: url, ...extra, zonderTekstControle: true });
+        if (gemeten.geslaagd) {
+          const aanv = (gemeten.statistieken || {}).aanvullen || {};
+          oordeel.waarschuwingen = oordeel.waarschuwingen.filter((w) => !/geen leesbare datum/.test(w));
+          oordeel.waarschuwingen.push(
+            `${ongedateerd} van ${na.geldig} berichten hebben geen datum in de lijst. In de dagelijkse run krijgen die de datum van hun berichtpagina${aanv.steekproef ? ` (steekproef: ${aanv.metDetailDatum} van ${aanv.steekproef} gaf een datum)` : ""}, en anders de datum van de eerste keer dat ze op de lijst stonden.`
+          );
+          oordeel.statistieken.aanvullen = aanv;
+          oordeel.codes = [...(oordeel.codes || []), "datum-aangevuld"];
+          gebruikt = { ...gebruikt, datumAanvullen: DATUM_AANVULLEN_KETEN, gezienBasis: eersteGezien.maakBasis(oordeel.geldig) };
+          log.log(`    ↻ Datumketen: ${ongedateerd} bericht(en) zonder lijstdatum krijgen in de run de datum van de berichtpagina, anders die van de eerste keer gezien.`);
+        }
+      }
+
       const resultaat = { kandidaat: gebruikt, oordeel, gebruiktSoort: variant };
       if (oordeel.geslaagd) return resultaat;
       if (!eerste) eerste = resultaat;
@@ -580,17 +664,70 @@ async function ontdekBronIntern(opties) {
     return klaar;
   }
 
+  // Het extra HTML-voorbeeld laat kaartsoorten zien die niet op de eerste pagina staan (bijvoorbeeld wat een site laadt na
+  // "Meer laden"). Vindt een selector-recept daar berichten niet, dan wordt het recept met die kaartsoort uitgebreid en
+  // opnieuw bewezen op de echte pagina. Zonder AI; zie recept-varianten.js.
+  async function verrijkMetExtra() {
+    log.log(`\nExtra HTML: ${extraFragmenten.length} stuk(ken) gebruiken om selector-recepten op kaartvarianten te controleren...`);
+    for (const klaar of geslaagden) {
+      if (!klaar.bron.selectors || !SELECTOR_TYPES.includes(klaar.bron.type)) continue;
+      const uit = verrijkRecept(klaar.bron.selectors, extraFragmenten, { paginaUrl: url });
+      if (!uit) {
+        log.log(`  ${klaar.stap}: het recept vindt alle berichten in het extra HTML-voorbeeld.`);
+        continue;
+      }
+      if (!uit.toegevoegd.length) {
+        klaar.oordeel.waarschuwingen.push(`In het extra HTML-voorbeeld staan ${uit.ongedekt} bericht(en) die het recept niet vindt, en er is geen kaartsoort af te leiden die ze vangt. Controleer het recept.`);
+        log.log(`  ⚠️  ${klaar.stap}: ${uit.ongedekt} bericht(en) uit het extra voorbeeld worden gemist en zijn niet af te leiden.`);
+        continue;
+      }
+      const kand = {
+        type: klaar.bron.type,
+        url: klaar.bron.url,
+        selectors: uit.selectors,
+        ...(klaar.bron.paginering ? { paginering: klaar.bron.paginering } : {}),
+        ...(klaar.bron.datumZonderJaar ? { datumZonderJaar: true } : {}),
+        ...(klaar.bron.datumVanDetail ? { datumVanDetail: true } : {}),
+      };
+      const opnieuw = await testKandidaat(kand, { paginaLinks, ...refExtra, padKandidaten });
+      if (opnieuw && opnieuw.oordeel.geslaagd) {
+        klaar.bron = bouwEindBron(basis, opnieuw.kandidaat, opnieuw.oordeel, klaar.bron.soort, behoud);
+        klaar.oordeel = opnieuw.oordeel;
+        klaar.oordeel.waarschuwingen.push(
+          `Het recept is uitgebreid met kaartsoorten uit het extra HTML-voorbeeld (${uit.toegevoegd.map((t) => `${t.selector}, ${t.aantal} keer`).join("; ")}): die staan nu misschien niet op de pagina, maar wel later.`
+        );
+        log.log(`  ✓ ${klaar.stap}: recept uitgebreid met ${uit.toegevoegd.map((t) => t.selector).join(", ")} en opnieuw bewezen.`);
+      } else {
+        klaar.oordeel.waarschuwingen.push(`Het extra HTML-voorbeeld toont kaartsoorten die het recept mist (${uit.toegevoegd.map((t) => t.selector).join(", ")}), maar het uitgebreide recept haalde de poort niet. Het oorspronkelijke recept is gebleven.`);
+        log.log(`  ⚠️  ${klaar.stap}: het uitgebreide recept haalde de poort niet; het oorspronkelijke blijft.`);
+      }
+    }
+  }
+
   const stappen = {
     feed: async () => {
       const feeds = feedKandidaten(url, $);
       log.log(`RSS/Atom-feeds proberen (${feeds.length} kandidaten)...`);
+      // Veel sites geven op tien adressen dezelfde feed. Eén keer testen is genoeg: dat scheelt de meeste tijd van deze stap.
+      const geprobeerd = new Set();
+      let dubbel = 0;
       for (const feedUrl of feeds) {
         const tekst = await probeerTekst(feedUrl);
         if (!tekst || !/<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000))) continue;
+        const inhoud = crypto.createHash("sha1").update(tekst.replace(/\s+/g, " ").slice(0, 4000)).digest("hex");
+        if (geprobeerd.has(inhoud)) {
+          dubbel++;
+          continue;
+        }
+        geprobeerd.add(inhoud);
         log.log(`  Feed gevonden: ${feedUrl} (${tekst.length} tekens)`);
         const klaar = verwerk("feed", await testKandidaat({ type: "rss", url: feedUrl }, { paginaLinks, ...refExtra }), "publicatie");
-        if (klaar) return klaar;
+        if (klaar) {
+          if (dubbel) log.log(`  (${dubbel} andere adres(sen) gaven dezelfde feed en zijn niet opnieuw getest)`);
+          return klaar;
+        }
       }
+      if (dubbel) log.log(`  (${dubbel} andere adres(sen) gaven dezelfde feed en zijn niet opnieuw getest)`);
       return null;
     },
 
@@ -626,6 +763,27 @@ async function ontdekBronIntern(opties) {
       return verwerk("generieke-lijst", await testKandidaat({ type: "generieke-lijst", url, berichtSelector: generiek.selector }, { ...refExtra, padKandidaten }));
     },
 
+    // Recepten van bronnen die al in de repo staan: past er een op deze pagina, dan is dat een bewezen aanpak voor hetzelfde
+    // thema of dezelfde software, zonder AI-verzoek. De poort test het op dezelfde manier als alle andere methodes.
+    bibliotheek: async () => {
+      log.log("Receptenbibliotheek: recepten van bestaande bronnen proberen op deze pagina...");
+      let recepten = [];
+      try {
+        recepten = leesBibliotheek();
+      } catch (fout) {
+        log.log(`  (de bibliotheek is niet te lezen: ${fout.message})`);
+        return null;
+      }
+      const passend = kiesPassendeRecepten($, recepten, { paginaUrl: url, max: 3 });
+      log.log(`  ${recepten.length} bekend(e) recept(en), ${passend.length} passen op deze pagina.`);
+      for (const r of passend) {
+        log.log(`  Recept van bron ${r.bronId} proberen (${r.selectors.itemSelector})...`);
+        const klaar = verwerk(`bibliotheek-${r.bronId}`, await testKandidaat({ type: "gemini-recept", url, selectors: r.selectors }, { ...refExtra, padKandidaten }));
+        if (klaar) return klaar;
+      }
+      return null;
+    },
+
     gemini: async () => {
       if (!analyse) {
         log.log("  (overgeslagen: de Gemini-analyse van stap 0 is mislukt)");
@@ -639,7 +797,7 @@ async function ontdekBronIntern(opties) {
   };
 
   // Alle methodes worden doorlopen, ook als een eerdere al werkt: de beste wordt aan het eind gekozen (kiesBeste).
-  const volgorde = agendaVoorkeur ? ["json-ld", "generiek", "gemini", "feed", "wp-rest"] : ["feed", "wp-rest", "json-ld", "generiek", "gemini"];
+  const volgorde = agendaVoorkeur ? ["json-ld", "generiek", "bibliotheek", "gemini", "feed", "wp-rest"] : ["feed", "wp-rest", "json-ld", "generiek", "bibliotheek", "gemini"];
   if (agendaVoorkeur) {
     log.log("\nDit lijkt een agenda: methodes die de datum van het evenement geven gaan voor; feed en REST (publicatiedatum) worden gemeten maar tellen minder.");
   }
@@ -656,6 +814,7 @@ async function ontdekBronIntern(opties) {
       log.log(`  → ${naamStap}: geen werkende methode. [${seconden(tStap)}]`);
     }
   }
+  if (extraFragmenten.length && geslaagden.length) await verrijkMetExtra();
   log.log(`\nAlle methodes zijn gemeten: ${geslaagden.length} werkend${reserve ? ", 1 twijfelachtig" : ""}${tekstReserves.length ? `, ${tekstReserves.length} alleen op tekst afgekeurd` : ""}.`);
   return rondAf({ analyse, geminiSoort, agendaVoorkeur });
 }
@@ -667,6 +826,7 @@ function maakRapport({ url, id, verslag, fout, keuze, platform }) {
   for (const v of verslag) {
     regels.push(`- **${v.uitkomst}** ${v.kandidaat}${v.aantal ? ` (${v.aantal} bericht(en)${v.tekst ? `, ${v.tekst}` : ""})` : ""}`);
     for (const r of v.redenen || []) regels.push(`  - ${r}`);
+    if (v.codes && v.codes.length) regels.push(`  - codes: ${v.codes.join(", ")}`);
     for (const w of v.waarschuwingen || []) regels.push(`  - waarschuwing: ${w}`);
   }
   if (keuze && keuze.rangorde && keuze.rangorde.length) {
@@ -688,4 +848,4 @@ function schrijfStapSamenvatting(markdown) {
   }
 }
 
-module.exports = { ontdekBron, maakRapport, DATUM_REPARATIE_TYPES, agendaAchtig, verzamelPaginaLinks, soortVarianten, schrijfStapSamenvatting, bepaalSoort, isDirecteFeed, GEMINI_VERPLICHT_MELDING };
+module.exports = { ontdekBron, maakRapport, restKandidaten, rangschikRestTypes, paginaTypeHints, isNegeerType, MAX_KANDIDATEN_REST, DATUM_REPARATIE_TYPES, agendaAchtig, verzamelPaginaLinks, soortVarianten, schrijfStapSamenvatting, bepaalSoort, isDirecteFeed, GEMINI_VERPLICHT_MELDING };

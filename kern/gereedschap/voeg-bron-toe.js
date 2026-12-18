@@ -251,6 +251,7 @@ async function verwerk(regel, basisCtx, uit) {
     apiKey: instellingen.apiKey,
     detailSelector: afgeleid ? afgeleid.selector : bestaand ? bestaand.detailSelector : undefined,
     voorbeeld: voorbeeld || undefined,
+    extraHtml: instellingen.extraHtml && instellingen.extraHtml.length ? instellingen.extraHtml : undefined,
     log: kijkLog,
   });
   if (ctx.breaker.zag429) ctx.breaker.gestopt = true;
@@ -290,6 +291,12 @@ async function verwerk(regel, basisCtx, uit) {
       `De site liet zich bij het toevoegen niet lezen (${gevonden.onbewezenReden}). De bron is toegevoegd ZONDER bewijs (onbevestigd): er is geen methode, tekstvak of datumcontrole getest. ` +
         `De dagelijkse run probeert hem gewoon met de generieke lijst-scraper. Een blokkade (403) verdwijnt meestal niet vanzelf, een serverfout (5xx) vaak wel. ` +
         `Levert de bron leeg op, dan zoekt "Bron herstellen" zelf verder; of start "Bron toevoegen" later opnieuw met hetzelfde id.`
+    );
+  }
+  if (Array.isArray(gevonden.bron.datumAanvullen) && gevonden.bron.datumAanvullen.length) {
+    uit.info.push(
+      "Een deel van de berichten heeft geen datum in de lijst. De dagelijkse run haalt die datum dan van de berichtpagina, en als ook daar niets staat, krijgt het bericht de datum van de dag waarop het voor het eerst op de lijst stond " +
+        `(in de nieuwsdienst gemarkeerd met een *, zonder kloktijd). ${gevonden.bron.gezienBasis ? gevonden.bron.gezienBasis.urls.length : 0} bericht(en) zijn nu vastgelegd als bekend. Berichten met een datum in de lijst veranderen niet.`
     );
   }
   if (gevonden.bron.datumModus) {
@@ -339,6 +346,7 @@ async function verwerk(regel, basisCtx, uit) {
     }
     if (gevonden.bron.datumZonderJaar) delen.push("datums staan zonder jaar: het jaar wordt afgeleid");
     if (gevonden.bron.datumVanDetail) delen.push("de datum komt van de berichtpagina");
+    if (Array.isArray(gevonden.bron.datumAanvullen) && gevonden.bron.datumAanvullen.length) delen.push("berichten zonder datum in de lijst: eerst de berichtpagina, dan de datum van de eerste keer gezien (datumAanvullen)");
     if (gevonden.lijstAlleen) delen.push("geen bruikbare tekst op de berichtpagina's: alleen kop en link");
     if (gevonden.bron.datumModus) delen.push("geen leesbare datums: nieuwe berichten krijgen de datum van de run (datumModus eerste-gezien)");
     if (gevonden.onbewezen) delen.push(`de site liet zich niet lezen (${gevonden.onbewezenReden}): toegevoegd zonder bewijs (onbevestigd)`);
@@ -414,6 +422,7 @@ async function verwerk(regel, basisCtx, uit) {
     platform: gevonden.platform ? gevonden.platform.naam : null,
     lijstAlleen: gevonden.lijstAlleen === true,
     datumModus: gevonden.bron.datumModus || null,
+    datumAanvullen: Array.isArray(gevonden.bron.datumAanvullen) && gevonden.bron.datumAanvullen.length ? gevonden.bron.datumAanvullen : null,
     onbewezen: gevonden.onbewezen === true,
   };
 }
@@ -518,7 +527,7 @@ function maakResultaat(uitkomsten) {
           ? "NIET bewezen: de site liet zich niet lezen (zie details). De dagelijkse run probeert hem gewoon."
           : d.datumModus
             ? `Bewezen met ${d.aantal} bericht(en). Zonder datums: de huidige berichten zijn vastgelegd, nieuwe krijgen de datum van de run.`
-            : `Bewezen met ${d.aantal} bericht(en), ${d.binnenVenster} binnen het venster.`);
+            : `Bewezen met ${d.aantal} bericht(en), ${d.binnenVenster} binnen het venster.${d.datumAanvullen ? " Berichten zonder datum in de lijst: eerst de berichtpagina, dan de eerste keer gezien." : ""}`);
     } else {
       tekst = u.reden;
     }
@@ -571,6 +580,7 @@ function leesInvoer(env, argv, menu) {
       accepteerTwijfel: instellingen.accepteerTwijfel || issue.accepteerTwijfel,
       // Aangevinkt: filter overslaan. Niet aangevinkt: "behouden" (een bestaande bron houdt zijn instelling, een nieuwe krijgt de standaard).
       agendaFilter: issue.geenAgendaFilter ? "alles" : instellingen.agendaFilter,
+      extraHtml: issue.extraHtml,
     });
     return { tekst: issue.tekst, instellingen, fouten };
   }

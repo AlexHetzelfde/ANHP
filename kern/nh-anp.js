@@ -11,9 +11,6 @@
 // Sinds 2026-11-14 wordt feed.json niet meer bijgewerkt en is het bestand
 // verwijderd; zonder het bestand begint de eerste run gewoon leeg.
 //
-// Hoe vaak een bron aan de beurt komt (actief, rustig, extreem rustig) wordt per bron en per run bepaald door
-// basis/bronritme.js; zie docs/ARCHITECTUUR.md, "Ritme van een bron".
-//
 // Sinds 2026-10-26 (NH-ANP-fase 2):
 //  - NH-ANP draait op gemini-flash-lite-latest (ruim quotum).
 //  - Stroomonderbreker: bij een 429 slaat NH-ANP de AI over tot de wachttijd
@@ -92,7 +89,6 @@ const gedeeld = require("./basis/gedeeld");
 const wire = require("./ai/wire");
 const runlog = require("./basis/runlog");
 const leesverslag = require("./basis/leesverslag");
-const bronritme = require("./basis/bronritme");
 const eersteGezien = require("./basis/eerste-gezien");
 const bronstatus = require("./bronstatus");
 const { classificeer } = require("./bronstatus/classificeer");
@@ -215,36 +211,24 @@ async function leesStatus() {
   };
 }
 
-// Hoe vaak een bron aan de beurt komt. Dat volgt het ritme van de bron (basis/bronritme.js), dat elke run
-// opnieuw wordt beoordeeld: actief = elke run, rustig = 2x per dag, extreem rustig = 1x per dag. Een nieuwe
-// bron begint actief. Agendabronnen houden hun vaste dagelijkse ritme; een bron met nooitVertragen blijft actief.
-// Het oude vlaggetje "rustig" in een bronbestand bepaalt dit niet meer.
-// Geeft een bron een FOUT, dan wordt het interval langer (x2, x4, x8), zodat een kapotte of trage bron niet
-// elke run tijd kost. Een lege scrape zonder fout is geen reden: dat is het onderwerp van het ritme.
+// Hoe vaak een bron aan de beurt komt. Rustige bronnen en agendabronnen één
+// keer per dag, de rest elke run. Levert een bron steeds niets op, dan wordt
+// het interval langer, zodat een kapotte of trage bron niet elke run tijd kost.
 function bronInterval(bron, s) {
-  if (bron.soort === "agenda") return INTERVAL_DAG_MS;
-  const niveau = bronritme.effectiefNiveau(bron, s && s.ritme);
-  const basis = bronritme.intervalVoor(niveau) || INTERVAL_SNEL_MS;
-  const fouten = (s && s.opeenvolgendFout) || 0;
+  const basis = bron.soort === "agenda" || bron.rustig ? INTERVAL_DAG_MS : INTERVAL_SNEL_MS;
+  const leeg = (s && s.opeenvolgendLeeg) || 0;
   if (bron.nooitVertragen) return basis; // bron met weinig, maar tijdgevoelig nieuws: nooit minder vaak kijken
-  if (fouten < LEEG_VANAF) return basis;
-  const factor = 2 ** (fouten - LEEG_VANAF + 1);
+  if (leeg < LEEG_VANAF) return basis;
+  const factor = 2 ** (leeg - LEEG_VANAF + 1);
   return Math.min(basis * factor, Math.max(basis, INTERVAL_MAX_LEEG_MS));
-}
-
-// Hoeveel te vroeg een run een bron mag oppakken: minstens 2 minuten, bij lange intervallen 5%. Een run die iets
-// eerder begint dan de vorige mag een bron alvast meenemen; anders schuift een bron van 12 of 24 uur elke keer een
-// uur op doordat runs niet op de minuut starten.
-function beurtMarge(interval) {
-  return Math.max(2 * 60 * 1000, Math.round(interval * 0.05));
 }
 
 function isAanDeBeurt(bron, status, nu, alles) {
   if (alles) return true;
   const s = status.bronnen[bron.id];
   if (!s || !s.laatsteScrape) return true;
-  const interval = bronInterval(bron, s);
-  return nu.getTime() - new Date(s.laatsteScrape).getTime() >= interval - beurtMarge(interval);
+  // Een kleine marge: een run die iets eerder begint dan de vorige mag een bron alvast oppakken.
+  return nu.getTime() - new Date(s.laatsteScrape).getTime() >= bronInterval(bron, s) - 2 * 60 * 1000;
 }
 
 function uurNa(iso, uren) {
@@ -581,8 +565,10 @@ async function draai(deps = {}) {
     }
   }
 
-  // Bronnen met datumVanDetail: de datum komt van de berichtpagina. Dit moet vóór elk filter op leeftijd.
-  if (teScrapenEffectief.some((b) => b.datumVanDetail)) {
+  // Bronnen met datumVanDetail: de datum komt van de berichtpagina. Bronnen met de datumketen (datumAanvullen): alleen berichten
+  // zonder datum in de lijst gaan naar hun berichtpagina. Dit moet vóór elk filter op leeftijd.
+  const metDetailStap = (b) => b.datumVanDetail || (Array.isArray(b.datumAanvullen) && b.datumAanvullen.includes("detail"));
+  if (teScrapenEffectief.some(metDetailStap)) {
     try {
       const uit = await detailDatum.vulDatumsUitDetail(ruwe, teScrapenEffectief, await leesJson(detailDatum.BESTAND, { items: {} }), {
         haalHtml: deps.haalDetailHtml,
@@ -593,10 +579,27 @@ async function draai(deps = {}) {
       for (const [id, s] of Object.entries(uit.perBron)) {
         const regel = `[${id}] Datum van de berichtpagina: ${s.metDatum} van ${s.totaal} met datum, ${s.opgehaald} pagina('s) geopend, ${s.fouten} fout(en), ${s.uitgesteld} uitgesteld.`;
         console.log(regel);
-        if (s.metDatum === 0) runLog.regel("bronnen", `${regel} Deze bron levert zo niets op: is de berichtpagina veranderd?`);
+        const bronConfig = teScrapenEffectief.find((x) => x.id === id);
+        if (s.metDatum === 0 && bronConfig && bronConfig.datumVanDetail) runLog.regel("bronnen", `${regel} Deze bron levert zo niets op: is de berichtpagina veranderd?`);
       }
     } catch (fout) {
       console.warn(`Datums van berichtpagina's ophalen mislukte (NH-ANP gaat door): ${fout.stack || fout.message}`);
+    }
+  }
+
+  // De laatste stap van de datumketen: berichten die na de lijst en de berichtpagina nog geen datum hebben, krijgen de datum
+  // van de eerste keer dat ze op de lijst stonden. Berichten met een datum veranderen niet. Zie basis/eerste-gezien.js.
+  const ketenBronnen = teScrapenEffectief.filter((b) => eersteGezien.isAanvullend(b));
+  if (ketenBronnen.length) {
+    try {
+      for (const b of ketenBronnen) {
+        const r = eersteGezien.verwerkAanvullend({ bron: b, berichten: ruwe.filter((x) => x.bronId === b.id), staat: gezienStaat, nu });
+        if (r.gedateerd) console.log(`[${b.id}] Datumketen: ${r.gedateerd} bericht(en) zonder datum kregen de datum van de eerste keer gezien.`);
+        if (r.soort === "herbasis") console.log(`[${b.id}] Datumketen: ${r.overgeslagen} nieuwe berichten zonder datum (meer dan ${eersteGezien.MAX_NIEUW_PER_RUN}): de site is waarschijnlijk veranderd, er is niets gedateerd.`);
+      }
+      await schrijfJson("gezien.json", gezienStaat);
+    } catch (fout) {
+      console.warn(`De datumketen (eerste gezien) mislukte (NH-ANP gaat door): ${fout.message}`);
     }
   }
 
@@ -637,21 +640,8 @@ async function draai(deps = {}) {
     const meldtLijst = leesverslag.meldtLijst(bron.type) || eersteGezien.isEersteGezien(bron);
     const gezien = meldtLijst ? leesverslag.neemGelezen(bron.id) || 0 : 0;
     if (meldtLijst) lijstGezien[bron.id] = gezien;
-    // Ritme (basis/bronritme.js): hoeveel NIEUWE berichten plaatst deze bron? Vaste bronnen (agenda, nooitVertragen)
-    // worden niet verschoven. Een mislukte scrape laat het ritme ongemoeid.
-    let ritmeNu = vorig.ritme;
-    if (!bronritme.vastRitme(bron)) {
-      const r = bronritme.bijwerk({ vorig: vorig.ritme, items: ruwePerBron[bron.id] || [], gelukt: !fout, nu });
-      ritmeNu = r.ritme || undefined;
-      if (r.veranderd) {
-        runLog.tel("bronnen", "ritmeVeranderd");
-        runLog.regel("bronnen", `[${bron.id}] ritme: ${r.van} -> ${r.naar} (${r.reden}).`);
-        console.log(`[${bron.id}] ritme: ${r.van} -> ${r.naar} (${r.reden}).`);
-      }
-    }
     status.bronnen[bron.id] = {
       laatsteScrape: nu.toISOString(),
-      ...(ritmeNu ? { ritme: ritmeNu } : {}),
       gevonden,
       ...(meldtLijst
         ? {

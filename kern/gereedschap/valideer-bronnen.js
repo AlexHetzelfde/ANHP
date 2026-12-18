@@ -119,12 +119,26 @@ function valideerBronnen(lijst) {
       else if (!["generieke-lijst", "gemini-recept", "json-ld", "wordpress-html"].includes(bron.type)) fouten.push(`${label}: "datumModus" kan niet bij type "${bron.type}".`);
       else if (bron.soort === "agenda") fouten.push(`${label}: "datumModus" kan niet bij een agenda: daar telt de datum van het evenement.`);
     }
+    // De datumketen (zie basis/detail-datum.js en basis/eerste-gezien.js): lijstdatum, dan de berichtpagina, dan de datum van de
+    // eerste keer gezien. Alleen voor een lijst-scraper, nooit voor een agenda, en niet naast een andere datumroute.
+    if (bron.datumAanvullen !== undefined) {
+      const toegestaan = ["detail", "eerste-gezien"];
+      if (!Array.isArray(bron.datumAanvullen) || bron.datumAanvullen.length === 0 || bron.datumAanvullen.some((s) => !toegestaan.includes(s))) {
+        fouten.push(`${label}: "datumAanvullen" moet een lijst zijn met "detail" en/of "eerste-gezien" (${JSON.stringify(bron.datumAanvullen)}).`);
+      } else if (![ "generieke-lijst", "gemini-recept", "json-ld", "wordpress-html" ].includes(bron.type)) {
+        fouten.push(`${label}: "datumAanvullen" kan niet bij type "${bron.type}".`);
+      } else if (bron.soort === "agenda") {
+        fouten.push(`${label}: "datumAanvullen" kan niet bij een agenda: daar telt de datum van het evenement.`);
+      } else if (bron.datumVanDetail === true || bron.datumModus !== undefined) {
+        fouten.push(`${label}: "datumAanvullen" kan niet samen met "datumVanDetail" of "datumModus": kies één datumroute.`);
+      }
+    }
     if (bron.gezienBasis !== undefined) {
       const b = bron.gezienBasis;
       if (!b || typeof b !== "object" || !Array.isArray(b.urls) || b.urls.some((u) => typeof u !== "string") || (b.op !== undefined && Number.isNaN(Date.parse(b.op)))) {
         fouten.push(`${label}: "gezienBasis" moet { op: datum, urls: [url's] } zijn.`);
-      } else if (bron.datumModus !== "eerste-gezien") {
-        fouten.push(`${label}: "gezienBasis" hoort alleen bij datumModus "eerste-gezien".`);
+      } else if (bron.datumModus !== "eerste-gezien" && !(Array.isArray(bron.datumAanvullen) && bron.datumAanvullen.includes("eerste-gezien"))) {
+        fouten.push(`${label}: "gezienBasis" hoort alleen bij datumModus "eerste-gezien" of datumAanvullen met "eerste-gezien".`);
       }
     }
 

@@ -1412,7 +1412,7 @@ function renderWireItem(r, kolomCode) {
       </div>
       <dl class="wire-meta">
         <div><dt>tijd</dt><dd>${tijd}</dd></div>
-        <div><dt>${dag ? escapeHtml(dag.slice(0, 4)) : "datum"}</dt><dd>${dag ? `${escapeHtml(datumKort(dag))}.` : "–"}</dd></div>
+        <div${r.tijdGeschat ? ' title="Deze bron toont zelf geen datum bij het bericht: dit is de dag waarop NH-ANP het bericht voor het eerst op de lijst zag."' : ""}><dt>${dag ? `${escapeHtml(dag.slice(0, 4))}${r.tijdGeschat ? "*" : ""}` : "datum"}</dt><dd>${dag ? `${escapeHtml(datumKort(dag))}.` : "–"}</dd></div>
         <div><dt>woorden</dt><dd>${woorden}</dd></div>
         <div><dt>versie</dt><dd>${r.versie || 1}</dd></div>
         <div><dt>prio</dt><dd><span class="prio-waarde prio-${prio}">${prio}</span></dd></div>

@@ -167,6 +167,11 @@ const VERGEET_NA_DAGEN = 30; // niet meer in de lijst: uit het geheugen
 async function vulDatumsUitDetail(berichten, bronnen, geheugen, opties = {}) {
   const { haalHtml = haalStandaard, nu = new Date(), pauzeMs = 300, maxPerBron = MAX_PER_BRON_PER_RUN, log = console } = opties;
   const vanDetail = new Set(bronnen.filter((b) => b.datumVanDetail === true).map((b) => b.id));
+  // De datumketen (bron.datumAanvullen met "detail"): alleen berichten zonder datum in de lijst gaan naar hun berichtpagina.
+  // Een datum uit de lijst blijft staan.
+  const aanvullend = new Set(
+    bronnen.filter((b) => b.datumVanDetail !== true && Array.isArray(b.datumAanvullen) && b.datumAanvullen.includes("detail")).map((b) => b.id)
+  );
   const items = { ...((geheugen && geheugen.items) || {}) };
   const vandaag = nu.toISOString().slice(0, 10);
   const perBron = {};
@@ -174,10 +179,12 @@ async function vulDatumsUitDetail(berichten, bronnen, geheugen, opties = {}) {
   const foutenAchtereen = {};
 
   for (const b of berichten) {
-    if (!vanDetail.has(b.bronId)) continue;
+    const alleenOntbrekend = !vanDetail.has(b.bronId) && aanvullend.has(b.bronId);
+    if (!vanDetail.has(b.bronId) && !alleenOntbrekend) continue;
+    if (alleenOntbrekend && b.gepubliceerdOp) continue;
     const s = (perBron[b.bronId] ||= { totaal: 0, metDatum: 0, opgehaald: 0, zonderDatum: 0, fouten: 0, uitgesteld: 0 });
     s.totaal++;
-    b.gepubliceerdOp = null;
+    if (!alleenOntbrekend) b.gepubliceerdOp = null;
 
     let onthouden = items[b.url];
     const opnieuw =
@@ -205,6 +212,7 @@ async function vulDatumsUitDetail(berichten, bronnen, geheugen, opties = {}) {
       items[b.url] = { ...onthouden, gezien: vandaag };
       if (onthouden.datum) {
         b.gepubliceerdOp = onthouden.datum;
+        if (alleenOntbrekend) b.datumBron = "detail";
         s.metDatum++;
       } else {
         s.zonderDatum++;
@@ -248,4 +256,41 @@ async function vulSteekproef(berichten, opties = {}) {
   return { steekproef: monsters.length, fouten };
 }
 
-module.exports = { BESTAND, leesPublicatieDatum, vulDatumsUitDetail, vulSteekproef };
+/**
+ * Zoals vulSteekproef, maar voor de datumketen: alleen berichten zonder datum in de lijst gaan naar hun berichtpagina,
+ * en een datum uit de lijst blijft staan. Markeert wat is gemeten (datumGemeten) en waar de datum vandaan kwam (datumBron).
+ */
+async function vulSteekproefAanvullend(berichten, opties = {}) {
+  const { haalHtml = haalStandaard, nu = new Date(), pauzeMs = 300 } = opties;
+  const perUrl = new Map();
+  for (const b of berichten) {
+    if (!b.url || b.gepubliceerdOp) continue;
+    if (!perUrl.has(b.url)) perUrl.set(b.url, []);
+    perUrl.get(b.url).push(b);
+  }
+  const monsters = [...perUrl.values()].slice(0, STEEKPROEF);
+  let fouten = 0;
+  let gevonden = 0;
+  for (const groep of monsters) {
+    for (const b of groep) b.datumGemeten = true;
+    const begin = Date.now();
+    try {
+      const datum = leesPublicatieDatum(await haalHtml(groep[0].url), nu);
+      if (datum) {
+        gevonden++;
+        for (const b of groep) {
+          b.gepubliceerdOp = datum.datum;
+          b.datumBron = "detail";
+        }
+      }
+    } catch {
+      fouten++;
+    }
+    // Alleen pauzeren als de site echt is aangesproken: een pagina uit de cache van deze ontdekking (dezelfde meting voor
+    // een andere methode) kost de site niets en hoeft dus niet te wachten.
+    if (pauzeMs && Date.now() - begin > 25) await wacht(pauzeMs);
+  }
+  return { steekproef: monsters.length, fouten, gevonden };
+}
+
+module.exports = { BESTAND, leesPublicatieDatum, vulDatumsUitDetail, vulSteekproef, vulSteekproefAanvullend };

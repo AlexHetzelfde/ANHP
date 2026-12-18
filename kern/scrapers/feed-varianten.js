@@ -105,8 +105,21 @@ function feedKandidaten(url, $) {
     /* ongeldige url: alleen de paginaBasis-varianten */
   }
 
+  // Tussenliggende paden: een WordPress-subsite (bijvoorbeeld https://site.nl/afdeling/nieuws/) heeft zijn feed op
+  // https://site.nl/afdeling/feed/, niet op de pagina zelf en niet op de root. Dichtstbijzijnde eerst, hooguit drie.
+  const voorouders = [];
+  try {
+    const segmenten = new URL(url).pathname.split("/").filter(Boolean);
+    for (let i = segmenten.length - 1; i >= 1 && voorouders.length < 3; i--) {
+      voorouders.push(`${origin}/${segmenten.slice(0, i).join("/")}`);
+    }
+  } catch {
+    /* ongeldige url: geen voorouders */
+  }
+
   for (const pad of STANDAARD_PADEN) {
     voegToe(bouwPadKandidaat(paginaBasis, pad));
+    for (const voorouder of voorouders) voegToe(bouwPadKandidaat(voorouder, pad));
     if (origin) voegToe(bouwPadKandidaat(origin, pad));
   }
   for (const query of QUERY_VARIANTEN) {

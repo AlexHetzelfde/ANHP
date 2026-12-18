@@ -31,7 +31,7 @@
 //   3. Afgekeurd? Dan probeert Gemini het opnieuw, met CONCRETE feedback:
 //      hoeveel elementen de selector matchte, welke berichten ontbraken en de
 //      HTML rondom die berichten. Poging 2 en 3 gebruiken een sterker model;
-//      vanaf poging 3 geeft de code ook kandidaat-blokken (herhalende
+//      vanaf poging 2 geeft de code ook kandidaat-blokken (herhalende
 //      elementen die de gezochte links bevatten) waaruit Gemini kan kiezen.
 //
 // Gemini kiest ook de ROUTE: selectors (CSS), een feed-url, of een JSON-API.
@@ -82,6 +82,23 @@ function maakSchoneHtml(html, paginaUrl) {
   });
   const apiHref = $('link[rel="https://api.w.org/"]').attr("href");
   if (apiHref) hints.push(`WordPress REST API: ${new URL(apiHref, paginaUrl).toString()}`);
+  // Staat hetzelfde bericht twee keer in de HTML (een desktop- en een mobiele weergave van dezelfde lijst)? Dan telt
+  // Gemini anders dubbel en lijkt de volledigheidscontrole te slecht of te goed.
+  const eigenPad = normaliseerUrl(paginaUrl);
+  if (eigenPad) {
+    const pad = eigenPad.replace(/\?.*$/, "");
+    if (pad.replace(/^[^/]+/, "").length > 1) {
+      const tellingen = new Map();
+      $("a[href]").each((_, el) => {
+        const n = normaliseerUrl($(el).attr("href"), paginaUrl);
+        if (n && !n.includes("?") && n.startsWith(`${pad}/`)) tellingen.set(n, (tellingen.get(n) || 0) + 1);
+      });
+      const dubbel = [...tellingen.values()].filter((t) => t >= 2).length;
+      if (tellingen.size >= 4 && dubbel >= tellingen.size * 0.6) {
+        hints.push(`dubbele weergave: ${dubbel} van de ${tellingen.size} berichtlinks onder dit pad staan twee keer (of vaker) in de HTML, waarschijnlijk een desktop- en een mobiele weergave. Tel en noem elk bericht één keer.`);
+      }
+    }
+  }
   const scriptBronnen = [];
   $("script[src]").each((_, el) => {
     if (scriptBronnen.length < 25) scriptBronnen.push($(el).attr("src"));
@@ -173,7 +190,7 @@ function formatteerKandidaatBlokken(blokken) {
     "Dit zijn herhalende elementen op de pagina die de links uit jouw eigen lijst bevatten. Kies er een als itemSelector (of een preciezere variant), of geef een eigen recept:",
   ];
   blokken.forEach((b, i) => {
-    regels.push(`${i + 1}. ${b.selector}: ${b.aantal} elementen op de pagina, bevat ${b.dekking} van jouw berichten. Voorbeeld: ${b.voorbeeldHtml}`);
+    regels.push(`${i + 1}. ${b.selector}${b.samengesteld ? " (samenvoeging van verschillende kaartsoorten, die samen jouw berichten dekken)" : ""}: ${b.aantal} elementen op de pagina, bevat ${b.dekking} van jouw berichten. Voorbeeld: ${b.voorbeeldHtml}`);
   });
   return regels.join("\n");
 }
@@ -205,6 +222,9 @@ Regels voor selectors:
 - fotoAttribuut: naam van het attribuut waar de foto-url in staat (meestal src, soms data-src of data-lazy-src), of null om de standaard volgorde te gebruiken (src, data-src, data-lazy-src, data-original, srcset).
 - samenvattingSelector: relatief aan het item-blok: het element met de korte tekst of intro van het bericht zoals de lijst die toont, of null als de lijst alleen titels toont.
 - Kies selectors die specifiek genoeg zijn om geen menu-items mee te nemen, maar breed genoeg om alle berichten te vangen.
+- Staan er verschillende soorten kaarten door elkaar (bijvoorbeeld groot met foto, klein met alleen een samenvatting, of alleen een kop), geef dan in itemSelector een komma-lijst met ALLE soorten die je ziet (bijvoorbeeld ".kaart-groot, .kaart-klein, .kaart-tekst"), of kies liever de gemeenschappelijke container waar elk bericht in staat. De soort kaart kan per bericht verschillen en later veranderen: een recept dat alleen de soorten vangt die nu toevallig op de pagina staan, mist later berichten.
+- Staat de titel in verschillende koptags (h2 bij de ene kaart, h3 bij de andere)? Geef titelSelector dan als komma-lijst ("h2, h3"). Een komma-lijst werkt in alle selectors.
+- Staat hetzelfde bericht twee keer in de HTML (bijvoorbeeld een desktop- en een mobiele weergave van dezelfde lijst)? Geef het in gezienBerichten dan één keer, en tel het in totaalGezien één keer.
 
 Geef ook ALTIJD:
 - "soort": "agenda" als de datum bij de berichten de datum van een evenement is (de pagina kijkt vooruit: concerten, activiteiten, vergaderingen op een toekomstige datum), of "nieuws" als de datum aangeeft wanneer het bericht is geplaatst.
@@ -516,7 +536,8 @@ function htmlRondLink($, doelNorm, paginaUrl) {
 }
 
 function selectorVoor($, el) {
-  const klassen = ($(el).attr("class") || "").split(/\s+/).filter((k) => /^[A-Za-z_][\w-]*$/.test(k)).slice(0, 3);
+  // Wijzigingsklassen (block--kleur) en klassen met een nummer verschillen per kaart: die maken een selector te specifiek.
+  const klassen = ($(el).attr("class") || "").split(/\s+/).filter((k) => /^[A-Za-z_][\w-]*$/.test(k) && !k.includes("--") && !/\d{3,}/.test(k)).slice(0, 3);
   return `${el.name}${klassen.map((k) => `.${k}`).join("")}`;
 }
 
@@ -545,12 +566,55 @@ function vindKandidaatBlokken($, referentieUrls, paginaUrl) {
   });
 
   const minimaal = Math.max(2, Math.ceil(ankers.length * 0.5));
-  return [...perSelector.entries()]
-    .map(([selector, dekking]) => ({ selector, dekking: dekking.size, aantal: $(selector).length }))
+  const enkel = [...perSelector.entries()]
+    .map(([selector, dekking]) => ({ selector, dekking: dekking.size, aantal: $(selector).length, indexen: dekking }))
     .filter((b) => b.dekking >= minimaal && b.aantal >= 2 && b.aantal <= 300)
     .sort((a, b) => b.dekking - a.dekking || Math.abs(a.aantal - ankers.length) - Math.abs(b.aantal - ankers.length))
     .slice(0, 5)
-    .map((b) => ({ ...b, voorbeeldHtml: $.html($(b.selector).first()).replace(/\s+/g, " ").slice(0, MAX_HTML_VOORBEELD) }));
+    .map((b) => ({ selector: b.selector, dekking: b.dekking, aantal: b.aantal, voorbeeldHtml: $.html($(b.selector).first()).replace(/\s+/g, " ").slice(0, MAX_HTML_VOORBEELD) }));
+
+  // Staan er verschillende soorten kaarten door elkaar, dan haalt geen enkel blok de drempel: elke soort dekt maar een deel.
+  // Dan worden de soorten samengevoegd tot één komma-lijst (greedy: eerst de soort die de meeste links dekt).
+  const samengesteld = vindSamengesteldBlok($, perSelector, ankers, paginaUrl);
+  return samengesteld ? [samengesteld, ...enkel].slice(0, 5) : enkel;
+}
+
+/**
+ * Een komma-lijst van kaartsoorten die samen (vrijwel) alle referentie-links dekken, met hooguit vier soorten.
+ * Geeft null als één soort al genoeg is of als het samenvoegen de drempel niet haalt.
+ */
+function vindSamengesteldBlok($, perSelector, ankers, paginaUrl) {
+  const aantalAnkers = ankers.length;
+  const normVan = new Map(ankers.map((a) => [a, normaliseerUrl($(a).attr("href"), paginaUrl)]));
+  // Alleen kaarten, geen containers: een element dat meer dan één van de berichten bevat is een rij of een raster.
+  const isKaart = (el) => new Set($(el).find("a[href]").toArray().filter((a) => normVan.has(a)).map((a) => normVan.get(a))).size <= 1;
+  const geschikt = [...perSelector.entries()]
+    .map(([selector, dekking]) => ({ selector, dekking, elementen: $(selector).toArray() }))
+    .filter((b) => b.elementen.length >= 2 && b.elementen.length <= 300 && /[.#\[]/.test(b.selector) && b.elementen.every(isKaart))
+    .map((b) => ({ selector: b.selector, dekking: b.dekking, aantal: b.elementen.length }));
+  const open = new Set(Array.from({ length: aantalAnkers }, (_, i) => i));
+  const gekozen = [];
+  while (open.size > 0 && gekozen.length < 4) {
+    let beste = null;
+    for (const b of geschikt) {
+      const nieuw = [...b.dekking].filter((i) => open.has(i)).length;
+      if (nieuw === 0) continue;
+      if (!beste || nieuw > beste.nieuw || (nieuw === beste.nieuw && b.aantal < beste.b.aantal)) beste = { b, nieuw };
+    }
+    if (!beste) break;
+    gekozen.push(beste.b);
+    for (const i of beste.b.dekking) open.delete(i);
+  }
+  const gedekt = aantalAnkers - open.size;
+  if (gekozen.length < 2 || gedekt < Math.ceil(aantalAnkers * 0.85)) return null;
+  const selector = gekozen.map((b) => b.selector).join(", ");
+  return {
+    selector,
+    dekking: gedekt,
+    aantal: $(selector).length,
+    samengesteld: true,
+    voorbeeldHtml: gekozen.map((b) => $.html($(b.selector).first()).replace(/\s+/g, " ").slice(0, 500)).join(" || "),
+  };
 }
 
 /** Links onder hetzelfde pad als de lijstpagina (geen filters, geen paginering): de "verwachte" berichtlinks. */
@@ -698,7 +762,7 @@ async function geminiPad(ctx) {
       log.log(`\n  Recept van poging 1 (${model}) testen...`);
       uit = analyse.poging1;
     } else {
-      const kandidaatBlokken = poging >= 3 ? vindKandidaatBlokken($, (referentie.length ? referentie : laatsteGezien).map((g) => g.url), url) : [];
+      const kandidaatBlokken = poging >= 2 ? vindKandidaatBlokken($, (referentie.length ? referentie : laatsteGezien).map((g) => g.url), url) : [];
       log.log(`\n  Poging ${poging}/${MAX_POGINGEN} (${model})${kandidaatBlokken.length ? `, met ${kandidaatBlokken.length} kandidaat-blok(ken)` : ""}...`);
       uit = await vraagVoorstel({ poging, model, modelIndex, vraag, schoon, geschiedenis, kandidaatBlokken, url, $, paginaLinks, log, verslag });
     }

@@ -33,7 +33,7 @@ const {
 const SELECTOR_TYPES = ["generieke-lijst", "gemini-recept"];
 
 const MIN_DEKKING = 0.85;
-const { vulSteekproef } = require("../basis/detail-datum");
+const { vulSteekproef, vulSteekproefAanvullend } = require("../basis/detail-datum");
 const MIN_DATUMDEKKING = 0.5;
 const MIN_DETAIL_DATUMDEKKING = 0.8;
 const MIN_ZELFDE_SITE = 0.5;
@@ -43,6 +43,12 @@ const TEKST_STEEKPROEF = 10;
 const MIN_TEKST_TEKENS = 100;
 const MIN_TEKST_DEKKING = 0.6;
 const MAX_ID_TITEL_AANDEEL = 0.3;
+
+// Dekking per scope: staan er berichten van buiten het pad van de lijstpagina in de referentie (bijvoorbeeld landelijke
+// berichten die op een lokale pagina worden doorgeplaatst), dan wordt een methode die alleen de berichten onder het pad
+// vindt (zoals de WordPress REST API van een subsite) niet daarop afgekeurd. Er moeten genoeg berichten onder het pad
+// staan om het bewijs te dragen.
+const MIN_SCOPE_AANTAL = 4;
 
 const PADKANDIDATEN_MIN_AANTAL = 20;
 const PADKANDIDATEN_MAX_DEKKING = 0.5;
@@ -86,9 +92,32 @@ function dagSleutel(iso) {
   return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
+/** Het pad van de lijstpagina in genormaliseerde vorm (host/pad), of null voor een startpagina. */
+function lijstPadVan(url) {
+  const n = normaliseerUrl(url || "");
+  if (!n) return null;
+  const pad = n.replace(/\?.*$/, "");
+  const deel = pad.replace(/^[^/]+/, "");
+  return deel === "" || deel === "/" ? null : pad;
+}
+
+/** Splitst de referentie in berichten onder het pad van de lijstpagina en berichten daarbuiten. */
+function bepaalScope(verwacht, siteUrl) {
+  const pad = lijstPadVan(siteUrl);
+  if (!pad) return null;
+  const binnenPad = [];
+  const buitenPad = [];
+  for (const v of verwacht) {
+    const n = normaliseerUrl(v.url || "");
+    (n && n.startsWith(`${pad}/`) ? binnenPad : buitenPad).push(v);
+  }
+  return { binnen: binnenPad, buiten: buitenPad };
+}
+
 function beoordeelResultaat(bron, berichten, opties = {}) {
   const redenen = [];
   const waarschuwingen = [];
+  const codes = []; // korte, vaste redencodes naast de tekst (dekking-laag, datum-fout, ...): te tellen en te herkennen
   const siteUrl = opties.siteUrl || bron.url;
 
   let zonderTitel = 0;
@@ -124,7 +153,8 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
     redenen.push(
       `Geen enkel bruikbaar bericht (${statistieken.ruw} ruwe items: ${zonderTitel} zonder echte titel, ${zonderLink} zonder geldige link, ${dubbel} dubbel).`
     );
-    return { geslaagd: false, twijfel: false, rustig: false, aantal, redenen, waarschuwingen, dekking: null, ontbrekend: [], geldig, statistieken };
+    codes.push("geen-berichten");
+    return { geslaagd: false, twijfel: false, rustig: false, aantal, redenen, waarschuwingen, codes, dekking: null, ontbrekend: [], geldig, statistieken };
   }
   if (zonderTitel + zonderLink > 0) {
     waarschuwingen.push(`${zonderTitel + zonderLink} van ${statistieken.ruw} items overgeslagen (geen echte titel of geen geldige link).`);
@@ -133,6 +163,7 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
   // geconfigureerd. De bron wordt afgekeurd met een duidelijke melding,
   // zodat dit bij het toevoegen van een nieuwe bron meteen opvalt.
   if (idTitels / aantal > MAX_ID_TITEL_AANDEEL) {
+    codes.push("titels-zijn-id");
     redenen.push(
       `${idTitels} van ${aantal} titels lijken op een ID (zoals "gmb-2026-485069" of "ECLI:NL:RBNHO:2026:9200") in plaats van een leesbare titel. De scraper pakt waarschijnlijk het verkeerde veld; de AI kan hier niets mee.`
     );
@@ -141,6 +172,7 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
   const eigenDomein = registreerbaarDomein(siteUrl);
   const opEigenSite = geldig.filter((b) => registreerbaarDomein(b.url) === eigenDomein).length;
   if (eigenDomein && opEigenSite / aantal < MIN_ZELFDE_SITE) {
+    codes.push("andere-site");
     redenen.push(`Slechts ${opEigenSite} van ${aantal} links blijft op ${eigenDomein}; dit lijken geen berichten van deze bron.`);
   }
 
@@ -153,12 +185,25 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
   // Een bron zonder datums (datumModus "eerste-gezien", zie basis/eerste-gezien.js) krijgt de datum van de run:
   // dan hoeft de lijst geen leesbare datum te tonen.
   const zonderDatums = bron.datumModus === "eerste-gezien";
+  // Een bron met de datumketen (bron.datumAanvullen): berichten zonder datum in de lijst krijgen die van hun berichtpagina,
+  // en anders de datum van de eerste keer gezien. Dat is hier geen reden tot afkeuren; het wordt alleen gemeten.
+  const aanvullen = Array.isArray(bron.datumAanvullen) && bron.datumAanvullen.length > 0;
   if (zonderDatums) {
     statistieken.datumModus = "eerste-gezien";
+  } else if (aanvullen) {
+    const metLijstDatum = geldig.filter((b) => b.gepubliceerdOp && !b.datumGemeten).length;
+    const opDetail = geldig.filter((b) => b.datumGemeten);
+    statistieken.aanvullen = {
+      zonderLijstDatum: aantal - metLijstDatum,
+      steekproef: opDetail.length,
+      metDetailDatum: opDetail.filter((b) => b.gepubliceerdOp && dagSleutel(b.gepubliceerdOp)).length,
+    };
   } else if (bron.datumVanDetail && datumDekking < MIN_DETAIL_DATUMDEKKING) {
+    codes.push("datum-fout");
     statistieken.datumFout = true;
     redenen.push(`Ook op de berichtpagina's is de datum niet betrouwbaar te lezen: ${metDatum.length} van ${gemeten.length} in de steekproef (minimaal ${Math.round(MIN_DETAIL_DATUMDEKKING * 100)}% nodig).`);
   } else if (!bron.datumVanDetail && datumDekking < MIN_DATUMDEKKING) {
+    codes.push("datum-fout");
     statistieken.datumFout = true;
     redenen.push(
       `Slechts ${metDatum.length} van ${aantal} berichten hebben een leesbare datum. De dagelijkse run weert berichten zonder datum als "te oud", dus deze bron zou vrijwel niets opleveren. Staan de datums zonder jaar (zoals "30 sep")? Bij een nieuwslijst leidt "Bron toevoegen" het jaar zelf af (en probeert dat vóór het afkeurt); blijft het hierbij, dan staat er echt geen leesbare datum bij de berichten.`
@@ -171,6 +216,7 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
     // geen eisen aan datums
   } else if (metDatum.length >= 5 && uniekeDagen.size === 1) {
     statistieken.datumGelijk = true;
+    codes.push("datum-gelijk");
     redenen.push(`Alle ${metDatum.length} berichten hebben dezelfde datum (${[...uniekeDagen][0]}); waarschijnlijk wordt de datum van de pagina gepakt in plaats van die van elk bericht.`);
   } else if (metDatum.length >= 2 && uniekeDagen.size === 1) {
     waarschuwingen.push(`Alle ${metDatum.length} berichten met datum hebben dezelfde dag (${[...uniekeDagen][0]}); controleer of dat klopt.`);
@@ -184,7 +230,7 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
     const geslaagd = redenen.length === 0;
     const rustig = geslaagd && aantal < WEINIG_BERICHTEN;
     if (rustig) waarschuwingen.push(`Slechts ${aantal} bericht(en) in de feed; de bron krijgt rustig: true zodat de dagelijkse run dit niet als fout meldt.`);
-    return { geslaagd, twijfel: false, rustig, aantal, redenen, waarschuwingen, dekking: 1.0, ontbrekend: [], geldig, statistieken, feedModus: true };
+    return { geslaagd, twijfel: false, rustig, aantal, redenen, waarschuwingen, codes, dekking: 1.0, ontbrekend: [], geldig, statistieken, feedModus: true };
   }
 
   let dekking = null;
@@ -201,7 +247,23 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
     statistieken.verwacht = verwacht.length;
     statistieken.gevondenVanVerwacht = gevonden.length;
     if (dekking < MIN_DEKKING) {
-      redenen.push(`Deze methode vindt ${gevonden.length} van de ${verwacht.length} berichten die Gemini op de pagina ziet (minimaal ${Math.round(MIN_DEKKING * 100)}% nodig).`);
+      // Eerst per scope kijken: vindt de methode vrijwel alle berichten onder het pad van de lijstpagina, en ontbreken alleen
+      // berichten van daarbuiten (doorgeplaatst van een andere site of rubriek), dan is de lijst van deze bron wel volledig.
+      const scope = bepaalScope(verwacht, siteUrl);
+      const scopeGevonden = scope ? scope.binnen.filter((v) => gevondenSet.has(normaliseerUrl(v.url))).length : 0;
+      const scopeDekking = scope && scope.binnen.length ? scopeGevonden / scope.binnen.length : 0;
+      if (scope && scope.binnen.length >= MIN_SCOPE_AANTAL && scope.buiten.length > 0 && scopeDekking >= MIN_DEKKING) {
+        statistieken.scopeBinnen = scope.binnen.length;
+        statistieken.scopeBuiten = scope.buiten.length;
+        statistieken.dekkingScope = scopeDekking;
+        codes.push("dekking-scope");
+        waarschuwingen.push(
+          `Deze methode vindt ${gevonden.length} van de ${verwacht.length} berichten die Gemini op de pagina ziet, maar wel ${scopeGevonden} van de ${scope.binnen.length} onder ${lijstPadVan(siteUrl)}. De ${scope.buiten.length} andere staan elders op de site (waarschijnlijk doorgeplaatst, bijvoorbeeld landelijk nieuws) en horen niet bij deze bron.`
+        );
+      } else {
+        codes.push("dekking-laag");
+        redenen.push(`Deze methode vindt ${gevonden.length} van de ${verwacht.length} berichten die Gemini op de pagina ziet (minimaal ${Math.round(MIN_DEKKING * 100)}% nodig).`);
+      }
     }
     if (SELECTOR_TYPES.includes(bron.type) && !bron.paginering && verwacht.length < 50 && aantal > verwacht.length * 2 + 3) {
       waarschuwingen.push(`Het recept vindt ${aantal} items, Gemini ziet er maar ${verwacht.length}. Mogelijk worden ook menu- of zijbalk-items meegenomen.`);
@@ -214,6 +276,7 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
       statistieken.padDekking = dekkingPad;
       const padLijktOpBerichten = padKandidaten.length <= verwacht.length * 1.5 + 3;
       if (dekkingPad < PADKANDIDATEN_MAX_DEKKING && padKandidaten.length >= PADKANDIDATEN_MIN_AANTAL && padLijktOpBerichten) {
+        codes.push("pad-dekking-laag");
         redenen.push(
           `Het recept vindt maar ${padGevonden} van de ${padKandidaten.length} links onder hetzelfde pad als de lijstpagina (${Math.round(dekkingPad * 100)}%). Dat zijn er bijna net zoveel als Gemini ziet, dus dit lijken echte berichtlinks: het recept mist waarschijnlijk een groot deel van de lijst.`
         );
@@ -256,7 +319,7 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
   const rustig = geslaagd && aantal < WEINIG_BERICHTEN;
   if (rustig) waarschuwingen.push(`Slechts ${aantal} bericht(en) gevonden; de bron krijgt rustig: true zodat de dagelijkse run dit niet als fout meldt.`);
 
-  return { geslaagd, twijfel: geslaagd && twijfel, rustig, aantal, redenen, waarschuwingen, dekking, ontbrekend, geldig, statistieken };
+  return { geslaagd, twijfel: geslaagd && twijfel, rustig, aantal, redenen, waarschuwingen, codes, dekking, ontbrekend, geldig, statistieken };
 }
 
 function telBinnenVenster(oordeel, bron) {
@@ -360,6 +423,7 @@ async function controleerTekst(oordeel, bron, opties = {}) {
   oordeel.rustig = false;
   // Als dit de ENIGE reden is (de lijst zelf is in orde), kan de bron als "alleen kop en link" worden toegevoegd.
   oordeel.alleenTekstFout = oordeel.redenen.length === 0;
+  oordeel.codes = [...(oordeel.codes || []), "tekst-ontbreekt"];
   oordeel.redenen.push(
     `Te weinig berichten leveren bruikbare tekst op: ${oordeel.tekstTekst}, minimaal ${Math.round(MIN_TEKST_DEKKING * 100)}% met ${MIN_TEKST_TEKENS} tekens of meer nodig${details.length ? ` (${details.join(", ")})` : ""}. Gemini zou van deze bron vooral titels zien en kan het gevolg voor mensen dan niet beoordelen.`
   );
@@ -378,6 +442,7 @@ async function testBron(bron, opties = {}) {
       twijfel: false,
       rustig: false,
       aantal: 0,
+      codes: [infra ? "site-onbereikbaar" : "scraper-fout"],
       redenen: [
         infra
           ? `De pagina was tijdens het testen niet bereikbaar (${fout.message}${oorzaakTekst(fout)}). Dit zegt niets over het recept zelf.`
@@ -392,6 +457,9 @@ async function testBron(bron, opties = {}) {
   }
   let detail = null;
   if (bron.datumVanDetail) detail = await vulSteekproef(berichten, { haalHtml: opties.haalHtml, pauzeMs: opties.tekstPauzeMs });
+  else if (Array.isArray(bron.datumAanvullen) && bron.datumAanvullen.includes("detail")) {
+    detail = await vulSteekproefAanvullend(berichten, { haalHtml: opties.haalHtml, pauzeMs: opties.tekstPauzeMs });
+  }
   const oordeel = beoordeelResultaat(bron, berichten, opties);
   if (detail && detail.steekproef > 0 && detail.fouten === detail.steekproef) oordeel.infra = true;
   if (oordeel.geslaagd && !opties.zonderTekstControle && !opties.feedModus) {
@@ -417,6 +485,9 @@ function voorbeeldRegels(oordeel, aantal = 3) {
 
 module.exports = {
   normaliseerUrl,
+  lijstPadVan,
+  bepaalScope,
+  MIN_SCOPE_AANTAL,
   registreerbaarDomein,
   draaiScraper,
   beoordeelResultaat,

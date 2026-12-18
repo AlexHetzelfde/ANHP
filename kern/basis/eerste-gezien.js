@@ -145,4 +145,69 @@ function verwerk({ bron, berichten, staat, nu = new Date() }) {
   return { berichten: uit, nieuw: uit.length, soort };
 }
 
-module.exports = { MODUS, MAX_BEWAARD, MAX_BASIS, MAX_NIEUW_PER_RUN, isEersteGezien, sleutel, leegStaat, leesStaat, lijstVan, maakBasis, verwerk };
+/** Draait deze bron de datumketen met "eerste-gezien" als laatste stap (bron.datumAanvullen)? */
+function isAanvullend(bron) {
+  return Boolean(bron) && Array.isArray(bron.datumAanvullen) && bron.datumAanvullen.includes(MODUS);
+}
+
+/**
+ * De laatste stap van de datumketen: berichten die na de lijst en de berichtpagina nog steeds geen datum hebben, krijgen de
+ * datum van deze run als ze nieuw zijn (niet eerder gezien). Anders dan verwerk() blijft de hele lijst bestaan: berichten
+ * met een datum veranderen niet en worden alleen onthouden, zodat een bericht dat later zijn datum kwijtraakt niet ineens
+ * als nieuw telt.
+ *
+ * Berichten die al bekend waren en nog steeds geen datum hebben, blijven zonder datum (en vallen dus als "te oud" af).
+ * Bij meer dan MAX_NIEUW_PER_RUN nieuwe berichten zonder datum wordt er niets gedateerd: de site is dan waarschijnlijk veranderd.
+ *
+ * @returns {{ berichten: Array, gedateerd: number, soort: string, overgeslagen?: number }} dezelfde berichten (aangepast)
+ */
+function verwerkAanvullend({ bron, berichten, staat, nu = new Date() }) {
+  const lijst = lijstVan(berichten);
+  if (lijst.length === 0) return { berichten, gedateerd: 0, soort: "leeg" };
+
+  let vermelding = staat.bronnen[bron.id];
+  let soort = "gewoon";
+  if (!vermelding) {
+    const basis = bron.gezienBasis && Array.isArray(bron.gezienBasis.urls) ? bron.gezienBasis : null;
+    if (!basis) {
+      staat.bronnen[bron.id] = nieuweVermelding(lijst, nu);
+      return { berichten, gedateerd: 0, soort: "eerste-keer" };
+    }
+    vermelding = { sinds: typeof basis.op === "string" ? basis.op : nu.toISOString(), urls: basis.urls.filter((u) => typeof u === "string") };
+    soort = "basis-uit-bronbestand";
+  }
+
+  const bekend = new Set(vermelding.urls);
+  const teDateren = new Set(lijst.filter((x) => !bekend.has(x.sleutel) && !x.bericht.gepubliceerdOp).map((x) => x.sleutel));
+  const huidig = new Set(lijst.map((x) => x.sleutel));
+  const behouden = vermelding.urls.filter((u) => !huidig.has(u));
+  const eerste = lijst[0].bericht;
+  const nieuweStaat = (extra = {}) => ({
+    sinds: vermelding.sinds,
+    laatsteRun: nu.toISOString(),
+    ...(vermelding.herbasisOp ? { herbasisOp: vermelding.herbasisOp } : {}),
+    ...extra,
+    laatsteUrl: eerste.url,
+    laatsteTitel: String(eerste.titel || "").slice(0, 160),
+    urls: [...lijst.map((x) => x.sleutel), ...behouden].slice(0, MAX_BEWAARD),
+  });
+
+  if (teDateren.size > MAX_NIEUW_PER_RUN) {
+    staat.bronnen[bron.id] = nieuweStaat({ herbasisOp: nu.toISOString() });
+    return { berichten, gedateerd: 0, soort: "herbasis", overgeslagen: teDateren.size };
+  }
+
+  staat.bronnen[bron.id] = nieuweStaat();
+  const datum = nu.toISOString();
+  let gedateerd = 0;
+  for (const b of berichten) {
+    if (b.url && !b.gepubliceerdOp && teDateren.has(sleutel(b.url))) {
+      b.gepubliceerdOp = datum;
+      b.datumBron = MODUS;
+      gedateerd++;
+    }
+  }
+  return { berichten, gedateerd, soort };
+}
+
+module.exports = { MODUS, MAX_BEWAARD, MAX_BASIS, MAX_NIEUW_PER_RUN, isEersteGezien, isAanvullend, sleutel, leegStaat, leesStaat, lijstVan, maakBasis, verwerk, verwerkAanvullend };

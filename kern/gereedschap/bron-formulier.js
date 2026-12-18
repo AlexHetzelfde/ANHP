@@ -26,6 +26,7 @@ const LABELS = {
   onderwerp: "Onderwerp",
   herkomst: "Herkomst",
   opties: "Opties",
+  extraHtml: "Extra HTML (optioneel)",
   verwijderen: "Bronnen om te verwijderen",
   verwijderIds: "Of typ de bron-id's (één per regel)",
   bevestiging: "Bevestiging",
@@ -126,6 +127,12 @@ ${lijst(HERKOMST_OPTIES)}
         - label: ${q(OPTIE_TWIJFEL)}
         - label: ${q(OPTIE_VERVANG)}
         - label: ${q(OPTIE_GEEN_AGENDAFILTER)}
+  - type: textarea
+    id: extra-html
+    attributes:
+      label: ${q(LABELS.extraHtml)}
+      description: ${q("Alleen voor een pagina die berichten pas laadt na een klik (zoals 'Meer laden') of die verschillende soorten kaarten toont. Plak hier de HTML van wat de site dan teruggeeft (in je browser: Netwerk, de aanvraag na de klik, Antwoord). Meerdere stukken: zet een regel met alleen ===== ertussen. NH-ANP controleert daarmee of het recept ook de kaartsoorten vindt die op de eerste pagina niet staan. Geldt voor alle urls in dit issue: gebruik het bij voorkeur voor één url. Maximaal ongeveer 60.000 tekens.")}
+      render: html
 `;
 }
 
@@ -182,6 +189,19 @@ function leesSecties(body) {
 
 const isLeeg = (tekst) => !tekst || /^(_no response_|none|geen)$/i.test(tekst.trim());
 
+// De extra HTML uit het formulier: GitHub zet een veld met render: html tussen een codeblok, dat hier weer weg moet.
+// Meerdere stukken staan gescheiden door een regel met alleen =====.
+function leesExtraHtml(tekst) {
+  if (isLeeg(tekst)) return [];
+  let t = String(tekst).trim();
+  const omheind = t.match(/^(`{3,})[a-z]*\n([\s\S]*?)\n\1\s*$/i);
+  if (omheind) t = omheind[2];
+  return t
+    .split(/^={5,}\s*$/m)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 50);
+}
+
 function laatsteHaakje(tekst, toegestaan) {
   const m = String(tekst || "").match(/\(([^()]+)\)\s*$/);
   return m && (!toegestaan || toegestaan.includes(m[1])) ? m[1] : null;
@@ -221,6 +241,7 @@ function leesIssue(body, { menu = [] } = {}) {
     accepteerTwijfel: aangevinkt(OPTIE_TWIJFEL),
     vervang: aangevinkt(OPTIE_VERVANG),
     geenAgendaFilter: aangevinkt(OPTIE_GEEN_AGENDAFILTER),
+    extraHtml: leesExtraHtml(sec[LABELS.extraHtml]),
     fouten,
   };
 }
@@ -295,5 +316,6 @@ module.exports = {
   maakVerwijderFormulierTekst,
   leesSecties,
   leesIssue,
+  leesExtraHtml,
   leesVerwijderIssue,
 };

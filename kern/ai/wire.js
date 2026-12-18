@@ -792,7 +792,10 @@ function maakBerichtRecord(b, profiel, versie, tekst, nu, opties = {}) {
     prio: profiel.prio,
     // Bij een update is "tijd" het moment waarop wij de wijziging zagen.
     tijd: isUpdate ? nu.toISOString() : b.gepubliceerdOp,
-    heeftTijd: isUpdate ? true : heeftEchteTijd(b.gepubliceerdOp),
+    // Een datum uit de datumketen ("eerste gezien", zie basis/eerste-gezien.js) is het moment waarop wij het bericht zagen,
+    // niet de publicatietijd: geen kloktijd tonen en het markeren, zodat niemand het voor een publicatiedatum aanziet.
+    heeftTijd: isUpdate ? true : b.datumBron === "eerste-gezien" ? false : heeftEchteTijd(b.gepubliceerdOp),
+    ...(b.datumBron === "eerste-gezien" && !isUpdate ? { tijdGeschat: true } : {}),
     woorden: opties.seed || !tekst ? null : aantalWoorden(tekst),
     afgekapt: tekst.length >= AFGEKAPT_VANAF_TEKENS,
     bronId: b.bronId,
@@ -1262,6 +1265,7 @@ module.exports = {
   amsterdamNaarIso,
   amsterdamTijd,
   heeftEchteTijd,
+  maakBerichtRecord,
   aantalWoorden,
   maakAgendaItem,
   maakChecklist,
