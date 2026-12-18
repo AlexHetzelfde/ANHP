@@ -93,3 +93,9 @@ body:
         - label: "Ook een twijfelgeval toevoegen (alleen nadat ik de voorbeelden heb gezien)"
         - label: "Een bestaande bron met dezelfde url of hetzelfde id vervangen"
         - label: "Alleen voor agendabronnen: het jubileum- en debuutfilter overslaan (alle evenementen van deze bron tonen, bijvoorbeeld bij vergaderingen)"
+  - type: textarea
+    id: extra-html
+    attributes:
+      label: "Extra HTML (optioneel)"
+      description: "Alleen voor een pagina die berichten pas laadt na een klik (zoals 'Meer laden') of die verschillende soorten kaarten toont. Plak hier de HTML van wat de site dan teruggeeft (in je browser: Netwerk, de aanvraag na de klik, Antwoord). Meerdere stukken: zet een regel met alleen ===== ertussen. NH-ANP controleert daarmee of het recept ook de kaartsoorten vindt die op de eerste pagina niet staan. Geldt voor alle urls in dit issue: gebruik het bij voorkeur voor één url. Maximaal ongeveer 60.000 tekens."
+      render: html
