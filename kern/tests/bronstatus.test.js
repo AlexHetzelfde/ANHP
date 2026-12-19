@@ -171,10 +171,15 @@ test("een herstelbare bron die leeg is, krijgt eerst een herstelpoging (en pas o
   const op = melding.bepaalActies({ view: viewMet(herstelbaar), openIssues: [], bestaandeIds: ["stuk"], uur: melding.HERSTEL_UUR_UTC });
   assert.deepEqual(op.herstel, ["stuk"]);
   assert.equal(op.aanmaken.length, 0, "herstel-bronnen.js maakt zelf het issue; een eigen issue zou dat blokkeren");
-  // Een geblokkeerde bron (403) wordt niet "hersteld": alleen gemeld.
+  // Een geblokkeerde bron (403) krijgt ook eerst een herstelpoging: de ontdekking probeert dan de feed, andere koppen en (als die
+  // is ingesteld) de relay. Lukt dat niet, dan maakt herstel-bronnen.js zelf het issue, net als bij een lege bron.
   const geblokkeerd = stukBron({ kan: { herstellen: true, verwijderen: true }, reden: { categorie: "geblokkeerd", tekst: "403" } });
   const g = melding.bepaalActies({ view: viewMet(geblokkeerd), openIssues: [], bestaandeIds: ["stuk"], uur: melding.HERSTEL_UUR_UTC });
-  assert.deepEqual([g.aanmaken.length, g.herstel.length], [1, 0]);
+  assert.deepEqual([g.aanmaken.length, g.herstel.length], [0, 1]);
+  // Een bron die we echt niet kunnen herstellen (eigen scraper), wordt alleen gemeld.
+  const eigen = stukBron({ kan: { herstellen: false, verwijderen: false }, reden: { categorie: "geblokkeerd", tekst: "403" } });
+  const e = melding.bepaalActies({ view: viewMet(eigen), openIssues: [], bestaandeIds: ["stuk"], uur: melding.HERSTEL_UUR_UTC });
+  assert.deepEqual([e.aanmaken.length, e.herstel.length], [1, 0]);
 });
 
 test("een issue sluit zodra de bron weer werkt of is verwijderd; andere issues blijven ongemoeid", () => {

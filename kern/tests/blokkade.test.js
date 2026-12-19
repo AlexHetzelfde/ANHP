@@ -1,0 +1,170 @@
+// tests/blokkade.test.js
+// De blokkade-herkenning (basis/blokkade.js) en de alternatieve ophaalroutes in haalOp: alles op signalen,
+// nergens een hostnaam.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+process.env.NHANP_HERHAAL_PAUZE_MS = "0";
+
+const { classificeerBlokkade, leesSignalen, blokkadeCode, isBlokkadeStatus } = require("../basis/blokkade");
+const hulp = require("../basis/hulpmiddelen");
+
+function antwoord(status, headers = {}, body = "") {
+  return { ok: status >= 200 && status < 300, status, headers: new Headers(headers), text: async () => body };
+}
+
+function metFetch(fn, werk) {
+  const oud = global.fetch;
+  global.fetch = fn;
+  const schoon = () => {
+    global.fetch = oud;
+    hulp.wisHostRoutes();
+    delete process.env.NHANP_RELAY_URL;
+    delete process.env.NHANP_RELAY_TOKEN;
+    delete process.env.NHANP_ROUTES;
+  };
+  return Promise.resolve(werk()).finally(schoon);
+}
+
+test("classificeer: Cloudflare-uitdaging herkend aan cf-mitigated of de body", () => {
+  const a = classificeerBlokkade(leesSignalen(antwoord(403, { server: "cloudflare", "cf-mitigated": "challenge" }), ""));
+  assert.equal(a.soort, "cloudflare-uitdaging");
+  const b = classificeerBlokkade(leesSignalen(antwoord(403, { server: "cloudflare" }), "<title>Just a moment...</title>"));
+  assert.equal(b.soort, "cloudflare-uitdaging");
+});
+
+test("classificeer: Cloudflare zonder uitdaging is een regel; een andere firewall krijgt zijn naam", () => {
+  const regel = classificeerBlokkade(leesSignalen(antwoord(403, { server: "cloudflare", "cf-ray": "abc" }), "Error 1020 Access denied"));
+  assert.equal(regel.soort, "cloudflare-regel");
+  const waf = classificeerBlokkade(leesSignalen(antwoord(403, { "x-sucuri-id": "123" }), ""));
+  assert.equal(waf.soort, "waf");
+  assert.equal(waf.leverancier, "Sucuri");
+});
+
+test("classificeer: 429 is te druk, 503 overbelast, kale 403 toegang geweigerd, 404 geen blokkade", () => {
+  assert.equal(classificeerBlokkade(leesSignalen(antwoord(429, { "retry-after": "30" }), "")).soort, "te-druk");
+  assert.equal(classificeerBlokkade(leesSignalen(antwoord(503), "")).soort, "overbelast");
+  assert.equal(classificeerBlokkade(leesSignalen(antwoord(403), "")).soort, "toegang-geweigerd");
+  assert.equal(classificeerBlokkade(leesSignalen(antwoord(404), "")), null);
+  assert.equal(isBlokkadeStatus(404), false);
+  assert.equal(blokkadeCode({ soort: "waf" }), "blokkade-waf");
+});
+
+test("leesSignalen faalt nooit, ook niet zonder headers of body", () => {
+  const s = leesSignalen({ status: 403 }, undefined);
+  assert.equal(s.status, 403);
+  assert.deepEqual(s.headers, {});
+  assert.equal(s.bodyStuk, "");
+});
+
+test("haalOp: een kale 403 behoudt de oude melding, krijgt de soort mee en probeert eerst nog browser-headers", async () => {
+  const aanroepen = [];
+  await metFetch(async (url, opties) => {
+    aanroepen.push({ url, headers: opties.headers });
+    return antwoord(403);
+  }, async () => {
+    await assert.rejects(() => hulp.haalOp("https://voorbeeld.test/nieuws", 3, { stil: true }), (fout) => {
+      assert.equal(fout.message, "HTTP 403 voor https://voorbeeld.test/nieuws");
+      assert.equal(fout.blokkade.soort, "toegang-geweigerd");
+      assert.deepEqual(fout.probeerdeRoutes, ["direct", "browser-headers"]);
+      assert.match(hulp.oorzaakTekst(fout), /weigert dit verzoek/);
+      return true;
+    });
+  });
+  assert.equal(aanroepen.length, 4, "3 gewone pogingen + 1 met browser-headers");
+  assert.ok(aanroepen[3].headers["Sec-Fetch-Mode"], "de laatste poging stuurt browser-headers mee");
+  assert.equal(aanroepen[0].headers["Sec-Fetch-Mode"], undefined);
+});
+
+test("haalOp: een bewuste Cloudflare-weigering wordt niet herhaald (geen zin), maar krijgt wel de alternatieve route", async () => {
+  let teller = 0;
+  await metFetch(async () => {
+    teller++;
+    return antwoord(403, { server: "cloudflare", "cf-ray": "x" }, "Access denied");
+  }, async () => {
+    await assert.rejects(() => hulp.haalOp("https://voorbeeld.test/", 3, { stil: true }), (fout) => fout.blokkade.soort === "cloudflare-regel");
+  });
+  assert.equal(teller, 2, "1 directe poging + 1 met browser-headers");
+});
+
+test("haalOp: lukt het met browser-headers, dan wordt die route onthouden voor de host", async () => {
+  const gezien = [];
+  await metFetch(async (url, opties) => {
+    gezien.push(Boolean(opties.headers["Sec-Fetch-Mode"]));
+    return opties.headers["Sec-Fetch-Mode"] ? antwoord(200, {}, "<html>ok</html>") : antwoord(403, { server: "x" }, "");
+  }, async () => {
+    const tekst = await hulp.haalOp("https://voorbeeld.test/a", 3, { stil: true });
+    assert.equal(tekst, "<html>ok</html>");
+    assert.equal(hulp.gelukteRoute("voorbeeld.test"), "browser-headers");
+    const vorige = gezien.length;
+    await hulp.haalOp("https://voorbeeld.test/b", 3, { stil: true });
+    assert.equal(gezien.length, vorige + 1, "de tweede keer meteen de route die werkt, zonder eerst te falen");
+    assert.equal(gezien[gezien.length - 1], true);
+  });
+});
+
+test("haalOp: relay wordt alleen gebruikt als hij is ingesteld, en het token komt niet in een melding", async () => {
+  const doelen = [];
+  await metFetch(async (url, opties) => {
+    doelen.push(url);
+    if (url.startsWith("https://relay.test/")) {
+      assert.equal(opties.headers["X-Relay-Token"], "geheim");
+      return antwoord(200, {}, "via relay");
+    }
+    return antwoord(403, { server: "cloudflare", "cf-mitigated": "challenge" }, "");
+  }, async () => {
+    process.env.NHANP_RELAY_URL = "https://relay.test/ophalen";
+    process.env.NHANP_RELAY_TOKEN = "geheim";
+    const tekst = await hulp.haalOp("https://voorbeeld.test/x", 3, { stil: true });
+    assert.equal(tekst, "via relay");
+    assert.equal(hulp.gelukteRoute("voorbeeld.test"), "relay");
+    assert.ok(doelen.some((d) => d.includes(encodeURIComponent("https://voorbeeld.test/x"))));
+  });
+});
+
+test("haalOp: een host met bewezen route 'relay' gaat meteen via de relay", async () => {
+  const doelen = [];
+  await metFetch(async (url) => {
+    doelen.push(url);
+    return antwoord(200, {}, "ok");
+  }, async () => {
+    process.env.NHANP_RELAY_URL = "https://relay.test/ophalen";
+    process.env.NHANP_RELAY_TOKEN = "geheim";
+    hulp.zetHostRoute("voorbeeld.test", "relay");
+    await hulp.haalOp("https://voorbeeld.test/", 3, { stil: true });
+    assert.equal(doelen.length, 1);
+    assert.ok(doelen[0].startsWith("https://relay.test/"));
+  });
+});
+
+test("haalOp: NHANP_ROUTES=uit en een 404 laten alles zoals het was", async () => {
+  let teller = 0;
+  await metFetch(async () => {
+    teller++;
+    return antwoord(403);
+  }, async () => {
+    process.env.NHANP_ROUTES = "uit";
+    await assert.rejects(() => hulp.haalOp("https://voorbeeld.test/", 3, { stil: true }));
+  });
+  assert.equal(teller, 3);
+
+  teller = 0;
+  await metFetch(async () => {
+    teller++;
+    return antwoord(404);
+  }, async () => {
+    await assert.rejects(() => hulp.haalOp("https://voorbeeld.test/weg", 3, { stil: true }), (f) => f.blokkade === undefined && f.message === "HTTP 404 voor https://voorbeeld.test/weg");
+  });
+  assert.equal(teller, 3);
+});
+
+test("haalOp: een POST krijgt nooit alternatieve routes", async () => {
+  let teller = 0;
+  await metFetch(async () => {
+    teller++;
+    return antwoord(403);
+  }, async () => {
+    await assert.rejects(() => hulp.haalOp("https://voorbeeld.test/api", 2, { stil: true, methode: "POST", body: "{}" }));
+  });
+  assert.equal(teller, 2);
+});

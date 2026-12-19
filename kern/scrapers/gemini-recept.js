@@ -49,7 +49,7 @@ function bruikbareHref(href) {
  * is, uit de eerste <img> binnen het item. De url wordt absoluut gemaakt
  * tegen paginaUrl (optioneel — alleen als de scraper hem heeft).
  */
-function leesItem($, el, selectors, paginaUrl) {
+function leesItem($, el, selectors, paginaUrl, fotoRoute = null) {
   const { titelSelector, linkSelector, datumSelector, datumAttribuut, samenvattingSelector, fotoSelector, fotoAttribuut } = selectors;
 
   const titelEl = titelSelector ? vindInItem($, el, titelSelector) : $(el);
@@ -91,7 +91,7 @@ function leesItem($, el, selectors, paginaUrl) {
 
   // Foto: via fotoSelector als Gemini die heeft gegeven, anders via de
   // ingebouwde fallback (eerste <img> in het item).
-  const foto = haalFotoUitItem($, el, fotoSelector || null, fotoAttribuut || null, paginaUrl);
+  const foto = haalFotoUitItem($, el, fotoSelector || null, fotoAttribuut || null, paginaUrl, fotoRoute);
 
   return { titel, link, datumTekst, datumTekstAlle, samenvatting, foto };
 }
@@ -100,7 +100,7 @@ function leesItem($, el, selectors, paginaUrl) {
 function leesPagina($, bron, paginaUrl) {
   const berichten = [];
   $(bron.selectors.itemSelector).each((_, el) => {
-    const { titel, link, datumTekst, datumTekstAlle, samenvatting, foto } = leesItem($, el, bron.selectors, paginaUrl);
+    const { titel, link, datumTekst, datumTekstAlle, samenvatting, foto } = leesItem($, el, bron.selectors, paginaUrl, bron.foto && bron.foto.route);
     if (!titel || !link) return;
 
     // Val terug op de titel/item-tekst zelf als er geen los datum-element is

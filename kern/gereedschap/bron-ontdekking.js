@@ -15,7 +15,11 @@
 // ontdekBron().
 
 const cheerio = require("cheerio");
-const { haalOp, oorzaakTekst, startResponsCache, stopResponsCache } = require("../basis/hulpmiddelen");
+const { haalOp, oorzaakTekst, startResponsCache, stopResponsCache, gelukteRoute } = require("../basis/hulpmiddelen");
+const { blokkadeCode, beschrijfBlokkade } = require("../basis/blokkade");
+const { leesSiteNaam } = require("../basis/sitenaam");
+const { bewijsDatumUitUrl } = require("./datum-uit-url");
+const { zoekFotoRoute } = require("./foto-ladder");
 const { testBron, normaliseerUrl, voorbeeldRegels, SELECTOR_TYPES, MIN_DEKKING } = require("./bron-poort");
 const { probeerGeneriekePatronen } = require("../scrapers/generieke-lijst");
 const { feedKandidaten } = require("../scrapers/feed-varianten");
@@ -131,6 +135,39 @@ function noteer(verslag, log, stap, kandidaat, oordeel) {
 
 const pauze = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Is de pagina geblokkeerd, dan probeert dit of een feed op de gewone adressen wel te lezen is. Zonder de pagina zelf valt er
+// niets te vergelijken met een lijst van Gemini, dus de feed wordt getoetst als een directe feed (feedModus).
+async function probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag }) {
+  let kandidaten = [];
+  try {
+    kandidaten = feedKandidaten(url, cheerio.load("")).slice(0, 12);
+  } catch {
+    return null;
+  }
+  if (kandidaten.length === 0) return null;
+  log.log(`  Is een feed wel bereikbaar? ${kandidaten.length} adres(sen) proberen...`);
+  for (const feedUrl of kandidaten) {
+    await pauze(150);
+    let tekst;
+    try {
+      tekst = await haalOp(feedUrl, 1, { stil: true, alternatieven: false });
+    } catch {
+      continue;
+    }
+    if (!tekst || !/<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000))) continue;
+    log.log(`  Feed gevonden: ${feedUrl} (${tekst.length} tekens)`);
+    const oordeel = await testBron({ ...basis, type: "rss", url: feedUrl }, { feedModus: true, siteUrl: url });
+    noteer(verslag, log, "feed-zonder-pagina", { type: "rss", url: feedUrl }, oordeel);
+    if (oordeel.geslaagd) {
+      const bron = { ...basis, type: "rss", url: feedUrl };
+      if (soortKeuze === "agenda") bron.soort = "agenda";
+      if (oordeel.rustig) bron.rustig = true;
+      return { bron, oordeel };
+    }
+  }
+  return null;
+}
+
 async function probeerTekst(url) {
   await pauze(150);
   try {
@@ -187,6 +224,7 @@ function bouwEindBron(basis, kandidaat, oordeel, soort, behoud = {}) {
   if (kandidaat.json) bron.json = kandidaat.json;
   if (kandidaat.datumZonderJaar) bron.datumZonderJaar = true;
   if (kandidaat.datumVanDetail) bron.datumVanDetail = true;
+  if (kandidaat.datumUitUrl) bron.datumUitUrl = true;
   if (Array.isArray(kandidaat.datumAanvullen) && kandidaat.datumAanvullen.length) bron.datumAanvullen = kandidaat.datumAanvullen;
   if (kandidaat.ibabs) bron.ibabs = kandidaat.ibabs;
   if (kandidaat.geenTekstOphalen) bron.geenTekstOphalen = true;
@@ -216,15 +254,72 @@ function bepaalSoort(soortKeuze, gebruiktSoort, url, oordeel, geminiSoort) {
 async function ontdekBron(opties) {
   startResponsCache();
   try {
-    return await ontdekBronIntern(opties);
+    const uit = await ontdekBronIntern(opties);
+    return await naBewerking(uit, opties);
   } finally {
     stopResponsCache();
   }
 }
 
+// Wat er na de keuze van een methode nog bij hoort, voor elke bron en zonder iets per site vast te leggen:
+//  1. De ophaalroute: kon de site alleen met een andere route gelezen worden (browser-headers, relay), dan staat die in het
+//     bronbestand (bron.ophaalroute) en speelt de dagelijkse run hem meteen af.
+//  2. De foto-ladder (alleen als de aanroeper dat vraagt): leverde de gewone uitlezing geen foto's, dan wordt een route
+//     gezocht en bewezen (bron.foto), zie foto-ladder.js.
+async function naBewerking(uit, opties) {
+  if (!uit || !uit.bron) return uit;
+  const log = opties.log || console;
+  try {
+    const host = new URL(uit.bron.url).hostname;
+    const route = gelukteRoute(host);
+    if (route && route !== "direct") {
+      uit.bron.ophaalroute = route;
+      uit.info = [...(uit.info || []), `De site liet zich alleen lezen via de route "${route}"; die staat in het bronbestand (ophaalroute) en wordt in de dagelijkse run meteen gebruikt.`];
+      log.log(`  Ophaalroute voor ${host}: ${route}.`);
+    }
+  } catch {
+    // een url die niet te lezen is, valt eerder al op
+  }
+  if (opties.fotoLadder === true && !uit.onbewezen && uit.oordeel) {
+    try {
+      let html = null;
+      try {
+        html = await haalOp(opties.url, 2, { stil: true });
+      } catch {
+        html = null;
+      }
+      const res = await zoekFotoRoute({
+        bron: uit.bron,
+        oordeel: uit.oordeel,
+        html,
+        url: opties.url,
+        haalHtml: opties.haalHtml,
+        controleerFotos: opties.controleerFotos,
+        log,
+      });
+      if (res) {
+        uit.bron.foto = res.foto;
+        uit.info = [...(uit.info || []), ...res.info];
+        uit.oordeel.waarschuwingen = [
+          ...(res.foto.route ? uit.oordeel.waarschuwingen.filter((w) => !/Geen enkele foto in de steekproef|hebben een foto; de rest krijgt/.test(w)) : uit.oordeel.waarschuwingen),
+          ...res.waarschuwingen,
+        ];
+        uit.oordeel.codes = [...(uit.oordeel.codes || []), ...res.codes];
+        log.log(`  ${res.info.join(" ")}`);
+      }
+    } catch (fout) {
+      log.log(`  De foto-ladder kon niet draaien (${fout.message}); de bron blijft zoals hij is.`);
+    }
+  }
+  return uit;
+}
+
 // Types waarvan een lijst met jaarloze datums ("30 sep") automatisch gerepareerd kan worden (zie scrapers/generieke-lijst.js
 // en scrapers/gemini-recept.js: bron.datumZonderJaar).
 const DATUM_REPARATIE_TYPES = ["generieke-lijst", "gemini-recept"];
+
+// Types die een datum uit de url kunnen lezen (bron.datumUitUrl): de scrapers die zelf de berichten uit een lijst halen.
+const URL_DATUM_TYPES = ["generieke-lijst", "gemini-recept"];
 
 // Types met een lijst van berichten met elk een eigen pagina: daar kan de datum van die pagina komen (basis/detail-datum.js).
 const DETAIL_DATUM_TYPES = ["generieke-lijst", "gemini-recept", "wordpress-html", "json-ld", "json-api", "rss"];
@@ -477,9 +572,27 @@ async function ontdekBronIntern(opties) {
     // probeert hem gewoon. Blijft hij leeg, dan zoekt "Bron herstellen" zelf verder; of start Bron toevoegen later
     // opnieuw met hetzelfde id (een onbevestigde bron wordt dan altijd opnieuw bewezen).
     if (ONBEWIJSBAAR.test(String(fout && fout.message))) {
+      // oorzaakTekst bevat bij een herkende blokkade ook wat voor soort het is en wat eraan te doen valt (basis/blokkade.js).
       const reden = `${fout.message}${oorzaakTekst(fout)}`;
-      log.log(`  De pagina is niet te lezen (${reden}). De bron wordt toegevoegd zonder bewijs.`);
-      verslag.push({ stap: "pagina-ophalen", kandidaat: `pagina ophalen: ${url}`, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0 });
+      const blokkade = fout.blokkade || null;
+      const code = blokkadeCode(blokkade);
+      log.log(`  De pagina is niet te lezen (${reden}).`);
+      if (fout.probeerdeRoutes && fout.probeerdeRoutes.length > 1) log.log(`  Geprobeerde routes: ${fout.probeerdeRoutes.join(", ")}.`);
+      verslag.push({ stap: "pagina-ophalen", kandidaat: `pagina ophalen: ${url}`, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0, ...(code ? { codes: [code] } : {}) });
+
+      // De pagina is dicht, maar een feed staat soms wel open (sites sluiten de HTML af, niet de RSS). Eerst dat proberen.
+      const viaFeed = await probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag });
+      if (viaFeed) {
+        return {
+          bron: viaFeed.bron,
+          oordeel: viaFeed.oordeel,
+          verslag,
+          platform: platformInfo,
+          info: [`De pagina ${url} liet zich niet lezen (${blokkade ? blokkade.tekst : fout.message}), maar de feed ${viaFeed.bron.url} wel: de bron gebruikt die.`],
+        };
+      }
+
+      log.log("  De bron wordt toegevoegd zonder bewijs.");
       const bron = {
         ...basis,
         type: "generieke-lijst",
@@ -487,15 +600,26 @@ async function ontdekBronIntern(opties) {
         ...(soortKeuze === "agenda" ? { soort: "agenda" } : {}),
         ...(behoud.detailSelector ? { detailSelector: behoud.detailSelector } : {}),
         onbevestigd: true,
+        onbevestigdSinds: new Date().toISOString().slice(0, 10),
+        ...(blokkade ? { blokkade: blokkade.soort } : {}),
       };
-      const oordeel = { geslaagd: true, twijfel: false, rustig: false, aantal: 0, redenen: [], waarschuwingen: [], dekking: null, ontbrekend: [], geldig: [], statistieken: { ruw: 0, geldig: 0 }, onbewezen: true };
-      return { bron, oordeel, verslag, platform: platformInfo, onbewezen: true, onbewezenReden: reden };
+      const oordeel = { geslaagd: true, twijfel: false, rustig: false, aantal: 0, redenen: [], waarschuwingen: [], dekking: null, ontbrekend: [], geldig: [], statistieken: { ruw: 0, geldig: 0 }, onbewezen: true, codes: code ? [code] : [] };
+      return { bron, oordeel, verslag, platform: platformInfo, onbewezen: true, onbewezenReden: reden, blokkade };
     }
     return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: `Kon de pagina niet ophalen: ${fout.message}${oorzaakTekst(fout)}` };
   }
   const $ = cheerio.load(html);
   const paginaLinks = verzamelPaginaLinks($, url);
   log.log(`  Pagina opgehaald: ${html.length} tekens, ${paginaLinks.size} verschillende links.`);
+
+  // Zonder opgegeven naam: de naam van de site zelf (og:site_name of de titel), in plaats van een afkorting van de url.
+  if (opties.naamAfleiden === true) {
+    const siteNaam = leesSiteNaam($);
+    if (siteNaam) {
+      basis.naam = siteNaam;
+      log.log(`  Naam van de bron afgeleid van de site: "${siteNaam}".`);
+    }
+  }
 
   // Het platform ook uit de pagina zelf (WordPress, Drupal, ...): alleen voor het logboek en de keuze.
   const platformUitPagina = herkenPlatform({ url, html, $ });
@@ -510,11 +634,22 @@ async function ontdekBronIntern(opties) {
   log.log("\nStap 0: Gemini laat de volledige paginacode lezen (referentie voor alle methodes)");
   const { geminiAnalyse, geminiPad } = require("./gemini-recept-lus");
   let analyse = null;
-  try {
-    analyse = await geminiAnalyse({ $, html, url, paginaLinks, apiKey, vraagGemini, verslag, log });
-  } catch (fout) {
-    log.log(`  Gemini-analyse mislukte onverwacht: ${fout.message}`);
-    verslag.push({ stap: "gemini-analyse", kandidaat: "gemini: analyse van de pagina", uitkomst: "afgekeurd", redenen: [`Onverwachte fout: ${fout.message}`], waarschuwingen: [], aantal: 0 });
+  // Zonder referentielijst kan elke methode hooguit als twijfel slagen (de volledigheid is dan niet te bewijzen). Een
+  // storing bij Gemini (bijvoorbeeld een HTTP 503) hoort daar niet toe te leiden: eerst nog een keer proberen.
+  const REFERENTIE_POGINGEN = Math.max(1, Number(opties.referentiePogingen ?? process.env.BRON_REFERENTIE_POGINGEN ?? 2));
+  const referentiePauzeMs = Number(opties.referentiePauzeMs ?? process.env.BRON_REFERENTIE_PAUZE_MS ?? (vraagGemini ? 0 : 8000));
+  for (let poging = 1; poging <= REFERENTIE_POGINGEN; poging++) {
+    try {
+      analyse = await geminiAnalyse({ $, html, url, paginaLinks, apiKey, vraagGemini, verslag, log });
+    } catch (fout) {
+      log.log(`  Gemini-analyse mislukte onverwacht: ${fout.message}`);
+      verslag.push({ stap: "gemini-analyse", kandidaat: "gemini: analyse van de pagina", uitkomst: "afgekeurd", redenen: [`Onverwachte fout: ${fout.message}`], waarschuwingen: [], aantal: 0 });
+    }
+    if (analyse && analyse.referentie && analyse.referentie.length > 0) break;
+    if (poging < REFERENTIE_POGINGEN) {
+      log.log(`  Geen referentielijst van Gemini (poging ${poging}/${REFERENTIE_POGINGEN}); nog een keer proberen...`);
+      if (referentiePauzeMs > 0) await pauze(referentiePauzeMs);
+    }
   }
   const referentie = analyse ? analyse.referentie : [];
   const geminiSoort = analyse ? analyse.soort : null;
@@ -537,6 +672,8 @@ async function ontdekBronIntern(opties) {
   agendaVoorkeurRef = agendaVoorkeur;
 
   async function testKandidaat(kandidaat, extra = {}) {
+    // Met de foto-ladder aan telt de poort ook of de foto-urls echt een afbeelding geven (een paar verzoeken naar de beeldserver).
+    extra = { ...(opties.fotoLadder === true ? { fotoControle: opties.controleerFotos || true } : {}), ...extra };
     let eerste = null;
     if (SELECTOR_TYPES.includes(kandidaat.type) && analyse && analyse.paginering && !kandidaat.paginering) {
       kandidaat = { ...kandidaat, paginering: analyse.paginering };
@@ -570,7 +707,35 @@ async function ontdekBronIntern(opties) {
         }
       }
 
-      // Tweede reparatie: de lijst toont geen bruikbare datum, de berichtpagina's misschien wel. Alleen als de datum het
+      // Tweede reparatie, eerst de goedkoopste en robuustste route: staat de datum in de url (/2026/11/20/titel)? Dan hoeft de run
+      // geen berichtpagina's op te halen. Alleen aan als bewezen: bijna alle urls hebben een datum, en die klopt met de pagina.
+      const metUrlDatum = oordeel.statistieken || {};
+      if (!oordeel.geslaagd && (metUrlDatum.datumFout || metUrlDatum.datumGelijk) && oordeel.redenen.length === 1 && (metUrlDatum.geldig || 0) >= 3 && variant !== "agenda" && URL_DATUM_TYPES.includes(kandidaat.type) && !kandidaat.datumUitUrl) {
+        const bewijs = await bewijsDatumUitUrl(oordeel.geldig, { haalHtml: opties.haalHtml });
+        if (bewijs.ok) {
+          log.log(`    ↻ Reparatie: de datum staat in de url (${Math.round(bewijs.urlDekking * 100)}% van de berichten) en klopt met ${bewijs.overeen} van ${bewijs.vergeleken} berichtpagina's.`);
+          const { datumZonderJaar: _zj, ...zonderJaar } = testBronConfig;
+          const hersteld = await testBron({ ...zonderJaar, datumUitUrl: true }, { siteUrl: url, ...extra });
+          verslag.push({
+            stap: "reparatie",
+            kandidaat: `reparatie: datum uit de url bij ${kandidaat.type}`,
+            uitkomst: hersteld.geslaagd ? "geslaagd" : "afgekeurd",
+            redenen: hersteld.redenen,
+            waarschuwingen: [],
+            aantal: hersteld.aantal,
+          });
+          if (hersteld.geslaagd) {
+            hersteld.waarschuwingen.push(`De lijst toont geen bruikbare datum, maar de datum staat in de url van elk bericht en klopt bij ${bewijs.overeen} van ${bewijs.vergeleken} gecontroleerde berichtpagina's. De run leest hem uit de url: geen extra verzoeken per bericht.`);
+            hersteld.codes = [...(hersteld.codes || []), "datum-uit-url"];
+            oordeel = hersteld;
+            gebruikt = { ...kandidaat, datumUitUrl: true };
+          }
+        } else if (bewijs.urlDekking >= 0.5) {
+          log.log(`    ↻ De datum uit de url is niet bewezen: ${bewijs.reden}.`);
+        }
+      }
+
+      // Derde reparatie: de lijst toont geen bruikbare datum, de berichtpagina's misschien wel. Alleen als de datum het
       // enige probleem is, en nooit bij agenda's (daar telt de datum van het evenement, niet die van plaatsing).
       const nu = oordeel.statistieken || {};
       if (!oordeel.geslaagd && (nu.datumFout || nu.datumGelijk) && oordeel.redenen.length === 1 && (nu.geldig || 0) >= 3 && variant !== "agenda" && DETAIL_DATUM_TYPES.includes(kandidaat.type)) {

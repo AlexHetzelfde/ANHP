@@ -32,6 +32,8 @@ const { scrapeCamera } = require("./camera");
 const { scrapeTed } = require("./ted");
 const { scrapeTenderned } = require("./tenderned");
 const { scrapeStroomstoringen } = require("./stroomstoringen");
+const { schoonBericht } = require("../basis/tekstschoon");
+const { zetHostRoute } = require("../basis/hulpmiddelen");
 
 const SCRAPER_PER_TYPE = {
   "wordpress-html": scrapeWordpress,
@@ -52,9 +54,39 @@ const SCRAPER_PER_TYPE = {
   "schriftelijke-vragen": scrapeSchriftelijkeVragen, // schriftelijke vragen en hun beantwoording uit het iBabs-rapport (alleen NH-ANP)
 };
 
+// Elke scraper loopt hier door dezelfde twee voorzieningen, zodat ze voor élke bron gelden en niet per scraper
+// of per site apart gebouwd hoeven te worden:
+//  1. De ophaalroute die bij het toevoegen is vastgelegd (bron.ophaalroute, bijvoorbeeld "relay") wordt voor de
+//     host van de bron gezet, zodat de run niet elke keer opnieuw hoeft te proberen wat al bewezen werkt.
+//  2. Wat een scraper oplevert wordt van onzichtbare tekens ontdaan (zachte afbreektekens, zero-width tekens,
+//     harde spaties) in titel en samenvatting.
+const verpakteScrapers = new Map();
+
+function pasOphaalrouteToe(bron) {
+  if (!bron || typeof bron.ophaalroute !== "string" || !bron.ophaalroute || !bron.url) return;
+  try {
+    zetHostRoute(new URL(bron.url).hostname, bron.ophaalroute);
+  } catch {
+    // Een url die niet te lezen is, valt verderop in de scraper zelf op.
+  }
+}
+
+function metNaschoon(scraper) {
+  if (typeof scraper !== "function") return scraper;
+  if (verpakteScrapers.has(scraper)) return verpakteScrapers.get(scraper);
+  const verpakt = async function (bron, ...rest) {
+    pasOphaalrouteToe(bron);
+    const uit = await scraper(bron, ...rest);
+    if (Array.isArray(uit)) for (const bericht of uit) schoonBericht(bericht);
+    return uit;
+  };
+  verpakteScrapers.set(scraper, verpakt);
+  return verpakt;
+}
+
 /** Geeft de scraper-functie voor een type, of undefined als die niet bestaat. */
 function scraperVoorType(type) {
-  return SCRAPER_PER_TYPE[type];
+  return metNaschoon(SCRAPER_PER_TYPE[type]);
 }
 
 /** Geeft alle geldige/geregistreerde brontypes, voor foutmeldingen en validatie. */

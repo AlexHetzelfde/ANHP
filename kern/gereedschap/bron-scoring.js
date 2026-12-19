@@ -58,6 +58,13 @@ function scoreKandidaat(kandidaat, ctx = {}) {
     uitleg.push("publicatiedatum in plaats van de datum van het evenement (slecht voor een agenda)");
   }
 
+  // Een datum die alleen van de berichtpagina's komt, is kwetsbaarder dan een datum in de lijst, in de url of in een feed:
+  // elke run moet dan per bericht een pagina ophalen, en een aanpassing van die pagina breekt de datum. Licht weegt dat mee.
+  if (bron && bron.datumVanDetail) {
+    datum *= 0.85;
+    uitleg.push("datum alleen via de berichtpagina's (kwetsbaarder dan een datum in de lijst, de url of een feed)");
+  }
+
   const refDekking = typeof oordeel.dekking === "number" ? oordeel.dekking : null;
   const padDekking = typeof st.padDekking === "number" ? st.padDekking : null;
   const aantalRatio = ctx.maxAantal ? tussen((oordeel.aantal || 0) / ctx.maxAantal) : 1;

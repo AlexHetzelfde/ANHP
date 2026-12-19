@@ -1,0 +1,232 @@
+// basis/blokkade.js
+//
+// Wat is er aan de hand als een site ons niet binnenlaat? "HTTP 403" zegt dat niet: het kan een Cloudflare-
+// uitdaging zijn, een regel voor datacenter-adressen, een webapplicatie-firewall of gewoon een botregel op de
+// webserver. Elk van die gevallen vraagt om een andere reactie.
+//
+// Deze module leest de SIGNALEN uit het antwoord (statuscode, een handvol headers, een stukje van de body) en
+// beoordeelt daarmee de soort blokkade. Er staat nergens een hostnaam in: alles volgt uit wat de server zelf
+// meestuurt, zodat het voor élke site werkt, ook voor sites die we nog niet kennen.
+//
+// De uitkomst gaat mee op de fout zelf (fout.blokkade, fout.signalen), zodat de ontdekking, de dagelijkse run
+// en de bronstatus er allemaal hetzelfde over kunnen zeggen.
+
+// De headers die iets zeggen over wie ons weigert. Alleen deze lezen we uit, de rest is ruis.
+const SIGNAAL_HEADERS = [
+  "server",
+  "cf-ray",
+  "cf-mitigated",
+  "retry-after",
+  "content-type",
+  "x-sucuri-id",
+  "x-iinfo",
+  "x-datadome",
+  "x-akamai-transformed",
+  "x-amzn-waf-action",
+  "x-vercel-mitigated",
+];
+
+const BODY_STUK_TEKENS = 600;
+
+// Statuscodes waarbij het de moeite waard is om te kijken of het een blokkade is. Een 404 of 410 is gewoon
+// "bestaat niet" en blijft ongemoeid.
+function isBlokkadeStatus(status) {
+  return status === 401 || status === 403 || status === 429 || status === 502 || status === 503 || status === 504 || (status >= 520 && status <= 527);
+}
+
+function leesHeader(headers, naam) {
+  if (!headers) return null;
+  try {
+    if (typeof headers.get === "function") {
+      const waarde = headers.get(naam);
+      return waarde == null ? null : String(waarde);
+    }
+    const sleutel = Object.keys(headers).find((k) => k.toLowerCase() === naam);
+    return sleutel ? String(headers[sleutel]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Leest de relevante signalen uit een (mislukt) antwoord. Faalt nooit: ontbrekende delen zijn gewoon null. */
+function leesSignalen(response, bodyTekst) {
+  const headers = {};
+  for (const naam of SIGNAAL_HEADERS) {
+    const waarde = leesHeader(response && response.headers, naam);
+    if (waarde) headers[naam] = waarde.slice(0, 120);
+  }
+  const body = typeof bodyTekst === "string" ? bodyTekst.slice(0, BODY_STUK_TEKENS) : "";
+  return { status: (response && response.status) || null, headers, bodyStuk: body.replace(/\s+/g, " ").trim() };
+}
+
+function leverancierUit(signalen) {
+  const h = signalen.headers || {};
+  const body = signalen.bodyStuk || "";
+  const server = (h.server || "").toLowerCase();
+  if (h["x-iinfo"] || /incapsula|_incapsula_resource/i.test(body)) return "Imperva/Incapsula";
+  if (h["x-datadome"] || /datadome/i.test(body) || /datadome/.test(server)) return "DataDome";
+  if (/akamai/.test(server) || h["x-akamai-transformed"] || /reference #\d+\.[0-9a-f]+/i.test(body)) return "Akamai";
+  if (h["x-sucuri-id"] || /sucuri/i.test(body) || /sucuri/.test(server)) return "Sucuri";
+  if (h["x-amzn-waf-action"] || /aws.?waf/i.test(body)) return "AWS WAF";
+  if (h["x-vercel-mitigated"]) return "Vercel";
+  if (/mod_security|modsecurity/i.test(body) || /mod_security/.test(server)) return "ModSecurity";
+  return null;
+}
+
+/**
+ * Beoordeelt de soort blokkade uit de signalen. Geeft null als het geen blokkade lijkt (een 404, een gewone fout).
+ *
+ * Soorten:
+ *  - cloudflare-uitdaging : Cloudflare vraagt een bot-controle (JavaScript). Een gewoon verzoek komt er niet doorheen.
+ *  - cloudflare-regel     : Cloudflare weigert het verzoek zonder uitdaging (regel voor bots of datacenter-adressen).
+ *  - waf                  : een andere firewall (leverancier staat erbij als die herkenbaar is).
+ *  - te-druk              : 429 of een retry-after: te veel verzoeken, het komt later vanzelf goed.
+ *  - toegang-geweigerd    : 401 of 403 zonder verdere aanwijzing (meestal een botregel op de webserver).
+ *  - overbelast           : 502/503/504: de server zelf heeft problemen, geen weigering.
+ */
+function classificeerBlokkade(signalen) {
+  if (!signalen || !isBlokkadeStatus(signalen.status)) return null;
+  const { status } = signalen;
+  const h = signalen.headers || {};
+  const body = signalen.bodyStuk || "";
+  const server = (h.server || "").toLowerCase();
+  const isCloudflare = server.includes("cloudflare") || Boolean(h["cf-ray"]);
+
+  const uitdaging =
+    /challenge/i.test(h["cf-mitigated"] || "") ||
+    /just a moment|cf-chl|challenge-platform|checking your browser|enable javascript and cookies/i.test(body);
+  if (isCloudflare && uitdaging) {
+    return {
+      soort: "cloudflare-uitdaging",
+      leverancier: "Cloudflare",
+      tekst: "Cloudflare vraagt een bot-controle (JavaScript-uitdaging) voordat de pagina getoond wordt",
+      advies: "Een gewoon verzoek komt hier niet doorheen. Een feed of sitemap van deze site kan nog wel werken; anders is een andere ophaalroute nodig.",
+    };
+  }
+
+  if (status === 429 || (h["retry-after"] && status !== 403)) {
+    return {
+      soort: "te-druk",
+      leverancier: null,
+      tekst: `De site meldt te veel verzoeken (HTTP ${status}${h["retry-after"] ? `, probeer opnieuw na ${h["retry-after"]}` : ""})`,
+      advies: "Dit verdwijnt meestal vanzelf; minder vaak of later ophalen helpt.",
+    };
+  }
+
+  if (status === 502 || status === 503 || status === 504) {
+    const leverancier = leverancierUit(signalen) || (isCloudflare ? "Cloudflare" : null);
+    return {
+      soort: "overbelast",
+      leverancier,
+      tekst: `De server is tijdelijk niet beschikbaar (HTTP ${status})`,
+      advies: "Een serverfout verdwijnt meestal vanzelf; later opnieuw proberen.",
+    };
+  }
+
+  if (status >= 520 && status <= 527) {
+    return {
+      soort: "overbelast",
+      leverancier: "Cloudflare",
+      tekst: `Cloudflare krijgt geen goed antwoord van de server van deze site (HTTP ${status})`,
+      advies: "Het probleem zit bij de site zelf of tussen Cloudflare en de site; later opnieuw proberen.",
+    };
+  }
+
+  if (isCloudflare && (status === 403 || status === 401)) {
+    return {
+      soort: "cloudflare-regel",
+      leverancier: "Cloudflare",
+      tekst: `Cloudflare weigert dit verzoek (HTTP ${status}), waarschijnlijk een regel voor bots of datacenter-adressen`,
+      advies: "Probeer de feed of sitemap van de site, of een andere ophaalroute; de beheerder van de site kan GitHub-verkeer toestaan.",
+    };
+  }
+
+  const leverancier = leverancierUit(signalen);
+  if (leverancier) {
+    return {
+      soort: "waf",
+      leverancier,
+      tekst: `Een firewall (${leverancier}) weigert dit verzoek (HTTP ${status})`,
+      advies: "Probeer de feed of sitemap van de site, of een andere ophaalroute; de beheerder kan het verkeer toestaan.",
+    };
+  }
+
+  return {
+    soort: "toegang-geweigerd",
+    leverancier: null,
+    tekst: `De server weigert dit verzoek (HTTP ${status}) zonder verdere aanwijzing, meestal een botregel op de webserver`,
+    advies: "Een andere kop of route kan helpen; anders kan alleen de beheerder van de site dit oplossen.",
+  };
+}
+
+// Soorten waarbij opnieuw hetzelfde verzoek sturen geen zin heeft: de weigering is bewust, niet toevallig.
+const VASTE_SOORTEN = new Set(["cloudflare-uitdaging", "cloudflare-regel", "waf"]);
+
+// Soorten waarbij een andere ophaalroute (andere headers, relay) de moeite waard is.
+const WEIGERING_SOORTEN = new Set(["cloudflare-uitdaging", "cloudflare-regel", "waf", "toegang-geweigerd", "te-druk"]);
+
+function isVasteBlokkade(blokkade) {
+  return Boolean(blokkade && VASTE_SOORTEN.has(blokkade.soort));
+}
+
+function isWeigering(blokkade) {
+  return Boolean(blokkade && WEIGERING_SOORTEN.has(blokkade.soort));
+}
+
+/** Korte logregel voor een blokkade: soort, uitleg en advies. */
+function beschrijfBlokkade(blokkade) {
+  if (!blokkade) return "";
+  return `${blokkade.tekst}. ${blokkade.advies}`;
+}
+
+/** De vaste redencode bij een blokkade, voor tellen en herkennen in verslagen (bijvoorbeeld "blokkade-cloudflare-regel"). */
+function blokkadeCode(blokkade) {
+  return blokkade ? `blokkade-${blokkade.soort}` : null;
+}
+
+async function leesBodyStuk(response) {
+  try {
+    if (!response || typeof response.text !== "function") return "";
+    const tekst = await Promise.race([
+      response.text(),
+      new Promise((resolve) => setTimeout(() => resolve(""), 3000).unref?.()),
+    ]);
+    return typeof tekst === "string" ? tekst : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Maakt de fout voor een mislukt HTTP-antwoord. De MELDING blijft precies zoals altijd ("HTTP 403 voor <url>"),
+ * want andere code herkent die tekst. Wat erbij komt zit in eigenschappen en in fout.cause, dat overal waar
+ * oorzaakTekst() wordt gebruikt vanzelf in het logboek terechtkomt.
+ */
+async function maakHttpFout(response, url) {
+  const fout = new Error(`HTTP ${response.status} voor ${url}`);
+  fout.status = response.status;
+  if (!isBlokkadeStatus(response.status)) return fout;
+  const body = await leesBodyStuk(response);
+  const signalen = leesSignalen(response, body);
+  fout.signalen = signalen;
+  const blokkade = classificeerBlokkade(signalen);
+  if (blokkade) {
+    fout.blokkade = blokkade;
+    fout.cause = {
+      message: `${blokkade.tekst}. ${blokkade.advies}`,
+      code: blokkadeCode(blokkade).toUpperCase().replace(/-/g, "_"),
+    };
+  }
+  return fout;
+}
+
+module.exports = {
+  isBlokkadeStatus,
+  leesSignalen,
+  classificeerBlokkade,
+  isVasteBlokkade,
+  isWeigering,
+  beschrijfBlokkade,
+  blokkadeCode,
+  maakHttpFout,
+};

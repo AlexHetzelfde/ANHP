@@ -37,13 +37,23 @@ const slug = (tekst) =>
 
 // Maakt een bron-id van een url: purmerend-nieuws voor https://www.purmerend.nl/nieuws. Is het id
 // al bezet, dan komt er -2, -3, ... achter.
+// Woorden in een pad die zeggen WAT het is (een nieuwslijst) en niet WIE of WAAR: die zeggen niets over de bron zelf.
+const GENERIEKE_PADWOORDEN = new Set([
+  "nieuws", "nieuwsberichten", "nieuwsarchief", "berichten", "actueel", "actualiteiten", "agenda", "kalender", "persberichten",
+  "archief", "blog", "feed", "rss", "home", "index", "nl", "en", "pagina", "overzicht", "alle-berichten",
+]);
+
 function maakId(url, bezet = new Set()) {
   let host = "";
   let pad = "";
   try {
     const u = new URL(url);
     host = u.hostname.toLowerCase().replace(/^www\./, "");
-    pad = (u.pathname.split("/").filter(Boolean)[0] || "").replace(/\.[a-z0-9]{2,5}$/i, ""); // feed.xml wordt feed
+    // Het specifiekste deel van het pad (het laatste dat geen algemeen woord of getal is): bij cda.nl/noord-holland/zaanstad/nieuws
+    // is dat "zaanstad" en niet "noord-holland". Is er geen specifiek deel, dan geldt het eerste (feed.xml wordt feed).
+    const delen = u.pathname.split("/").filter(Boolean).map((d) => d.replace(/\.[a-z0-9]{2,5}$/i, ""));
+    const specifiek = delen.filter((d) => !GENERIEKE_PADWOORDEN.has(d.toLowerCase()) && !/^\d+$/.test(d));
+    pad = specifiek.length ? specifiek[specifiek.length - 1] : delen[0] || "";
   } catch {
     /* geen geldige url: de aanroeper keurt hem af */
   }

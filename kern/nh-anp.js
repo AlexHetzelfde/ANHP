@@ -715,6 +715,11 @@ async function draai(deps = {}) {
       const bron = bronPerId[b.bronId];
       return bron && bron.detailSelector ? bron.detailSelector : null;
     },
+    // De foto-route die "Bron toevoegen" voor deze bron vastlegde (bron.foto.route); zonder route gebeurt er niets extra.
+    fotoRouteVoor: (b) => {
+      const bron = bronPerId[b.bronId];
+      return bron && bron.foto && bron.foto.route ? bron.foto.route : null;
+    },
   };
 
   logFase("NH-ANP 3 — Agenda: detailtekst voor het filter");

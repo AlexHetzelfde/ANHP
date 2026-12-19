@@ -110,8 +110,38 @@ function valideerBronnen(lijst) {
         }
       }
     }
-    for (const vlag of ["datumZonderJaar", "datumVanDetail", "geenTekstOphalen", "onbevestigd"]) {
+    for (const vlag of ["datumZonderJaar", "datumVanDetail", "datumUitUrl", "geenTekstOphalen", "onbevestigd"]) {
       if (bron[vlag] !== undefined && typeof bron[vlag] !== "boolean") fouten.push(`${label}: "${vlag}" moet true of false zijn.`);
+    }
+    // Velden die "Bron toevoegen" vastlegt na bewijs (zie foto-routes.js, blokkade.js en eerste-run-rapport.js).
+    if (bron.datumUitUrl === true && ![ "generieke-lijst", "gemini-recept" ].includes(bron.type)) {
+      fouten.push(`${label}: "datumUitUrl" kan niet bij type "${bron.type}" (alleen generieke-lijst en gemini-recept lezen de datum uit de url).`);
+    }
+    if (bron.datumUitUrl === true && bron.datumVanDetail === true) {
+      fouten.push(`${label}: "datumUitUrl" kan niet samen met "datumVanDetail": kies één datumroute.`);
+    }
+    if (bron.ophaalroute !== undefined && !["browser-headers", "relay"].includes(bron.ophaalroute)) {
+      fouten.push(`${label}: "ophaalroute" moet "browser-headers" of "relay" zijn (${JSON.stringify(bron.ophaalroute)}).`);
+    }
+    if (bron.foto !== undefined) {
+      const f = bron.foto;
+      const { ALLE_ROUTES } = require("../basis/foto-routes");
+      if (!f || typeof f !== "object" || Array.isArray(f)) {
+        fouten.push(`${label}: "foto" moet { route, dekking, gemeten } of { geen: true } zijn.`);
+      } else if (f.geen === true) {
+        if (f.route !== undefined) fouten.push(`${label}: "foto" kan niet tegelijk "geen" en een route hebben.`);
+      } else if (!ALLE_ROUTES.includes(f.route)) {
+        fouten.push(`${label}: "foto.route" moet een van ${ALLE_ROUTES.join(", ")} zijn (${JSON.stringify(f.route)}).`);
+      }
+    }
+    if (bron.eersteRun !== undefined) {
+      const e = bron.eersteRun;
+      if (!e || typeof e !== "object" || !Number.isInteger(e.issue) || e.issue < 1 || (e.sinds !== undefined && Number.isNaN(Date.parse(e.sinds)))) {
+        fouten.push(`${label}: "eersteRun" moet { issue: nummer, sinds: datum } zijn.`);
+      }
+    }
+    if (bron.onbevestigdSinds !== undefined && Number.isNaN(Date.parse(bron.onbevestigdSinds))) {
+      fouten.push(`${label}: "onbevestigdSinds" moet een datum zijn.`);
     }
     // Bronnen zonder datums (zie basis/eerste-gezien.js): alleen een lijst-scraper kan dit, en de basis moet een lijst url's zijn.
     if (bron.datumModus !== undefined) {

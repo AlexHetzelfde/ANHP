@@ -43,10 +43,63 @@ klik, Antwoord). Meerdere stukken scheid je met een regel met alleen `=====`. Ee
 wordt uitgebreid met de kaartklasse die ze vangt en opnieuw op de echte pagina bewezen. Een GitHub-issue is beperkt tot ongeveer
 65.000 tekens: plak per kaartsoort een voorbeeld, geen hele pagina's.
 
+## Verbeteringen uit de eerste run met drie partijsites (december 2026)
+
+De eerste run met ChristenUnie, SP en CDA liet zien waar "Bron toevoegen" nog gaten had. Alles hieronder werkt op signalen in de
+pagina en nergens op een sitenaam; een nieuwe stap draait alleen als de vorige faalt, en wat bewezen is staat in het bronbestand,
+zodat de dagelijkse run niets opnieuw hoeft te proberen. Bestaande bronnen veranderen niet.
+
+**Blokkades herkennen en omzeilen waar dat netjes kan** (`basis/blokkade.js`, `haalOp` in `basis/hulpmiddelen.js`)
+- Een 401, 403 of 429 krijgt een soort (`cloudflare-uitdaging`, `cloudflare-regel`, `waf`, `te-druk`, `toegang-geweigerd`,
+  `overbelast`), afgeleid uit de statuscode, een paar headers en een stukje van de body. De melding blijft "HTTP 403 voor <url>";
+  de soort staat in `fout.blokkade` en in `fout.cause`, dus overal waar `oorzaakTekst()` wordt gebruikt in het logboek.
+- Na de gewone pogingen volgen alleen bij zo'n weigering: dezelfde pagina met browser-koppen en, als `NHANP_RELAY_URL` en
+  `NHANP_RELAY_TOKEN` zijn ingesteld, de relay (`relay/LEESMIJ.md`). De route die werkte staat in het bronbestand als
+  `ophaalroute` en wordt in de run meteen gebruikt. `NHANP_ROUTES=uit` zet alle alternatieve routes uit; een POST krijgt ze nooit.
+- Is de pagina dicht, dan probeert de ontdekking nog de feed op de gewone adressen (sites sluiten vaak alleen de HTML af).
+  Lukt niets, dan wordt de bron `onbevestigd` toegevoegd met `onbevestigdSinds` en `blokkade` (de soort), en noemt de reactie
+  onder het issue wat er aan de hand is. De bronstatus start voor een geblokkeerde bron één herstelpoging (de ontdekking probeert
+  dan opnieuw alle routes); lukt dat niet, dan maakt "Bron herstellen" zelf het issue.
+
+**Titels schoon** (`basis/tekstschoon.js`, `scrapers/scraper-register.js`): zachte afbreektekens, zero-width tekens en harde
+spaties gaan uit titel en samenvatting van elke scraper, op één plek.
+
+**Datums**
+- Staat de datum in de url (`/2026/11/20/titel`, `/20261120-titel`, `/2026-11-20-titel`), dan zet de ontdekking `datumUitUrl`
+  aan, maar alleen als minstens 90% van de berichten zo'n datum heeft én die datum bij een steekproef overeenkomt met de datum
+  op de berichtpagina (`gereedschap/datum-uit-url.js`). Dat gaat voor `datumVanDetail`, dat voor elk bericht een pagina ophaalt.
+- Een feed die alleen de nieuwste berichten bevat (de pagina toont er bijvoorbeeld 16, de feed 10) slaagt als zijn berichten een
+  kloppend nieuwste-eerst-deel van de pagina vormen (code `dekking-feed-nieuwste`).
+- De scoring weegt `datumVanDetail` iets lichter dan een datum in de lijst, de url of een feed.
+
+**Minder ruis in de waarschuwingen**: een gepagineerd archief wordt met pagina 1 vergeleken (niet met één pagina) en "niets binnen
+het leeftijdsvenster" zegt erbij hoe oud het nieuwste bericht is en hoe vaak de bron gemiddeld plaatst, zodat een rustige bron
+niet voor kapot doorgaat. Een Gemini-storing bij de paginaanalyse krijgt een tweede poging voordat alle methodes zonder
+referentielijst moeten.
+
+**Foto-ladder** (`basis/foto-routes.js`, `basis/foto-controle.js`, `gereedschap/foto-ladder.js`)
+- De gewone foto-uitlezing blijft het standaardgedrag. Alleen als die bij het toevoegen te weinig of ongeldige foto's geeft,
+  zoekt de ladder een route (`srcset` zorgvuldig gelezen, `lazy-attributen`, `picture-bron`, `noscript`, daarna de
+  berichtpagina: `detail-json-ld`, `detail-afbeelding`) en bewijst die met een echte controle (geeft de url een afbeelding terug?).
+  De route staat in het bronbestand als `foto: { route, dekking, gemeten }`, of `foto: { geen: true }` als er geen is.
+- Een srcset met komma's in de url (bijvoorbeeld `fp-x:0.5,fp-y:0.5`) werd door de oude uitlezing bij de eerste komma afgekapt.
+  De route `srcset` leest zo'n url volledig; bronnen zonder vastgelegde route behouden de oude uitlezing.
+
+**Hygiëne**: het id gebruikt het specifiekste deel van het pad (`cda.nl/noord-holland/zaanstad/nieuws` wordt `cda-zaanstad`),
+een bron zonder opgegeven naam krijgt de naam van de site (`og:site_name` of de titel) en niet de id.
+
+**Eerste-run-rapport** (`gereedschap/eerste-run-rapport.js`): "Bron toevoegen" legt vast uit welk issue een bron komt
+(`eersteRun`). Na de eerste uurlijkse run met de bron zet een stap in `nh-anp-run.yml` een kort rapport onder dat issue: status,
+aantal berichten, datums, tekst, onzichtbare tekens en een oordeel. Elke bron krijgt één rapport (een markering in de reactie
+voorkomt een tweede), na twee weken wordt hij niet meer gevolgd, en een fout in die stap maakt de run nooit rood.
+
 ## Redencodes
 
-`geen-berichten`, `titels-zijn-id`, `andere-site`, `dekking-laag`, `dekking-scope` (geslaagd, met waarschuwing), `pad-dekking-laag`,
-`datum-fout`, `datum-gelijk`, `tekst-ontbreekt`, `site-onbereikbaar`, `scraper-fout`, `datum-aangevuld`. Ze staan in het
+`geen-berichten`, `titels-zijn-id`, `andere-site`, `dekking-laag`, `dekking-scope` (geslaagd, met waarschuwing),
+`dekking-feed-nieuwste` (geslaagd, met waarschuwing), `pad-dekking-laag`, `datum-fout`, `datum-gelijk`, `datum-uit-url`,
+`tekst-ontbreekt`, `site-onbereikbaar`, `scraper-fout`, `datum-aangevuld`, `foto-ongeldig`, `foto-route-gekozen`,
+`foto-route-ongeldig`, `foto-geen-route` en `blokkade-<soort>` (`blokkade-cloudflare-uitdaging`, `blokkade-cloudflare-regel`,
+`blokkade-waf`, `blokkade-te-druk`, `blokkade-toegang-geweigerd`, `blokkade-overbelast`). Ze staan in het
 rapport (`codes:`) en in het verslag (`codes`), zodat te tellen is waar "Bron toevoegen" het vaakst op afhaakt.
 
 ## Wat bewust niet is gedaan

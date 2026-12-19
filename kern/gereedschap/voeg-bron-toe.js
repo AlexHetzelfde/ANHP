@@ -72,6 +72,7 @@ function echteDeps() {
     voorbeeldRegels: poort.voorbeeldRegels,
     normaliseerUrl: poort.normaliseerUrl,
     telBinnenVenster: poort.telBinnenVenster,
+    beschrijfRitme: poort.beschrijfRitme,
     beoordeelAgendaRelevantie: require("../verwerking/agenda-regels").beoordeelAgendaRelevantie,
     haalHtml: (url) => require("../basis/hulpmiddelen").haalOp(url, 2, { stil: true, timeoutMs: 20_000 }),
     leidAfUitVoorbeeld: detailSelector.leidAfUitVoorbeeld,
@@ -246,6 +247,10 @@ async function verwerk(regel, basisCtx, uit) {
     url: regel.url,
     id,
     naam: regel.naam || (bestaand ? bestaand.naam : id),
+    // Zonder opgegeven naam (en zonder bestaande bron) haalt de ontdekking de naam van de site zelf uit de pagina.
+    naamAfleiden: !regel.naam && !bestaand,
+    // Echt bewijs voor de foto's: kloppen de urls, en zo niet, is er een route die wel werkt (zie foto-ladder.js)?
+    fotoLadder: true,
     categorie: instellingen.categorie || "lokaal",
     soort: signalering ? "nieuws" : soort,
     apiKey: instellingen.apiKey,
@@ -292,6 +297,12 @@ async function verwerk(regel, basisCtx, uit) {
         `De dagelijkse run probeert hem gewoon met de generieke lijst-scraper. Een blokkade (403) verdwijnt meestal niet vanzelf, een serverfout (5xx) vaak wel. ` +
         `Levert de bron leeg op, dan zoekt "Bron herstellen" zelf verder; of start "Bron toevoegen" later opnieuw met hetzelfde id.`
     );
+    if (gevonden.blokkade) {
+      uit.info.push(
+        `Blokkade herkend: ${gevonden.blokkade.tekst}. ${gevonden.blokkade.advies} Redencode: blokkade-${gevonden.blokkade.soort}. ` +
+          `De bron staat als onbevestigd in het bronbestand; "Bron herstellen" probeert hem opnieuw te bewijzen en de bronstatus laat zien of de run hem wel kan lezen.`
+      );
+    }
   }
   if (Array.isArray(gevonden.bron.datumAanvullen) && gevonden.bron.datumAanvullen.length) {
     uit.info.push(
@@ -346,11 +357,20 @@ async function verwerk(regel, basisCtx, uit) {
     }
     if (gevonden.bron.datumZonderJaar) delen.push("datums staan zonder jaar: het jaar wordt afgeleid");
     if (gevonden.bron.datumVanDetail) delen.push("de datum komt van de berichtpagina");
+    if (gevonden.bron.datumUitUrl) delen.push("de datum staat in de url van het bericht (bewezen tegen de berichtpagina's)");
+    if (gevonden.bron.ophaalroute) delen.push(`de site liet zich alleen lezen via de route "${gevonden.bron.ophaalroute}" (ophaalroute)`);
+    if (gevonden.bron.foto && gevonden.bron.foto.route) delen.push(`foto's via route "${gevonden.bron.foto.route}" (foto.route)`);
+    if (gevonden.bron.foto && gevonden.bron.foto.geen) delen.push("geen foto-route gevonden (foto.geen): de bron toont een grijs vak");
     if (Array.isArray(gevonden.bron.datumAanvullen) && gevonden.bron.datumAanvullen.length) delen.push("berichten zonder datum in de lijst: eerst de berichtpagina, dan de datum van de eerste keer gezien (datumAanvullen)");
     if (gevonden.lijstAlleen) delen.push("geen bruikbare tekst op de berichtpagina's: alleen kop en link");
     if (gevonden.bron.datumModus) delen.push("geen leesbare datums: nieuwe berichten krijgen de datum van de run (datumModus eerste-gezien)");
     if (gevonden.onbewezen) delen.push(`de site liet zich niet lezen (${gevonden.onbewezenReden}): toegevoegd zonder bewijs (onbevestigd)`);
     gevonden.bron._opmerking = `${delen.join("; ")}.`;
+  }
+
+  // Uit welk issue komt deze bron? Na de eerste uurlijkse run zet eerste-run-rapport.js daar een korte controle onder.
+  if (instellingen.issueNummer) {
+    gevonden.bron.eersteRun = { issue: instellingen.issueNummer, sinds: new Date().toISOString().slice(0, 10) };
   }
 
   if (bestaand && bestaand.rustig && !gevonden.bron.rustig) gevonden.bron.rustig = true;
@@ -391,7 +411,9 @@ async function verwerk(regel, basisCtx, uit) {
   // Zonder bewijs (geen berichten gezien) of zonder datums (de datum komt van de run) zegt het venster niets.
   if (venster.binnen === 0 && !gevonden.onbewezen && !gevonden.bron.datumModus) {
     uit.waarschuwingen.push(
-      `Geen enkel van de ${venster.totaal} bewezen berichten valt binnen ${venster.vensterTekst}: vandaag zou deze bron dus niets opleveren. Controleer in de voorbeelden of de datums goed gelezen zijn.`
+      `Geen enkel van de ${venster.totaal} bewezen berichten valt binnen ${venster.vensterTekst}: vandaag zou deze bron dus niets opleveren. ${
+        deps.beschrijfRitme && venster.ritme ? deps.beschrijfRitme(venster.ritme) : "Controleer in de voorbeelden of de datums goed gelezen zijn."
+      }`
     );
   }
   if (gevonden.bron.soort === "agenda") {
@@ -557,6 +579,8 @@ function leesInstellingen(env, vlaggen) {
     vervang: vlaggen.has("--vervang") || env.VERVANG === "true",
     accepteerTwijfel: vlaggen.has("--accepteer-twijfel") || env.ACCEPTEER_TWIJFEL === "true",
     apiKey: env.GEMINI_API_KEY,
+    // Het issue waaruit deze run komt (alleen bij het formulier), voor het eerste-run-rapport.
+    issueNummer: Number.isInteger(Number(env.ISSUE_NUMMER)) && Number(env.ISSUE_NUMMER) > 0 ? Number(env.ISSUE_NUMMER) : null,
     categorie: "lokaal",
   };
 }

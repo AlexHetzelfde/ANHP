@@ -300,6 +300,8 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     soort: bron.soort === "agenda" ? "agenda" : "auto",
     apiKey: process.env.GEMINI_API_KEY,
     detailSelector: bron.detailSelector,
+    // Ook bij herstellen: klopt de foto-uitlezing, en zo niet, is er een route die wel werkt (zie foto-ladder.js)?
+    fotoLadder: true,
   });
 
   if (!uit.bron) {

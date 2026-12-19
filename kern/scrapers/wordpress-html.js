@@ -78,7 +78,7 @@ function leesWordpressPagina($, bron, paginaUrl) {
     const datumTekst = $(el).find("time").attr("datetime") || $(el).find("time").text().trim();
     const gepubliceerdOp = parseerDatum(datumTekst) || datumUitPermalink($, el);
 
-    const foto = haalFotoUitItem($, el, fotoSelector || null, fotoAttribuut || null, basisUrl);
+    const foto = haalFotoUitItem($, el, fotoSelector || null, fotoAttribuut || null, basisUrl, bron.foto && bron.foto.route);
 
     berichten.push({
       bronId: bron.id,

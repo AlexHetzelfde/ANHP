@@ -29,6 +29,9 @@ const rssParser = new Parser({
 const tls = require("tls");
 const crypto = require("crypto");
 const { Agent } = require("undici");
+const { maakHttpFout, isWeigering, isVasteBlokkade, beschrijfBlokkade } = require("./blokkade");
+const { ONZICHTBAAR } = require("./tekstschoon");
+const { ITEM_ROUTES, DETAIL_ROUTES, haalFotoViaItemRoute, haalFotoUitHtmlViaRoute } = require("./foto-routes");
 
 const GEBRUIKERSAGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
@@ -323,12 +326,19 @@ function haalDatumUitUrlPad(url) {
   } catch {
     /* geen geldige url: lees de tekst zoals hij is */
   }
-  const m = pad.match(/(?:^|\/)(\d{4})(\d{2})(\d{2})(?=-|\/|$)/);
+  // Drie vormen waarin sites de datum in het pad zetten: compact (/20260528-titel), als mappen (/2026/11/20/titel, de
+  // vorm van WordPress-permalinks) en met streepjes (/2026-11-20-titel).
+  const m =
+    pad.match(/(?:^|\/)(\d{4})(\d{2})(\d{2})(?=-|\/|$)/) ||
+    pad.match(/(?:^|\/)(\d{4})\/(\d{1,2})\/(\d{1,2})(?=\/|$)/) ||
+    pad.match(/(?:^|\/|-)(\d{4})-(\d{2})-(\d{2})(?=-|\/|$)/);
   if (!m) return null;
   const jaar = Number(m[1]);
-  if (jaar < 2000 || jaar > 2100) return null;
+  const maand = Number(m[2]);
+  const dag = Number(m[3]);
+  if (jaar < 2000 || jaar > 2100 || maand < 1 || maand > 12 || dag < 1 || dag > 31) return null;
   // Via de gewone datumlezer, zodat de uitkomst precies zo gevormd is als bij elke andere bron.
-  return haalDatumUitTekst(`${m[1]}-${m[2]}-${m[3]}`);
+  return haalDatumUitTekst(`${m[1]}-${String(maand).padStart(2, "0")}-${String(dag).padStart(2, "0")}`);
 }
 
 function haalDatumZonderJaar(tekst, nu = new Date(), opties = {}) {
@@ -471,40 +481,168 @@ function parseerDatumTekst(tekst, opties = {}) {
 // De pauze voor de eerste herhaling van een mislukt verzoek (de tweede is dubbel zo lang). Alleen de tests zetten dit lager.
 const HERHAAL_PAUZE_MS = Number(process.env.NHANP_HERHAAL_PAUZE_MS ?? 1000);
 
+// ---------------------------------------------------------------------------
+// Ophaalroutes
+//
+// Een site die ons met een 403 of 429 weigert, hoeft niet het eind te zijn. Na de gewone pogingen volgen,
+// alleen bij zo'n weigering, twee andere routes:
+//   1. "browser-headers": hetzelfde verzoek met de koppen die een echte browser meestuurt.
+//   2. "relay": via een eigen doorgeefluik (bijvoorbeeld een Cloudflare Worker), alleen als NHANP_RELAY_URL en
+//      NHANP_RELAY_TOKEN zijn ingesteld. Zie relay/LEESMIJ.md.
+// Er staat nergens een hostnaam in: de route volgt uit wat de server zelf zegt. De route die werkte, onthouden
+// we voor de rest van de run (en de ontdekking legt hem vast in het bronbestand als bron.ophaalroute, zodat de
+// run niet elke keer opnieuw hoeft te proberen). NHANP_ROUTES=uit zet alle alternatieve routes uit.
+// ---------------------------------------------------------------------------
+
+function browserHeaders(url) {
+  let origin = "";
+  try {
+    origin = new URL(url).origin;
+  } catch {
+    origin = "";
+  }
+  return {
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "same-origin",
+    "Sec-Fetch-User": "?1",
+    "Cache-Control": "max-age=0",
+    ...(origin ? { "Referer": `${origin}/` } : {}),
+  };
+}
+
+const hostRoutes = new Map(); // host -> "browser-headers" | "relay": de route die voor deze host bekend is
+const gelukteRoutes = new Map(); // host -> de route van het laatste geslaagde verzoek
+
+function zetHostRoute(host, route) {
+  if (!host) return;
+  if (!route || route === "direct") hostRoutes.delete(host);
+  else hostRoutes.set(host, route);
+}
+
+function hostRoute(host) {
+  return hostRoutes.get(host) || null;
+}
+
+/** De route waarmee het laatste verzoek naar deze host lukte: "direct", "browser-headers" of "relay". */
+function gelukteRoute(host) {
+  return gelukteRoutes.get(host) || "direct";
+}
+
+function wisHostRoutes() {
+  hostRoutes.clear();
+  gelukteRoutes.clear();
+}
+
+function relayBeschikbaar() {
+  return Boolean(process.env.NHANP_RELAY_URL && process.env.NHANP_RELAY_TOKEN) && process.env.NHANP_ROUTES !== "uit";
+}
+
+function alternatieveRoutesAan(opties) {
+  return process.env.NHANP_ROUTES !== "uit" && opties.alternatieven !== false && !opties.methode && opties.body === undefined;
+}
+
+// Eén verzoek, met tijdslimiet. Bij een mislukt antwoord komt er een fout met de blokkade-signalen erop; de MELDING
+// blijft "HTTP <status> voor <url>", omdat andere code die tekst herkent.
+async function eenVerzoek(fetchUrl, fetchOpties, timeoutMs, meldUrl = fetchUrl) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
+    if (!response.ok) throw await maakHttpFout(response, meldUrl);
+    return await response.text();
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function haalViaRelay(url, opties, timeoutMs) {
+  const basis = process.env.NHANP_RELAY_URL;
+  const token = process.env.NHANP_RELAY_TOKEN;
+  const doel = `${basis}${basis.includes("?") ? "&" : "?"}url=${encodeURIComponent(url)}`;
+  const accept = (opties.headers && (opties.headers.Accept || opties.headers.accept)) || "*/*";
+  // Het token gaat alleen in de kop mee en komt nooit in een melding terecht: foutmeldingen noemen de doel-url.
+  return eenVerzoek(doel, { headers: { "X-Relay-Token": token, "Accept": accept } }, timeoutMs, url);
+}
+
+async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs, standaardHeaders, dispatcher, vasteRoute) {
+  const probeerd = [];
+  const stil = Boolean(opties.stil);
+
+  if (vasteRoute !== "browser-headers" && fout.blokkade && fout.blokkade.soort !== "te-druk") {
+    probeerd.push("browser-headers");
+    try {
+      const fetchOpties = { headers: { ...standaardHeaders, ...browserHeaders(url), ...(opties.headers || {}) } };
+      if (dispatcher) fetchOpties.dispatcher = dispatcher;
+      const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
+      gelukteRoutes.set(hostname, "browser-headers");
+      hostRoutes.set(hostname, "browser-headers");
+      if (!stil) console.log(`Route "browser-headers" werkte voor ${hostname} (direct was geweigerd: ${fout.blokkade.soort}).`);
+      return { tekst };
+    } catch (f) {
+      if (!stil) console.warn(`Route "browser-headers" hielp niet voor ${url}: ${f.message}`);
+    }
+  }
+
+  if (relayBeschikbaar() && vasteRoute !== "relay") {
+    probeerd.push("relay");
+    try {
+      const tekst = await haalViaRelay(url, opties, timeoutMs);
+      gelukteRoutes.set(hostname, "relay");
+      hostRoutes.set(hostname, "relay");
+      if (!stil) console.log(`Route "relay" werkte voor ${hostname} (direct was geweigerd: ${fout.blokkade.soort}).`);
+      return { tekst };
+    } catch (f) {
+      if (!stil) console.warn(`Route "relay" hielp niet voor ${url}: ${f.message}`);
+    }
+  }
+
+  fout.probeerdeRoutes = ["direct", ...probeerd];
+  return null;
+}
+
 async function haalOpEcht(url, pogingen = 3, opties = {}) {
   let laatsteFout;
   let dispatcher;
   const timeoutMs = opties.timeoutMs || 20_000;
   const { hostname } = new URL(url);
+  const routesAan = alternatieveRoutesAan(opties);
+  const vasteRoute = routesAan ? hostRoute(hostname) : null;
 
   const standaardHeaders = {
     "User-Agent": GEBRUIKERSAGENT,
     "Accept": "*/*",
     "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8",
   };
+  if (vasteRoute === "browser-headers") Object.assign(standaardHeaders, browserHeaders(url));
+
+  // Een route die al bewezen werkt (relay) gaat voor; lukt hij toch niet, dan volgt het gewone verzoek.
+  if (vasteRoute === "relay" && relayBeschikbaar()) {
+    try {
+      const tekst = await haalViaRelay(url, opties, timeoutMs);
+      gelukteRoutes.set(hostname, "relay");
+      return tekst;
+    } catch (relayFout) {
+      if (!opties.stil) console.warn(`Via de relay mislukt voor ${url}: ${relayFout.message}; probeer direct.`);
+    }
+  }
 
   dispatcher = dispatcherCache.get(hostname) || undefined;
 
   for (let poging = 1; poging <= pogingen; poging++) {
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const fetchOpties = { headers: standaardHeaders, signal: controller.signal };
-        // Alleen voor bronnen die een POST nodig hebben (bron.verzoek in de bronbestanden);
-        // zonder deze opties verandert er niets aan een gewoon GET-verzoek.
-        if (opties.methode) fetchOpties.method = opties.methode;
-        if (opties.body !== undefined) fetchOpties.body = opties.body;
-        if (opties.headers) fetchOpties.headers = { ...standaardHeaders, ...opties.headers };
-        if (dispatcher) fetchOpties.dispatcher = dispatcher;
-        const response = await fetch(url, fetchOpties);
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status} voor ${url}`);
-        }
-        return await response.text();
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      const fetchOpties = { headers: standaardHeaders };
+      // Alleen voor bronnen die een POST nodig hebben (bron.verzoek in de bronbestanden);
+      // zonder deze opties verandert er niets aan een gewoon GET-verzoek.
+      if (opties.methode) fetchOpties.method = opties.methode;
+      if (opties.body !== undefined) fetchOpties.body = opties.body;
+      if (opties.headers) fetchOpties.headers = { ...standaardHeaders, ...opties.headers };
+      if (dispatcher) fetchOpties.dispatcher = dispatcher;
+      const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
+      gelukteRoutes.set(hostname, vasteRoute === "browser-headers" ? "browser-headers" : "direct");
+      return tekst;
     } catch (fout) {
       laatsteFout = fout;
 
@@ -534,11 +672,25 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
         }
       }
 
-      if (!opties.stil) console.warn(`Poging ${poging}/${pogingen} mislukt voor ${url}: ${fout.message}${oorzaakTekst(fout)}`);
+      // Bij een herkende blokkade staat de uitleg al in fout.blokkade; de regel per poging blijft daarom kort.
+      const toelichting = fout.blokkade ? ` [${fout.blokkade.soort}]` : oorzaakTekst(fout);
+      if (!opties.stil) console.warn(`Poging ${poging}/${pogingen} mislukt voor ${url}: ${fout.message}${toelichting}`);
+
+      // Een bewuste weigering (Cloudflare, firewall) verandert niet door hetzelfde verzoek te herhalen.
+      if (isVasteBlokkade(fout.blokkade)) break;
+
       if (poging < pogingen) {
         await nieuweWacht(HERHAAL_PAUZE_MS * poging);
       }
     }
+  }
+
+  if (laatsteFout && laatsteFout.blokkade) {
+    if (routesAan && isWeigering(laatsteFout.blokkade)) {
+      const alt = await probeerAlternatieveRoutes(url, hostname, laatsteFout, opties, timeoutMs, standaardHeaders, dispatcher, vasteRoute);
+      if (alt) return alt.tekst;
+    }
+    if (!opties.stil) console.warn(`Blokkade bij ${hostname}: ${beschrijfBlokkade(laatsteFout.blokkade)}`);
   }
   throw laatsteFout;
 }
@@ -629,8 +781,14 @@ function maakAbsoluut(url, basis) {
   }
 }
 
-function haalFotoUitItem($, el, fotoSelector, fotoAttribuut, baseUrl) {
+// `route` is de foto-route die "Bron toevoegen" voor deze bron heeft vastgelegd (bron.foto.route). Zonder route, of
+// als de route niets oplevert, geldt precies de gewone uitlezing hieronder: het standaardgedrag verandert niet.
+function haalFotoUitItem($, el, fotoSelector, fotoAttribuut, baseUrl, route) {
   if (!el) return null;
+  if (route && ITEM_ROUTES.includes(route)) {
+    const viaRoute = haalFotoViaItemRoute($, el, fotoSelector || null, route, baseUrl);
+    if (viaRoute) return viaRoute;
+  }
 
   let imgEl;
   if (fotoSelector && typeof fotoSelector === "string" && fotoSelector.trim()) {
@@ -848,6 +1006,18 @@ function vindVolgendePagina($, paginaUrl, huidigNummer, paginering) {
   return gevonden;
 }
 
+// Hoeveel pagina's de laatste leesronde van een bron las en hoeveel berichten pagina 1 had. De poort van "Bron
+// toevoegen" gebruikt dit om pagina 1 met pagina 1 te vergelijken, en niet een heel archief met één pagina.
+const paginaVerloop = new Map();
+
+function paginaVerloopVan(bronId) {
+  return paginaVerloop.get(bronId) || null;
+}
+
+function wisPaginaVerloop(bronId) {
+  paginaVerloop.delete(bronId);
+}
+
 async function volgPaginas(bron, leesPagina, opties = {}) {
   // Een bron zonder datums (datumModus "eerste-gezien") leest alleen pagina 1: er is geen datum om op te stoppen,
   // en nieuw staat bovenaan (zie basis/eerste-gezien.js).
@@ -860,6 +1030,7 @@ async function volgPaginas(bron, leesPagina, opties = {}) {
   let html = opties.eersteHtml !== undefined ? opties.eersteHtml : await haal(bron.url);
   let reden = null;
   let n = 1;
+  let eerstePaginaAantal = null;
 
   for (; ; n++) {
     bezocht.add(paginaUrl);
@@ -874,6 +1045,7 @@ async function volgPaginas(bron, leesPagina, opties = {}) {
       n--;
       break;
     }
+    if (n === 1) eerstePaginaAantal = pagina.length;
     const nieuw = pagina.filter((b) => b.url && !gezienBerichtUrls.has(b.url));
     nieuw.forEach((b) => gezienBerichtUrls.add(b.url));
     alle.push(...nieuw);
@@ -929,6 +1101,7 @@ async function volgPaginas(bron, leesPagina, opties = {}) {
   }
 
   log.log(`[${bron.id}] ${n} pagina('s) gelezen, ${alle.length} bericht(en); gestopt omdat: ${reden}.`);
+  if (bron.id) paginaVerloop.set(bron.id, { paginas: n, eerstePagina: eerstePaginaAantal, totaal: alle.length });
   return { berichten: alle, paginas: n, reden };
 }
 
@@ -971,7 +1144,7 @@ const ARTIKEL_INHOUD_SELECTORS = [
 ];
 
 function maakSchoneTekst(tekst) {
-  return String(tekst || "").replace(/\s+/g, " ").trim();
+  return String(tekst || "").replace(ONZICHTBAAR, "").replace(/\s+/g, " ").trim();
 }
 
 function kortAf(tekst, max) {
@@ -995,7 +1168,11 @@ function haalTekstUitHtml(html, opties = {}) {
   if (!html || String(html).startsWith("%PDF-")) return null;
   const $ = cheerio.load(html);
 
-  const foto = haalFotoUitHtml($);
+  let foto = haalFotoUitHtml($);
+  // Een vastgelegde detailroute (bron.foto.route) vult alleen aan waar de gewone uitlezing niets vond.
+  if (!foto && opties.fotoRoute && DETAIL_ROUTES.includes(opties.fotoRoute)) {
+    foto = haalFotoUitHtmlViaRoute($, opties.fotoRoute, { baseUrl: opties.baseUrl || null, detailSelector: opties.detailSelector || null });
+  }
 
   const metaTeksten = [$('meta[property="og:description"]').attr("content"), $('meta[name="description"]').attr("content")]
     .map(maakSchoneTekst)
@@ -1088,7 +1265,7 @@ async function haalArtikelTekst(url, opties = {}) {
       ARTIKEL_TOTAAL_TIMEOUT_MS,
       `timeout na ${ARTIKEL_TOTAAL_TIMEOUT_MS / 1000}s bij het ophalen van ${url}`
     );
-    const resultaat = haalTekstUitHtml(html, opties);
+    const resultaat = haalTekstUitHtml(html, { baseUrl: url, ...opties });
     if (!resultaat) {
       console.log(`[tekst] Geen bruikbare tekst of foto op ${url} (HTML: ${html.length} tekens).`);
     }
@@ -1117,6 +1294,8 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
     pauzeMs = ARTIKEL_PAUZE_MS,
     maxSeconden = ARTIKEL_MAX_SECONDEN,
     detailSelectorVoor = null,
+    // De vastgelegde foto-route van de bron van een bericht (bron.foto.route); zonder deze optie verandert er niets.
+    fotoRouteVoor = null,
     // Geen afkapping op ARTIKEL_MAX_TEKENS (6.000): nh-anp.js geeft dit mee voor het nieuws, zodat de
     // agenda-stap de volledige tekst ziet. Zonder blijft het zoals het was.
     maxTekens = null,
@@ -1165,7 +1344,8 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
       try {
         const detailSelector =
           b.detailSelector ?? (typeof detailSelectorVoor === "function" ? detailSelectorVoor(b) : null);
-        const uit = await haalTekst(b.url, { titel: b.titel, detailSelector, ...(maxTekens ? { maxTekens } : {}) });
+        const fotoRoute = b.fotoRoute ?? (typeof fotoRouteVoor === "function" ? fotoRouteVoor(b) : null);
+        const uit = await haalTekst(b.url, { titel: b.titel, detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
         netwerkFoutenAchtereen = 0;
         if (uit && uit.foto && !b.foto) {
           b.foto = uit.foto;
@@ -1228,6 +1408,11 @@ function tekstStatistiekRegel(s) {
 
 module.exports = {
   haalOp,
+  paginaVerloopVan,
+  wisPaginaVerloop,
+  zetHostRoute,
+  gelukteRoute,
+  wisHostRoutes,
   startResponsCache,
   stopResponsCache,
   isNetwerkFout,

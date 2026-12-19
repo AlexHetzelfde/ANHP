@@ -20,6 +20,7 @@ const issueTitel = (id) => `${TITEL_VOORVOEGSEL}${id}`;
 const idUitTitel = (titel) => (String(titel).startsWith(TITEL_VOORVOEGSEL) ? String(titel).slice(TITEL_VOORVOEGSEL.length).trim() : null);
 
 const HERSTEL_UUR_UTC = 5; // de uren waarin een herstelpoging wordt gestart: dagelijks, rond 06:00-07:00 NL-tijd
+const AUTOMATISCH_HERSTEL = new Set(["leeg", "geblokkeerd"]); // bij deze redenen start de melding zelf een herstelpoging
 const HERSTEL_START_MAX = 1; // hoeveel herstelpogingen per keer (de AI-quota zijn beperkt)
 
 const NL = { timeZone: "Europe/Amsterdam", dateStyle: "short", timeStyle: "short" };
@@ -82,7 +83,9 @@ function bepaalActies({ view, openIssues = [], bestaandeIds, openHerstelPrs = ne
   for (const b of Object.values(bronnen)) {
     if (b.status !== "stuk") continue;
     if (kapotteIssues.has(b.id) || openHerstelPrs.has(b.id)) continue; // er is al een melding of voorstel
-    const herstelbaar = Boolean(b.kan && b.kan.herstellen) && b.reden && b.reden.categorie === "leeg";
+    // "leeg": de opbouw van de pagina is veranderd. "geblokkeerd": de ontdekking probeert nu ook andere routes (de feed, andere
+    // koppen, zo nodig de relay), dus een nieuwe poging kan wel slagen. Lukt het niet, dan maakt de herstel-workflow zelf het issue.
+    const herstelbaar = Boolean(b.kan && b.kan.herstellen) && b.reden && AUTOMATISCH_HERSTEL.has(b.reden.categorie);
     if (herstelbaar) {
       // Eerst laten herstellen; die workflow maakt zelf een issue als dat niet lukt.
       if (uur === HERSTEL_UUR_UTC && herstel.length < HERSTEL_START_MAX) herstel.push(b.id);

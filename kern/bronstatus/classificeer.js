@@ -62,7 +62,7 @@ function advies(categorie, { kan, status } = {}) {
   const zelf = Boolean(kan && kan.herstellen);
   const code = "Deze bron heeft een eigen scraper: dit vraagt een aanpassing in kern/.";
   if (soort === "wachten") return status === "stuk" ? "Dit houdt aan. Open de bron in je browser: werkt die daar wel, dan moet de scraper worden nagekeken." : "Nog niets: wacht de volgende runs af.";
-  if (soort === "blokkade") return "Open de bron in je browser. Werkt die daar wel, dan weert de site onze scraper: vraag de beheerder om toegang of zoek een feed.";
+  if (soort === "blokkade") return "Open de bron in je browser. Werkt die daar wel, dan weert de site onze scraper. Start \"Bron toevoegen\" opnieuw met vervang: die probeert dan ook de feed, een andere route en (als die is ingesteld) de relay en zegt welke soort blokkade het is. Of vraag de beheerder om toegang.";
   if (soort === "adres") return zelf ? "Zoek het juiste adres en start Bron toevoegen met hetzelfde id en de nieuwe url." : `Zoek het juiste adres. ${code}`;
   if (soort === "opbouw") {
     if (zelf && categorie === "leeg") return "Eerst de bron openen: staat er echt niets nieuws? Zo wel, dan zoekt Bron herstellen dagelijks zelf een oplossing en krijg je een voorstel.";

@@ -28,7 +28,10 @@ const {
   AGENDA_MAX_VERLEDEN_DAGEN,
   AGENDA_MAX_VOORUIT_DAGEN,
   ID_TITEL_PATROON,
+  paginaVerloopVan,
+  wisPaginaVerloop,
 } = require("../basis/hulpmiddelen");
+const { controleerFotos } = require("../basis/foto-controle");
 
 const SELECTOR_TYPES = ["generieke-lijst", "gemini-recept"];
 
@@ -38,6 +41,9 @@ const MIN_DATUMDEKKING = 0.5;
 const MIN_DETAIL_DATUMDEKKING = 0.8;
 const MIN_ZELFDE_SITE = 0.5;
 const WEINIG_BERICHTEN = 3;
+// Een feed telt als volledig genoeg voor de dagelijkse run als hij minstens zoveel van de nieuwste berichten
+// van de pagina kloppend dekt (zie het blok "dekking-feed-nieuwste" in beoordeelResultaat).
+const MIN_FEED_NIEUWSTE = 5;
 const MIN_TITEL_TEKENS = 4;
 const TEKST_STEEKPROEF = 10;
 const MIN_TEKST_TEKENS = 100;
@@ -246,7 +252,24 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
     dekking = gevonden.length / verwacht.length;
     statistieken.verwacht = verwacht.length;
     statistieken.gevondenVanVerwacht = gevonden.length;
-    if (dekking < MIN_DEKKING) {
+    // Een feed levert meestal maar de nieuwste 10 of 20 berichten, terwijl de pagina er meer toont. Voor de dagelijkse
+    // run (die alleen recente berichten ophaalt) is dat genoeg, mits de feed de NIEUWSTE berichten van de pagina
+    // kloppend dekt: alle feed-items staan op de pagina, en de bovenste berichten van de pagina zitten er allemaal in.
+    // Staat de pagina oudste-eerst, dan klopt dat niet en blijft de gewone eis gelden.
+    const verwachtSet = new Set(verwacht.map((v) => normaliseerUrl(v.url)));
+    const feedNieuwsteGedekt =
+      dekking < MIN_DEKKING &&
+      bron.type === "rss" &&
+      gevonden.length >= MIN_FEED_NIEUWSTE &&
+      geldig.every((b) => verwachtSet.has(normaliseerUrl(b.url))) &&
+      verwacht.slice(0, gevonden.length).every((v) => gevondenSet.has(normaliseerUrl(v.url)));
+    if (feedNieuwsteGedekt) {
+      statistieken.dekkingFeedNieuwste = true;
+      codes.push("dekking-feed-nieuwste");
+      waarschuwingen.push(
+        `De feed bevat de ${gevonden.length} nieuwste van de ${verwacht.length} berichten op de pagina. Dat is genoeg voor de dagelijkse run, die alleen recente berichten ophaalt; oudere berichten staan alleen op de pagina zelf.`
+      );
+    } else if (dekking < MIN_DEKKING) {
       // Eerst per scope kijken: vindt de methode vrijwel alle berichten onder het pad van de lijstpagina, en ontbreken alleen
       // berichten van daarbuiten (doorgeplaatst van een andere site of rubriek), dan is de lijst van deze bron wel volledig.
       const scope = bepaalScope(verwacht, siteUrl);
@@ -265,8 +288,14 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
         redenen.push(`Deze methode vindt ${gevonden.length} van de ${verwacht.length} berichten die Gemini op de pagina ziet (minimaal ${Math.round(MIN_DEKKING * 100)}% nodig).`);
       }
     }
-    if (SELECTOR_TYPES.includes(bron.type) && !bron.paginering && verwacht.length < 50 && aantal > verwacht.length * 2 + 3) {
-      waarschuwingen.push(`Het recept vindt ${aantal} items, Gemini ziet er maar ${verwacht.length}. Mogelijk worden ook menu- of zijbalk-items meegenomen.`);
+    // Pagina 1 met pagina 1 vergelijken: leest de scraper meerdere pagina's (een archief), dan zijn de extra berichten geen
+    // menu-items, en telt alleen wat de eerste pagina oplevert.
+    const verloop = paginaVerloopVan(bron.id);
+    const gepagineerd = Boolean(verloop && verloop.paginas > 1 && verloop.eerstePagina);
+    const vergelijkAantal = gepagineerd ? verloop.eerstePagina : aantal;
+    if (gepagineerd) statistieken.paginas = verloop.paginas;
+    if (SELECTOR_TYPES.includes(bron.type) && !bron.paginering && verwacht.length < 50 && vergelijkAantal > verwacht.length * 2 + 3) {
+      waarschuwingen.push(`Het recept vindt ${vergelijkAantal} items${gepagineerd ? " op de eerste pagina" : ""}, Gemini ziet er maar ${verwacht.length}. Mogelijk worden ook menu- of zijbalk-items meegenomen.`);
     }
     const padKandidaten = opties.padKandidaten || [];
     if (padKandidaten.length >= 6) {
@@ -322,6 +351,33 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
   return { geslaagd, twijfel: geslaagd && twijfel, rustig, aantal, redenen, waarschuwingen, codes, dekking, ontbrekend, geldig, statistieken };
 }
 
+// Hoe vaak plaatst deze bron, volgens de datums die we hebben? Voor een rustige bron zegt "niets binnen het venster"
+// niets; voor een kapotte wel. Daarom meten we hoe oud het nieuwste bericht is en hoeveel dagen er gemiddeld tussen de
+// berichten zitten (alleen met minstens drie datums).
+function bepaalRitme(geldig) {
+  const tijden = (geldig || [])
+    .map((b) => (b.gepubliceerdOp ? Date.parse(b.gepubliceerdOp) : NaN))
+    .filter(Number.isFinite)
+    .sort((a, b) => b - a);
+  if (tijden.length === 0) return null;
+  const dag = 24 * 3600 * 1000;
+  return {
+    metDatum: tijden.length,
+    nieuwsteDagen: Math.max(0, Math.floor((Date.now() - tijden[0]) / dag)),
+    tussenpoosDagen: tijden.length >= 3 ? (tijden[0] - tijden[tijden.length - 1]) / dag / (tijden.length - 1) : null,
+  };
+}
+
+/** Een zin over het ritme van de bron, voor onder de waarschuwing dat er niets binnen het venster valt. */
+function beschrijfRitme(ritme) {
+  if (!ritme) return "";
+  const nieuwste = `Het nieuwste bericht is ${ritme.nieuwsteDagen} dag(en) oud`;
+  if (ritme.tussenpoosDagen === null) return `${nieuwste}.`;
+  const tussen = ritme.tussenpoosDagen < 1 ? "meerdere per dag" : `gemiddeld ongeveer één per ${Math.round(ritme.tussenpoosDagen)} dag(en)`;
+  const rustig = ritme.nieuwsteDagen <= Math.max(14, ritme.tussenpoosDagen * 3);
+  return `${nieuwste} en er verschijnt ${tussen}${rustig ? ": een rustige bron, niet per se een kapotte." : ": dat is langer dan je bij dit ritme verwacht, controleer of de bron nog actief is."}`;
+}
+
 function telBinnenVenster(oordeel, bron) {
   const geldig = oordeel.geldig || [];
   const binnen = geldig.filter((b) => binnenVenster(b.gepubliceerdOp, bron, b.eindDatum)).length;
@@ -329,7 +385,7 @@ function telBinnenVenster(oordeel, bron) {
     bron.soort === "agenda"
       ? `het agenda-venster (alleen evenementen die vandaag beginnen)`
       : `het leeftijdsvenster (maximaal ${vensterDagenVoor(bron)} dagen oud)`;
-  return { binnen, totaal: geldig.length, vensterTekst };
+  return { binnen, totaal: geldig.length, vensterTekst, ritme: bepaalRitme(geldig) };
 }
 
 function kiesSteekproef(lijst, aantal) {
@@ -359,6 +415,7 @@ async function controleerTekst(oordeel, bron, opties = {}) {
     ...oordeel.geldig[i],
     bronId: bron.id,
     ...(bron.detailSelector ? { detailSelector: bron.detailSelector } : {}),
+    ...(bron.foto && bron.foto.route ? { fotoRoute: bron.foto.route } : {}),
   }));
   let verbindingsFouten = 0;
   const haalTekst = opties.haalTekst || haalArtikelTekst;
@@ -398,10 +455,34 @@ async function controleerTekst(oordeel, bron, opties = {}) {
   oordeel.fotoDekking = fotoDekking;
   oordeel.fotoTekst = `${s.metFoto} van ${steekproef} met foto (steekproef)`;
   oordeel.statistieken.foto = { steekproef, metFoto: s.metFoto };
-  if (steekproef > 0 && s.metFoto === 0) {
+  if (steekproef > 0 && s.metFoto === 0 && !(bron.foto && bron.foto.geen)) {
     oordeel.waarschuwingen.push(`Geen enkele foto in de steekproef van ${steekproef} bericht(en). De feed toont voor deze bron dan een grijs vak met een fotootje-icoon; dat is geen fout, maar wel een gemis.`);
   } else if (steekproef > 0 && fotoDekking < 0.5) {
     oordeel.waarschuwingen.push(`Slechts ${s.metFoto} van de ${steekproef} berichten in de steekproef hebben een foto; de rest krijgt een grijs vak in de feed.`);
+  }
+
+  // Echte controle op een paar foto's (alleen als de aanroeper dat vraagt: het kost verzoeken naar de beeldserver): geeft de
+  // url een afbeelding terug? Een foto die er goed uitziet maar niets oplevert, valt hier op.
+  if (opties.fotoControle) {
+    const urls = monsters.map((m) => m.foto).filter(Boolean);
+    if (urls.length > 0) {
+      const controle = typeof opties.fotoControle === "function" ? opties.fotoControle : controleerFotos;
+      try {
+        const uitslag = await controle(urls, { referer: bron.url, maximaal: 3 });
+        oordeel.statistieken.foto.gecontroleerd = uitslag.gecontroleerd;
+        oordeel.statistieken.foto.werkend = uitslag.ok;
+        if (uitslag.gecontroleerd > 0 && uitslag.ok < uitslag.gecontroleerd) {
+          const fouten = (uitslag.resultaten || []).filter((r) => !r.ok);
+          oordeel.fotoOngeldig = true;
+          oordeel.codes = [...(oordeel.codes || []), "foto-ongeldig"];
+          oordeel.waarschuwingen.push(
+            `${uitslag.gecontroleerd - uitslag.ok} van de ${uitslag.gecontroleerd} gecontroleerde foto-urls geeft geen afbeelding terug (${fouten.map((f) => `${f.reden}: ${f.url}`).slice(0, 2).join("; ")}). De foto's in de feed worden dan een grijs vak.`
+          );
+        }
+      } catch (fout) {
+        oordeel.waarschuwingen.push(`De foto-controle kon niet worden uitgevoerd (${fout.message}).`);
+      }
+    }
   }
 
   if (dekking >= MIN_TEKST_DEKKING) return oordeel;
@@ -432,6 +513,7 @@ async function controleerTekst(oordeel, bron, opties = {}) {
 
 async function testBron(bron, opties = {}) {
   let berichten;
+  if (bron && bron.id) wisPaginaVerloop(bron.id);
   try {
     berichten = await draaiScraper(bron);
   } catch (fout) {
@@ -494,6 +576,8 @@ module.exports = {
   testBron,
   controleerTekst,
   telBinnenVenster,
+  bepaalRitme,
+  beschrijfRitme,
   voorbeeldRegels,
   MIN_DEKKING,
   TEKST_STEEKPROEF,

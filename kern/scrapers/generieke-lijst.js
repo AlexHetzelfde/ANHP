@@ -18,7 +18,7 @@
 // Sinds Deel B: de HTML-scrape probeert per item ook een foto te vinden.
 
 const cheerio = require("cheerio");
-const { haalOp, parseerRssTekst, oorzaakTekst, leesDatumEnEinde, volgPaginas, haalFotoUitItem } = require("../basis/hulpmiddelen");
+const { haalOp, parseerRssTekst, oorzaakTekst, leesDatumEnEinde, volgPaginas, haalFotoUitItem, haalDatumUitUrlPad } = require("../basis/hulpmiddelen");
 const { feedKandidaten } = require("./feed-varianten");
 
 // Hoeveel van de eerste feed-kandidaten een tweede kans krijgen. Daarna
@@ -104,17 +104,19 @@ function probeerGeneriekePatronen($, bron, opties = {}) {
 
       const datum = leesDatumEnEinde([[datumTekst, "streng"], [titel, "zoek"], [$(el).text(), "zoek"]], datumOpties);
 
-      const foto = haalFotoUitItem($, el, null, null, paginaUrl);
+      const foto = haalFotoUitItem($, el, null, null, paginaUrl, bron.foto && bron.foto.route);
+      const berichtUrl = new URL(link, paginaUrl).toString();
 
       berichten.push({
         bronId: bron.id,
         bronNaam: bron.naam,
         categorie: bron.categorie,
         titel,
-        url: new URL(link, paginaUrl).toString(),
+        url: berichtUrl,
         samenvatting: $(el).find("p").first().text().trim().slice(0, 400),
         ...(foto ? { foto } : {}),
-        gepubliceerdOp: datum.start,
+        // bron.datumUitUrl: de datum staat in het pad van het bericht (bewezen bij het toevoegen), alleen als de lijst er geen geeft.
+        gepubliceerdOp: datum.start || (bron.datumUitUrl ? haalDatumUitUrlPad(berichtUrl) : null),
         ...(datum.start && datum.eind ? { eindDatum: datum.eind } : {}),
         opgehaaldOp: new Date().toISOString(),
       });
