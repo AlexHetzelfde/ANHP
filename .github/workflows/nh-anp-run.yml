@@ -157,6 +157,9 @@ jobs:
         working-directory: kern
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Optioneel: een relay voor sites die GitHub weigeren (zie relay/LEESMIJ.md). Leeg = geen relay.
+          NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
+          NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
           ALERT_MODUS: ${{ vars.ALERT_MODUS || 'log' }}
           NHANP_ALLES: ${{ inputs.alles && '1' || '' }}
           # Leeg betekent: de standaard uit nh-anp.js (80 per dag voor alle gemeenten samen, 25 per run).
@@ -266,3 +269,14 @@ jobs:
             NHANP_GEMEENTE="$gemeente" node bronstatus/melding.js || true
             echo "::endgroup::"
           done
+
+      # Na de eerste run met een nieuwe bron zet dit een kort rapport onder het issue waarmee de bron is toegevoegd:
+      # levert de bron berichten, met datum, tekst en schone titels? Elke bron krijgt maar één rapport (zie
+      # kern/gereedschap/eerste-run-rapport.js). Een fout hier mag de run nooit rood maken.
+      - name: Eerste-run-rapport voor nieuwe bronnen
+        if: ${{ always() }}
+        continue-on-error: true
+        working-directory: kern
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node gereedschap/eerste-run-rapport.js

@@ -161,6 +161,11 @@ jobs:
           MAX_BRONNEN_PER_RUN: "10"
           RESULTAAT_BESTAND: ${{ runner.temp }}/resultaat.md
           ISSUE_BODY: ${{ github.event.issue.body }}
+          # Het issue waaruit deze run komt: na de eerste uurlijkse run zet de nieuwsdienst daar een kort rapport onder.
+          ISSUE_NUMMER: ${{ github.event.issue.number }}
+          # Optioneel: een relay voor sites die GitHub weigeren (zie relay/LEESMIJ.md). Leeg = geen relay.
+          NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
+          NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
           BRON_URL: ${{ inputs.url }}
           BRON_ID: ${{ inputs.bron_id }}
           BRON_VOORBEELD: ${{ inputs.voorbeeld }}

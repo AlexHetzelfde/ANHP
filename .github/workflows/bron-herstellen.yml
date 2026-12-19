@@ -54,5 +54,8 @@ jobs:
           # Alleen de lichte modellen, zoals bij "Bron toevoegen" (Flash heeft een klein dagquotum dat de
           # NH-ANP-run nodig heeft). Dat staat in config/ai-modellen.json, niet meer in deze workflow.
           GH_TOKEN: ${{ github.token }}
+          # Optioneel: een relay voor sites die GitHub weigeren (zie relay/LEESMIJ.md). Leeg = geen relay.
+          NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
+          NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
           HERSTEL_BRON: ${{ inputs.bron_id }}
         run: node gereedschap/herstel-bronnen.js
