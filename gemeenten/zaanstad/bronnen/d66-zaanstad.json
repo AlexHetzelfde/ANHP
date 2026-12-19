@@ -12,19 +12,13 @@
   "scraper": {
     "naam": "D66",
     "categorie": "lokaal",
-    "type": "gemini-recept",
-    "url": "https://d66.nl/zaanstad/nieuws/",
+    "type": "wp-rest",
+    "url": "https://d66.nl/zaanstad/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt",
     "detailSelector": "main.main-content",
-    "selectors": {
-      "itemSelector": ".small-article-card, .mini-card",
-      "titelSelector": "h2",
-      "linkSelector": "self",
-      "datumSelector": ".block-point-of-view-grid-new__date, .mini-card__date",
-      "datumAttribuut": null,
-      "samenvattingSelector": ".mini-card__paragraph",
-      "fotoSelector": null,
-      "fotoAttribuut": null
-    },
-    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-16; platform WordPress; gekozen uit 2 werkende methodes door Gemini: K1 heeft een iets hogere score, vindt meer berichten (12 om 11) en dekt de pagina vollediger af dan K2.."
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-19; platform WordPress; gekozen uit 5 werkende methodes door Gemini: K1 (wp-rest) heeft de hoogste score, levert volledige tekst bij alle berichten en haalt meer recente berichten op dan de RSS-feed, via een stabiele WordPress API..",
+    "eersteRun": {
+      "issue": 57,
+      "sinds": "2026-12-19"
+    }
   }
 }

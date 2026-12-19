@@ -1,0 +1,24 @@
+{
+  "id": "vvd-lokaal-netwerk-zaanstad",
+  "lijst": "nieuws",
+  "volgorde": 530,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "TEMPLATE lokaal",
+    "categorie": "lokaal",
+    "type": "wp-rest",
+    "url": "https://www.vvd.nl/lokaal-netwerk-zaanstad/wp-json/wp/v2/news?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt",
+    "detailSelector": "div.content div",
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-19; platform WordPress; gekozen uit 3 werkende methodes door Gemini: De wp-rest API methode (K1) heeft de hoogste score (95/100), levert de meeste berichten (20) en haalt betrouwbaar alle benodigde gegevens op via een stabiele API..",
+    "eersteRun": {
+      "issue": 57,
+      "sinds": "2026-12-19"
+    }
+  }
+}
