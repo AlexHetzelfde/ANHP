@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-19T17:00:50.401Z",
+  "gegenereerdOp": "2026-12-19T17:51:41.183Z",
   "modus": "schaduw",
   "stempel": "v4-22806000",
   "tau": 0.5,
@@ -10,8 +10,8 @@
     "formule": "v4-22806000",
     "routes": "r1-f5d2c26a",
     "tekst": {
-      "werklijst": 0,
-      "lokaal": 0,
+      "werklijst": 1,
+      "lokaal": 1,
       "opgehaald": 0,
       "mislukt": 0,
       "uitgesteld": 0
@@ -20,16 +20,16 @@
     "vergeten": 0,
     "tekstenOpgeruimd": 0,
     "tekstDekkingPct": 100,
-    "stukken": 106,
+    "stukken": 107,
     "bewijsStukken": 0,
-    "kandidaten": 2,
-    "metAnker": 2,
+    "kandidaten": 3,
+    "metAnker": 3,
     "zonderAnker": 0,
     "afgelast": 0,
     "dubbel": 0,
     "tau": 0.5,
     "besluit": {
-      "boven": 1,
+      "boven": 0,
       "wacht": 0,
       "onderdrukt": 0,
       "veto": 0,
@@ -38,12 +38,12 @@
     },
     "rood": 0,
     "verhalen": {
-      "stukken": 106,
-      "verhalen": 97,
+      "stukken": 107,
+      "verhalen": 98,
       "metMeerStukken": 2,
       "bijgesneden": 0,
       "teGroot": 0,
-      "aiGevraagd": 0,
+      "aiGevraagd": 1,
       "aiBanden": 0,
       "metRoute": 0,
       "nieuwRood": 0,
@@ -56,14 +56,14 @@
       "key": "n:https://vervoerregio.bestuurlijkeinformatie.nl/Reports/Item/6d63c9a8-46ea-4bd7-b861-310bf0ded3fb",
       "soort": "nieuws",
       "kop": "Inzicht in rituitval EBS en de verdeling daarvan over buslijnen",
-      "S": 0.5,
-      "Sa": 0.5,
+      "S": 0.37,
+      "Sa": 0.37,
       "Sp": 0,
       "route": "aanhoudend",
-      "K": 0.97,
-      "Kp": 0.58,
-      "n": 5,
-      "dagen": 4,
+      "K": 0.8,
+      "Kp": 0.43,
+      "n": 3,
+      "dagen": 2,
       "bronnen": 1,
       "ankers": [
         "verdeling",
@@ -74,7 +74,8 @@
         "moeskop",
         "beantwording",
         "schriftelijk",
-        "vragensteller"
+        "vragensteller",
+        "radsvrag"
       ],
       "bewijs": [
         {
@@ -87,30 +88,43 @@
         {
           "bron": "vervoerregio-overzichten",
           "datum": "2026-12-16T14:00:46.684Z",
-          "c": 0.74,
+          "c": 0.71,
           "plek": "intro",
           "titel": "Nachtverbinding Amstelveen en ov tijdens jaarwisseling 2026"
         },
         {
           "bron": "vervoerregio-overzichten",
           "datum": "2026-12-07T23:00:00.000Z",
-          "c": 0.73,
+          "c": 0.7,
           "plek": "intro",
           "titel": "Status initiatiefvoorstel Gastvrije stations en haltes"
-        },
+        }
+      ]
+    },
+    {
+      "key": "n:https://noordholland.bestuurlijkeinformatie.nl/Document/View/7d6a520a-c1d4-4487-a092-31409febadcb",
+      "soort": "nieuws",
+      "kop": "Damhertenafschot in de duinen",
+      "S": 0.08,
+      "Sa": 0.08,
+      "Sp": 0,
+      "route": "aanhoudend",
+      "K": 0.82,
+      "Kp": 0.47,
+      "n": 1,
+      "dagen": 1,
+      "bronnen": 1,
+      "ankers": [
+        "damhertenafschot",
+        "reglement"
+      ],
+      "bewijs": [
         {
-          "bron": "vervoerregio-overzichten",
-          "datum": "2026-12-03T23:00:00.000Z",
+          "bron": "noordholland-bestuurlijkeinformatie-reports",
+          "datum": "2026-12-07T23:00:00.000Z",
           "c": 0.69,
           "plek": "intro",
-          "titel": "Metrostoring 2 oktober 2026"
-        },
-        {
-          "bron": "vervoerregio-overzichten",
-          "datum": "2026-12-15T03:01:13.914Z",
-          "c": 0.69,
-          "plek": "intro",
-          "titel": "Technische vragen 2e bestuursrapportage 2026"
+          "titel": "woningbouw in Purmerend Oostflank"
         }
       ]
     },
@@ -1672,6 +1686,14 @@
         "route": "aanhoudend",
         "K": 0.98,
         "n": 5,
+        "bronnen": 1
+      },
+      "n:https://noordholland.bestuurlijkeinformatie.nl/Document/View/7d6a520a-c1d4-4487-a092-31409febadcb": {
+        "kop": "Damhertenafschot in de duinen",
+        "S": 0.08,
+        "route": "aanhoudend",
+        "K": 0.82,
+        "n": 1,
         "bronnen": 1
       },
       "n:https://www.stroomstoringkaart.nl/storing/2026/purmerend-2026-12-18-e52f42": {
