@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-19T08:00:50.034Z",
+  "gegenereerdOp": "2026-12-19T09:00:49.787Z",
   "samenvatting": {
     "totaal": 13,
     "gezond": 9,
@@ -17,8 +17,8 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-19T08:00:50.034Z",
-      "laatsteSucces": "2026-12-19T08:00:50.034Z",
+      "laatsteScrape": "2026-12-19T09:00:49.787Z",
+      "laatsteSucces": "2026-12-19T09:00:49.787Z",
       "gevonden": 15,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -45,8 +45,8 @@
       "status": "gezond",
       "sinds": "2026-12-19T07:00:49.291Z",
       "reden": null,
-      "laatsteScrape": "2026-12-19T08:00:50.034Z",
-      "laatsteSucces": "2026-12-19T08:00:50.034Z",
+      "laatsteScrape": "2026-12-19T09:00:49.787Z",
+      "laatsteSucces": "2026-12-19T09:00:49.787Z",
       "gevonden": 15,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -171,22 +171,14 @@
       "type": "gemini-recept",
       "soort": "nieuws",
       "url": "https://www.veiligheidsregiozaanstreekwaterland.nl/nieuws",
-      "status": "letop",
-      "sinds": "2026-12-19T08:00:50.034Z",
-      "reden": {
-        "categorie": "verbinding",
-        "tekst": "Er kwam geen verbinding tot stand met de site.",
-        "tijdelijk": true,
-        "nu": "fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
-        "aantal": 1,
-        "oorzaak": "De site ligt plat of de verbinding viel weg.",
-        "actie": "Nog niets: wacht de volgende runs af."
-      },
-      "laatsteScrape": "2026-12-19T08:00:50.034Z",
-      "laatsteSucces": "2026-12-19T07:00:49.291Z",
-      "gevonden": 0,
-      "opeenvolgendLeeg": 1,
-      "opeenvolgendFout": 1,
+      "status": "gezond",
+      "sinds": "2026-12-19T09:00:49.787Z",
+      "reden": null,
+      "laatsteScrape": "2026-12-19T09:00:49.787Z",
+      "laatsteSucces": "2026-12-19T09:00:49.787Z",
+      "gevonden": 10,
+      "opeenvolgendLeeg": 0,
+      "opeenvolgendFout": 0,
       "laatsteBericht": {
         "kop": "Brand en stroomstoring in Volendam: samen zorgen voor de veiligheid van bewoners",
         "url": "https://www.veiligheidsregiozaanstreekwaterland.nl/nieuws/nieuwsbericht/artikel/brand-en-stroomstoring-in-volendam-samen-zorgen-voor-de-veiligheid-van-bewoners",
@@ -199,11 +191,7 @@
         "laatsteNieuw": null,
         "sindsNiveau": null
       },
-      "kan": {
-        "herstellen": true,
-        "verwijderen": false,
-        "uitleg": "NH-ANP gebruikt de bron \"veiligheidsregio-nieuws\" voor de rol \"hulpdienst\" (zie het veld rollen in bronnen/veiligheidsregio-nieuws.json). Haal eerst de rol weg als je het zeker weet, anders breekt er iets af."
-      }
+      "kan": null
     },
     "rekenkamer-amsterdam-zaanstad": {
       "id": "rekenkamer-amsterdam-zaanstad",
@@ -253,14 +241,14 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-19T08:00:50.034Z",
-      "laatsteSucces": "2026-12-19T08:00:50.034Z",
+      "laatsteScrape": "2026-12-19T09:00:49.787Z",
+      "laatsteSucces": "2026-12-19T09:00:49.787Z",
       "gevonden": 2,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "meldtLijst": true,
       "gezien": 10,
-      "laatsteLijstGelezen": "2026-12-19T08:00:50.034Z",
+      "laatsteLijstGelezen": "2026-12-19T09:00:49.787Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteBericht": {
         "kop": "Inzicht in rituitval EBS en de verdeling daarvan over buslijnen",
@@ -279,13 +267,20 @@
       "type": "stroomstoringen",
       "soort": "nieuws",
       "url": "https://www.stroomstoringkaart.nl/provincie/noord-holland",
-      "status": "gezond",
-      "sinds": "2026-12-18T10:00:54.965Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-19T08:00:50.034Z",
+      "status": "letop",
+      "sinds": "2026-12-19T09:00:49.787Z",
+      "reden": {
+        "categorie": "leeg",
+        "tekst": "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.",
+        "tijdelijk": false,
+        "aantal": 3,
+        "oorzaak": "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd.",
+        "actie": "Open de bron om te zien wat er is veranderd. Deze bron heeft een eigen scraper: dit vraagt een aanpassing in kern/."
+      },
+      "laatsteScrape": "2026-12-19T09:00:49.787Z",
       "laatsteSucces": "2026-12-19T06:00:51.699Z",
       "gevonden": 0,
-      "opeenvolgendLeeg": 2,
+      "opeenvolgendLeeg": 3,
       "opeenvolgendFout": 0,
       "laatsteBericht": {
         "kop": "Stroomstoring in Purmerend",
@@ -296,7 +291,11 @@
         "niveau": "vast",
         "reden": "nooitVertragen"
       },
-      "kan": null
+      "kan": {
+        "herstellen": false,
+        "verwijderen": false,
+        "uitleg": "De bron \"stroomstoringkaart\" heeft een eigen scraper (type stroomstoringen) en kan hier niet worden verwijderd."
+      }
     },
     "noordholland-bestuurlijkeinformatie-reports": {
       "id": "noordholland-bestuurlijkeinformatie-reports",
@@ -339,15 +338,15 @@
       "status": "gezond",
       "sinds": "2026-12-11T23:01:03.617Z",
       "reden": null,
-      "laatsteScrape": "2026-12-19T08:00:50.034Z",
-      "laatsteSucces": "2026-12-19T08:00:50.034Z",
+      "laatsteScrape": "2026-12-19T09:00:49.787Z",
+      "laatsteSucces": "2026-12-19T09:00:49.787Z",
       "gevonden": 80,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "laatsteBericht": {
         "kop": "Een duurzaam kerstcadeau",
         "url": "https://www.landschapnoordholland.nl/natuurfonds/geef-natuur-cadeau",
-        "tijd": "2026-12-19T08:01:03.126Z"
+        "tijd": "2026-12-19T09:01:02.425Z"
       },
       "ritme": {
         "niveau": "actief",
@@ -367,8 +366,8 @@
       "status": "gezond",
       "sinds": "2026-12-13T10:24:15.579Z",
       "reden": null,
-      "laatsteScrape": "2026-12-19T08:00:50.034Z",
-      "laatsteSucces": "2026-12-19T08:00:50.034Z",
+      "laatsteScrape": "2026-12-19T09:00:49.787Z",
+      "laatsteSucces": "2026-12-19T09:00:49.787Z",
       "gevonden": 16,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
