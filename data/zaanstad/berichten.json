@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-20T07:00:53.574Z",
+  "gegenereerdOp": "2026-12-20T08:01:00.336Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -433,28 +433,118 @@
   ],
   "berichten": [
     {
-      "id": "5b5546eca1-v1",
-      "groepId": "5b5546eca1",
+      "id": "s-fdf2fab5c2-v1",
+      "groepId": "s-fdf2fab5c2",
       "versie": 1,
-      "url": "https://regiozaanstad.nl/klokkengieter-de-burcht-zaandam-nieuw-carillon/",
-      "kop": "Klokkengieter werkt op De Burcht aan nieuw carillon",
-      "tekst": null,
+      "url": "https://zaanstad.nieuws.nl/agenda/meester-klokkengieter-live-aan-het-werk-op-de-burcht",
+      "kop": "Klokkengieter giet op zaterdag 30 januari nieuwe klokken op De Burcht in Zaandam",
+      "tekst": "Meester-klokkengieter Simon Laudy van Klokkengieterij Reiderland giet op zaterdag 30 januari op De Burcht in Zaandam in het openbaar de twee grootste nieuwe klokken voor het carillon in het voormalige stadhuis. Na het invallen van de duisternis smelt hij het brons in een oven.\n\nStichting Carillon Zaanstad wil het carillon uit 1993 uitbreiden van achttien naar 26 klokken, zodat een beiaardier er bij speciale gelegenheden live op kan spelen. Voor de uitbreiding is in totaal 57.000 euro nodig, waarvan via crowdfunding 10.075 euro bijeen is gebracht.",
       "rubriek": "ALG",
-      "tagBron": "geen",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
-      "tijd": "2026-12-19T11:01:26.000Z",
+      "tijd": "2026-12-20T08:01:00.336Z",
       "heeftTijd": true,
-      "woorden": 265,
+      "woorden": 86,
       "afgekapt": false,
-      "bronId": "regiozaanstad",
-      "bronNaam": "regiozaanstad",
+      "bronId": "samengesteld",
+      "bronNaam": "Samengesteld nieuws",
+      "ai": true,
+      "controle": "samengesteld-ok",
+      "eerstGezienOp": "2026-12-20T08:01:00.336Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
+      "bronTitel": "Klokkengieter giet op zaterdag 30 januari nieuwe klokken op De Burcht in Zaandam",
+      "bronLengte": 552,
+      "samengesteld": {
+        "bronnen": [
+          {
+            "bronId": "zaanstad-nieuws",
+            "bronNaam": "Zaanstad Nieuws",
+            "url": "https://zaanstad.nieuws.nl/agenda/meester-klokkengieter-live-aan-het-werk-op-de-burcht",
+            "titel": "Meester klokkengieter live aan het werk op de Burcht",
+            "datum": "2026-12-19T10:53:00.000Z"
+          },
+          {
+            "bronId": "regiozaanstad",
+            "bronNaam": "regiozaanstad",
+            "url": "https://regiozaanstad.nl/klokkengieter-de-burcht-zaandam-nieuw-carillon/",
+            "titel": "Klokkengieter werkt op De Burcht aan nieuw carillon",
+            "datum": "2026-12-19T11:01:26.000Z"
+          }
+        ],
+        "eerste": "2026-12-19T10:53:00.000Z",
+        "laatste": "2026-12-19T11:01:26.000Z",
+        "model": "gemini-3.6-flash"
+      }
+    },
+    {
+      "id": "s-c8c9f4fcc5-v1",
+      "groepId": "s-c8c9f4fcc5",
+      "versie": 1,
+      "url": "https://zaansactueel.nl/nieuws/tien-nieuwe-huurwoningen-geven-jonge-oostzaners-kans-op-een-eigen-plek/",
+      "kop": "Tien sociale huurwoningen voor starters opgeleverd in Oostzaan",
+      "tekst": "Aan de Dokter Snijderstraat in Oostzaan zijn donderdag 17 december tien nieuwe sociale huurwoningen van Woningbouwvereniging Oostzaanse Volkshuisvesting feestelijk opgeleverd. De eengezinswoningen zijn bestemd voor starters tot 35 jaar.\n\nDe duurzaam gebouwde huizen van 76 vierkante meter staan verdeeld over twee blokken van vijf. De nieuwbouw maakt deel uit van de vernieuwing van de Doktersbuurt, waar in 2021 al woningen voor ouderen bijkwamen en bestaande huurwoningen werden verduurzaamd.",
+      "rubriek": "WON",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-20T08:01:00.336Z",
+      "heeftTijd": true,
+      "woorden": 68,
+      "afgekapt": false,
+      "bronId": "samengesteld",
+      "bronNaam": "Samengesteld nieuws",
+      "ai": true,
+      "controle": "samengesteld-ok",
+      "eerstGezienOp": "2026-12-20T08:01:00.336Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
+      "bronTitel": "Tien sociale huurwoningen voor starters opgeleverd in Oostzaan",
+      "bronLengte": 494,
+      "samengesteld": {
+        "bronnen": [
+          {
+            "bronId": "zaansactueel",
+            "bronNaam": "zaansactueel",
+            "url": "https://zaansactueel.nl/nieuws/tien-nieuwe-huurwoningen-geven-jonge-oostzaners-kans-op-een-eigen-plek/",
+            "titel": "Tien nieuwe huurwoningen geven jonge Oostzaners kans op een eigen plek",
+            "datum": "2026-12-18T14:21:20.000Z"
+          },
+          {
+            "bronId": "DeOrkaan",
+            "bronNaam": "De Orkaan",
+            "url": "https://www.deorkaan.nl/tien-sociale-starterswoningen-opgeleverd-in-oostzaan/",
+            "titel": "Tien ‘sociale starterswoningen’ opgeleverd in Oostzaan",
+            "datum": "2026-12-18T23:00:00.000Z"
+          }
+        ],
+        "eerste": "2026-12-18T14:21:20.000Z",
+        "laatste": "2026-12-18T23:00:00.000Z",
+        "model": "gemini-3.8-flash"
+      }
+    },
+    {
+      "id": "27ba320335-v1",
+      "groepId": "27ba320335",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/bomen-over-boom-de-laatste-kerstboom-van-vd-zaandam/",
+      "kop": "Bomen over boom: de laatste kerstboom van V&D Zaandam",
+      "tekst": null,
+      "rubriek": "CUL",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-19T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 1006,
+      "afgekapt": true,
+      "bronId": "DeOrkaan",
+      "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
-      "eerstGezienOp": "2026-12-19T12:01:03.561Z",
-      "gecontroleerdOp": "2026-12-20T07:00:53.574Z",
-      "bronTitel": "Klokkengieter werkt op De Burcht aan nieuw carillon",
-      "bronLengte": 1744,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-20T08:01:00.336Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
+      "bronTitel": "Bomen over boom: de laatste kerstboom van V&D Zaandam",
+      "bronLengte": 5995,
       "checklist": {
         "gevaar": false,
         "evacuatieOfNlAlert": false,
@@ -467,9 +557,60 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
+    },
+    {
+      "id": "5b5546eca1-v1",
+      "groepId": "5b5546eca1",
+      "versie": 1,
+      "url": "https://regiozaanstad.nl/klokkengieter-de-burcht-zaandam-nieuw-carillon/",
+      "kop": "Klokkengieter werkt op De Burcht aan nieuw carillon",
+      "tekst": null,
+      "rubriek": "CUL",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-19T11:01:26.000Z",
+      "heeftTijd": true,
+      "woorden": 265,
+      "afgekapt": false,
+      "bronId": "regiozaanstad",
+      "bronNaam": "regiozaanstad",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-19T12:01:03.561Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
+      "bronTitel": "Klokkengieter werkt op De Burcht aan nieuw carillon",
+      "bronLengte": 1744,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": 57000,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true,
+      "agendapunten": [
+        {
+          "titel": "Gieten van twee nieuwe klokken voor het carillon",
+          "dag": "2027-01-30",
+          "start": null,
+          "eind": null,
+          "plaats": "De Burcht in Zaandam",
+          "zekerheid": "afgeleid"
+        }
+      ],
+      "agendapuntenBron": "ai"
     },
     {
       "id": "s-1f4923c227-v1",
@@ -710,8 +851,8 @@
       "url": "https://www.deorkaan.nl/toyota-yaris-knalt-tegen-boom-op-saendelverlaan-in-assendelft/",
       "kop": "Toyota Yaris knalt tegen boom op Saendelverlaan in Assendelft",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "112",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-18T23:00:00.000Z",
@@ -721,15 +862,15 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-20T07:00:53.574Z",
-      "gecontroleerdOp": "2026-12-20T07:00:53.574Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
       "bronTitel": "Toyota Yaris knalt tegen boom op Saendelverlaan in Assendelft",
       "bronLengte": 1211,
       "checklist": {
-        "gevaar": false,
+        "gevaar": true,
         "evacuatieOfNlAlert": false,
-        "gewondenOfDoden": false,
+        "gewondenOfDoden": true,
         "bestuurlijkeCrisis": false,
         "besluitMetGrootGevolg": false,
         "tijdkritisch": false,
@@ -738,8 +879,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
-      "alleenAgenda": true
+      "checklistBron": "ai",
+      "alleenAgenda": true,
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "87ba423e29-v1",
@@ -748,8 +891,8 @@
       "url": "https://www.deorkaan.nl/lichtjestocht-brengt-kerstlicht-door-wormerveer/",
       "kop": "Lichtjestocht in petit comité door Wormerveer 📸",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "CUL",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-18T23:00:00.000Z",
@@ -759,9 +902,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-19T21:01:08.479Z",
-      "gecontroleerdOp": "2026-12-20T07:00:53.574Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
       "bronTitel": "Lichtjestocht in petit comité door Wormerveer 📸",
       "bronLengte": 1008,
       "checklist": {
@@ -776,9 +919,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "57cf7f63e1-v1",
@@ -787,8 +931,8 @@
       "url": "https://www.deorkaan.nl/decemberhuisjes-kijken-1-burgemeester-smitstraat-in-zaandam/",
       "kop": "Decemberhuisjes kijken #1: Burgemeester Smitstraat in Zaandam",
       "tekst": null,
-      "rubriek": "GEM",
-      "tagBron": "trefwoord",
+      "rubriek": "CUL",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-18T23:00:00.000Z",
@@ -798,9 +942,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-19T18:16:38.718Z",
-      "gecontroleerdOp": "2026-12-20T07:00:53.574Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
       "bronTitel": "Decemberhuisjes kijken #1: Burgemeester Smitstraat in Zaandam",
       "bronLengte": 1028,
       "checklist": {
@@ -815,9 +959,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "cb6544e1b7-v1",
@@ -826,8 +971,8 @@
       "url": "https://www.deorkaan.nl/e-50-000-voor-kraaien-van-rabo-voor-clubhuis-hesjes-en-duurzame-clubhub/",
       "kop": "€ 50.000 voor Kraaien van Rabo voor clubhuis, hesjes en duurzame Clubhub",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "SPO",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-18T23:00:00.000Z",
@@ -837,9 +982,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-19T17:00:50.306Z",
-      "gecontroleerdOp": "2026-12-20T07:00:53.574Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
       "bronTitel": "€ 50.000 voor Kraaien van Rabo voor clubhuis, hesjes en duurzame Clubhub",
       "bronLengte": 1046,
       "checklist": {
@@ -854,9 +999,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "2375a56f9d-v1",
@@ -865,8 +1011,8 @@
       "url": "https://www.deorkaan.nl/missie-geslaagd-roots-aan-de-zaan-kan-door-%f0%9f%8e%a7/",
       "kop": "Missie geslaagd: Roots aan de Zaan kan door 🎧",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "CUL",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-18T23:00:00.000Z",
@@ -876,9 +1022,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-19T16:01:00.668Z",
-      "gecontroleerdOp": "2026-12-20T07:00:53.574Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
       "bronTitel": "Missie geslaagd: Roots aan de Zaan kan door 🎧",
       "bronLengte": 2894,
       "checklist": {
@@ -889,13 +1035,33 @@
         "besluitMetGrootGevolg": false,
         "tijdkritisch": false,
         "betrokkenen": null,
-        "geldbedragEuro": 3000000,
+        "geldbedragEuro": 7000,
         "banen": null,
         "inRegio": false
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true,
+      "agendapunten": [
+        {
+          "titel": "Concert AlascA",
+          "dag": "2027-01-23",
+          "start": "2027-01-23T19:00:00.000Z",
+          "eind": null,
+          "plaats": null,
+          "zekerheid": "afgeleid"
+        },
+        {
+          "titel": "Concert Michael McGoldrick, John McCusker & John Doyle",
+          "dag": "2027-03-06",
+          "start": "2027-03-06T19:00:00.000Z",
+          "eind": null,
+          "plaats": null,
+          "zekerheid": "afgeleid"
+        }
+      ],
+      "agendapuntenBron": "ai"
     },
     {
       "id": "746c7a80a2-v1",
@@ -905,7 +1071,7 @@
       "kop": "Tien ‘sociale starterswoningen’ opgeleverd in Oostzaan",
       "tekst": null,
       "rubriek": "WON",
-      "tagBron": "trefwoord",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-18T23:00:00.000Z",
@@ -915,9 +1081,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-19T15:00:57.380Z",
-      "gecontroleerdOp": "2026-12-20T07:00:53.574Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
       "bronTitel": "Tien ‘sociale starterswoningen’ opgeleverd in Oostzaan",
       "bronLengte": 967,
       "checklist": {
@@ -932,9 +1098,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "8f81412108-v1",
@@ -944,7 +1111,7 @@
       "kop": "SUS-team, PACT en kerstboom in De Week van De Orkaan 🎙",
       "tekst": null,
       "rubriek": "GEM",
-      "tagBron": "trefwoord",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-18T23:00:00.000Z",
@@ -954,9 +1121,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-19T14:00:53.722Z",
-      "gecontroleerdOp": "2026-12-20T07:00:53.574Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
       "bronTitel": "SUS-team, PACT en kerstboom in De Week van De Orkaan 🎙",
       "bronLengte": 1112,
       "checklist": {
@@ -971,9 +1138,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "1c0b025abb-v1",
@@ -982,8 +1150,8 @@
       "url": "https://www.deorkaan.nl/vuurwerkverbod-verblijfsontzeggingen-preventie-boetes-extra-licht-en-cameratoezicht/",
       "kop": "Vuurwerkverbod: verblijfsontzeggingen, preventie, boetes, extra licht en cameratoezicht",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "GEM",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-18T23:00:00.000Z",
@@ -993,9 +1161,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-19T13:00:50.122Z",
-      "gecontroleerdOp": "2026-12-20T07:00:53.574Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
       "bronTitel": "Vuurwerkverbod: verblijfsontzeggingen, preventie, boetes, extra licht en cameratoezicht",
       "bronLengte": 3760,
       "checklist": {
@@ -1010,9 +1178,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "76e9426388-v1",
@@ -1021,8 +1190,8 @@
       "url": "https://www.deorkaan.nl/zmc-nog-niet-rond-met-zorgverzekeraars-voor-2027/",
       "kop": "ZMC nog niet rond met alle zorgverzekeraars voor 2027",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "BED",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-18T23:00:00.000Z",
@@ -1032,9 +1201,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-19T12:01:03.561Z",
-      "gecontroleerdOp": "2026-12-20T07:00:53.574Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
       "bronTitel": "ZMC nog niet rond met alle zorgverzekeraars voor 2027",
       "bronLengte": 808,
       "checklist": {
@@ -1049,9 +1218,10 @@
         "banen": null,
         "inRegio": false
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "581a845c00-v1",
@@ -1073,7 +1243,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-19T11:00:50.414Z",
-      "gecontroleerdOp": "2026-12-20T05:01:03.637Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
       "bronTitel": "Fakkels in Krommenie, lichtjes in Zaandam…",
       "bronLengte": 1949,
       "checklist": {
@@ -1136,7 +1306,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-19T11:00:50.414Z",
-      "gecontroleerdOp": "2026-12-20T06:00:52.207Z",
+      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
       "bronTitel": "Buurtsaam",
       "bronLengte": 880,
       "checklist": {
