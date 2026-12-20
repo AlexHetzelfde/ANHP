@@ -7,12 +7,17 @@
 
 const { isVasteBlokkade, blokkadeUitTekst } = require("../basis/blokkade");
 
+// Bij een vaste blokkade hangt de uitleg af van of hij al zeker aanhoudt (zie BLOKKADE_AANHOUDEND in beoordeel.js): een eerste
+// 403 van een bron die gisteren nog werkte is geen reden om te zeggen dat het nooit meer overgaat.
+const OORZAAK_BLOKKADE_AANHOUDEND = "Bewuste bot-beveiliging van de site. Dit is geen storing en gaat niet vanzelf over.";
+const OORZAAK_BLOKKADE_ONZEKER = "Bot-beveiliging van de site, geen storing aan onze kant. Of ze blijft, is nog niet zeker: sommige sites zetten zo'n controle tijdelijk aan.";
+
 const CATEGORIEEN = {
   "time-out": { tekst: "De site antwoordde niet op tijd (of de verbinding werd afgebroken).", tijdelijk: true, soort: "wachten", oorzaak: "De site is traag of overbelast." },
   serverfout: { tekst: "De site meldt een storing aan haar kant (HTTP 5xx).", tijdelijk: true, soort: "wachten", oorzaak: "Storing of onderhoud bij de site zelf." },
   "te-druk": { tekst: "De site vraagt om rustiger aan te doen (HTTP 429).", tijdelijk: true, soort: "wachten", oorzaak: "We halen te vaak op, of de site is erg streng." },
   verbinding: { tekst: "Er kwam geen verbinding tot stand met de site.", tijdelijk: true, soort: "wachten", oorzaak: "De site ligt plat of de verbinding viel weg." },
-  "vaste-blokkade": { tekst: "De site laat ons bewust niet binnen: een bot-beveiliging (zoals een Cloudflare-controle) weigert onze scraper.", tijdelijk: false, soort: "vaste-blokkade", oorzaak: "Bewuste bot-beveiliging van de site. Dit is geen storing en gaat niet vanzelf over." },
+  "vaste-blokkade": { tekst: "De site laat ons bewust niet binnen: een bot-beveiliging (zoals een Cloudflare-controle) weigert onze scraper.", tijdelijk: false, soort: "vaste-blokkade", oorzaak: OORZAAK_BLOKKADE_ONZEKER },
   geblokkeerd: { tekst: "De site weigert ons (HTTP 401 of 403): we zijn waarschijnlijk geblokkeerd.", tijdelijk: false, soort: "blokkade", oorzaak: "Botbeveiliging, of de pagina is niet meer openbaar." },
   verdwenen: { tekst: "De pagina bestaat niet meer (HTTP 404 of 410): de site is mogelijk verhuisd.", tijdelijk: false, soort: "adres", oorzaak: "De pagina is verplaatst of verwijderd." },
   dns: { tekst: "Het adres van de site bestaat niet (meer).", tijdelijk: false, soort: "adres", oorzaak: "De domeinnaam is gewijzigd, verlopen of verkeerd getypt." },
@@ -63,12 +68,15 @@ function classificeer(bericht, { blokkade } = {}) {
 
 // Wat moet jij doen? Hangt af van het soort fout en van wat er met de bron kan (kan, zie index.js),
 // nooit van de naam van een bron of gemeente. Zo werkt het ook voor bronnen die er later bij komen.
-function advies(categorie, { kan, status } = {}) {
+function advies(categorie, { kan, status, aanhoudend } = {}) {
   const soort = (CATEGORIEEN[categorie] || CATEGORIEEN.onbekend).soort;
   const zelf = Boolean(kan && kan.herstellen);
   const code = "Deze bron heeft een eigen scraper: dit vraagt een aanpassing in kern/.";
   if (soort === "wachten") return status === "stuk" ? "Dit houdt aan. Open de bron in je browser: werkt die daar wel, dan moet de scraper worden nagekeken." : "Nog niets: wacht de volgende runs af.";
-  if (soort === "vaste-blokkade") return "Dit is een bewuste bot-beveiliging, geen storing: opnieuw proberen of herstellen lost het niet op. Vraag de beheerder van de site om een feed of om toelating, of kies een andere ophaalroute. De bron wordt bij elke run opnieuw geprobeerd en herstelt vanzelf als de blokkade verdwijnt.";
+  if (soort === "vaste-blokkade") {
+    if (aanhoudend) return "Dit is een bewuste bot-beveiliging, geen storing: opnieuw proberen of herstellen lost het niet op. Vraag de beheerder van de site om een feed of om toelating, of kies een andere ophaalroute. De bron wordt bij elke run opnieuw geprobeerd en herstelt vanzelf als de blokkade verdwijnt.";
+    return "Nog niets aanpassen: de bron wordt bij elke run opnieuw geprobeerd. Open hem alvast in je browser om te zien of hij daar wel werkt. Houdt de blokkade aan, dan zegt de bronstatus dat en volgt het advies om de beheerder om een feed of toelating te vragen.";
+  }
   if (soort === "blokkade") return "Open de bron in je browser. Werkt die daar wel, dan weert de site onze scraper. Start \"Bron toevoegen\" opnieuw met vervang: die probeert dan ook de feed, een andere route en (als die is ingesteld) de relay en zegt welke soort blokkade het is. Of vraag de beheerder om toegang.";
   if (soort === "adres") return zelf ? "Zoek het juiste adres en start Bron toevoegen met hetzelfde id en de nieuwe url." : `Zoek het juiste adres. ${code}`;
   if (soort === "opbouw") {
@@ -82,7 +90,9 @@ function advies(categorie, { kan, status } = {}) {
 // De uitleg bij een reden uit beoordeel.js. Bij "leeg" zegt een eerdere foutmelding meer over de oorzaak.
 function duiding(reden, opties) {
   const hint = reden.categorie === "leeg" && reden.hint && reden.hint.categorie !== "onbekend" ? reden.hint.categorie : null;
-  return { oorzaak: (CATEGORIEEN[hint || reden.categorie] || CATEGORIEEN.onbekend).oorzaak, actie: advies(reden.categorie, opties) };
+  const aanhoudend = reden.categorie === "vaste-blokkade" && Boolean(reden.blokkade && reden.blokkade.aanhoudend);
+  const oorzaak = reden.categorie === "vaste-blokkade" ? (aanhoudend ? OORZAAK_BLOKKADE_AANHOUDEND : OORZAAK_BLOKKADE_ONZEKER) : (CATEGORIEEN[hint || reden.categorie] || CATEGORIEEN.onbekend).oorzaak;
+  return { oorzaak, actie: advies(reden.categorie, { ...opties, aanhoudend }) };
 }
 
 module.exports = { classificeer, advies, duiding, CATEGORIEEN };

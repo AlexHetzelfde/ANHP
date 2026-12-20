@@ -125,12 +125,27 @@ function leeftijdInDagen(gepubliceerdOpIso) {
   return (Date.now() - datum.getTime()) / (24 * 60 * 60 * 1000);
 }
 
+// Een leesbare beschrijving van fout.cause. Niet elke cause is een Error: de XML-parser van rss-parser geeft een gewoon object
+// ({ line, column, closeTag, openTag, ... }) zonder message, en String() daarvan is "[object Object]".
+function beschrijfOorzaak(oorzaak) {
+  if (typeof oorzaak !== "object") return String(oorzaak);
+  if (oorzaak.message) return oorzaak.message;
+  if (oorzaak instanceof Error) return String(oorzaak); // bijvoorbeeld "AggregateError"
+  if (oorzaak.closeTag && oorzaak.openTag) return `sluittag </${oorzaak.closeTag}> terwijl <${oorzaak.openTag}> nog openstond`;
+  try {
+    const json = JSON.stringify(oorzaak);
+    if (json && json !== "{}") return json.length > 200 ? `${json.slice(0, 200)}…` : json;
+  } catch {
+    // cirkelverwijzing of iets anders dat niet te serialiseren is: dan geen details
+  }
+  return "geen details beschikbaar";
+}
+
 function oorzaakTekst(fout) {
   const oorzaak = fout && fout.cause;
   if (!oorzaak) return "";
   const code = oorzaak.code ? ` [${oorzaak.code}]` : "";
-  const tekst = oorzaak.message || String(oorzaak);
-  return ` — oorzaak: ${tekst}${code}`;
+  return ` — oorzaak: ${beschrijfOorzaak(oorzaak)}${code}`;
 }
 
 // ---------------------------------------------------------------------------

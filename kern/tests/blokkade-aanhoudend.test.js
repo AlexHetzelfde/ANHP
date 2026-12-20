@@ -135,6 +135,44 @@ test("beoordeel: een kale 403 blijft 'geblokkeerd' en krijgt geen blokkade-uitle
   assert.equal(afgeleid.reden.blokkade.opeenvolgend, 1);
 });
 
+// ---------------------------------------------------------------- de uitleg zegt niet meer dan we weten
+test("uitleg: een eerste 403 van een bron die net nog werkte zegt niet dat het nooit overgaat", () => {
+  const tellers = { ...blokTellers({ opeenvolgend: 1, sindsUren: 0 }), laatsteSucces: uurTerug(1) };
+  const r = beoordeelBron({ tellers, bron: {}, nu: NU });
+  assert.equal(r.status, "letop");
+  assert.equal(r.reden.blokkade.aanhoudend, false);
+  assert.match(r.reden.tekst, /Als blokkade herkend/);
+  assert.match(r.reden.tekst, /Het heet aanhoudend na 3 runs én 24 uur/);
+  assert.match(r.reden.tekst, /las nog goed op .*tijdelijke stand van de site/);
+  const d = duiding(r.reden, {});
+  assert.doesNotMatch(d.oorzaak, /gaat niet vanzelf over/);
+  assert.match(d.oorzaak, /nog niet zeker/);
+  assert.match(d.actie, /Nog niets aanpassen/);
+  assert.doesNotMatch(d.actie, /lost het niet op/);
+});
+
+test("uitleg: een lange foutenreeks die pas nu als blokkade herkend is, legt uit waarom er '1 run' staat", () => {
+  const tellers = { ...blokTellers({ opeenvolgend: 1, sindsUren: 0 }), opeenvolgendFout: 15, opeenvolgendLeeg: 15, laatsteSucces: uurTerug(72) };
+  const r = beoordeelBron({ tellers, bron: {}, nu: NU });
+  assert.equal(r.status, "stuk");
+  assert.match(r.reden.tekst, /faalt al 15 runs achter elkaar, maar de eerdere fouten zijn niet als blokkade vastgelegd/);
+  assert.doesNotMatch(r.reden.tekst, /las nog goed/, "een succes van drie dagen geleden zegt niets over een tijdelijke stand");
+
+  const zonderSucces = beoordeelBron({ tellers: { ...tellers, laatsteSucces: null }, bron: {}, nu: NU });
+  assert.doesNotMatch(zonderSucces.reden.tekst, /las nog goed/);
+});
+
+test("uitleg: pas bij een aanhoudende blokkade staat er hard dat het niet vanzelf overgaat", () => {
+  const tellers = blokTellers({ opeenvolgend: BLOKKADE_AANHOUDEND.runs, sindsUren: BLOKKADE_AANHOUDEND.uren + 1 });
+  const r = beoordeelBron({ tellers, bron: {}, nu: NU });
+  const d = duiding(r.reden, {});
+  assert.match(d.oorzaak, /gaat niet vanzelf over/);
+  assert.match(d.actie, /lost het niet op/);
+  assert.doesNotMatch(r.reden.tekst, /Als blokkade herkend/);
+  // Zonder blokkade-gegevens in de reden (bijvoorbeeld een oud bronstatus.json) blijft de uitleg voorzichtig.
+  assert.doesNotMatch(duiding({ categorie: "vaste-blokkade" }, {}).oorzaak, /gaat niet vanzelf over/);
+});
+
 // ---------------------------------------------------------------- bronstatus en melding
 test("bronstatus en melding: een aanhoudende blokkade krijgt een eigen, duidelijke uitleg en geen automatische herstelpoging", () => {
   const status = { bronnen: { zb: blokTellers({ opeenvolgend: 6, sindsUren: 40 }) } };

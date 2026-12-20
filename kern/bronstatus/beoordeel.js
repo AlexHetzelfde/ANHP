@@ -33,9 +33,17 @@ const LEEG = {
 // rapport is veranderd, of de scraper kwam er niet meer bij. Daarom één drempel, ook voor rustige bronnen.
 const LIJST = { letOp: 3, stuk: 10 }; // aantal scrapes achter elkaar zonder één gelezen rij
 
+// Korte, leesbare tijd in Amsterdamse tijd ("20 dec 13:50") voor in de uitleg.
+function kortTijdstip(iso) {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return String(iso);
+  return new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+}
+
 // De uitleg bij een vaste blokkade: wat voor een, hoe zeker, op welk bewijs, sinds wanneer, en of hij aanhoudt.
 // Zonder gestructureerd oordeel (oudere status.json) halen we de soort uit de bewaarde foutmelding.
-function blokkadeReden({ tellers, laatsteFout, nu }) {
+// fouten: het aantal fouten achter elkaar van deze bron (ook die van vóór de blokkade-herkenning).
+function blokkadeReden({ tellers, laatsteFout, nu, fouten = 0 }) {
   const bewaard = tellers.blokkade || null;
   const afgeleid = bewaard || blokkadeUitTekst(laatsteFout.bericht) || {};
   const sinds = (bewaard && bewaard.sinds) || laatsteFout.tijd || null;
@@ -46,9 +54,25 @@ function blokkadeReden({ tellers, laatsteFout, nu }) {
   const aanhoudend = opeenvolgend >= BLOKKADE_AANHOUDEND.runs && uren >= BLOKKADE_AANHOUDEND.uren;
   const wie = afgeleid.leverancier || "een bot-beveiliging";
   const wat = afgeleid.soort === "cloudflare-uitdaging" ? "een bot-controle (JavaScript-uitdaging)" : afgeleid.soort === "cloudflare-regel" ? "een regel voor bots of datacenter-adressen" : "een weigering";
-  const tekst = aanhoudend
-    ? `${wie} blokkeert ons met ${wat}, al ${opeenvolgend} runs achter elkaar sinds ${sinds.slice(0, 10)}. Dit gaat niet vanzelf over.`
-    : `${wie} weigert ons met ${wat}. Nog niet lang of vaak genoeg achter elkaar gezien (${opeenvolgend} run${opeenvolgend === 1 ? "" : "s"}) om zeker te weten dat het aanhoudt.`;
+  let tekst;
+  if (aanhoudend) {
+    tekst = `${wie} blokkeert ons met ${wat}, al ${opeenvolgend} runs achter elkaar sinds ${sinds.slice(0, 10)}. Dit gaat niet vanzelf over.`;
+  } else {
+    const delen = [
+      `${wie} weigert ons met ${wat}.`,
+      `Als blokkade herkend sinds ${sinds ? kortTijdstip(sinds) : "de laatste run"} (${opeenvolgend} run${opeenvolgend === 1 ? "" : "s"}). Het heet aanhoudend na ${BLOKKADE_AANHOUDEND.runs} runs én ${BLOKKADE_AANHOUDEND.uren} uur.`,
+    ];
+    // De teller begint bij de eerste herkenning: eerdere fouten stonden nog als gewone fout geboekt. Dat zeggen we erbij, anders
+    // lijkt "1 run" te botsen met "stuk" en een lange foutenreeks.
+    if (fouten > opeenvolgend) delen.push(`De bron faalt al ${fouten} runs achter elkaar, maar de eerdere fouten zijn niet als blokkade vastgelegd.`);
+    // Las de bron kort geleden nog goed, dan kan het een tijdelijke stand van de site zijn.
+    const succes = tellers.laatsteSucces;
+    const succesMs = succes ? Date.parse(succes) : NaN;
+    if (!Number.isNaN(succesMs) && nu.getTime() - succesMs < BLOKKADE_AANHOUDEND.uren * 3_600_000) {
+      delen.push(`De bron las nog goed op ${kortTijdstip(succes)}: het kan een tijdelijke stand van de site zijn.`);
+    }
+    tekst = delen.join(" ");
+  }
   return {
     tekst,
     blokkade: {
@@ -81,7 +105,7 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
   if (fouten > 0 && laatsteFout) {
     const c = classificeer(laatsteFout.bericht, { blokkade: tellers.blokkade });
     const reden = { ...c, nu: korteFout(laatsteFout.bericht), aantal: fouten };
-    if (c.categorie === "vaste-blokkade") Object.assign(reden, blokkadeReden({ tellers, laatsteFout, nu }));
+    if (c.categorie === "vaste-blokkade") Object.assign(reden, blokkadeReden({ tellers, laatsteFout, nu, fouten }));
     return { status: fouten >= FOUT_STUK ? "stuk" : "letop", reden };
   }
   // Bron die zijn lijst meldt: "geen nieuws" is hier gewoon gezond. Alleen een lijst zonder rijen niet.
