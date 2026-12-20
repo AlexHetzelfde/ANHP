@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-20T10:01:00.743Z",
+  "gegenereerdOp": "2026-12-20T10:22:21.977Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -433,30 +433,37 @@
   ],
   "berichten": [
     {
-      "id": "s-fdf2fab5c2-v1",
+      "id": "s-fdf2fab5c2-v2",
       "groepId": "s-fdf2fab5c2",
-      "versie": 1,
-      "url": "https://zaanstad.nieuws.nl/agenda/meester-klokkengieter-live-aan-het-werk-op-de-burcht",
-      "kop": "Klokkengieter giet op zaterdag 30 januari nieuwe klokken op De Burcht in Zaandam",
-      "tekst": "Meester-klokkengieter Simon Laudy van Klokkengieterij Reiderland giet op zaterdag 30 januari op De Burcht in Zaandam in het openbaar de twee grootste nieuwe klokken voor het carillon in het voormalige stadhuis. Na het invallen van de duisternis smelt hij het brons in een oven.\n\nStichting Carillon Zaanstad wil het carillon uit 1993 uitbreiden van achttien naar 26 klokken, zodat een beiaardier er bij speciale gelegenheden live op kan spelen. Voor de uitbreiding is in totaal 57.000 euro nodig, waarvan via crowdfunding 10.075 euro bijeen is gebracht.",
+      "versie": 2,
+      "url": "https://www.rodi.nl/zaanstad/nieuws/515969/twee-nieuwe-carillonklokken-worden-live-gegoten-op-de-burcht-in-zaandam",
+      "kop": "Twee nieuwe carillonklokken worden live gegoten op De Burcht in Zaandam",
+      "tekst": "Klokkengieter Simon Laudy giet op zaterdag 30 januari in het openbaar twee nieuwe carillonklokken op De Burcht in Zaandam. Stichting Carillon Zaanstad wil het carillon in het torentje van het voormalige stadhuis uitbreiden van achttien naar 26 klokken en voorzien van een handklavier. Daardoor kan een beiaardier bij speciale gelegenheden live spelen.\n\nHet huidige instrument uit 1993 wordt aangestuurd door een verouderde computer en heeft een repertoire van ongeveer veertig melodieën. Voor de uitbreiding is in totaal 57.000 euro nodig, waarvan een crowdfundingactie 10.075 euro heeft opgebracht. Het gieten staat gepland aan het begin van de avond en gaat alleen door bij geschikte weersomstandigheden.",
       "rubriek": "ALG",
       "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
-      "tijd": "2026-12-20T08:01:00.336Z",
+      "tijd": "2026-12-20T10:22:21.977Z",
       "heeftTijd": true,
-      "woorden": 86,
+      "woorden": 104,
       "afgekapt": false,
       "bronId": "samengesteld",
       "bronNaam": "Samengesteld nieuws",
       "ai": true,
       "controle": "samengesteld-ok",
       "eerstGezienOp": "2026-12-20T08:01:00.336Z",
-      "gecontroleerdOp": "2026-12-20T08:01:00.336Z",
-      "bronTitel": "Klokkengieter giet op zaterdag 30 januari nieuwe klokken op De Burcht in Zaandam",
-      "bronLengte": 552,
+      "gecontroleerdOp": "2026-12-20T10:22:21.977Z",
+      "bronTitel": "Twee nieuwe carillonklokken worden live gegoten op De Burcht in Zaandam",
+      "bronLengte": 706,
       "samengesteld": {
         "bronnen": [
+          {
+            "bronId": "rodi-zaanstad",
+            "bronNaam": "Rodi",
+            "url": "https://www.rodi.nl/zaanstad/nieuws/515969/twee-nieuwe-carillonklokken-worden-live-gegoten-op-de-burcht-in-zaandam",
+            "titel": "Twee nieuwe carillonklokken worden live gegoten op De Burcht in Zaandam",
+            "datum": "2026-12-17T09:13:00.000Z"
+          },
           {
             "bronId": "zaanstad-nieuws",
             "bronNaam": "Zaanstad Nieuws",
@@ -472,9 +479,9 @@
             "datum": "2026-12-19T11:01:26.000Z"
           }
         ],
-        "eerste": "2026-12-19T10:53:00.000Z",
+        "eerste": "2026-12-17T09:13:00.000Z",
         "laatste": "2026-12-19T11:01:26.000Z",
-        "model": "gemini-3.6-flash"
+        "model": "gemini-3.8-flash"
       }
     },
     {
@@ -559,7 +566,8 @@
       },
       "checklistBron": "ai",
       "analyse": true,
-      "alleenAgenda": true
+      "alleenAgenda": true,
+      "tagVersie": 2
     },
     {
       "id": "d948b50430-v1",
