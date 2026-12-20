@@ -82,9 +82,11 @@ const {
   binnenVenster,
   vulBerichtenAanMetTekst,
   oorzaakTekst,
+  blokkadeVoor,
   kalenderdagAmsterdam,
   haalOp,
 } = require("./basis/hulpmiddelen");
+const blokkadeModule = require("./basis/blokkade");
 const gedeeld = require("./basis/gedeeld");
 const wire = require("./ai/wire");
 const runlog = require("./basis/runlog");
@@ -643,11 +645,34 @@ async function draai(deps = {}) {
     else if (gevonden > 0 && eigen && eigen.length) meldingenMetBerichten.push({ id: bron.id, gevonden, bericht: eigen[0] });
   }
 
+  // Een BEWUSTE blokkade (bot-controle, firewall) is iets anders dan een storing: ze gaat niet vanzelf over. Daarom bewaren we per
+  // bron het oordeel, het bewijs en hoe lang het al duurt. Bron van het oordeel: het register uit haalOp (gestructureerd, met de
+  // headers van het antwoord); zonder dat, een zekere zin in de bewaarde foutmelding. Een kale 403 telt hier niet mee.
+  const blokkadeVan = (bron, fout, vorig) => {
+    if (!fout) return null;
+    // Alleen als de foutmelding zelf een weigering noemt, anders kan een time-out aan de blokkade van een andere pagina op dezelfde site blijven plakken.
+    const weigering = /HTTP (401|403|429|5\d\d)\b|bot-controle|firewall/i.test(String(fout.bericht));
+    const nu_ = (weigering ? blokkadeVoor(bron.url) : null) || blokkadeModule.blokkadeUitTekst(fout.bericht);
+    if (!nu_ || !blokkadeModule.isVasteBlokkade(nu_)) return null;
+    const zelfde = vorig.blokkade && vorig.blokkade.soort === nu_.soort;
+    return {
+      soort: nu_.soort,
+      leverancier: nu_.leverancier || null,
+      zekerheid: nu_.zekerheid || null,
+      bewijs: nu_.bewijs || null,
+      ...(nu_.routes ? { routes: nu_.routes } : {}),
+      sinds: zelfde ? vorig.blokkade.sinds : nu.toISOString(),
+      laatstGezien: nu.toISOString(),
+      opeenvolgend: (zelfde ? vorig.blokkade.opeenvolgend || 0 : 0) + 1,
+    };
+  };
+
   const lijstGezien = {}; // bron-id -> aantal rijen dat de scraper in de lijst zag (alleen bronnen die dat melden)
   for (const bron of teScrapen) {
     const vorig = status.bronnen[bron.id] || {};
     const gevonden = gevondenPerBron[bron.id] || 0;
     const fout = foutPerBron.get(bron.id);
+    const blokkade = blokkadeVan(bron, fout, vorig);
     // Kon de scraper de lijst lezen? Dat staat los van de vraag of er nieuws was (zie basis/leesverslag.js).
     // Geen melding (fout, time-out, lege pagina) telt als 0 rijen.
     const meldtLijst = leesverslag.meldtLijst(bron.type) || eersteGezien.isEersteGezien(bron);
@@ -682,6 +707,8 @@ async function draai(deps = {}) {
         : vorig.laatsteFout
           ? { laatsteFout: vorig.laatsteFout }
           : {}),
+      // Alleen aanwezig zolang de blokkade er is: een run zonder blokkade (storing, of gelukt) begint de teller opnieuw.
+      ...(blokkade ? { blokkade } : {}),
     };
   }
   // Logboek: welke bronnen gaven een fout, en welke waren gewoon leeg?
@@ -695,6 +722,16 @@ async function draai(deps = {}) {
   // Van bronnen die hun lijst melden: hoeveel rijen zag de scraper? 0 = de lijst is niet gelezen.
   runLog.zet("bronnen", "lijstGezien", lijstGezien);
   for (const [id, f] of foutPerBron) {
+    const bl = status.bronnen[id].blokkade;
+    if (bl) {
+      // Eigen, vaste regel: zo is in het logboek met één blik te zien welke bronnen door een bewuste blokkade stuk zijn,
+      // los van gewone storingen, en op welk bewijs dat oordeel rust.
+      runLog.tel("bronnen", "blokkade");
+      runLog.regel(
+        "bronnen",
+        `[${id}] BLOKKADE ${bl.leverancier || ""} ${bl.soort} (zekerheid: ${bl.zekerheid || "onbekend"}; ${bl.opeenvolgend}x achter elkaar, sinds ${bl.sinds.slice(0, 16)}): ${bl.bewijs || "geen bewijs bewaard"}`.replace(/\s+/g, " ")
+      );
+    }
     if (/^time-?out/i.test(f.bericht)) runLog.tel("bronnen", "timeOut");
     const duur = f.duurSec != null ? ` na ${f.duurSec}s` : "";
     runLog.regel("bronnen", `[${id}] scrapen mislukt${duur} (${status.bronnen[id].opeenvolgendFout}x achter elkaar): ${f.bericht}`);

@@ -73,6 +73,24 @@ function leverancierUit(signalen) {
   return null;
 }
 
+// Het BEWIJS achter een oordeel: precies welke signalen uit het antwoord het oordeel dragen, in korte, leesbare stukjes.
+// Zo staat in het logboek en in de bronstatus waarom we zeker zijn, en niet alleen wát we denken.
+function bewijsUit(signalen) {
+  const h = (signalen && signalen.headers) || {};
+  const body = (signalen && signalen.bodyStuk) || "";
+  const delen = [];
+  if (signalen && signalen.status) delen.push(`HTTP ${signalen.status}`);
+  if (h.server) delen.push(`server: ${h.server}`);
+  if (h["cf-mitigated"]) delen.push(`cf-mitigated: ${h["cf-mitigated"]}`);
+  if (h["cf-ray"]) delen.push(`cf-ray: ${h["cf-ray"]}`);
+  if (h["x-datadome"]) delen.push("x-datadome aanwezig");
+  if (h["x-iinfo"]) delen.push("x-iinfo aanwezig");
+  if (h["x-sucuri-id"]) delen.push("x-sucuri-id aanwezig");
+  const markering = /just a moment|cf-chl|challenge-platform|checking your browser|enable javascript and cookies/i.exec(body);
+  if (markering) delen.push(`pagina bevat "${markering[0].toLowerCase()}"`);
+  return delen.join("; ");
+}
+
 /**
  * Beoordeelt de soort blokkade uit de signalen. Geeft null als het geen blokkade lijkt (een 404, een gewone fout).
  *
@@ -96,9 +114,13 @@ function classificeerBlokkade(signalen) {
     /challenge/i.test(h["cf-mitigated"] || "") ||
     /just a moment|cf-chl|challenge-platform|checking your browser|enable javascript and cookies/i.test(body);
   if (isCloudflare && uitdaging) {
+    // "bevestigd": Cloudflare zegt het zelf, in de kop cf-mitigated. "sterk": Cloudflare-kenmerken plus de bekende uitdagingspagina.
+    const bevestigd = /challenge/i.test(h["cf-mitigated"] || "");
     return {
       soort: "cloudflare-uitdaging",
       leverancier: "Cloudflare",
+      zekerheid: bevestigd ? "bevestigd" : "sterk",
+      bewijs: bewijsUit(signalen),
       tekst: "Cloudflare vraagt een bot-controle (JavaScript-uitdaging) voordat de pagina getoond wordt",
       advies: "Een gewoon verzoek komt hier niet doorheen. Een feed of sitemap van deze site kan nog wel werken; anders is een andere ophaalroute nodig.",
     };
@@ -136,6 +158,8 @@ function classificeerBlokkade(signalen) {
     return {
       soort: "cloudflare-regel",
       leverancier: "Cloudflare",
+      zekerheid: "waarschijnlijk", // wel Cloudflare, maar zonder uitdaging: de reden van de weigering zien we niet
+      bewijs: bewijsUit(signalen),
       tekst: `Cloudflare weigert dit verzoek (HTTP ${status}), waarschijnlijk een regel voor bots of datacenter-adressen`,
       advies: "Probeer de feed of sitemap van de site, of een andere ophaalroute; de beheerder van de site kan GitHub-verkeer toestaan.",
     };
@@ -146,6 +170,8 @@ function classificeerBlokkade(signalen) {
     return {
       soort: "waf",
       leverancier,
+      zekerheid: "waarschijnlijk",
+      bewijs: bewijsUit(signalen),
       tekst: `Een firewall (${leverancier}) weigert dit verzoek (HTTP ${status})`,
       advies: "Probeer de feed of sitemap van de site, of een andere ophaalroute; de beheerder kan het verkeer toestaan.",
     };
@@ -182,6 +208,19 @@ function beschrijfBlokkade(blokkade) {
 /** De vaste redencode bij een blokkade, voor tellen en herkennen in verslagen (bijvoorbeeld "blokkade-cloudflare-regel"). */
 function blokkadeCode(blokkade) {
   return blokkade ? `blokkade-${blokkade.soort}` : null;
+}
+
+// Oudere statusbestanden bewaren alleen de (afgekapte) foutmelding. Die bevat nog wel de vaste zinnen of de redencode van
+// hierboven; daaruit halen we de soort terug. Alleen zekere zinnen tellen: een kale "HTTP 403" is geen bewijs.
+function blokkadeUitTekst(tekst) {
+  const t = String(tekst == null ? "" : tekst);
+  if (/BLOKKADE_CLOUDFLARE_UITDAGING|Cloudflare vraagt een bot-controle/i.test(t)) {
+    return { soort: "cloudflare-uitdaging", leverancier: "Cloudflare", zekerheid: "sterk", bewijs: "uit de bewaarde foutmelding" };
+  }
+  if (/BLOKKADE_CLOUDFLARE_REGEL|Cloudflare weigert dit verzoek/i.test(t)) {
+    return { soort: "cloudflare-regel", leverancier: "Cloudflare", zekerheid: "waarschijnlijk", bewijs: "uit de bewaarde foutmelding" };
+  }
+  return null;
 }
 
 async function leesBodyStuk(response) {
@@ -224,6 +263,8 @@ module.exports = {
   isBlokkadeStatus,
   leesSignalen,
   classificeerBlokkade,
+  bewijsUit,
+  blokkadeUitTekst,
   isVasteBlokkade,
   isWeigering,
   beschrijfBlokkade,

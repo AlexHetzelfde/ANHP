@@ -29,7 +29,7 @@ const rssParser = new Parser({
 const tls = require("tls");
 const crypto = require("crypto");
 const { Agent } = require("undici");
-const { maakHttpFout, isWeigering, isVasteBlokkade, beschrijfBlokkade } = require("./blokkade");
+const { maakHttpFout, isWeigering, isVasteBlokkade, beschrijfBlokkade, bewijsUit } = require("./blokkade");
 const { ONZICHTBAAR } = require("./tekstschoon");
 const { ITEM_ROUTES, DETAIL_ROUTES, haalFotoViaItemRoute, haalFotoUitHtmlViaRoute } = require("./foto-routes");
 
@@ -515,6 +515,29 @@ function browserHeaders(url) {
 
 const hostRoutes = new Map(); // host -> "browser-headers" | "relay": de route die voor deze host bekend is
 const gelukteRoutes = new Map(); // host -> de route van het laatste geslaagde verzoek
+// url -> de laatste blokkade die deze run voor die url is vastgesteld (soort, zekerheid, bewijs). De scrapers vangen hun eigen
+// fout op en loggen alleen een tekstregel; dit register houdt het gestructureerde oordeel vast voor de bronstatus (nh-anp.js).
+// Een geslaagd verzoek voor dezelfde url wist de vermelding weer.
+const blokkadePerUrl = new Map();
+
+function registreerSucces(host, route, url) {
+  gelukteRoutes.set(host, route);
+  if (url) blokkadePerUrl.delete(url);
+}
+
+/** De blokkade die deze run voor een url is vastgesteld, of (bij een andere url van dezelfde host) de laatste van die host. */
+function blokkadeVoor(url) {
+  if (!url) return null;
+  if (blokkadePerUrl.has(url)) return blokkadePerUrl.get(url);
+  try {
+    const host = new URL(url).hostname;
+    let gevonden = null;
+    for (const b of blokkadePerUrl.values()) if (b.host === host) gevonden = b;
+    return gevonden;
+  } catch {
+    return null;
+  }
+}
 
 function zetHostRoute(host, route) {
   if (!host) return;
@@ -534,6 +557,7 @@ function gelukteRoute(host) {
 function wisHostRoutes() {
   hostRoutes.clear();
   gelukteRoutes.clear();
+  blokkadePerUrl.clear();
 }
 
 function relayBeschikbaar() {
@@ -577,7 +601,7 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
       const fetchOpties = { headers: { ...standaardHeaders, ...browserHeaders(url), ...(opties.headers || {}) } };
       if (dispatcher) fetchOpties.dispatcher = dispatcher;
       const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
-      gelukteRoutes.set(hostname, "browser-headers");
+      registreerSucces(hostname, "browser-headers", url);
       hostRoutes.set(hostname, "browser-headers");
       if (!stil) console.log(`Route "browser-headers" werkte voor ${hostname} (direct was geweigerd: ${fout.blokkade.soort}).`);
       return { tekst };
@@ -590,7 +614,7 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
     probeerd.push("relay");
     try {
       const tekst = await haalViaRelay(url, opties, timeoutMs);
-      gelukteRoutes.set(hostname, "relay");
+      registreerSucces(hostname, "relay", url);
       hostRoutes.set(hostname, "relay");
       if (!stil) console.log(`Route "relay" werkte voor ${hostname} (direct was geweigerd: ${fout.blokkade.soort}).`);
       return { tekst };
@@ -622,7 +646,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
   if (vasteRoute === "relay" && relayBeschikbaar()) {
     try {
       const tekst = await haalViaRelay(url, opties, timeoutMs);
-      gelukteRoutes.set(hostname, "relay");
+      registreerSucces(hostname, "relay", url);
       return tekst;
     } catch (relayFout) {
       if (!opties.stil) console.warn(`Via de relay mislukt voor ${url}: ${relayFout.message}; probeer direct.`);
@@ -641,7 +665,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
       if (opties.headers) fetchOpties.headers = { ...standaardHeaders, ...opties.headers };
       if (dispatcher) fetchOpties.dispatcher = dispatcher;
       const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
-      gelukteRoutes.set(hostname, vasteRoute === "browser-headers" ? "browser-headers" : "direct");
+      registreerSucces(hostname, vasteRoute === "browser-headers" ? "browser-headers" : "direct", url);
       return tekst;
     } catch (fout) {
       laatsteFout = fout;
@@ -690,7 +714,17 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
       const alt = await probeerAlternatieveRoutes(url, hostname, laatsteFout, opties, timeoutMs, standaardHeaders, dispatcher, vasteRoute);
       if (alt) return alt.tekst;
     }
-    if (!opties.stil) console.warn(`Blokkade bij ${hostname}: ${beschrijfBlokkade(laatsteFout.blokkade)}`);
+    // Vastleggen voor de bronstatus, na alle alternatieve routes: dit is de blokkade waar we echt niet doorheen kwamen.
+    const b = laatsteFout.blokkade;
+    blokkadePerUrl.set(url, {
+      host: hostname,
+      soort: b.soort,
+      leverancier: b.leverancier || null,
+      zekerheid: b.zekerheid || null,
+      bewijs: b.bewijs || (laatsteFout.signalen ? bewijsUit(laatsteFout.signalen) : null),
+      routes: laatsteFout.probeerdeRoutes || ["direct"],
+    });
+    if (!opties.stil) console.warn(`Blokkade bij ${hostname}: ${beschrijfBlokkade(b)}${b.zekerheid ? ` (zekerheid: ${b.zekerheid}${b.bewijs ? `; bewijs: ${b.bewijs}` : ""})` : ""}`);
   }
   throw laatsteFout;
 }
@@ -1413,6 +1447,7 @@ module.exports = {
   zetHostRoute,
   gelukteRoute,
   wisHostRoutes,
+  blokkadeVoor,
   startResponsCache,
   stopResponsCache,
   isNetwerkFout,

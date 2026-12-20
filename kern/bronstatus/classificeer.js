@@ -5,11 +5,14 @@
 // lukken (de site was even traag of druk). Alles wat niet tijdelijk is, lost een
 // nieuwe poging niet op: dan moet iemand kijken.
 
+const { isVasteBlokkade, blokkadeUitTekst } = require("../basis/blokkade");
+
 const CATEGORIEEN = {
   "time-out": { tekst: "De site antwoordde niet op tijd (of de verbinding werd afgebroken).", tijdelijk: true, soort: "wachten", oorzaak: "De site is traag of overbelast." },
   serverfout: { tekst: "De site meldt een storing aan haar kant (HTTP 5xx).", tijdelijk: true, soort: "wachten", oorzaak: "Storing of onderhoud bij de site zelf." },
   "te-druk": { tekst: "De site vraagt om rustiger aan te doen (HTTP 429).", tijdelijk: true, soort: "wachten", oorzaak: "We halen te vaak op, of de site is erg streng." },
   verbinding: { tekst: "Er kwam geen verbinding tot stand met de site.", tijdelijk: true, soort: "wachten", oorzaak: "De site ligt plat of de verbinding viel weg." },
+  "vaste-blokkade": { tekst: "De site laat ons bewust niet binnen: een bot-beveiliging (zoals een Cloudflare-controle) weigert onze scraper.", tijdelijk: false, soort: "vaste-blokkade", oorzaak: "Bewuste bot-beveiliging van de site. Dit is geen storing en gaat niet vanzelf over." },
   geblokkeerd: { tekst: "De site weigert ons (HTTP 401 of 403): we zijn waarschijnlijk geblokkeerd.", tijdelijk: false, soort: "blokkade", oorzaak: "Botbeveiliging, of de pagina is niet meer openbaar." },
   verdwenen: { tekst: "De pagina bestaat niet meer (HTTP 404 of 410): de site is mogelijk verhuisd.", tijdelijk: false, soort: "adres", oorzaak: "De pagina is verplaatst of verwijderd." },
   dns: { tekst: "Het adres van de site bestaat niet (meer).", tijdelijk: false, soort: "adres", oorzaak: "De domeinnaam is gewijzigd, verlopen of verkeerd getypt." },
@@ -30,13 +33,16 @@ function httpCode(tekst) {
 }
 
 // bericht: de foutmelding, of leeg als er geen fout was (dan is de bron "leeg").
-function classificeer(bericht) {
+// blokkade (optioneel): het gestructureerde oordeel uit basis/blokkade.js zoals nh-anp.js dat bewaart. Zonder dat
+// herkennen we alleen een blokkade aan zinnen die alleen bij een zekere herkenning horen (oudere statusbestanden).
+function classificeer(bericht, { blokkade } = {}) {
   const tekst = String(bericht == null ? "" : bericht);
   let categorie;
   if (!tekst.trim()) categorie = "leeg";
   else {
     const code = httpCode(tekst);
-    if (code === 401 || code === 403 || /forbidden|access denied|captcha/i.test(tekst)) categorie = "geblokkeerd";
+    if ((blokkade && isVasteBlokkade(blokkade)) || blokkadeUitTekst(tekst)) categorie = "vaste-blokkade";
+    else if (code === 401 || code === 403 || /forbidden|access denied|captcha/i.test(tekst)) categorie = "geblokkeerd";
     else if (code === 404 || code === 410) categorie = "verdwenen";
     else if (code === 429) categorie = "te-druk";
     else if (code && code >= 500) categorie = "serverfout";
@@ -62,6 +68,7 @@ function advies(categorie, { kan, status } = {}) {
   const zelf = Boolean(kan && kan.herstellen);
   const code = "Deze bron heeft een eigen scraper: dit vraagt een aanpassing in kern/.";
   if (soort === "wachten") return status === "stuk" ? "Dit houdt aan. Open de bron in je browser: werkt die daar wel, dan moet de scraper worden nagekeken." : "Nog niets: wacht de volgende runs af.";
+  if (soort === "vaste-blokkade") return "Dit is een bewuste bot-beveiliging, geen storing: opnieuw proberen of herstellen lost het niet op. Vraag de beheerder van de site om een feed of om toelating, of kies een andere ophaalroute. De bron wordt bij elke run opnieuw geprobeerd en herstelt vanzelf als de blokkade verdwijnt.";
   if (soort === "blokkade") return "Open de bron in je browser. Werkt die daar wel, dan weert de site onze scraper. Start \"Bron toevoegen\" opnieuw met vervang: die probeert dan ook de feed, een andere route en (als die is ingesteld) de relay en zegt welke soort blokkade het is. Of vraag de beheerder om toegang.";
   if (soort === "adres") return zelf ? "Zoek het juiste adres en start Bron toevoegen met hetzelfde id en de nieuwe url." : `Zoek het juiste adres. ${code}`;
   if (soort === "opbouw") {

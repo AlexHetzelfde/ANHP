@@ -15,9 +15,14 @@
 //    rustig, extreem rustig; zie basis/bronritme.js).
 
 const { classificeer, CATEGORIEEN } = require("./classificeer");
+const { blokkadeUitTekst } = require("../basis/blokkade");
 const { korteFout } = require("./voorbeeld");
 
 const FOUT_STUK = 3; // aantal fouten achter elkaar vanaf waar een bron "stuk" heet
+// Een bewuste blokkade heet "aanhoudend" (gaat niet vanzelf over) als we hem minstens zo vaak achter elkaar zagen, én al
+// minstens zo lang. Alleen het aantal runs is te weinig: uurlijkse runs halen 3 binnen drie uur, en een tijdelijke
+// "ik word aangevallen"-stand van een site kan korter duren dan een dag.
+const BLOKKADE_AANHOUDEND = { runs: 3, uren: 24 };
 const LEEG = {
   normaal: { letOp: 3, stuk: 10 }, // aantal lege scrapes achter elkaar
   rustig: { letOp: 14, stuk: 30 }, // rustige bronnen en agenda's publiceren nu eenmaal weinig
@@ -28,9 +33,40 @@ const LEEG = {
 // rapport is veranderd, of de scraper kwam er niet meer bij. Daarom één drempel, ook voor rustige bronnen.
 const LIJST = { letOp: 3, stuk: 10 }; // aantal scrapes achter elkaar zonder één gelezen rij
 
+// De uitleg bij een vaste blokkade: wat voor een, hoe zeker, op welk bewijs, sinds wanneer, en of hij aanhoudt.
+// Zonder gestructureerd oordeel (oudere status.json) halen we de soort uit de bewaarde foutmelding.
+function blokkadeReden({ tellers, laatsteFout, nu }) {
+  const bewaard = tellers.blokkade || null;
+  const afgeleid = bewaard || blokkadeUitTekst(laatsteFout.bericht) || {};
+  const sinds = (bewaard && bewaard.sinds) || laatsteFout.tijd || null;
+  // Zonder bewaard oordeel (status.json van vóór deze functie) weten we niet hoe lang de blokkade al duurt: het aantal fouten
+  // kan ook andere fouten omvatten. Dan beginnen we eerlijk bij 1; vanaf de eerstvolgende run telt nh-anp.js het echt.
+  const opeenvolgend = (bewaard && bewaard.opeenvolgend) || 1;
+  const uren = sinds && !Number.isNaN(Date.parse(sinds)) ? Math.max(0, (nu.getTime() - Date.parse(sinds)) / 3_600_000) : 0;
+  const aanhoudend = opeenvolgend >= BLOKKADE_AANHOUDEND.runs && uren >= BLOKKADE_AANHOUDEND.uren;
+  const wie = afgeleid.leverancier || "een bot-beveiliging";
+  const wat = afgeleid.soort === "cloudflare-uitdaging" ? "een bot-controle (JavaScript-uitdaging)" : afgeleid.soort === "cloudflare-regel" ? "een regel voor bots of datacenter-adressen" : "een weigering";
+  const tekst = aanhoudend
+    ? `${wie} blokkeert ons met ${wat}, al ${opeenvolgend} runs achter elkaar sinds ${sinds.slice(0, 10)}. Dit gaat niet vanzelf over.`
+    : `${wie} weigert ons met ${wat}. Nog niet lang of vaak genoeg achter elkaar gezien (${opeenvolgend} run${opeenvolgend === 1 ? "" : "s"}) om zeker te weten dat het aanhoudt.`;
+  return {
+    tekst,
+    blokkade: {
+      soort: afgeleid.soort || null,
+      leverancier: afgeleid.leverancier || null,
+      zekerheid: afgeleid.zekerheid || null,
+      bewijs: afgeleid.bewijs || null,
+      routes: afgeleid.routes || null,
+      sinds,
+      opeenvolgend,
+      aanhoudend,
+    },
+  };
+}
+
 // Geeft { status, reden }. status: "gezond", "letop", "stuk" of "onbekend".
 // reden is null bij een gezonde bron, anders { categorie, tekst, tijdelijk, nu?, hint? }.
-function beoordeelBron({ tellers, bron }) {
+function beoordeelBron({ tellers, bron, nu = new Date() }) {
   if (!tellers || !tellers.laatsteScrape) return { status: "onbekend", reden: null };
   // Het niveau komt uit het dynamische ritme (basis/bronritme.js): wat een bron de laatste tijd echt plaatst.
   // Het oude vlaggetje bron.rustig telt alleen nog mee zolang er geen ritme is (de eerste week van een bron
@@ -43,11 +79,10 @@ function beoordeelBron({ tellers, bron }) {
   const laatsteFout = tellers.laatsteFout || null;
 
   if (fouten > 0 && laatsteFout) {
-    const c = classificeer(laatsteFout.bericht);
-    return {
-      status: fouten >= FOUT_STUK ? "stuk" : "letop",
-      reden: { ...c, nu: korteFout(laatsteFout.bericht), aantal: fouten },
-    };
+    const c = classificeer(laatsteFout.bericht, { blokkade: tellers.blokkade });
+    const reden = { ...c, nu: korteFout(laatsteFout.bericht), aantal: fouten };
+    if (c.categorie === "vaste-blokkade") Object.assign(reden, blokkadeReden({ tellers, laatsteFout, nu }));
+    return { status: fouten >= FOUT_STUK ? "stuk" : "letop", reden };
   }
   // Bron die zijn lijst meldt: "geen nieuws" is hier gewoon gezond. Alleen een lijst zonder rijen niet.
   if (tellers.meldtLijst === true) {
@@ -85,4 +120,4 @@ function beoordeelBron({ tellers, bron }) {
   return { status: "gezond", reden: null };
 }
 
-module.exports = { beoordeelBron, FOUT_STUK, LEEG, LIJST };
+module.exports = { beoordeelBron, FOUT_STUK, LEEG, LIJST, BLOKKADE_AANHOUDEND };

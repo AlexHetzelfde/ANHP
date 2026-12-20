@@ -866,6 +866,15 @@ function bronKaartHtml(b) {
     : r.hint && r.hint.bericht
       ? { label: "Laatst bekende foutmelding", html: `<code>${escapeHtml(r.hint.bericht)}</code>${r.hint.tijd ? ` <span class="bronstatus-klein">(${escapeHtml(formatteerDatum(r.hint.tijd))})</span>` : ""}` }
       : null;
+  // Een bewuste blokkade (bot-controle, firewall) is geen storing: eigen label, en de zekerheid met het bewijs erbij.
+  const bl = r.categorie === "vaste-blokkade" ? r.blokkade || {} : null;
+  if (bl) {
+    if (bl.zekerheid) feiten.push(["Zekerheid", { bevestigd: "bevestigd (de site meldt het zelf)", sterk: "sterk (kenmerken en uitdagingspagina)", waarschijnlijk: "waarschijnlijk" }[bl.zekerheid] || bl.zekerheid]);
+    if (bl.sinds) feiten.push(["Geblokkeerd sinds", `${formatteerDatum(bl.sinds)} (${bl.opeenvolgend || 1}x achter elkaar)`]);
+    feiten.push(["Aanhoudend?", bl.aanhoudend ? "ja, gaat niet vanzelf over" : "nog niet zeker"]);
+    if (bl.bewijs) feiten.push(["Bewijs", bl.bewijs]);
+  }
+  const blokkadeChip = bl ? ` <span class="chip bronstatus-chip-blokkade" title="${escapeHtml(bl.aanhoudend ? "Aanhoudende blokkade" : "Blokkade, nog niet zeker aanhoudend")}">${escapeHtml(bl.leverancier ? `${bl.leverancier}-blokkade` : "blokkade")}${bl.aanhoudend ? " · aanhoudend" : ""}</span>` : "";
   const acties = [];
   if (b.url) acties.push(`<a href="${escapeHtml(veiligeUrl(b.url))}" target="_blank" rel="noopener">Open de bron ↗</a>`);
   if (kan.verwijderen) acties.push(`<a href="${escapeHtml(verwijderBronLink(b.id))}" target="_blank" rel="noopener">Bron verwijderen ↗</a>`);
@@ -875,7 +884,7 @@ function bronKaartHtml(b) {
   else if (kan.herstellen && r.categorie === "leeg") noot = "Dagelijks zoekt het systeem zelf naar een werkende manier om deze bron op te halen. Dat levert een voorstel op GitHub op dat jij kunt goedkeuren.";
   return `
     <article class="bronstatus-kaart bronstatus-${escapeHtml(b.status)}">
-      <div class="bronstatus-kop"><strong>${escapeHtml(b.naam)}</strong> <span class="chip bronstatus-chip-${escapeHtml(b.status)}">${b.status === "stuk" ? "stuk" : "let op"}</span> <code class="bronstatus-id">${escapeHtml(b.id)}</code></div>
+      <div class="bronstatus-kop"><strong>${escapeHtml(b.naam)}</strong> <span class="chip bronstatus-chip-${escapeHtml(b.status)}">${b.status === "stuk" ? "stuk" : "let op"}</span>${blokkadeChip} <code class="bronstatus-id">${escapeHtml(b.id)}</code></div>
       <p class="bronstatus-reden">${escapeHtml(r.tekst || "Reden onbekend.")}</p>
       ${r.actie ? `<p class="bronstatus-advies"><strong>Wat doe jij:</strong> ${escapeHtml(r.actie)}</p>` : ""}
       <dl class="bronstatus-feiten">

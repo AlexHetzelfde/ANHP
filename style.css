@@ -1885,3 +1885,9 @@ body.modal-open {
     height: calc(100dvh / var(--zoom));
   }
 }
+
+/* Bewuste blokkade (bot-controle of firewall): geen storing, dus een eigen kleur naast "stuk" en "let op". */
+.bronstatus-chip-blokkade { background: #ede7f6; color: #4527a0; border: 1px solid #b39ddb; }
+@media (prefers-color-scheme: dark) {
+  .bronstatus-chip-blokkade { background: #2a2145; color: #d1c4e9; border-color: #5e4a99; }
+}

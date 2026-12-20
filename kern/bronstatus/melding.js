@@ -39,6 +39,19 @@ function maakIssueTekst(b, { runLink } = {}) {
   if (r.oorzaak) regels.push(`**Waarschijnlijke oorzaak:** ${r.oorzaak}`);
   if (r.nu) regels.push(`**Wat er nu terugkomt:** ${r.nu}`);
   if (r.hint && r.hint.bericht) regels.push(`**Laatst bekende foutmelding** (${tijdTekst(r.hint.tijd)}): ${r.hint.bericht}`);
+  if (r.categorie === "vaste-blokkade" && r.blokkade) {
+    const bl = r.blokkade;
+    regels.push(
+      "",
+      "**Bewuste blokkade, geen storing.**",
+      `- Soort: ${[bl.leverancier, bl.soort].filter(Boolean).join(" ")}`,
+      `- Zekerheid: ${bl.zekerheid || "onbekend"}`,
+      `- Aanhoudend: ${bl.aanhoudend ? "ja, gaat niet vanzelf over" : "nog niet zeker (te kort of te weinig runs achter elkaar)"}`,
+      `- Geblokkeerd sinds ${tijdTekst(bl.sinds)}, ${bl.opeenvolgend || 1} run(s) achter elkaar`,
+      ...(bl.bewijs ? [`- Bewijs: ${bl.bewijs}`] : []),
+      ...(bl.routes ? [`- Geprobeerde routes: ${bl.routes.join(", ")}`] : [])
+    );
+  }
   regels.push(
     "",
     `- Status: ${STATUS_TEKST[b.status] || b.status}, sinds ${tijdTekst(b.sinds)}`,

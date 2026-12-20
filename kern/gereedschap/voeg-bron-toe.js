@@ -299,7 +299,8 @@ async function verwerk(regel, basisCtx, uit) {
     );
     if (gevonden.blokkade) {
       uit.info.push(
-        `Blokkade herkend: ${gevonden.blokkade.tekst}. ${gevonden.blokkade.advies} Redencode: blokkade-${gevonden.blokkade.soort}. ` +
+        `Blokkade herkend: ${gevonden.blokkade.tekst}. ${gevonden.blokkade.advies} Redencode: blokkade-${gevonden.blokkade.soort}.` +
+          `${gevonden.blokkade.zekerheid ? ` Zekerheid: ${gevonden.blokkade.zekerheid}.` : ""}${gevonden.blokkade.bewijs ? ` Bewijs: ${gevonden.blokkade.bewijs}.` : ""} ` +
           `De bron staat als onbevestigd in het bronbestand; "Bron herstellen" probeert hem opnieuw te bewijzen en de bronstatus laat zien of de run hem wel kan lezen.`
       );
     }
