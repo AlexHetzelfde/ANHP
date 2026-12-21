@@ -6,8 +6,9 @@
 //     dus er ontstaan geen dubbele issues). Het issue sluit vanzelf als de bron weer werkt of is
 //     verwijderd;
 //  3. bij een bron waarvan de pagina waarschijnlijk is veranderd (opgehaald, maar leeg): de workflow
-//     "Bron herstellen" starten, hooguit één per dag. Die zet een voorstel (pull request) klaar,
-//     of maakt zelf een issue als er niets werkends te vinden is.
+//     "Bron herstellen" starten op het bestaande dagelijkse quota-venster. Een herkenbare Cloudflare-blokkade
+//     start direct een herstelpoging; alleen een JavaScriptuitdaging activeert daarin de Firefox-fallback.
+//     De workflow zet een voorstel (pull request) klaar, of maakt een issue als niets aantoonbaar werkt.
 //
 // De beslissingen zitten in bepaalActies() (zonder netwerk, dus te testen). Draaien als losse stap:
 //   node bronstatus/melding.js            (in kern/; HERSTEL_DROOG=true of --droog: alleen tonen)
@@ -19,9 +20,29 @@ const TITEL_VOORVOEGSEL = "Bron kapot: ";
 const issueTitel = (id) => `${TITEL_VOORVOEGSEL}${id}`;
 const idUitTitel = (titel) => (String(titel).startsWith(TITEL_VOORVOEGSEL) ? String(titel).slice(TITEL_VOORVOEGSEL.length).trim() : null);
 
-const HERSTEL_UUR_UTC = 5; // de uren waarin een herstelpoging wordt gestart: dagelijks, rond 06:00-07:00 NL-tijd
-const AUTOMATISCH_HERSTEL = new Set(["leeg", "geblokkeerd"]); // bij deze redenen start de melding zelf een herstelpoging
-const HERSTEL_START_MAX = 1; // hoeveel herstelpogingen per keer (de AI-quota zijn beperkt)
+const HERSTEL_UUR_UTC = 5; // gewone herstelpogingen: dagelijks rond 06:00-07:00 NL-tijd
+const AUTOMATISCH_HERSTEL = new Set(["leeg", "geblokkeerd"]); // gewone herstelredenen
+const HERSTEL_START_MAX = 1; // maximaal één herstelworkflow per gemeentemelding (AI-quota)
+
+// Een verse Cloudflare-blokkade wordt direct opnieuw onderzocht. Een aanhoudende blokkade
+// (minstens drie runs én 24 uur) blijft bij het bestaande issue-advies; alleen een
+// JavaScriptuitdaging activeert in hulpmiddelen.js de Firefox-fallback.
+const CLOUDFLARE_HERSTEL_TYPES = new Set(["cloudflare-uitdaging", "cloudflare-regel"]);
+function isCloudflareHerstelKandidaat(bron) {
+  const reden = bron && bron.reden;
+  const blokkade = reden && reden.blokkade;
+  return Boolean(
+    bron &&
+      bron.kan &&
+      bron.kan.herstellen &&
+      reden &&
+      reden.categorie === "vaste-blokkade" &&
+      blokkade &&
+      blokkade.leverancier === "Cloudflare" &&
+      CLOUDFLARE_HERSTEL_TYPES.has(blokkade.soort) &&
+      !blokkade.aanhoudend
+  );
+}
 
 const NL = { timeZone: "Europe/Amsterdam", dateStyle: "short", timeStyle: "short" };
 const tijdTekst = (iso) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toLocaleString("nl-NL", NL) : "onbekend");
@@ -92,20 +113,31 @@ function bepaalActies({ view, openIssues = [], bestaandeIds, openHerstelPrs = ne
   }
 
   const aanmaken = [];
-  const herstel = [];
+  const herstelKandidaten = [];
   for (const b of Object.values(bronnen)) {
-    if (b.status !== "stuk") continue;
+    const cloudflareBlokkade = isCloudflareHerstelKandidaat(b);
+    // Cloudflare wordt al bij de eerste mislukte run opnieuw onderzocht (status "letop").
+    // Andere herstelredenen blijven bij de bestaande drempels en het vaste quota-venster.
+    if (b.status !== "stuk" && !(cloudflareBlokkade && b.status === "letop")) continue;
     if (kapotteIssues.has(b.id) || openHerstelPrs.has(b.id)) continue; // er is al een melding of voorstel
-    // "leeg": de opbouw van de pagina is veranderd. "geblokkeerd": de ontdekking probeert nu ook andere routes (de feed, andere
-    // koppen, zo nodig de relay), dus een nieuwe poging kan wel slagen. Lukt het niet, dan maakt de herstel-workflow zelf het issue.
-    const herstelbaar = Boolean(b.kan && b.kan.herstellen) && b.reden && AUTOMATISCH_HERSTEL.has(b.reden.categorie);
-    if (herstelbaar) {
-      // Eerst laten herstellen; die workflow maakt zelf een issue als dat niet lukt.
-      if (uur === HERSTEL_UUR_UTC && herstel.length < HERSTEL_START_MAX) herstel.push(b.id);
+
+    const gewoonHerstelbaar = Boolean(b.kan && b.kan.herstellen) && b.reden && AUTOMATISCH_HERSTEL.has(b.reden.categorie);
+    if (cloudflareBlokkade) {
+      const soort = b.reden.blokkade.soort;
+      herstelKandidaten.push({ id: b.id, prioriteit: soort === "cloudflare-uitdaging" ? 2 : 1 });
+      continue;
+    }
+    if (gewoonHerstelbaar) {
+      if (uur === HERSTEL_UUR_UTC) herstelKandidaten.push({ id: b.id, prioriteit: 0 });
       continue;
     }
     aanmaken.push({ id: b.id, titel: issueTitel(b.id), body: maakIssueTekst(b, { runLink }) });
   }
+
+  // JavaScriptuitdagingen krijgen voorrang omdat alleen die de Firefox-fallback kunnen gebruiken;
+  // andere Cloudflare-regels worden daarnaast via feeds/relay opnieuw onderzocht.
+  herstelKandidaten.sort((a, b) => b.prioriteit - a.prioriteit);
+  const herstel = herstelKandidaten.slice(0, HERSTEL_START_MAX).map((b) => b.id);
   return { aanmaken, sluiten, herstel };
 }
 
@@ -187,7 +219,9 @@ function uitvoeren() {
   for (const id of herstel) {
     console.log(`Herstel starten: ${id}`);
     if (droog) continue;
-    proberen(`Herstel ${id} starten`, () => gh("workflow", "run", "bron-herstellen.yml", "-f", `bron_id=${id}`));
+    proberen(`Herstel ${id} starten`, () =>
+      gh("workflow", "run", "bron-herstellen.yml", "-f", `bron_id=${id}`, "-f", `gemeente=${gemeenten.STANDAARD_GEMEENTE}`)
+    );
   }
   if (!aanmaken.length && !sluiten.length && !herstel.length) console.log("Geen meldingen nodig.");
 }

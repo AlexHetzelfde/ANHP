@@ -54,10 +54,10 @@ const SCRAPER_PER_TYPE = {
   "schriftelijke-vragen": scrapeSchriftelijkeVragen, // schriftelijke vragen en hun beantwoording uit het iBabs-rapport (alleen NH-ANP)
 };
 
-// Elke scraper loopt hier door dezelfde twee voorzieningen, zodat ze voor élke bron gelden en niet per scraper
+// Elke scraper loopt hier door dezelfde voorzieningen, zodat ze voor élke bron gelden en niet per scraper
 // of per site apart gebouwd hoeven te worden:
-//  1. De ophaalroute die bij het toevoegen is vastgelegd (bron.ophaalroute, bijvoorbeeld "relay") wordt voor de
-//     host van de bron gezet, zodat de run niet elke keer opnieuw hoeft te proberen wat al bewezen werkt.
+//  1. De ophaalroute die bij het toevoegen is vastgelegd (browser-headers, relay of firefox) wordt voor de host
+//     van de bron gezet. Eventuele extra artikelhosts worden eveneens vastgezet.
 //  2. Wat een scraper oplevert wordt van onzichtbare tekens ontdaan (zachte afbreektekens, zero-width tekens,
 //     harde spaties) in titel en samenvatting.
 const verpakteScrapers = new Map();
@@ -65,7 +65,8 @@ const verpakteScrapers = new Map();
 function pasOphaalrouteToe(bron) {
   if (!bron || typeof bron.ophaalroute !== "string" || !bron.ophaalroute || !bron.url) return;
   try {
-    zetHostRoute(new URL(bron.url).hostname, bron.ophaalroute);
+    const hosts = [new URL(bron.url).hostname, ...(Array.isArray(bron.ophaalrouteDomeinen) ? bron.ophaalrouteDomeinen : [])];
+    for (const host of new Set(hosts)) zetHostRoute(host, bron.ophaalroute, bron.browser || null);
   } catch {
     // Een url die niet te lezen is, valt verderop in de scraper zelf op.
   }

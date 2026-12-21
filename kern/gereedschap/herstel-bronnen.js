@@ -1,14 +1,12 @@
 // herstel-bronnen.js
 //
-// Zelfherstel voor bronnen die niets meer opleveren.
+// Zelfherstel voor bronnen die niets meer opleveren of door een bekende blokkade niet bereikbaar zijn.
 //
-// Sinds 2026-11-14: de pitchmachine (en daarmee data/bron-gezondheid.json) is
-// uit de repo gehaald. De tellers komen nu uit data/status.json
-// (opeenvolgendLeeg per bron). Het script draait via de workflow "Bron herstellen":
-// handmatig, of gestart door de stap "Bronstatus melden" van de NH-ANP-run (zie
-// bronstatus/melding.js; hooguit een keer per dag, voor een bron die leeg blijft). De
-// "venster"-aanleiding (wel berichten, maar niets binnen het leeftijdsvenster)
-// bestond alleen in de pitchrun en komt dus niet meer voor.
+// De tellers komen uit data/<gemeente>/status.json; de reden (waaronder het exacte type Cloudflare-blokkade)
+// komt uit data/<gemeente>/bronstatus.json. De workflow krijgt dezelfde gemeente mee als de run die de melding deed,
+// zodat bronnen in andere gemeenten en in _regio niet stilzwijgend op de standaardgemeente terugvallen.
+// De Firefox-fallback wordt alleen gebruikt bij een Cloudflare-JavaScriptuitdaging; een andere blokkade moet een
+// andere, aantoonbaar werkende route opleveren. Een onbewezen fallback mag de bestaande scraper niet vervangen.
 //
 // Sinds de "tijdzone-en-logica"-ronde (2026-10-17):
 //  - Rustige bronnen (rustig: true) worden niet meer getriggerd op "venster".
@@ -30,8 +28,11 @@ const MIN_DAGEN = Number(process.env.HERSTEL_MIN_DAGEN || 2);
 const MIN_DAGEN_RUSTIG = Number(process.env.HERSTEL_MIN_DAGEN_RUSTIG || 14);
 const MAX_PER_RUN = Number(process.env.HERSTEL_MAX_PER_RUN || 3);
 const DROOG = process.env.HERSTEL_DROOG === "true";
-const STATUS_PAD = path.join(require("../basis/gemeenten").dataMap(), "status.json");
+const DATA_MAP = require("../basis/gemeenten").dataMap();
+const STATUS_PAD = path.join(DATA_MAP, "status.json");
+const BRONSTATUS_PAD = path.join(DATA_MAP, "bronstatus.json");
 const NIET_HERSTELBAAR = new Set(["ibabs"]);
+const GELIJKE_BEWEZEN_METHODE_VOLDOET = new Set(["leeg", "cloudflare-uitdaging", "cloudflare-regel", "handmatig"]);
 const REPO_ROOT = path.join(__dirname, "..", "..");
 
 function git(...args) {
@@ -44,12 +45,18 @@ function gh(...args) {
 
 async function leesGezondheid() {
   try {
-    const status = JSON.parse(await fs.readFile(STATUS_PAD, "utf-8"));
+    const [status, bronstatus] = await Promise.all([
+      fs.readFile(STATUS_PAD, "utf-8").then(JSON.parse),
+      fs.readFile(BRONSTATUS_PAD, "utf-8").then(JSON.parse).catch(() => ({})),
+    ]);
+    const duidingen = (bronstatus && bronstatus.bronnen) || {};
     const uit = {};
     for (const [id, b] of Object.entries((status && status.bronnen) || {})) {
       uit[id] = {
         gevonden: b.gevonden || 0,
         opeenvolgendGeenBerichten: b.opeenvolgendLeeg || 0,
+        opeenvolgendFout: b.opeenvolgendFout || 0,
+        reden: duidingen[id] && duidingen[id].reden ? duidingen[id].reden : null,
       };
     }
     return uit;
@@ -62,6 +69,20 @@ const aantalLeeg = (gezondheid, id) => (gezondheid[id] && gezondheid[id].opeenvo
 const aantalGeenVenster = (gezondheid, id) => (gezondheid[id] && gezondheid[id].opeenvolgendGeenBinnenVenster) || 0;
 
 function aanleidingVoor(gezondheid, bron) {
+  const laatste = gezondheid[bron.id];
+  const blokkade = laatste && laatste.reden && laatste.reden.blokkade;
+  if (
+    laatste &&
+    laatste.reden &&
+    laatste.reden.categorie === "vaste-blokkade" &&
+    blokkade &&
+    blokkade.leverancier === "Cloudflare" &&
+    ["cloudflare-uitdaging", "cloudflare-regel"].includes(blokkade.soort) &&
+    !blokkade.aanhoudend
+  ) {
+    return { soort: blokkade.soort, aantal: Math.max(1, laatste.opeenvolgendFout || laatste.reden.aantal || 1) };
+  }
+
   const leeg = aantalLeeg(gezondheid, bron.id);
   const drempelLeeg = bron.rustig ? MIN_DAGEN_RUSTIG : MIN_DAGEN;
   if (leeg >= drempelLeeg) return { soort: "leeg", aantal: leeg };
@@ -73,7 +94,6 @@ function aanleidingVoor(gezondheid, bron) {
   // Rustige bronnen niet triggeren op "venster": dat is verwacht gedrag.
   if (bron.rustig) return null;
 
-  const laatste = gezondheid[bron.id];
   const geenVenster = aantalGeenVenster(gezondheid, bron.id);
   const drempel = MIN_DAGEN;
   if (laatste && laatste.gevonden > 0 && laatste.binnenVenster === 0 && geenVenster >= drempel) return { soort: "venster", aantal: geenVenster };
@@ -81,6 +101,13 @@ function aanleidingVoor(gezondheid, bron) {
 }
 
 function aanleidingTekst(bron, aanleiding, gezondheid) {
+  if (aanleiding.soort === "cloudflare-uitdaging") {
+    return `een Cloudflare-JavaScriptuitdaging (herkend in ${aanleiding.aantal || 1} run(s))`;
+  }
+  if (aanleiding.soort === "cloudflare-regel") {
+    return `een Cloudflare-regel die het verzoek weigert (herkend in ${aanleiding.aantal || 1} run(s))`;
+  }
+  if (aanleiding.soort === "handmatig") return "handmatig opnieuw onderzocht";
   if (aanleiding.soort === "venster") {
     const gevonden = (gezondheid[bron.id] && gezondheid[bron.id].gevonden) || 0;
     const venster =
@@ -95,7 +122,7 @@ function aanleidingTekst(bron, aanleiding, gezondheid) {
 function kiesDoelen(gezondheid, geforceerd) {
   const aanleidingen = {};
   const zetAanleiding = (b) => {
-    aanleidingen[b.id] = aanleidingVoor(gezondheid, b) || { soort: "leeg", aantal: aantalLeeg(gezondheid, b.id) };
+    aanleidingen[b.id] = aanleidingVoor(gezondheid, b) || { soort: "handmatig", aantal: 0 };
   };
 
   if (geforceerd && geforceerd !== "alle") {
@@ -105,16 +132,20 @@ function kiesDoelen(gezondheid, geforceerd) {
     return { doelen: [bron], reden: `handmatig gekozen: ${geforceerd}`, aanleidingen };
   }
   if (geforceerd === "alle") {
-    const doelen = bronnen.filter(
-      (b) =>
+    const doelen = bronnen.filter((b) => {
+      const aanleiding = aanleidingVoor(gezondheid, b);
+      return Boolean(
+        (aanleiding && ["cloudflare-uitdaging", "cloudflare-regel"].includes(aanleiding.soort)) ||
         aantalLeeg(gezondheid, b.id) >= 1 ||
         (gezondheid[b.id] && gezondheid[b.id].gevonden > 0 && gezondheid[b.id].binnenVenster === 0 && !b.rustig)
-    );
+      );
+    });
     doelen.forEach((b) => {
       aanleidingen[b.id] =
-        aantalLeeg(gezondheid, b.id) >= 1
+        aanleidingVoor(gezondheid, b) ||
+        (aantalLeeg(gezondheid, b.id) >= 1
           ? { soort: "leeg", aantal: aantalLeeg(gezondheid, b.id) }
-          : { soort: "venster", aantal: aantalGeenVenster(gezondheid, b.id) || 1 };
+          : { soort: "venster", aantal: aantalGeenVenster(gezondheid, b.id) || 1 });
     });
     return {
       doelen,
@@ -269,10 +300,34 @@ async function maakPullRequest(oud, nieuw, uit, gezondheid, aanleiding) {
   }
 }
 
-async function herstelEen(bron, gezondheid, aanleiding) {
-  console.log(
-    `\n=== Herstel: ${bron.id} (${bron.type}, ${aanleiding.soort === "venster" ? `${aanleiding.aantal} run(s) niets binnen het venster` : `${aanleiding.aantal} run(s) leeg`}) ===`
+// Een herstelvoorstel mag alleen worden gemaakt als de nieuwe methode aantoonbaar door de bron-poort kwam.
+// Een onbewezen fallback (bijvoorbeeld een generieke lijst na een blijvende 403) mag een bestaande scraper nooit vervangen.
+function isBewezenHerstelResultaat(uit) {
+  return Boolean(
+    uit &&
+      uit.bron &&
+      !uit.onbewezen &&
+      !uit.bron.onbevestigd &&
+      !uit.twijfelachtig &&
+      uit.oordeel &&
+      uit.oordeel.geslaagd === true &&
+      !uit.oordeel.onbewezen &&
+      !uit.oordeel.twijfel
   );
+}
+
+async function herstelEen(bron, gezondheid, aanleiding) {
+  const aanleidingLabel =
+    aanleiding.soort === "venster"
+      ? `${aanleiding.aantal} run(s) niets binnen het venster`
+      : aanleiding.soort === "cloudflare-uitdaging"
+        ? `Cloudflare-JavaScriptuitdaging (${aanleiding.aantal} run(s))`
+        : aanleiding.soort === "cloudflare-regel"
+          ? `Cloudflare-regel (${aanleiding.aantal} run(s))`
+          : aanleiding.soort === "handmatig"
+          ? "handmatig"
+          : `${aanleiding.aantal} run(s) leeg`;
+  console.log(`\n=== Herstel: ${bron.id} (${bron.type}, ${aanleidingLabel}) ===`);
 
   const bestaand = bestaatAlOpen(bron.id);
   if (bestaand) {
@@ -300,6 +355,8 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     soort: bron.soort === "agenda" ? "agenda" : "auto",
     apiKey: process.env.GEMINI_API_KEY,
     detailSelector: bron.detailSelector,
+    // Een eerder bewezen browserinstelling hoort ook bij de nieuwe ontdekking (bijvoorbeeld de limiet voor Meer laden).
+    browser: bron.browser || undefined,
     // Ook bij herstellen: klopt de foto-uitlezing, en zo niet, is er een route die wel werkt (zie foto-ladder.js)?
     fotoLadder: true,
   });
@@ -309,12 +366,21 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, uit, gezondheid, undefined, aanleiding) };
   }
 
+  if (!isBewezenHerstelResultaat(uit)) {
+    const reden = [
+      "De ontdekking leverde geen aantoonbaar werkende methode op. De huidige bronconfiguratie blijft daarom ongewijzigd; er wordt geen pull request gemaakt met een onbevestigde fallback.",
+      uit.onbewezenReden || null,
+    ].filter(Boolean).join("\n\n");
+    console.log("  Geen bewezen methode: de bestaande bronconfiguratie blijft ongewijzigd.");
+    return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, uit, gezondheid, reden, aanleiding) };
+  }
+
   if (bron.rustig && !uit.bron.rustig) uit.bron.rustig = true;
 
   if (bronNaarTekst(uit.bron) === bronNaarTekst(bron)) {
-    if (aanleiding.soort === "leeg") {
-      console.log("  De gevonden methode is gelijk aan de huidige; niets te herstellen (de site is mogelijk weer hersteld).");
-      return { id: bron.id, uitkomst: "ongewijzigd", detail: "gevonden methode is gelijk aan de huidige" };
+    if (GELIJKE_BEWEZEN_METHODE_VOLDOET.has(aanleiding.soort)) {
+      console.log("  De bestaande methode is opnieuw bewezen en de configuratie is gelijk; er is geen wijziging nodig.");
+      return { id: bron.id, uitkomst: "ongewijzigd", detail: "de bestaande methode is opnieuw bewezen" };
     }
     console.log("  Opnieuw uitzoeken geeft dezelfde methode, maar de bron levert niets binnen het venster. Een issue voor de eigenaar.");
     const reden = [
@@ -371,7 +437,11 @@ async function main() {
   if (geforceerd && geforceerd !== "alle" && resultaten.some((r) => ["issue", "fout"].includes(r.uitkomst))) process.exit(1);
 }
 
-main().catch((fout) => {
-  console.error(`Zelfherstel stopte met een fout: ${fout.stack || fout.message}`);
-  process.exit(1);
-});
+module.exports = { isBewezenHerstelResultaat, zoekUrlVoor, kiesDoelen, aanleidingVoor, aanleidingTekst, leesGezondheid };
+
+if (require.main === module) {
+  main().catch((fout) => {
+    console.error(`Zelfherstel stopte met een fout: ${fout.stack || fout.message}`);
+    process.exit(1);
+  });
+}

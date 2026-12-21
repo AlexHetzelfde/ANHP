@@ -113,6 +113,59 @@ test("lukt de pagina alleen via browser-headers, dan staat die route in het bron
     assert.equal(uit.bron.ophaalroute, "browser-headers");
     assert.ok(uit.info.some((t) => /alleen lezen via de route "browser-headers"/.test(t)), (uit.info || []).join(" | "));
   } finally {
+    delete process.env.NHANP_DEBUG_FIREFOX;
+    await new Promise((r) => server.close(r));
+    hulp.wisHostRoutes();
+  }
+});
+
+
+test("Cloudflare-uitdaging: Bron toevoegen schakelt over op Firefox en bewaart de route", async () => {
+  const http = require("node:http");
+  process.env.NHANP_TEST_SNEL = "1";
+  const items = Array.from({ length: 8 }, (_, i) => ({ nr: i + 1, titel: `Nieuw bericht nummer ${i + 1} van de afdeling`, datum: new Date(Date.now() - i * 20 * 3600000) }));
+  const server = http.createServer((req, res) => {
+    // Een botregel: zonder de koppen van een echte browser (hier: Upgrade-Insecure-Requests, dat een gewone fetch niet stuurt) weigert de server.
+    if (!/Firefox/i.test(req.headers["user-agent"] || "")) {
+      res.writeHead(403, {"Content-Type":"text/html; charset=utf-8","server":"cloudflare","cf-mitigated":"challenge"});
+      return res.end("<html><head><title>Just a moment...</title></head><body>Checking your browser...</body></html>");
+    }
+    const u = new URL(req.url, "http://x");
+    if (u.pathname === "/nieuws") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(`<html><head><title>Nieuws | Afdeling Dicht</title></head><body><main>${items.map((b) => `<article class="nieuws"><h2><a href="/nieuws/bericht-${b.nr}">${b.titel}</a></h2><span class="datum">${b.datum.getDate()} ${["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"][b.datum.getMonth()]} ${b.datum.getFullYear()}</span><p>Korte intro bij bericht ${b.nr} met genoeg tekens erin voor een samenvatting.</p></article>`).join("")}</main></body></html>`);
+    }
+    if (/^\/nieuws\/bericht-\d+$/.test(u.pathname)) {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(artikel);
+    }
+    res.writeHead(404);
+    res.end("niet gevonden");
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const basis = `http://127.0.0.1:${server.address().port}`;
+  const gemini = async ({ prompt }) => {
+    if (/Kandidaten, met meetresultaten/.test(prompt)) return JSON.stringify({ keuze: "K1", reden: "beste", volgorde: ["K1"] });
+    return JSON.stringify({
+      route: "selectors",
+      toelichting: "article.nieuws",
+      soort: "nieuws",
+      totaalGezien: items.length,
+      selectors: { itemSelector: "article.nieuws", titelSelector: "h2", linkSelector: "h2 a", datumSelector: ".datum", samenvattingSelector: "p" },
+      gezienBerichten: items.map((b) => ({ titel: b.titel, url: `${basis}/nieuws/bericht-${b.nr}`, datum: `${b.datum.getDate()} ${["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"][b.datum.getMonth()]} ${b.datum.getFullYear()}` })),
+    });
+  };
+  try {
+    const uit = await ontdekBron({ url: `${basis}/nieuws`, id: "dicht-nieuws", naam: "Dicht", categorie: "lokaal", soort: "nieuws", vraagGemini: gemini, log: stil });
+    assert.ok(uit.bron, uit.fout);
+    assert.equal(uit.bron.ophaalroute, "firefox");
+    assert.equal(uit.bron.browser.meerLadenMax, 5);
+    assert.ok(uit.info.some((t) => /alleen lezen via de route "firefox"/.test(t)), (uit.info || []).join(" | "));
+    // De fallback mag niet alleen de lijst lezen: dezelfde opgeslagen browserroute moet ook de artikelpagina openen.
+    process.env.NHANP_DEBUG_FIREFOX = "1";
+    const detailHtml = await hulp.haalOp(`${basis}/nieuws/bericht-1`, 1, { stil: false });
+    assert.match(detailHtml, /De afdeling heeft een nieuw voorstel gedaan/);
+  } finally {
     await new Promise((r) => server.close(r));
     hulp.wisHostRoutes();
   }

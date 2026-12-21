@@ -182,6 +182,105 @@ test("een herstelbare bron die leeg is, krijgt eerst een herstelpoging (en pas o
   assert.deepEqual([e.aanmaken.length, e.herstel.length], [1, 0]);
 });
 
+test("een Cloudflare-JavaScriptuitdaging start direct herstel, ook bij de eerste letop-status", () => {
+  const uitdaging = stukBron({
+    id: "challenge-bron",
+    status: "letop",
+    kan: { herstellen: true, verwijderen: true },
+    reden: {
+      categorie: "vaste-blokkade",
+      tekst: "Cloudflare vraagt een JavaScript-controle",
+      blokkade: { leverancier: "Cloudflare", soort: "cloudflare-uitdaging" },
+    },
+  });
+  const r = melding.bepaalActies({
+    view: viewMet(uitdaging),
+    openIssues: [],
+    bestaandeIds: ["challenge-bron"],
+    uur: 14,
+  });
+  assert.deepEqual(r.herstel, ["challenge-bron"]);
+  assert.equal(r.aanmaken.length, 0);
+});
+
+test("een Cloudflare-regel wordt automatisch onderzocht, zonder de Firefox-challenge te veronderstellen", () => {
+  const regel = stukBron({
+    id: "regel-bron",
+    status: "letop",
+    kan: { herstellen: true, verwijderen: true },
+    reden: {
+      categorie: "vaste-blokkade",
+      tekst: "Cloudflare weigert verkeer",
+      blokkade: { leverancier: "Cloudflare", soort: "cloudflare-regel" },
+    },
+  });
+  const r = melding.bepaalActies({
+    view: viewMet(regel),
+    openIssues: [],
+    bestaandeIds: ["regel-bron"],
+    uur: 14,
+  });
+  assert.deepEqual(r.herstel, ["regel-bron"]);
+  assert.equal(r.aanmaken.length, 0);
+});
+
+test("een JavaScriptuitdaging krijgt voorrang op een Cloudflare-regel", () => {
+  const regel = stukBron({
+    id: "regel-bron",
+    status: "stuk",
+    kan: { herstellen: true, verwijderen: true },
+    reden: {
+      categorie: "vaste-blokkade",
+      tekst: "Cloudflare weigert verkeer",
+      blokkade: { leverancier: "Cloudflare", soort: "cloudflare-regel" },
+    },
+  });
+  const uitdaging = stukBron({
+    id: "challenge-bron",
+    status: "stuk",
+    kan: { herstellen: true, verwijderen: true },
+    reden: {
+      categorie: "vaste-blokkade",
+      tekst: "Cloudflare vraagt een JavaScript-controle",
+      blokkade: { leverancier: "Cloudflare", soort: "cloudflare-uitdaging" },
+    },
+  });
+  const r = melding.bepaalActies({
+    view: viewMet(regel, uitdaging),
+    openIssues: [],
+    bestaandeIds: ["regel-bron", "challenge-bron"],
+    uur: 14,
+  });
+  assert.deepEqual(r.herstel, ["challenge-bron"]);
+});
+
+test("een Cloudflare-JavaScriptuitdaging krijgt voorrang op gewone herstelkandidaten", () => {
+  const gewoon = stukBron({
+    id: "gewone-bron",
+    status: "stuk",
+    kan: { herstellen: true, verwijderen: true },
+    reden: { categorie: "leeg", tekst: "geen berichten" },
+  });
+  const uitdaging = stukBron({
+    id: "challenge-bron",
+    status: "stuk",
+    kan: { herstellen: true, verwijderen: true },
+    reden: {
+      categorie: "vaste-blokkade",
+      tekst: "Cloudflare vraagt een JavaScript-controle",
+      blokkade: { leverancier: "Cloudflare", soort: "cloudflare-uitdaging" },
+    },
+  });
+  const r = melding.bepaalActies({
+    view: viewMet(gewoon, uitdaging),
+    openIssues: [],
+    bestaandeIds: ["gewone-bron", "challenge-bron"],
+    uur: melding.HERSTEL_UUR_UTC,
+  });
+  assert.deepEqual(r.herstel, ["challenge-bron"]);
+  assert.equal(r.aanmaken.length, 0);
+});
+
 test("een issue sluit zodra de bron weer werkt of is verwijderd; andere issues blijven ongemoeid", () => {
   const open = [
     { number: 1, title: "Bron kapot: weer-goed" },

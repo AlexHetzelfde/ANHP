@@ -528,8 +528,10 @@ function browserHeaders(url) {
   };
 }
 
-const hostRoutes = new Map(); // host -> "browser-headers" | "relay": de route die voor deze host bekend is
+const hostRoutes = new Map(); // host -> browser-headers | relay | firefox
+const hostBrowserOpties = new Map(); // host -> bewezen browserinstellingen
 const gelukteRoutes = new Map(); // host -> de route van het laatste geslaagde verzoek
+const gemeldeFirefoxHosts = new Set(); // per host één logregel zodra een opgeslagen Firefox-route echt gebruikt is
 // url -> de laatste blokkade die deze run voor die url is vastgesteld (soort, zekerheid, bewijs). De scrapers vangen hun eigen
 // fout op en loggen alleen een tekstregel; dit register houdt het gestructureerde oordeel vast voor de bronstatus (nh-anp.js).
 // Een geslaagd verzoek voor dezelfde url wist de vermelding weer.
@@ -554,14 +556,30 @@ function blokkadeVoor(url) {
   }
 }
 
-function zetHostRoute(host, route) {
+function zetHostRoute(host, route, browserOpties = null) {
   if (!host) return;
   if (!route || route === "direct") hostRoutes.delete(host);
   else hostRoutes.set(host, route);
+  if (route === "firefox" && browserOpties && typeof browserOpties === "object") hostBrowserOpties.set(host, browserOpties);
+  else if (route !== "firefox") hostBrowserOpties.delete(host);
+}
+
+function basisDomein(host) {
+  const schoon = String(host || "").toLowerCase();
+  if (!schoon || schoon.includes(":") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(schoon)) return schoon;
+  const labels = schoon.split(".");
+  if (labels.length <= 2) return schoon;
+  const voorlaatste = labels[labels.length - 2];
+  const langeTweeLetterEnding = labels[labels.length - 1].length === 2 && ["co", "com", "org", "net", "gov", "ac"].includes(voorlaatste);
+  return labels.slice(langeTweeLetterEnding ? -3 : -2).join(".");
 }
 
 function hostRoute(host) {
-  return hostRoutes.get(host) || null;
+  const exact = hostRoutes.get(host);
+  if (exact) return exact;
+  const basis = basisDomein(host);
+  if (basis && basis !== host && hostRoutes.get(basis) === "firefox") return "firefox";
+  return null;
 }
 
 /** De route waarmee het laatste verzoek naar deze host lukte: "direct", "browser-headers" of "relay". */
@@ -569,9 +587,15 @@ function gelukteRoute(host) {
   return gelukteRoutes.get(host) || "direct";
 }
 
+function gelukteHosts(route) {
+  return [...gelukteRoutes.entries()].filter(([, gelukt]) => gelukt === route).map(([host]) => host);
+}
+
 function wisHostRoutes() {
   hostRoutes.clear();
+  hostBrowserOpties.clear();
   gelukteRoutes.clear();
+  gemeldeFirefoxHosts.clear();
   blokkadePerUrl.clear();
 }
 
@@ -609,6 +633,27 @@ async function haalViaRelay(url, opties, timeoutMs) {
 async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs, standaardHeaders, dispatcher, vasteRoute) {
   const probeerd = [];
   const stil = Boolean(opties.stil);
+
+  // Alleen een Cloudflare-JavaScriptuitdaging activeert automatisch Firefox.
+  if (opties.firefoxFallback === true && fout.blokkade && fout.blokkade.soort === "cloudflare-uitdaging" && vasteRoute !== "firefox") {
+    probeerd.push("firefox");
+    try {
+      const { haalViaFirefox } = require("./firefox-ophalen");
+      const tekst = await haalViaFirefox(url, { ...opties, timeoutMs });
+      registreerSucces(hostname, "firefox", url);
+      hostRoutes.set(hostname, "firefox");
+      // Artikelpagina's staan geregeld op het hoofddomein terwijl de nieuwslijst op een subdomein staat.
+      // Onthoud de Firefox-route daarom ook voor het registrabele domein en zijn subdomeinen.
+      const basis = basisDomein(hostname);
+      if (basis && basis !== hostname) {
+        registreerSucces(basis, "firefox");
+        hostRoutes.set(basis, "firefox");
+        if (opties.browser && typeof opties.browser === "object") hostBrowserOpties.set(basis, opties.browser);
+      }
+      if (!stil) console.log('Route "firefox" werkte voor ' + hostname + ' na de Cloudflare-JavaScriptuitdaging.');
+      return { tekst };
+    } catch (f) { if (!stil) console.warn('Route "firefox" hielp niet voor ' + url + ': ' + f.message); }
+  }
 
   if (vasteRoute !== "browser-headers" && fout.blokkade && fout.blokkade.soort !== "te-druk") {
     probeerd.push("browser-headers");
@@ -656,6 +701,27 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
     "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8",
   };
   if (vasteRoute === "browser-headers") Object.assign(standaardHeaders, browserHeaders(url));
+
+  // Een eerder bewezen Firefox-route wordt direct hergebruikt. Faalt Firefox, dan mag HTTP nog proberen.
+  if (vasteRoute === "firefox") {
+    try {
+      const { haalViaFirefox } = require("./firefox-ophalen");
+      const tekst = await haalViaFirefox(url, { ...opties, browser: opties.browser || hostBrowserOpties.get(hostname) || undefined, timeoutMs });
+      registreerSucces(hostname, "firefox", url);
+      if (!gemeldeFirefoxHosts.has(hostname)) {
+        gemeldeFirefoxHosts.add(hostname);
+        console.log(`[${hostname}] Opgeslagen Firefox-route daadwerkelijk gebruikt.`);
+      }
+      return tekst;
+    } catch (firefoxFout) {
+      // Een fout op één artikelpagina mag de bewezen hostroute niet wissen: die pagina kan
+      // ontbreken terwijl de volgende artikelen wel bereikbaar zijn. Pas na een latere succesvolle
+      // Firefox-aanroep wordt de route opnieuw bevestigd; de HTTP-routes blijven als vangnet bestaan.
+      if (!opties.stil || process.env.NHANP_DEBUG_FIREFOX === "1") {
+        console.warn("Opgeslagen Firefox-route faalde voor " + url + ": " + firefoxFout.message + "; probeer bestaande routes.");
+      }
+    }
+  }
 
   // Een route die al bewezen werkt (relay) gaat voor; lukt hij toch niet, dan volgt het gewone verzoek.
   if (vasteRoute === "relay" && relayBeschikbaar()) {
@@ -1461,6 +1527,7 @@ module.exports = {
   wisPaginaVerloop,
   zetHostRoute,
   gelukteRoute,
+  gelukteHosts,
   wisHostRoutes,
   blokkadeVoor,
   startResponsCache,

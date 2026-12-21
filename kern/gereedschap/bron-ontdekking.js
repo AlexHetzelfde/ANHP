@@ -15,7 +15,7 @@
 // ontdekBron().
 
 const cheerio = require("cheerio");
-const { haalOp, oorzaakTekst, startResponsCache, stopResponsCache, gelukteRoute } = require("../basis/hulpmiddelen");
+const { haalOp, oorzaakTekst, startResponsCache, stopResponsCache, gelukteRoute, gelukteHosts } = require("../basis/hulpmiddelen");
 const { blokkadeCode, beschrijfBlokkade } = require("../basis/blokkade");
 const { leesSiteNaam } = require("../basis/sitenaam");
 const { bewijsDatumUitUrl } = require("./datum-uit-url");
@@ -261,19 +261,26 @@ async function ontdekBron(opties) {
   }
 }
 
-// Wat er na de keuze van een methode nog bij hoort, voor elke bron en zonder iets per site vast te leggen:
-//  1. De ophaalroute: kon de site alleen met een andere route gelezen worden (browser-headers, relay), dan staat die in het
-//     bronbestand (bron.ophaalroute) en speelt de dagelijkse run hem meteen af.
-//  2. De foto-ladder (alleen als de aanroeper dat vraagt): leverde de gewone uitlezing geen foto's, dan wordt een route
-//     gezocht en bewezen (bron.foto), zie foto-ladder.js.
+// De bewezen route wordt opgeslagen en bij volgende runs door scraper-register.js geactiveerd.
+// Bij Firefox worden ook andere hosts van dezelfde site onthouden; artikelpagina's kunnen op een hoofddomein staan.
 async function naBewerking(uit, opties) {
   if (!uit || !uit.bron) return uit;
   const log = opties.log || console;
   try {
-    const host = new URL(uit.bron.url).hostname;
-    const route = gelukteRoute(host);
+    const host = new URL(uit.bron.url).hostname.toLowerCase();
+    let route = gelukteRoute(host);
+    const firefoxHostsVanDezelfdeSite = gelukteHosts("firefox").filter((h) => {
+      const domein = String(h).toLowerCase();
+      return domein === host || domein.endsWith(`.${host}`) || host.endsWith(`.${domein}`);
+    });
+    if (route === "direct" && firefoxHostsVanDezelfdeSite.length) route = "firefox";
     if (route && route !== "direct") {
       uit.bron.ophaalroute = route;
+      if (route === "firefox") {
+        uit.bron.browser = { ...(uit.bron.browser || {}), meerLadenMax: 5 };
+        const extraHosts = [...new Set(firefoxHostsVanDezelfdeSite.filter((h) => h !== host))].sort();
+        if (extraHosts.length) uit.bron.ophaalrouteDomeinen = extraHosts;
+      }
       uit.info = [...(uit.info || []), `De site liet zich alleen lezen via de route "${route}"; die staat in het bronbestand (ophaalroute) en wordt in de dagelijkse run meteen gebruikt.`];
       log.log(`  Ophaalroute voor ${host}: ${route}.`);
     }
@@ -565,7 +572,9 @@ async function ontdekBronIntern(opties) {
   log.log(`Bron ophalen: ${url}`);
   let html;
   try {
-    html = await haalOp(url);
+    // Firefox is een fallback van het toevoegen/herstellen van een bron, niet van elke willekeurige run.
+    // De dagelijkse scraper gebruikt alleen een route die eerder expliciet is bewezen en opgeslagen.
+    html = await haalOp(url, 3, { firefoxFallback: true, browser: opties.browser || undefined });
   } catch (fout) {
     // Een blokkade (403, 429) of serverfout (5xx, zoals een Cloudflare 520): de site laat zich nu niet lezen, maar dat
     // zegt niets over de bron zelf. De bron wordt dan toegevoegd zonder bewijs ("onbevestigd") en de dagelijkse run

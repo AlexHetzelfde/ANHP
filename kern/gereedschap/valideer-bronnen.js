@@ -120,8 +120,21 @@ function valideerBronnen(lijst) {
     if (bron.datumUitUrl === true && bron.datumVanDetail === true) {
       fouten.push(`${label}: "datumUitUrl" kan niet samen met "datumVanDetail": kies één datumroute.`);
     }
-    if (bron.ophaalroute !== undefined && !["browser-headers", "relay"].includes(bron.ophaalroute)) {
-      fouten.push(`${label}: "ophaalroute" moet "browser-headers" of "relay" zijn (${JSON.stringify(bron.ophaalroute)}).`);
+    if (bron.ophaalroute !== undefined && !["browser-headers", "relay", "firefox"].includes(bron.ophaalroute)) {
+      fouten.push(`${label}: "ophaalroute" moet "browser-headers", "relay" of "firefox" zijn (${JSON.stringify(bron.ophaalroute)}).`);
+    }
+    if (bron.ophaalrouteDomeinen !== undefined) {
+      if (!Array.isArray(bron.ophaalrouteDomeinen) || bron.ophaalrouteDomeinen.some((h) => typeof h !== "string" || !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(h))) {
+        fouten.push(`${label}: "ophaalrouteDomeinen" moet een lijst met geldige hostnamen zijn.`);
+      } else if (bron.ophaalrouteDomeinen.length && bron.ophaalroute !== "firefox") {
+        fouten.push(`${label}: "ophaalrouteDomeinen" kan alleen samen met ophaalroute "firefox".`);
+      }
+    }
+    if (bron.browser !== undefined) {
+      const b = bron.browser;
+      if (!b || typeof b !== "object" || Array.isArray(b) || (b.meerLadenMax !== undefined && (!Number.isInteger(b.meerLadenMax) || b.meerLadenMax < 0 || b.meerLadenMax > 20))) {
+        fouten.push(`${label}: "browser" moet een object zijn met "meerLadenMax" als geheel getal van 0 t/m 20.`);
+      }
     }
     if (bron.foto !== undefined) {
       const f = bron.foto;
