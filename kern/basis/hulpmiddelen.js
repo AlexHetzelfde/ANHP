@@ -34,7 +34,8 @@ const { ONZICHTBAAR } = require("./tekstschoon");
 const { ITEM_ROUTES, DETAIL_ROUTES, haalFotoViaItemRoute, haalFotoUitHtmlViaRoute } = require("./foto-routes");
 
 const GEBRUIKERSAGENT =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
+  "Mozilla/5.0 (Macintosh;
+const ANHP_USER_AGENT = "ANHP/1.0"; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
 const TZ = "Europe/Amsterdam";
 const MAX_LEEFTIJD_DAGEN = 1;
@@ -532,6 +533,7 @@ const hostRoutes = new Map(); // host -> browser-headers | relay | firefox
 const hostBrowserOpties = new Map(); // host -> bewezen browserinstellingen
 const gelukteRoutes = new Map(); // host -> de route van het laatste geslaagde verzoek
 const gemeldeFirefoxHosts = new Set(); // per host één logregel zodra een opgeslagen Firefox-route echt gebruikt is
+const gemeldeAnhpHosts = new Set(); // per host één logregel zodra de opgeslagen ANHP/1.0-route echt gebruikt is
 // url -> de laatste blokkade die deze run voor die url is vastgesteld (soort, zekerheid, bewijs). De scrapers vangen hun eigen
 // fout op en loggen alleen een tekstregel; dit register houdt het gestructureerde oordeel vast voor de bronstatus (nh-anp.js).
 // Een geslaagd verzoek voor dezelfde url wist de vermelding weer.
@@ -578,7 +580,10 @@ function hostRoute(host) {
   const exact = hostRoutes.get(host);
   if (exact) return exact;
   const basis = basisDomein(host);
-  if (basis && basis !== host && hostRoutes.get(basis) === "firefox") return "firefox";
+  if (basis && basis !== host) {
+    const basisRoute = hostRoutes.get(basis);
+    if (basisRoute === "firefox" || basisRoute === "anhp-user-agent") return basisRoute;
+  }
   return null;
 }
 
@@ -596,6 +601,7 @@ function wisHostRoutes() {
   hostBrowserOpties.clear();
   gelukteRoutes.clear();
   gemeldeFirefoxHosts.clear();
+  gemeldeAnhpHosts.clear();
   blokkadePerUrl.clear();
 }
 
@@ -670,6 +676,32 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
     }
   }
 
+  // Een deel van de sites weigert de standaardbrowser-Agent, maar accepteert een herkenbare, eerlijke
+  // identificatie van de nieuwsaggregator. Dit is een generieke fallback: geen domeinnaam of scraper-type.
+  // Alleen bij 401/403 proberen; bij 429/5xx lost een andere User-Agent het probleem niet netjes op.
+  const huidigeUserAgent = (opties.headers && (opties.headers["User-Agent"] || opties.headers["user-agent"])) || standaardHeaders["User-Agent"];
+  if ([401, 403].includes(fout.status) && huidigeUserAgent !== ANHP_USER_AGENT && vasteRoute !== "anhp-user-agent") {
+    probeerd.push("anhp-user-agent");
+    try {
+      const fetchOpties = { headers: { ...standaardHeaders, ...(opties.headers || {}), "User-Agent": ANHP_USER_AGENT } };
+      if (dispatcher) fetchOpties.dispatcher = dispatcher;
+      const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
+      registreerSucces(hostname, "anhp-user-agent", url);
+      hostRoutes.set(hostname, "anhp-user-agent");
+      // Bewaar de route ook op het registrabele hoofddomein: lijst- en artikelpagina's kunnen
+      // bijvoorbeeld op www.example.nl en example.nl staan.
+      const basis = basisDomein(hostname);
+      if (basis && basis !== hostname) {
+        registreerSucces(basis, "anhp-user-agent");
+        hostRoutes.set(basis, "anhp-user-agent");
+      }
+      if (!stil) console.log(`Route "anhp-user-agent" werkte voor ${hostname} na HTTP ${fout.status}.`);
+      return { tekst };
+    } catch (f) {
+      if (!stil) console.warn(`Route "anhp-user-agent" hielp niet voor ${url}: ${f.message}`);
+    }
+  }
+
   if (relayBeschikbaar() && vasteRoute !== "relay") {
     probeerd.push("relay");
     try {
@@ -701,6 +733,13 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
     "Accept-Language": "nl-NL,nl;q=0.9,en;q=0.8",
   };
   if (vasteRoute === "browser-headers") Object.assign(standaardHeaders, browserHeaders(url));
+  if (vasteRoute === "anhp-user-agent") {
+    standaardHeaders["User-Agent"] = ANHP_USER_AGENT;
+    if (!gemeldeAnhpHosts.has(hostname)) {
+      gemeldeAnhpHosts.add(hostname);
+      console.log(`[${hostname}] Opgeslagen ANHP/1.0-route daadwerkelijk gebruikt.`);
+    }
+  }
 
   // Een eerder bewezen Firefox-route wordt direct hergebruikt. Faalt Firefox, dan mag HTTP nog proberen.
   if (vasteRoute === "firefox") {
