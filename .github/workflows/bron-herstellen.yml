@@ -1,13 +1,12 @@
 name: Bron herstellen
 
-# Een bron laten herstellen die niets meer oplevert. Dit kan handmatig, en de
-# stap "Bronstatus melden" van de NH-ANP-run start deze workflow zelf (hooguit een
-# keer per dag) voor een bron die opgehaald wordt maar niets oplevert (zie
-# kern/bronstatus/melding.js). Er wordt
-# opnieuw uitgezocht hoe de bron op te halen is (dezelfde ontdekking en
-# poort als bij "Bron toevoegen"). Het resultaat komt als pull request, of als
-# issue als er niets werkends te vinden is. Er wordt nooit iets rechtstreeks
-# op main gezet.
+# Een bron opnieuw onderzoeken en herstellen. Dit kan handmatig, en de stap
+# "Bronstatus melden" start deze workflow automatisch voor lege bronnen en direct bij een
+# herkende Cloudflare-blokkade (zie kern/bronstatus/melding.js). Firefox wordt gebruikt bij
+# een JavaScriptuitdaging; andere blokkades worden alleen via aantoonbaar werkende alternatieven hersteld.
+# Dezelfde ontdekking en poort als bij "Bron toevoegen" bewijzen de nieuwe methode.
+# Het resultaat komt als pull request, of als issue als niets aantoonbaar werkt.
+# Er wordt nooit rechtstreeks op main geschreven.
 #
 # Eenmalige repo-instelling voor de pull requests: Settings > Actions >
 # General > "Allow GitHub Actions to create and approve pull requests". Staat
@@ -17,9 +16,18 @@ on:
   workflow_dispatch:
     inputs:
       bron_id:
-        description: "Bron-id uit de bronbestanden, of 'alle' voor alle bronnen die de laatste run leeg waren"
+        description: "Bron-id uit de bronbestanden, of 'alle' voor alle herstelbare bronnen in deze gemeente"
         required: true
         type: string
+      gemeente:
+        description: "Gemeente-id van de run die de bronstatus heeft gemeld (bijvoorbeeld zaanstad of regio)"
+        required: true
+        type: string
+
+# Voorkom twee gelijktijdige herstelruns voor dezelfde bron. Andere bron-ID's mogen naast elkaar herstellen.
+concurrency:
+  group: bron-herstellen-${{ inputs.bron_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: write # de herstel-branch pushen
@@ -42,6 +50,10 @@ jobs:
         working-directory: kern
         run: npm install
 
+      - name: Firefox installeren voor Cloudflare-fallback
+        working-directory: kern
+        run: npx playwright install --with-deps firefox
+
       - name: Git-identiteit instellen
         run: |
           git config user.name "nieuwsaggregator-bot"
@@ -58,4 +70,5 @@ jobs:
           NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
           NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
           HERSTEL_BRON: ${{ inputs.bron_id }}
+          NHANP_GEMEENTE: ${{ inputs.gemeente }}
         run: node gereedschap/herstel-bronnen.js

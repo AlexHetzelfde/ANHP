@@ -149,6 +149,10 @@ jobs:
         working-directory: kern
         run: npm install
 
+      - name: Firefox installeren voor Cloudflare-fallback
+        working-directory: kern
+        run: npx playwright install --with-deps firefox
+
       # De invoer gaat via omgevingsvariabelen en niet rechtstreeks in het commando, zodat een vreemd
       # teken in een url, id of issue-tekst nooit als shell-commando kan worden uitgevoerd.
       - name: Bronnen ophalen, analyseren en testen

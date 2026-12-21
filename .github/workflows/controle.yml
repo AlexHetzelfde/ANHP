@@ -39,7 +39,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Installeer dependencies
         working-directory: kern
@@ -49,6 +49,10 @@ jobs:
           else
             npm install
           fi
+
+      - name: Firefox installeren voor browserintegratietests
+        working-directory: kern
+        run: npx playwright install --with-deps firefox
 
       # Draait vanaf de repo-root, zodat script.js ook wordt gecontroleerd.
       # Sluit alle node_modules uit (zowel in de root als in kern/).

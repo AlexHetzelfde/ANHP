@@ -153,6 +153,16 @@ jobs:
         working-directory: kern
         run: npm install --no-audit --no-fund
 
+      - name: Firefox installeren als een bron in deze gemeente die route gebruikt
+        working-directory: kern
+        shell: bash
+        run: |
+          if grep -R --include='*.json' -E '"ophaalroute"[[:space:]]*:[[:space:]]*"firefox"' "../gemeenten/$NHANP_GEMEENTE/bronnen" "../gemeenten/_regio/bronnen" >/dev/null 2>&1; then
+            npx playwright install --with-deps firefox
+          else
+            echo "Geen bron met ophaalroute firefox in $NHANP_GEMEENTE of _regio; browserinstallatie overgeslagen."
+          fi
+
       - name: NH-ANP-run
         working-directory: kern
         env:
