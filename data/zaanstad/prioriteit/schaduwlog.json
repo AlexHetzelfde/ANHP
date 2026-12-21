@@ -1,17 +1,17 @@
 {
-  "gegenereerdOp": "2026-12-21T07:00:54.175Z",
+  "gegenereerdOp": "2026-12-21T08:00:50.331Z",
   "modus": "schaduw",
   "stempel": "v4-22806000",
   "tau": 0.5,
   "stats": {
     "modus": "schaduw",
-    "ai": false,
+    "ai": true,
     "routesModus": "aan",
     "formule": "v4-22806000",
     "routes": "r1-05d87292",
     "tekst": {
-      "werklijst": 1,
-      "lokaal": 1,
+      "werklijst": 4,
+      "lokaal": 4,
       "opgehaald": 0,
       "mislukt": 0,
       "uitgesteld": 0
@@ -20,17 +20,17 @@
     "vergeten": 0,
     "tekstenOpgeruimd": 0,
     "tekstDekkingPct": 100,
-    "stukken": 529,
+    "stukken": 533,
     "bewijsStukken": 161,
-    "kandidaten": 22,
-    "metAnker": 22,
+    "kandidaten": 24,
+    "metAnker": 24,
     "zonderAnker": 0,
     "afgelast": 0,
     "dubbel": 0,
     "tau": 0.5,
     "besluit": {
-      "boven": 0,
-      "wacht": 0,
+      "boven": 1,
+      "wacht": 1,
       "onderdrukt": 0,
       "veto": 0,
       "nieuwRood": 0,
@@ -38,12 +38,12 @@
     },
     "rood": 11,
     "verhalen": {
-      "stukken": 532,
-      "verhalen": 387,
+      "stukken": 535,
+      "verhalen": 390,
       "metMeerStukken": 73,
       "bijgesneden": 2,
       "teGroot": 0,
-      "aiGevraagd": 6,
+      "aiGevraagd": 9,
       "aiBanden": 0,
       "metRoute": 1,
       "nieuwRood": 0,
@@ -52,6 +52,60 @@
     }
   },
   "top": [
+    {
+      "key": "n:https://zaanstad.bestuurlijkeinformatie.nl/Reports/Item/0a11fa62-9ef8-4328-806c-be1eeb2346f4",
+      "soort": "nieuws",
+      "kop": "Jaarwisseling 2026-2027",
+      "S": 0.69,
+      "Sa": 0.69,
+      "Sp": 0,
+      "route": "aanhoudend",
+      "K": 0.81,
+      "Kp": 0.57,
+      "n": 5,
+      "dagen": 3,
+      "bronnen": 4,
+      "ankers": [
+        "jarwisseling"
+      ],
+      "bewijs": [
+        {
+          "bron": "zaanstad-gemeente-pers",
+          "datum": "2026-12-16T00:00:00.000Z",
+          "c": 1,
+          "plek": "kop",
+          "titel": "Persbericht: Zaanstad bereidt zich voor op eerste jaarwisseling met vuurwerkverbod"
+        },
+        {
+          "bron": "zaansactueel",
+          "datum": "2026-12-16T14:40:15.000Z",
+          "c": 1,
+          "plek": "kop",
+          "titel": "Extra toezicht en vertier moeten jaarwisseling in goede banen leiden"
+        },
+        {
+          "bron": "regiozaanstad",
+          "datum": "2026-12-16T15:13:25.000Z",
+          "c": 1,
+          "plek": "kop",
+          "titel": "Zaanstad zet in op veilige en gezellige jaarwisseling"
+        },
+        {
+          "bron": "regiozaanstad",
+          "datum": "2026-12-18T13:31:43.000Z",
+          "c": 1,
+          "plek": "kop",
+          "titel": "Oostzaan neemt extra maatregelen voor veilige jaarwisseling"
+        },
+        {
+          "bron": "DeOrkaan",
+          "datum": "2026-12-18T23:00:00.000Z",
+          "c": 0.75,
+          "plek": "intro",
+          "titel": "Vuurwerkverbod: verblijfsontzeggingen, preventie, boetes, extra licht en cameratoezicht"
+        }
+      ]
+    },
     {
       "key": "n:https://zaanstad.bestuurlijkeinformatie.nl/Reports/Item/fefee502-87e7-4766-a661-aaf8e8677c6d",
       "soort": "nieuws",
@@ -231,11 +285,11 @@
       ]
     },
     {
-      "key": "a:1240c56328",
+      "key": "a:eb1e35b15d",
       "soort": "agenda",
-      "kop": "Stan Vreeken - Kerstconcert",
-      "S": 0.12,
-      "Sa": 0.12,
+      "kop": "Kerstconcert met Stan Vreeken",
+      "S": 0.13,
+      "Sa": 0.13,
       "Sp": 0,
       "route": "aanhoudend",
       "K": 0,
@@ -244,26 +298,26 @@
       "dagen": 1,
       "bronnen": 1,
       "ankers": [
-        "conservatorium",
         "vrek",
-        "afsluiter",
+        "hogstrat",
         "stan",
         "wakzamheid",
-        "jubileumjar",
         "zandammer",
-        "vrek_kerstconcert",
-        "thuiswedstrijd",
-        "getog",
-        "heilig",
-        "studi"
+        "soulvol",
+        "nieuwst",
+        "stan_vrek",
+        "intiem",
+        "liedje",
+        "album",
+        "jubileumjar"
       ],
       "bewijs": [
         {
-          "bron": "waarheen-deorkaan-agenda",
-          "datum": "2026-12-16T21:00:51.295Z",
-          "c": 0.92,
+          "bron": "zaans-nl",
+          "datum": "2026-12-17T17:01:15.079Z",
+          "c": 0.97,
           "plek": "kop",
-          "titel": "Kerstconcert met Stan Vreeken"
+          "titel": "Stan Vreeken - Kerstconcert"
         }
       ]
     },
@@ -330,30 +384,6 @@
           "titel": "Aanwijsbesluit bij Parkeerverordening Zaanstad"
         }
       ]
-    },
-    {
-      "key": "a:c6554637e7",
-      "soort": "agenda",
-      "kop": "Violette",
-      "S": 0,
-      "Sa": 0,
-      "Sp": 0,
-      "route": "geen",
-      "K": 0,
-      "Kp": 0,
-      "n": 0,
-      "dagen": 0,
-      "bronnen": 0,
-      "ankers": [
-        "violet",
-        "jeunet",
-        "changer",
-        "valeri",
-        "perrin",
-        "toussaint",
-        "bourgondi"
-      ],
-      "bewijs": []
     },
     {
       "key": "a:d5aff1ed85",
@@ -547,6 +577,54 @@
         "vermakelijkhedenretributi",
         "schan",
         "cvdr727833"
+      ],
+      "bewijs": []
+    },
+    {
+      "key": "n:https://zaanstad.bestuurlijkeinformatie.nl/Reports/Item/852562fe-af6d-4f5c-a225-2fa36c9d7435",
+      "soort": "nieuws",
+      "kop": "Nieuwsbrief: Kerstconcert, zero emissiezone, netcongestie en events",
+      "S": 0,
+      "Sa": 0,
+      "Sp": 0,
+      "route": "geen",
+      "K": 0,
+      "Kp": 0,
+      "n": 0,
+      "dagen": 0,
+      "bronnen": 0,
+      "ankers": [
+        "emissiezon",
+        "netcongesti",
+        "event",
+        "n9w3d0v",
+        "68g7vdqq0",
+        "qne2w7z5dv",
+        "j4wvzqqgj",
+        "6v0glgz7m241hl1",
+        "6c9f468a6ad5b6590fd8f6cd10fbce4d",
+        "745a4515a43bb6b7c257c5f549332cb"
+      ],
+      "bewijs": []
+    },
+    {
+      "key": "n:https://zaanstad.bestuurlijkeinformatie.nl/Reports/Item/a3fa7705-14c2-48ba-94dc-c01ca8dbffca",
+      "soort": "nieuws",
+      "kop": "Winterspecial 2026 | Must-reads en podcasts voor stad en regio",
+      "S": 0,
+      "Sa": 0,
+      "Sp": 0,
+      "route": "geen",
+      "K": 0,
+      "Kp": 0,
+      "n": 0,
+      "dagen": 0,
+      "bronnen": 0,
+      "ankers": [
+        "winterspecial",
+        "must",
+        "podcast",
+        "read"
       ],
       "bewijs": []
     },
@@ -3270,6 +3348,14 @@
       }
     },
     "2026-12-21": {
+      "n:https://zaanstad.bestuurlijkeinformatie.nl/Reports/Item/0a11fa62-9ef8-4328-806c-be1eeb2346f4": {
+        "kop": "Jaarwisseling 2026-2027",
+        "S": 0.69,
+        "route": "aanhoudend",
+        "K": 0.81,
+        "n": 5,
+        "bronnen": 4
+      },
       "n:https://zaanstad.bestuurlijkeinformatie.nl/Reports/Item/fefee502-87e7-4766-a661-aaf8e8677c6d": {
         "kop": "Brandbrief aan gemeenteraad: 'Behoud de bomen aan de Rondweg Westerkoog'",
         "S": 0.44,
@@ -3312,6 +3398,14 @@
       },
       "a:1240c56328": {
         "kop": "Stan Vreeken - Kerstconcert",
+        "S": 0.13,
+        "route": "aanhoudend",
+        "K": 0,
+        "n": 1,
+        "bronnen": 1
+      },
+      "a:eb1e35b15d": {
+        "kop": "Kerstconcert met Stan Vreeken",
         "S": 0.13,
         "route": "aanhoudend",
         "K": 0,
@@ -3443,6 +3537,14 @@
         "S": 0,
         "route": "geen",
         "K": 0.13,
+        "n": 0,
+        "bronnen": 0
+      },
+      "n:https://zaanstad.bestuurlijkeinformatie.nl/Reports/Item/852562fe-af6d-4f5c-a225-2fa36c9d7435": {
+        "kop": "Nieuwsbrief: Kerstconcert, zero emissiezone, netcongestie en events",
+        "S": 0,
+        "route": "geen",
+        "K": 0,
         "n": 0,
         "bronnen": 0
       }
