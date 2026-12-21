@@ -1,9 +1,9 @@
 {
-  "gegenereerdOp": "2026-12-21T15:00:52.326Z",
+  "gegenereerdOp": "2026-12-21T16:01:10.266Z",
   "samenvatting": {
     "totaal": 1,
-    "gezond": 1,
-    "letOp": 0,
+    "gezond": 0,
+    "letOp": 1,
     "stuk": 0,
     "onbekend": 0
   },
@@ -14,14 +14,22 @@
       "type": "generieke-lijst",
       "soort": "nieuws",
       "url": "https://haarlem.nl/nieuws-en-mededelingen",
-      "status": "gezond",
-      "sinds": "2026-12-21T14:00:54.299Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-21T15:00:52.326Z",
+      "status": "letop",
+      "sinds": "2026-12-21T16:01:10.266Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-21T16:01:10.266Z",
       "laatsteSucces": "2026-12-21T15:00:52.326Z",
-      "gevonden": 10,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "laatsteBericht": {
         "kop": "Noodfonds Energie open op 4 januari 2027",
         "url": "https://haarlem.nl/noodfonds-energie-open-op-4-januari-2027",
@@ -34,7 +42,10 @@
         "laatsteNieuw": "2026-12-21T09:00:58.981Z",
         "sindsNiveau": "2026-12-21T08:00:52.381Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": true
+      }
     }
   }
 }
