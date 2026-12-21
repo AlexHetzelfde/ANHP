@@ -665,9 +665,9 @@ function bouwAgenda({ ruweBerichten, bronPerId, bestaand = [], berichtRecords = 
 
   // Wat uit berichten komt, wordt elke run opnieuw afgeleid; de opgeslagen
   // kopieën van een vorige run laten we dus los.
-  const uitBerichten = agendaItemsUitBerichten(berichtRecords, nu).filter(
-    (i) => i.eindDag >= eersteDag && i.startDag <= laatsteDag
-  );
+  // Geen bovengrens: een datum uit een artikel mag zo ver vooruit staan als nodig.
+  const uitBerichten = agendaItemsUitBerichten(berichtRecords, nu).filter((i) => i.eindDag >= eersteDag);
+  const actieveBerichten = new Set(berichtRecords.map((r) => r.groepId));
 
   const uitCamera = agendaItemsUitCamera(cameraReeksen, nu).filter(
     (i) => i.eindDag >= eersteDag && i.startDag <= laatsteDag
@@ -685,7 +685,10 @@ function bouwAgenda({ ruweBerichten, bronPerId, bestaand = [], berichtRecords = 
   };
 
   for (const oud of bestaand) {
-    if (oud.afkomst === "bericht" || oud.afkomst === "termijn" || oud.afkomst === "camera") continue;
+    if (oud.afkomst === "camera") continue;
+    // Een punt uit een artikel blijft staan als het bericht zelf al is opgeruimd. Staat het bericht
+    // er nog wel, dan telt alleen wat hierboven opnieuw uit de nieuwste versie is afgeleid.
+    if ((oud.afkomst === "bericht" || oud.afkomst === "termijn") && actieveBerichten.has(oud.berichtId)) continue;
     if (nieuw.has(oud.id)) continue;
     if (negeertUrl(oud.bronId, oud.url)) {
       stats.verdwenen++;

@@ -304,7 +304,7 @@ function schrijfHash() {
 function pasParamsToe(tab, params) {
   if (tab === "agenda") {
     const week = Number(params.get("week"));
-    state.agendaOffset = Number.isInteger(week) ? Math.max(-12, Math.min(12, week)) : 0;
+    state.agendaOffset = Number.isInteger(week) ? Math.max(-104, Math.min(104, week)) : 0;
     state.agendaRubriek = params.get("r") || "";
     state.agendaToonAlles = params.get("alles") === "1";
   }
