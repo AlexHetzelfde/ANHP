@@ -22,6 +22,7 @@ const { scrapeIbabsKalender } = require("./ibabs-kalender");
 const { scrapeIbabsDashboard } = require("./ibabs-dashboard");
 const { scrapeRss } = require("./rss");
 const { scrapeGeneriekeLijst } = require("./generieke-lijst");
+const { scrapeNieuwsSitemap } = require("./nieuws-sitemap");
 const { scrapeGeminiRecept } = require("./gemini-recept");
 const { scrapeWpRest } = require("./wp-rest");
 const { scrapeJsonLd } = require("./json-ld");
@@ -42,6 +43,7 @@ const SCRAPER_PER_TYPE = {
   "ibabs-dashboard": scrapeIbabsDashboard, // blok "Overzichten" op de startpagina van een iBabs-portaal
   rss: scrapeRss,
   "generieke-lijst": scrapeGeneriekeLijst,
+  "nieuws-sitemap": scrapeNieuwsSitemap, // XML-sitemap met alleen recente artikelpagina's
   "gemini-recept": scrapeGeminiRecept,
   "wp-rest": scrapeWpRest, // WordPress REST API, ook voor eigen berichttypes (bv. een agenda)
   "json-ld": scrapeJsonLd, // schema.org-gegevens (Event/Article) uit de pagina zelf

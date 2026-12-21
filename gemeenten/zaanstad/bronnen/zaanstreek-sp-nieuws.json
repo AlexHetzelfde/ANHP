@@ -10,11 +10,12 @@
     "herschrijf": true
   },
   "scraper": {
-    "naam": "SP Zaanstad",
+    "naam": "SP Zaanstreek",
     "categorie": "lokaal",
-    "type": "generieke-lijst",
-    "url": "https://zaanstreek.sp.nl/nieuws",
-    "onbevestigd": true,
-    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-18; de site liet zich niet lezen (HTTP 403 voor https://zaanstreek.sp.nl/nieuws): toegevoegd zonder bewijs (onbevestigd)."
+    "type": "nieuws-sitemap",
+    "url": "https://zaanstreek.sp.nl/api/sitemaps/index",
+    "_opmerking": "Gebruikt de openbare nieuwssitemap. De standaard User-Agent werd geweigerd; Bron toevoegen heeft de alternatieve route ANHP/1.0 bewezen en opgeslagen. De centrale ophaallaag past die toe op sitemap- en artikelverzoeken. De scraper haalt zelf de artikeltekst op.",
+    "geenTekstOphalen": true,
+    "ophaalroute": "anhp-user-agent"
   }
 }

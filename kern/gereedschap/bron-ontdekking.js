@@ -150,7 +150,9 @@ async function probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag })
     await pauze(150);
     let tekst;
     try {
-      tekst = await haalOp(feedUrl, 1, { stil: true, alternatieven: false });
+      // Ook op feed-adressen moeten de centrale 401/403-fallbacks kunnen werken. Sommige sites
+      // sluiten de nieuwspagina af, maar laten hun RSS-feed alleen met een alternatieve User-Agent lezen.
+      tekst = await haalOp(feedUrl, 1, { stil: true });
     } catch {
       continue;
     }
@@ -269,16 +271,23 @@ async function naBewerking(uit, opties) {
   try {
     const host = new URL(uit.bron.url).hostname.toLowerCase();
     let route = gelukteRoute(host);
-    const firefoxHostsVanDezelfdeSite = gelukteHosts("firefox").filter((h) => {
+    const gerelateerdeHosts = (routeNaam) => gelukteHosts(routeNaam).filter((h) => {
       const domein = String(h).toLowerCase();
       return domein === host || domein.endsWith(`.${host}`) || host.endsWith(`.${domein}`);
     });
+    const firefoxHostsVanDezelfdeSite = gerelateerdeHosts("firefox");
+    const anhpHostsVanDezelfdeSite = gerelateerdeHosts("anhp-user-agent");
     if (route === "direct" && firefoxHostsVanDezelfdeSite.length) route = "firefox";
+    if (route === "direct" && anhpHostsVanDezelfdeSite.length) route = "anhp-user-agent";
     if (route && route !== "direct") {
       uit.bron.ophaalroute = route;
       if (route === "firefox") {
         uit.bron.browser = { ...(uit.bron.browser || {}), meerLadenMax: 5 };
         const extraHosts = [...new Set(firefoxHostsVanDezelfdeSite.filter((h) => h !== host))].sort();
+        if (extraHosts.length) uit.bron.ophaalrouteDomeinen = extraHosts;
+      }
+      if (route === "anhp-user-agent") {
+        const extraHosts = [...new Set(anhpHostsVanDezelfdeSite.filter((h) => h !== host))].sort();
         if (extraHosts.length) uit.bron.ophaalrouteDomeinen = extraHosts;
       }
       uit.info = [...(uit.info || []), `De site liet zich alleen lezen via de route "${route}"; die staat in het bronbestand (ophaalroute) en wordt in de dagelijkse run meteen gebruikt.`];

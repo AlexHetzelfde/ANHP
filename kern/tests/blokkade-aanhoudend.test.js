@@ -63,7 +63,7 @@ test("haalOp legt de blokkade met bewijs vast; een geslaagd verzoek voor dezelfd
   assert.equal(b.soort, "cloudflare-uitdaging");
   assert.equal(b.zekerheid, "bevestigd");
   assert.match(b.bewijs, /cf-ray: 8a1b2c3d-AMS/);
-  assert.deepEqual(b.routes, ["direct", "browser-headers"]);
+  assert.deepEqual(b.routes, ["direct", "browser-headers", "anhp-user-agent"]);
 
   global.fetch = async () => antwoord(200, {}, "<html>ok</html>");
   assert.equal(await hulp.haalOp(url, 1, { stil: true }), "<html>ok</html>");

@@ -20,7 +20,7 @@ const path = require("path");
 const gemeenten = require("../basis/gemeenten");
 const rubrieken = require("../basis/rubrieken");
 
-const VOLGORDE = ["id", "naam", "categorie", "type", "url", "soort", "rustig", "detailSelector", "berichtSelector", "selectors", "paginering", "json"];
+const VOLGORDE = ["id", "naam", "categorie", "type", "url", "ophaalroute", "ophaalrouteDomeinen", "browser", "soort", "rustig", "detailSelector", "berichtSelector", "selectors", "paginering", "json"];
 
 function ordenSleutels(bron) {
   const sleutels = [...VOLGORDE.filter((k) => bron[k] !== undefined), ...Object.keys(bron).filter((k) => !VOLGORDE.includes(k) && bron[k] !== undefined)];

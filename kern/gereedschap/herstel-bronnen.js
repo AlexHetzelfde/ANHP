@@ -437,7 +437,7 @@ async function main() {
   if (geforceerd && geforceerd !== "alle" && resultaten.some((r) => ["issue", "fout"].includes(r.uitkomst))) process.exit(1);
 }
 
-module.exports = { isBewezenHerstelResultaat, zoekUrlVoor, kiesDoelen, aanleidingVoor, aanleidingTekst, leesGezondheid };
+module.exports = { isBewezenHerstelResultaat, zoekUrlVoor, kiesDoelen, aanleidingVoor, aanleidingTekst, leesGezondheid, herstelEen };
 
 if (require.main === module) {
   main().catch((fout) => {
