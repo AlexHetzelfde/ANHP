@@ -74,8 +74,8 @@ function advies(categorie, { kan, status, aanhoudend } = {}) {
   const code = "Deze bron heeft een eigen scraper: dit vraagt een aanpassing in kern/.";
   if (soort === "wachten") return status === "stuk" ? "Dit houdt aan. Open de bron in je browser: werkt die daar wel, dan moet de scraper worden nagekeken." : "Nog niets: wacht de volgende runs af.";
   if (soort === "vaste-blokkade") {
-    if (aanhoudend) return "Dit is een bewuste bot-beveiliging, geen storing: opnieuw proberen of herstellen lost het niet op. Vraag de beheerder van de site om een feed of om toelating, of kies een andere ophaalroute. De bron wordt bij elke run opnieuw geprobeerd en herstelt vanzelf als de blokkade verdwijnt.";
-    return "Nog niets aanpassen: de bron wordt bij elke run opnieuw geprobeerd. Open hem alvast in je browser om te zien of hij daar wel werkt. Houdt de blokkade aan, dan zegt de bronstatus dat en volgt het advies om de beheerder om een feed of toelating te vragen.";
+    if (aanhoudend) return "Dit is een bewuste bot-beveiliging, geen storing: opnieuw proberen of herstellen lost het niet op. Vraag de beheerder van de site om een feed of om toelating, of kies een andere ophaalroute. De bron wordt regelmatig opnieuw geprobeerd (bij blijvende fouten minder vaak) en herstelt vanzelf als de blokkade verdwijnt.";
+    return "Nog niets aanpassen: de bron wordt regelmatig opnieuw geprobeerd. Open hem alvast in je browser om te zien of hij daar wel werkt. Houdt de blokkade aan, dan zegt de bronstatus dat en volgt het advies om de beheerder om een feed of toelating te vragen.";
   }
   if (soort === "blokkade") return "Open de bron in je browser. Werkt die daar wel, dan weert de site onze scraper. Start \"Bron toevoegen\" opnieuw met vervang: die probeert dan ook de feed, een andere route en (als die is ingesteld) de relay en zegt welke soort blokkade het is. Of vraag de beheerder om toegang.";
   if (soort === "adres") return zelf ? "Zoek het juiste adres en start Bron toevoegen met hetzelfde id en de nieuwe url." : `Zoek het juiste adres. ${code}`;

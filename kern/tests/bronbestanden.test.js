@@ -128,9 +128,14 @@ test("rollen: de lijsten die de code gebruikt zijn gelijk aan de handgeschreven 
 });
 
 test("signaleringsmedia: een bron met lijst signalering telt als medium voor het samengestelde nieuws", () => {
-  // de echte bronnen: dezelfde drie media als de rol "media", zonder bewijsbronnen alleen De Orkaan
-  assert.deepEqual(echt.bronIdsSignaleringsmedia(), ["DeOrkaan", "rodi-zaanstad", "zaanstad-nieuws"]);
-  assert.deepEqual(echt.bronIdsSignaleringsmedia(undefined, { zonderBewijs: true }), ["DeOrkaan"]);
+  // de echte bronnen: de drie media van het eerste uur horen er altijd bij. Er kunnen er meer bijkomen, want elke bron die via
+  // "Bron toevoegen" als signalering is toegevoegd telt vanzelf mee (zo kwamen op 16 december drie lokale media erbij); daarom
+  // geen vaste lijst. Zonder bewijsbronnen blijven Rodi en Zaanstad Nieuws buiten.
+  const media = echt.bronIdsSignaleringsmedia();
+  for (const id of ["DeOrkaan", "rodi-zaanstad", "zaanstad-nieuws"]) assert.ok(media.includes(id), `${id} hoort een signaleringsmedium te zijn`);
+  const zonderBewijs = echt.bronIdsSignaleringsmedia(undefined, { zonderBewijs: true });
+  assert.ok(zonderBewijs.includes("DeOrkaan"));
+  for (const id of ["rodi-zaanstad", "zaanstad-nieuws"]) assert.ok(!zonderBewijs.includes(id), `${id} is een bewijsbron en hoort er zonder bewijs niet bij`);
 
   const o = omgeving();
   // de stempel van de routes zonder de toegevoegde bron (de modules lezen de bronnen bij het laden)

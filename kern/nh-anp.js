@@ -11,6 +11,9 @@
 // Sinds 2026-11-14 wordt feed.json niet meer bijgewerkt en is het bestand
 // verwijderd; zonder het bestand begint de eerste run gewoon leeg.
 //
+// Hoe vaak een bron aan de beurt komt (actief, rustig, extreem rustig) wordt per bron en per run bepaald door
+// basis/bronritme.js; zie docs/ARCHITECTUUR.md, "Ritme van een bron".
+//
 // Sinds 2026-10-26 (NH-ANP-fase 2):
 //  - NH-ANP draait op gemini-flash-lite-latest (ruim quotum).
 //  - Stroomonderbreker: bij een 429 slaat NH-ANP de AI over tot de wachttijd
@@ -91,6 +94,7 @@ const gedeeld = require("./basis/gedeeld");
 const wire = require("./ai/wire");
 const runlog = require("./basis/runlog");
 const leesverslag = require("./basis/leesverslag");
+const bronritme = require("./basis/bronritme");
 const eersteGezien = require("./basis/eerste-gezien");
 const bronstatus = require("./bronstatus");
 const { classificeer } = require("./bronstatus/classificeer");
@@ -214,24 +218,36 @@ async function leesStatus() {
   };
 }
 
-// Hoe vaak een bron aan de beurt komt. Rustige bronnen en agendabronnen één
-// keer per dag, de rest elke run. Levert een bron steeds niets op, dan wordt
-// het interval langer, zodat een kapotte of trage bron niet elke run tijd kost.
+// Hoe vaak een bron aan de beurt komt. Dat volgt het ritme van de bron (basis/bronritme.js), dat elke run
+// opnieuw wordt beoordeeld: actief = elke run, rustig = 2x per dag, extreem rustig = 1x per dag. Een nieuwe
+// bron begint actief. Agendabronnen houden hun vaste dagelijkse ritme; een bron met nooitVertragen blijft actief.
+// Het oude vlaggetje "rustig" in een bronbestand bepaalt dit niet meer.
+// Geeft een bron een FOUT, dan wordt het interval langer (x2, x4, x8), zodat een kapotte of trage bron niet
+// elke run tijd kost. Een lege scrape zonder fout is geen reden: dat is het onderwerp van het ritme.
 function bronInterval(bron, s) {
-  const basis = bron.soort === "agenda" || bron.rustig ? INTERVAL_DAG_MS : INTERVAL_SNEL_MS;
-  const leeg = (s && s.opeenvolgendLeeg) || 0;
+  if (bron.soort === "agenda") return INTERVAL_DAG_MS;
+  const niveau = bronritme.effectiefNiveau(bron, s && s.ritme);
+  const basis = bronritme.intervalVoor(niveau) || INTERVAL_SNEL_MS;
+  const fouten = (s && s.opeenvolgendFout) || 0;
   if (bron.nooitVertragen) return basis; // bron met weinig, maar tijdgevoelig nieuws: nooit minder vaak kijken
-  if (leeg < LEEG_VANAF) return basis;
-  const factor = 2 ** (leeg - LEEG_VANAF + 1);
+  if (fouten < LEEG_VANAF) return basis;
+  const factor = 2 ** (fouten - LEEG_VANAF + 1);
   return Math.min(basis * factor, Math.max(basis, INTERVAL_MAX_LEEG_MS));
+}
+
+// Hoeveel te vroeg een run een bron mag oppakken: minstens 2 minuten, bij lange intervallen 5%. Een run die iets
+// eerder begint dan de vorige mag een bron alvast meenemen; anders schuift een bron van 12 of 24 uur elke keer een
+// uur op doordat runs niet op de minuut starten.
+function beurtMarge(interval) {
+  return Math.max(2 * 60 * 1000, Math.round(interval * 0.05));
 }
 
 function isAanDeBeurt(bron, status, nu, alles) {
   if (alles) return true;
   const s = status.bronnen[bron.id];
   if (!s || !s.laatsteScrape) return true;
-  // Een kleine marge: een run die iets eerder begint dan de vorige mag een bron alvast oppakken.
-  return nu.getTime() - new Date(s.laatsteScrape).getTime() >= bronInterval(bron, s) - 2 * 60 * 1000;
+  const interval = bronInterval(bron, s);
+  return nu.getTime() - new Date(s.laatsteScrape).getTime() >= interval - beurtMarge(interval);
 }
 
 function uurNa(iso, uren) {
@@ -678,8 +694,21 @@ async function draai(deps = {}) {
     const meldtLijst = leesverslag.meldtLijst(bron.type) || eersteGezien.isEersteGezien(bron);
     const gezien = meldtLijst ? leesverslag.neemGelezen(bron.id) || 0 : 0;
     if (meldtLijst) lijstGezien[bron.id] = gezien;
+    // Ritme (basis/bronritme.js): hoeveel NIEUWE berichten plaatst deze bron? Vaste bronnen (agenda, nooitVertragen)
+    // worden niet verschoven. Een mislukte scrape laat het ritme ongemoeid.
+    let ritmeNu = vorig.ritme;
+    if (!bronritme.vastRitme(bron)) {
+      const r = bronritme.bijwerk({ vorig: vorig.ritme, items: ruwePerBron[bron.id] || [], gelukt: !fout, nu });
+      ritmeNu = r.ritme || undefined;
+      if (r.veranderd) {
+        runLog.tel("bronnen", "ritmeVeranderd");
+        runLog.regel("bronnen", `[${bron.id}] ritme: ${r.van} -> ${r.naar} (${r.reden}).`);
+        console.log(`[${bron.id}] ritme: ${r.van} -> ${r.naar} (${r.reden}).`);
+      }
+    }
     status.bronnen[bron.id] = {
       laatsteScrape: nu.toISOString(),
+      ...(ritmeNu ? { ritme: ritmeNu } : {}),
       gevonden,
       ...(meldtLijst
         ? {

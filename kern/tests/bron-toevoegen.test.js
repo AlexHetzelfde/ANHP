@@ -779,9 +779,10 @@ test("rij: een site die zich niet laat lezen (403/520) wordt onbevestigd toegevo
   assert.equal(vervangen.scraper.onbevestigd, undefined, "bewezen: de vlag is weg");
 });
 
+// Een verzonnen adres: de echte bron evean-nieuws staat in de repo (en in de gekopieerde omgeving), dus daarmee botst de test.
 test("rij: een bron zonder datums wordt toegevoegd met zijn basis, en meldt dat in de uitkomst", async () => {
   const o = omgeving();
-  const basis = { op: "2026-12-15T05:00:00.000Z", urls: ["www.evean.nl/nieuws/a", "www.evean.nl/nieuws/b", "www.evean.nl/nieuws/c"] };
+  const basis = { op: "2026-12-15T05:00:00.000Z", urls: ["www.voorbeeld-zorg.test/nieuws/a", "www.voorbeeld-zorg.test/nieuws/b", "www.voorbeeld-zorg.test/nieuws/c"] };
   const deps = {
     ...nepDeps(),
     ontdekBron: async ({ url, id }) => ({
@@ -792,7 +793,7 @@ test("rij: een bron zonder datums wordt toegevoegd met zijn basis, en meldt dat 
     }),
     telBinnenVenster: () => ({ binnen: 0, totaal: 3, vensterTekst: "14 dagen" }),
   };
-  const uit = await o.voeg.verwerkRij(rij(o, ["https://www.evean.nl/nieuws"], { gemeenten: ["zaanstad"] }), instellingen(), { deps, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+  const uit = await o.voeg.verwerkRij(rij(o, ["https://www.voorbeeld-zorg.test/nieuws"], { gemeenten: ["zaanstad"] }), instellingen(), { deps, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
   assert.equal(uit[0].status, "toegevoegd", uit[0].reden);
   assert.equal(uit[0].details.datumModus, "eerste-gezien");
   assert.ok(uit[0].info.some((t) => /Bron zonder datums/.test(t) && /3 bericht/.test(t)), uit[0].info.join(" | "));
