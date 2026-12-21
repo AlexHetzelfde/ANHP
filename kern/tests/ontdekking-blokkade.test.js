@@ -170,3 +170,73 @@ test("Cloudflare-uitdaging: Bron toevoegen schakelt over op Firefox en bewaart d
     hulp.wisHostRoutes();
   }
 });
+
+
+test("Bron toevoegen herkent een 403 door de User-Agent en slaat ANHP/1.0 als bewezen route op", async () => {
+  const verzoeken = [];
+  const basis = "https://useragent-weigert.test";
+  const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>Test</title><link>${basis}/</link>${Array.from({ length: 10 }, (_, i) => {
+    const datum = new Date(Date.now() - i * 3 * 60 * 60_000).toUTCString();
+    return `<item><title>Nieuw bericht nummer ${i + 1} over een lokale ontwikkeling</title><link>${basis}/nieuws/bericht-${i + 1}</link><pubDate>${datum}</pubDate><description>${"Een bruikbare samenvatting van het lokale nieuwsbericht. ".repeat(4)}</description></item>`;
+  }).join("")}</channel></rss>`;
+
+  const uit = await metNetwerk(async (url, opties) => {
+    const userAgent = opties.headers && (opties.headers["User-Agent"] || opties.headers["user-agent"]);
+    verzoeken.push({ url, userAgent });
+    if (userAgent !== "ANHP/1.0") return antwoord(403, "Forbidden", { server: "test-webserver" });
+    if (url === basis + "/nieuws/") return antwoord(200, xml, { "content-type": "application/rss+xml" });
+    if (/\/nieuws\/bericht-\d+$/.test(url)) return antwoord(200, artikel, { "content-type": "text/html" });
+    return antwoord(404, "");
+  }, () => ontdekBron({
+    url: basis + "/nieuws/",
+    id: "useragent-weigert-nieuws",
+    naam: "Testbron",
+    categorie: "lokaal",
+    soort: "nieuws",
+    vraagGemini: nepGemini,
+    log: stil,
+  }));
+
+  assert.ok(uit.bron, uit.fout);
+  assert.equal(uit.bron.type, "rss");
+  assert.equal(uit.bron.ophaalroute, "anhp-user-agent");
+  assert.ok(uit.info.some((regel) => /anhp-user-agent/.test(regel)), (uit.info || []).join(" | "));
+  assert.ok(verzoeken.some((verzoek) => verzoek.userAgent === "ANHP/1.0"));
+});
+
+
+test("Bron toevoegen vindt ook een feed die alleen met ANHP/1.0 bereikbaar is als de nieuwspagina geblokkeerd blijft", async () => {
+  const verzoeken = [];
+  const basis = "https://alleen-feed-met-agent.test";
+  const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>Test</title><link>${basis}/</link>${Array.from({ length: 10 }, (_, i) => {
+    const datum = new Date(Date.now() - i * 3 * 60 * 60_000).toUTCString();
+    return `<item><title>Actueel bericht ${i + 1} over de gemeente</title><link>${basis}/nieuws/bericht-${i + 1}</link><pubDate>${datum}</pubDate><description>${"Een bruikbare samenvatting van het lokale nieuwsbericht. ".repeat(4)}</description></item>`;
+  }).join("")}</channel></rss>`;
+
+  const uit = await metNetwerk(async (url, opties) => {
+    const userAgent = opties.headers && (opties.headers["User-Agent"] || opties.headers["user-agent"]);
+    verzoeken.push({ url, userAgent });
+    if (url === basis + "/nieuws/") return antwoord(403, "Pagina geblokkeerd", { server: "test-webserver" });
+    if (url === basis + "/feed/") {
+      return userAgent === "ANHP/1.0"
+        ? antwoord(200, xml, { "content-type": "application/rss+xml" })
+        : antwoord(403, "Feed geblokkeerd", { server: "test-webserver" });
+    }
+    if (/\/nieuws\/bericht-\d+$/.test(url)) return antwoord(200, artikel, { "content-type": "text/html" });
+    return antwoord(404, "");
+  }, () => ontdekBron({
+    url: basis + "/nieuws/",
+    id: "alleen-feed-met-agent",
+    naam: "Testbron",
+    categorie: "lokaal",
+    soort: "nieuws",
+    vraagGemini: nepGemini,
+    log: stil,
+  }));
+
+  assert.ok(uit.bron, uit.fout);
+  assert.equal(uit.bron.type, "rss");
+  assert.equal(uit.bron.url, basis + "/feed/");
+  assert.equal(uit.bron.ophaalroute, "anhp-user-agent");
+  assert.ok(verzoeken.some((verzoek) => verzoek.url === basis + "/feed/" && verzoek.userAgent === "ANHP/1.0"));
+});
