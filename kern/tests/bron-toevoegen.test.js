@@ -14,6 +14,7 @@ const { leesRegels, maakId } = require("../gereedschap/bronnen-invoer");
 const formulier = require("../gereedschap/bron-formulier");
 const { stelDekkingVoor } = require("../gereedschap/dekking");
 const { normaliseerUrl } = require("../gereedschap/bron-poort");
+const { bewaarOntdekUrl } = require("../gereedschap/voeg-bron-toe");
 
 const MENU = echteGemeenten.gemeentenMenu();
 const PROF = { rubriek: "WON", herkomst: "officieel", prio: 3, herschrijf: false };
@@ -80,7 +81,7 @@ function nepDeps(opties = {}) {
       if (opties.quotum && opties.quotum(url)) log.log("  Gemini (gemini-flash-lite-latest) mislukte: HTTP 429");
       const titels = opties.titels || ["Nieuws uit de regio", "Nog een bericht", "Derde bericht"];
       return {
-        bron: { id, naam: id, categorie: "lokaal", type: "rss", url, ...(soort === "agenda" ? { soort: "agenda" } : {}) },
+        bron: { id, naam: id, categorie: "lokaal", type: opties.scraperType || "rss", url: typeof opties.scraperUrl === "function" ? opties.scraperUrl(url) : opties.scraperUrl || url, ...(soort === "agenda" ? { soort: "agenda" } : {}) },
         oordeel: { aantal: titels.length, geldig: titels.map((titel) => ({ titel, samenvatting: "" })), waarschuwingen: [] },
         twijfelachtig: Boolean(opties.twijfel && opties.twijfel(url)),
         verslag: [],
@@ -330,6 +331,36 @@ test("rij: feeds eerst, gemeente herkend en gekoppeld, alles valideert daarna", 
   assert.deepEqual(o.valideerBronnen(o.gemeenten.gewoneBronnenAlle()), []);
   assert.deepEqual(o.valideerConfiguratie.valideerConfiguratie().fouten, []);
 });
+test("ontdekpagina: oorspronkelijke overzichtspagina wordt alleen bewaard voor een andere scraper-url op hetzelfde domein", () => {
+  const bron = { type: "wp-rest", url: "https://zaansetijd.nl/wp-json/wp/v2/posts" };
+  assert.deepEqual(bewaarOntdekUrl(bron, "https://zaansetijd.nl/archief/nieuws-en-pers/"), {
+    ...bron,
+    ontdekUrl: "https://zaansetijd.nl/archief/nieuws-en-pers/",
+  });
+  assert.equal(bewaarOntdekUrl(bron, bron.url), bron, "bij dezelfde url is geen aparte referentie nodig");
+  assert.equal(bewaarOntdekUrl(bron, "https://anderedomein.nl/nieuws"), bron, "een andere site wordt geen referentie voor deze scraper");
+  assert.equal(bewaarOntdekUrl(bron, "javascript:alert(1)"), bron, "alleen http(s)-urls worden bewaard");
+});
+
+test("rij: een API-scraper bewaart de oorspronkelijke overzichtspagina voor later herstel", async () => {
+  const o = omgeving();
+  try {
+    const overzicht = "https://www.x.nl/nieuws";
+    const deps = nepDeps({ scraperType: "wp-rest", scraperUrl: "https://www.x.nl/wp-json/wp/v2/posts" });
+    const [uit] = await o.voeg.verwerkRij(
+      rij(o, [overzicht], { gemeenten: ["zaanstad"], id: "x-nieuws" }),
+      instellingen(),
+      { deps, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 }
+    );
+    assert.equal(uit.status, "toegevoegd");
+    const opgeslagen = o.gemeenten.alleRecords().find((r) => r.record.id === "x-nieuws");
+    assert.ok(opgeslagen, "de bron is opgeslagen");
+    assert.equal(opgeslagen.record.scraper.ontdekUrl, overzicht);
+  } finally {
+    fs.rmSync(o.dir, { recursive: true, force: true });
+  }
+});
+
 test("rij: precies een gemeente met een eigen map krijgt de bron in die map", async () => {
   const o = omgeving();
   maakEigenMap(o, "purmerend", "Purmerend");

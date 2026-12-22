@@ -21,7 +21,7 @@ const os = require("os");
 const bronnen = require("../basis/gemeenten").gewoneBronnen();
 const { ontdekBron, maakRapport, schrijfStapSamenvatting } = require("./bron-ontdekking");
 const { schrijfBron, bronNaarTekst } = require("./bronnen-schrijver");
-const { voorbeeldRegels } = require("./bron-poort");
+const { voorbeeldRegels, testBron, registreerbaarDomein } = require("./bron-poort");
 const { MAX_LEEFTIJD_DAGEN } = require("../basis/hulpmiddelen");
 
 const MIN_DAGEN = Number(process.env.HERSTEL_MIN_DAGEN || 2);
@@ -180,7 +180,23 @@ function kiesDoelen(gezondheid, geforceerd) {
   };
 }
 
+// Nieuwe bronnen bewaren de oorspronkelijke overzichtspagina bij het toevoegen. Oudere bronbestanden hebben
+// dit veld nog niet; voor die bronnen blijft de bestaande domein-homepage-terugval gelden.
+function ontdekUrlVan(bron) {
+  if (!bron || !bron.ontdekUrl || !bron.url) return null;
+  try {
+    const ontdek = new URL(bron.ontdekUrl);
+    if (!["http:", "https:"].includes(ontdek.protocol)) return null;
+    if (!registreerbaarDomein(bron.url) || registreerbaarDomein(bron.url) !== registreerbaarDomein(bron.ontdekUrl)) return null;
+    return ontdek.toString();
+  } catch {
+    return null;
+  }
+}
+
 function zoekUrlVoor(bron) {
+  const opgeslagen = ontdekUrlVan(bron);
+  if (opgeslagen) return opgeslagen;
   if (bron.type === "rss" || bron.type === "json-api" || bron.type === "wp-rest") {
     try {
       return `${new URL(bron.url).origin}/`;
@@ -302,6 +318,17 @@ async function maakPullRequest(oud, nieuw, uit, gezondheid, aanleiding) {
 
 // Een herstelvoorstel mag alleen worden gemaakt als de nieuwe methode aantoonbaar door de bron-poort kwam.
 // Een onbewezen fallback (bijvoorbeeld een generieke lijst na een blijvende 403) mag een bestaande scraper nooit vervangen.
+function isBestaandeBronBewezen(oordeel) {
+  return Boolean(
+    oordeel &&
+      oordeel.geslaagd === true &&
+      Number(oordeel.aantal) > 0 &&
+      !oordeel.twijfel &&
+      !oordeel.onbewezen &&
+      !oordeel.infra
+  );
+}
+
 function isBewezenHerstelResultaat(uit) {
   return Boolean(
     uit &&
@@ -347,6 +374,23 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     return { id: bron.id, uitkomst: "issue", detail };
   }
 
+  // Controleer eerst of de bestaande scraper zelf nog werkt. Een API kan prima artikelen ophalen, ook als die
+  // artikelen niet als links op de homepage staan. In dat geval is herontdekken vanaf de homepage onnodig en
+  // kan het een werkende bron ten onrechte als twijfelachtig markeren.
+  let bestaandeTest = null;
+  try {
+    bestaandeTest = await testBron(bron);
+  } catch (fout) {
+    console.log(`  Test van de bestaande methode kon niet worden afgerond: ${fout.message}. Opnieuw ontdekken...`);
+  }
+  if (!bron.onbevestigd && isBestaandeBronBewezen(bestaandeTest)) {
+    const voorbeelden = voorbeeldRegels(bestaandeTest, 3);
+    const melding = `De bestaande scraper is opnieuw bewezen met ${bestaandeTest.aantal} bericht(en). Geen wijziging nodig; herontdekking via een andere pagina is overgeslagen.`;
+    console.log(`  ${melding}`);
+    voorbeelden.forEach((regel) => console.log(regel));
+    return { id: bron.id, uitkomst: "ongewijzigd", detail: melding };
+  }
+
   const uit = await ontdekBron({
     url: zoekUrlVoor(bron),
     id: bron.id,
@@ -360,6 +404,10 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     // Ook bij herstellen: klopt de foto-uitlezing, en zo niet, is er een route die wel werkt (zie foto-ladder.js)?
     fotoLadder: true,
   });
+
+  if (uit.bron && bron.ontdekUrl && !uit.bron.ontdekUrl) {
+    uit.bron.ontdekUrl = bron.ontdekUrl;
+  }
 
   if (!uit.bron) {
     console.log(`  Niets haalde de poort: ${uit.fout}`);
@@ -437,7 +485,7 @@ async function main() {
   if (geforceerd && geforceerd !== "alle" && resultaten.some((r) => ["issue", "fout"].includes(r.uitkomst))) process.exit(1);
 }
 
-module.exports = { isBewezenHerstelResultaat, zoekUrlVoor, kiesDoelen, aanleidingVoor, aanleidingTekst, leesGezondheid, herstelEen };
+module.exports = { isBewezenHerstelResultaat, isBestaandeBronBewezen, ontdekUrlVan, zoekUrlVoor, kiesDoelen, aanleidingVoor, aanleidingTekst, leesGezondheid, herstelEen };
 
 if (require.main === module) {
   main().catch((fout) => {
