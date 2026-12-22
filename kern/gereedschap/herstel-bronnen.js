@@ -320,6 +320,7 @@ function isBestaandeBronBewezen(oordeel) {
   return Boolean(
     oordeel &&
       oordeel.geslaagd === true &&
+      Number(oordeel.aantal) > 0 &&
       !oordeel.twijfel &&
       !oordeel.onbewezen &&
       !oordeel.infra
@@ -380,7 +381,7 @@ async function herstelEen(bron, gezondheid, aanleiding) {
   } catch (fout) {
     console.log(`  Test van de bestaande methode kon niet worden afgerond: ${fout.message}. Opnieuw ontdekken...`);
   }
-  if (isBestaandeBronBewezen(bestaandeTest)) {
+  if (!bron.onbevestigd && isBestaandeBronBewezen(bestaandeTest)) {
     const voorbeelden = voorbeeldRegels(bestaandeTest, 3);
     const melding = `De bestaande scraper is opnieuw bewezen met ${bestaandeTest.aantal} bericht(en). Geen wijziging nodig; herontdekking via een andere pagina is overgeslagen.`;
     console.log(`  ${melding}`);
