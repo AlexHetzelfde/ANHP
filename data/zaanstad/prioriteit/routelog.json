@@ -1,19 +1,19 @@
 {
-  "gegenereerdOp": "2026-12-22T16:01:07.329Z",
+  "gegenereerdOp": "2026-12-22T17:07:32.964Z",
   "modus": "aan",
   "stempel": "r1-05d87292",
   "stats": {
-    "stukken": 619,
-    "verhalen": 441,
+    "stukken": 621,
+    "verhalen": 442,
     "metMeerStukken": 87,
     "bijgesneden": 2,
     "teGroot": 0,
-    "aiGevraagd": 9,
+    "aiGevraagd": 10,
     "aiBanden": 0,
-    "metRoute": 3,
-    "nieuwRood": 0,
+    "metRoute": 4,
+    "nieuwRood": 1,
     "zonderDoel": 0,
-    "routeRood": 4
+    "routeRood": 5
   },
   "verhalen": [
     {
@@ -136,6 +136,50 @@
           "datum": "2026-12-22T13:30:53.000Z",
           "type": null,
           "titel": "Mobiele horeca gezocht voor Zwaansmeer in Uitgeest"
+        }
+      ]
+    },
+    {
+      "id": "n:https://www.zaanstad.nl/pers/twee-pandsluitingen-vanwege-drugsvondsten",
+      "kop": "Twee pandsluitingen vanwege drugsvondsten",
+      "meting": {
+        "stukken": 3,
+        "media": 2,
+        "mediaStukken": 2,
+        "echo": 0,
+        "onafhankelijk": 3,
+        "dagen": 1,
+        "eerste": "2026-12-22T00:00:00.000Z",
+        "laatste": "2026-12-22T17:07:32.964Z"
+      },
+      "routes": [
+        {
+          "route": "brekend",
+          "reden": "Brekend: Drugs aan de Klaverweg, hennep Aan de Vaart, 2 bronnen in 1 uur (Zaanstad.nieuws.nl, De Orkaan)",
+          "doel": "n:https://www.zaanstad.nl/pers/twee-pandsluitingen-vanwege-drugsvondsten"
+        }
+      ],
+      "leden": [
+        {
+          "k": "n:https://www.zaanstad.nl/pers/twee-pandsluitingen-vanwege-drugsvondsten",
+          "bron": "zaanstad-gemeente-pers",
+          "datum": "2026-12-22T00:00:00.000Z",
+          "type": "incident",
+          "titel": "Twee pandsluitingen vanwege drugsvondsten"
+        },
+        {
+          "k": "b:https://zaanstad.nieuws.nl/gemeente/hennepplantage-in-wooncomplex-drugs-en-vapes-in-berging",
+          "bron": "zaanstad-nieuws",
+          "datum": "2026-12-22T16:00:00.000Z",
+          "type": null,
+          "titel": "Hennepplantage in wooncomplex; drugs en vapes in berging"
+        },
+        {
+          "k": "n:https://www.deorkaan.nl/drugs-aan-de-klaverweg-hennep-aan-de-vaart/",
+          "bron": "DeOrkaan",
+          "datum": "2026-12-22T17:07:32.964Z",
+          "type": "incident",
+          "titel": "Drugs aan de Klaverweg, hennep Aan de Vaart"
         }
       ]
     },
@@ -1401,37 +1445,6 @@
           "titel": "Albert Heijn op Marktplein in Wormerveer is weer geopend: dit is er v…"
         }
       ]
-    },
-    {
-      "id": "b:https://zaanstad.nieuws.nl/bedrijvigheid/onero-nieuwe-naam-drie-noord-hollandse-bergers",
-      "kop": "Onero nieuwe naam drie Noord-Hollandse bergers",
-      "meting": {
-        "stukken": 2,
-        "media": 2,
-        "mediaStukken": 2,
-        "echo": 0,
-        "onafhankelijk": 2,
-        "dagen": 2,
-        "eerste": "2026-12-08T12:10:00.000Z",
-        "laatste": "2026-12-20T09:01:11.195Z"
-      },
-      "routes": [],
-      "leden": [
-        {
-          "k": "b:https://zaanstad.nieuws.nl/bedrijvigheid/onero-nieuwe-naam-drie-noord-hollandse-bergers",
-          "bron": "zaanstad-nieuws",
-          "datum": "2026-12-08T12:10:00.000Z",
-          "type": null,
-          "titel": "Onero nieuwe naam drie Noord-Hollandse bergers"
-        },
-        {
-          "k": "n:https://www.deorkaan.nl/bergingsbedrijf-hoogwout-verder-als-onero/",
-          "bron": "DeOrkaan",
-          "datum": "2026-12-20T09:01:11.195Z",
-          "type": null,
-          "titel": "Bergingsbedrijf Hoogwout verder als Onero"
-        }
-      ]
     }
   ],
   "aiVeto": {},
@@ -1675,7 +1688,19 @@
       ]
     },
     "2026-12-22": {
-      "nieuwRood": [],
+      "nieuwRood": [
+        {
+          "key": "n:https://www.zaanstad.nl/pers/twee-pandsluitingen-vanwege-drugsvondsten",
+          "sinds": "2026-12-22T17:07:32.964Z",
+          "routes": [
+            "brekend"
+          ],
+          "label": "Brekend",
+          "reden": "Brekend: Drugs aan de Klaverweg, hennep Aan de Vaart, 2 bronnen in 1 uur (Zaanstad.nieuws.nl, De Orkaan)",
+          "kop": "Twee pandsluitingen vanwege drugsvondsten",
+          "verhaal": "n:https://www.zaanstad.nl/pers/twee-pandsluitingen-vanwege-drugsvondsten"
+        }
+      ],
       "zonderDoel": [
         {
           "verhaal": "b:https://www.rodi.nl/zaanstad/nieuws/515969/twee-nieuwe-carillonklokken-worden-live-gegoten-op-de-burcht-in-zaandam",
