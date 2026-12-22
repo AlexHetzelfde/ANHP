@@ -814,6 +814,7 @@ module.exports = {
   valideerAntwoord,
   vindKandidaatBlokken,
   bepaalPadKandidaten,
+  bouwFeedback,
   htmlRondLink,
   leesAntwoord,
   MODELLEN,

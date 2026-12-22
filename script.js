@@ -848,6 +848,67 @@ function bronstatusLijst(status) {
   return bronnen.filter((b) => b && b.status === status).sort((a, b) => String(a.naam).localeCompare(String(b.naam), "nl"));
 }
 
+function bronDiagnostiekHtml(bron) {
+  const d = bron && bron.diagnostiek;
+  if (!d || typeof d !== "object") return "";
+  const labels = {
+    "scrape-fout": "De scrape is met een fout geëindigd.",
+    "berichten-met-meldingen": "Er zijn berichten gevonden, maar de scraper meldde ook problemen.",
+    "berichten-gevonden": "De scraper heeft berichten teruggegeven.",
+    "lijst-gelezen-geen-resultaten": "De lijst is gelezen, maar de scraper gaf daarna geen berichten terug (bijvoorbeeld door filters).",
+    "melding-zonder-resultaten": "De scraper meldde een probleem en gaf geen berichten terug.",
+    "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
+  };
+  const feiten = [];
+  if (d.laatstePoging) feiten.push(["Laatste poging", formatteerDatum(d.laatstePoging)]);
+  if (d.uitkomst) feiten.push(["Uitkomst", labels[d.uitkomst] || d.uitkomst]);
+  if (Number.isFinite(Number(d.ruweBerichten))) feiten.push(["Berichten teruggegeven door scraper", String(Number(d.ruweBerichten))]);
+  if (Number.isFinite(Number(d.lijstRijen))) feiten.push(["Rijen in oorspronkelijke lijst", String(Number(d.lijstRijen))]);
+  if (Number.isFinite(Number(d.pogingen))) feiten.push(["Scrape-pogingen", String(Number(d.pogingen))]);
+  const detailRegel = (naam, s) => {
+    if (!s || typeof s !== "object") return "";
+    const n = (sleutel) => Number(s[sleutel]) || 0;
+    return "<p><strong>" + escapeHtml(naam) + ":</strong> " + n("totaal") + " pagina's gecontroleerd; " +
+      n("opgehaald") + " met langere artikeltekst, " + n("fouten") + " fouten, " +
+      n("geenTekst") + " zonder bruikbare tekst, " + n("overgeslagen") + " overgeslagen.</p>";
+  };
+  const lf = d.laatsteFout;
+  const laatsteFout = lf && lf.bericht
+    ? "<p><strong>" + (lf.actueel ? "Fout in de huidige foutenreeks" : "Laatst bekende fout") +
+      ":</strong> <code>" + escapeHtml(lf.bericht) + "</code> (" + escapeHtml(lf.categorie || "onbekend") +
+      (lf.duurSec != null ? ", " + escapeHtml(String(lf.duurSec)) + " seconden" : "") +
+      (lf.tijd ? ", " + escapeHtml(formatteerDatum(lf.tijd)) : "") + ").</p>"
+    : "";
+  const meldingen = Array.isArray(d.meldingen) ? d.meldingen.filter(Boolean).slice(0, 3) : [];
+  const meldingenHtml = meldingen.length
+    ? "<p><strong>Meldingen van de scraper:</strong></p><ul>" + meldingen.map((m) => "<li><code>" + escapeHtml(m) + "</code></li>").join("") + "</ul>"
+    : "";
+  const runUrl = d.actionsRunUrl ? veiligeUrl(d.actionsRunUrl) : null;
+  const runLink = runUrl ? '<p><a href="' + escapeHtml(runUrl) + '" target="_blank" rel="noopener">Open de volledige GitHub Actions-run ↗</a></p>' : "";
+  const v = d.verwerking && typeof d.verwerking === "object" ? d.verwerking : null;
+  const verwerkingsStappen = v ? [
+    ["Uit de scraper", "opgehaald"],
+    ["Na samenvoegen en ontdubbelen", "uniekNaSamenvoegen"],
+    ["Na uitsluiten van agenda-items", "naAgendaFilter"],
+    ["Binnen publicatievenster", "binnenPublicatievenster"],
+    ["Na toekomstfilter", "naToekomstfilter"],
+    ["Detailtekst nodig", "detailNodig"],
+    ["Detailtekst binnen runlimiet", "detailBinnenLimiet"],
+    ["In berichtverwerking", "inBerichtplanning"],
+    ["Ongewijzigd gecontroleerd", "ongewijzigd"],
+  ].filter(([, sleutel]) => Number.isFinite(Number(v[sleutel]))) : [];
+  const verwerkingsHtml = verwerkingsStappen.length
+    ? '<p><strong>Verwerkingsfunnel</strong></p><dl class="bronstatus-feiten">' +
+      verwerkingsStappen.map(([label, sleutel]) => "<div><dt>" + escapeHtml(label) + "</dt><dd>" + escapeHtml(String(Number(v[sleutel]))) + "</dd></div>").join("") +
+      "</dl>"
+    : "";
+  if (!feiten.length && !laatsteFout && !meldingenHtml && !d.nieuwsDetail && !d.agendaDetail && !runLink && !verwerkingsHtml) return "";
+  return '<details class="bronstatus-techniek bronstatus-diagnostiek"><summary>Diagnostiek laatste poging</summary>' +
+    (feiten.length ? '<dl class="bronstatus-feiten">' + feiten.map(([k, v]) => "<div><dt>" + escapeHtml(k) + "</dt><dd>" + escapeHtml(v) + "</dd></div>").join("") + "</dl>" : "") +
+    verwerkingsHtml + detailRegel("Nieuwsdetailpagina's", d.nieuwsDetail) + detailRegel("Agendadetailpagina's", d.agendaDetail) +
+    laatsteFout + meldingenHtml + runLink + "</details>";
+}
+
 // Een kapotte bron: alles wat je nodig hebt om zelf te beoordelen of het echt een fout is.
 function bronKaartHtml(b) {
   const r = b.reden || {};
@@ -891,6 +952,7 @@ function bronKaartHtml(b) {
         ${feiten.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}
         <div><dt>Laatste goede bericht</dt><dd>${berichtHtml}</dd></div>
       </dl>
+      ${bronDiagnostiekHtml(b)}
       ${r.oorzaak || nu ? `<details class="bronstatus-techniek"><summary>Oorzaak en foutmelding</summary>${r.oorzaak ? `<p>${escapeHtml(r.oorzaak)}</p>` : ""}${nu ? `<p>${escapeHtml(nu.label)}: ${nu.html}</p>` : ""}</details>` : ""}
       ${acties.length ? `<p class="bronstatus-acties">${acties.join(" · ")}</p>` : ""}
       ${noot ? `<p class="uitleg">${escapeHtml(noot)}</p>` : ""}
@@ -921,7 +983,7 @@ function renderBronstatus() {
     <p class="uitleg">Elk uur wordt gecontroleerd of de bronnen nog berichten opleveren. Een bron heet <strong>let op</strong> als hij een paar keer achter elkaar niets opleverde en <strong>stuk</strong> als dat langer duurt. Een bron zonder bericht kan ook gewoon een rustige bron zijn: kijk bij het laatste goede bericht of dat nog klopt. Bijgewerkt ${escapeHtml(formatteerDatum(view.gegenereerdOp))}.</p>
     <p class="bronstatus-samenvatting"><strong>${s.stuk || 0}</strong> stuk · <strong>${s.letOp || 0}</strong> let op · <strong>${s.gezond || 0}</strong> gezond</p>
     ${stuk.length || letop.length ? [...stuk, ...letop].map(bronKaartHtml).join("") : '<p class="bronstatus-allesgoed">Alle bronnen doen het.</p>'}
-    ${gezond.length ? `<details class="bronstatus-gezond"><summary>Gezonde bronnen (${gezond.length})</summary><ul>${gezond.map((b) => `<li><span>${escapeHtml(b.naam)}</span> <span class="bronstatus-klein">laatst opgehaald ${escapeHtml(formatteerDatum(b.laatsteScrape))}${b.laatsteBericht && b.laatsteBericht.kop ? `, laatste bericht: ${escapeHtml(b.laatsteBericht.kop)}` : ""}</span></li>`).join("")}</ul></details>` : ""}`;
+    ${gezond.length ? `<details class="bronstatus-gezond"><summary>Gezonde bronnen (${gezond.length})</summary><ul>${gezond.map((b) => `<li><span>${escapeHtml(b.naam)}</span> <span class="bronstatus-klein">laatst opgehaald ${escapeHtml(formatteerDatum(b.laatsteScrape))}${b.laatsteBericht && b.laatsteBericht.kop ? `, laatste bericht: ${escapeHtml(b.laatsteBericht.kop)}` : ""}</span>${bronDiagnostiekHtml(b)}</li>`).join("")}</ul></details>` : ""}`;
 }
 
 // Waarschuwing bij een bericht uit een bron die nu niet werkt: er kan nieuwer nieuws zijn dat we missen.

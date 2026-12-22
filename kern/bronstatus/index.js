@@ -9,8 +9,8 @@
 // uitleg erbij (status, reden, voorbeeld, wat je ermee kunt).
 
 const { beoordeelBron } = require("./beoordeel");
-const { duiding } = require("./classificeer");
-const { voorbeeldUitRecords } = require("./voorbeeld");
+const { duiding, classificeer } = require("./classificeer");
+const { voorbeeldUitRecords, korteFout } = require("./voorbeeld");
 const bronritme = require("../basis/bronritme");
 
 // Bronnen waar automatisch herstellen (opnieuw ontdekken) niets kan doen: de eigen scrapers
@@ -68,6 +68,21 @@ function bouwBronstatus({ bronnen, status, vorige, records, nu, kan = standaardK
     const vorig = vorige && vorige.bronnen && vorige.bronnen[bron.id];
     const sinds = vorig && vorig.status === oordeel && vorig.sinds ? vorig.sinds : tijdstip;
     const mag = oordeel === "gezond" || oordeel === "onbekend" ? null : kan(bron);
+    const diagnose = tellers.diagnostiek && typeof tellers.diagnostiek === "object" ? tellers.diagnostiek : {};
+    const laatsteFout = tellers.laatsteFout && typeof tellers.laatsteFout === "object" ? tellers.laatsteFout : null;
+    const diagnostiek = {
+      ...diagnose,
+      ...(Array.isArray(diagnose.meldingen) ? { meldingen: diagnose.meldingen.slice(0, 3).map((m) => korteFout(m)) } : {}),
+      ...(laatsteFout ? {
+        laatsteFout: {
+          tijd: laatsteFout.tijd || null,
+          bericht: korteFout(laatsteFout.bericht),
+          categorie: classificeer(laatsteFout.bericht).categorie,
+          duurSec: Number.isFinite(laatsteFout.duurSec) ? laatsteFout.duurSec : null,
+          actueel: (Number(tellers.opeenvolgendFout) || 0) > 0,
+        },
+      } : {}),
+    };
     uit[bron.id] = {
       id: bron.id,
       naam: bron.naam || bron.id,
@@ -82,6 +97,7 @@ function bouwBronstatus({ bronnen, status, vorige, records, nu, kan = standaardK
       gevonden: tellers.gevonden || 0,
       opeenvolgendLeeg: tellers.opeenvolgendLeeg || 0,
       opeenvolgendFout: tellers.opeenvolgendFout || 0,
+      ...(Object.keys(diagnostiek).length ? { diagnostiek } : {}),
       // Alleen bij bronnen die hun lijst melden: kon de scraper de lijst lezen, los van of er nieuws was?
       ...(tellers.meldtLijst === true
         ? {

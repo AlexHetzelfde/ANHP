@@ -53,3 +53,25 @@ test("Bron herstellen herkent dezelfde User-Agent-blokkade en legt ANHP/1.0 vast
     hulp.wisHostRoutes();
   }
 });
+
+test("een opgeslagen ANHP/1.0-route wordt bij volgende verzoeken hergebruikt", async () => {
+  const oudeFetch = global.fetch;
+  const host = "opgeslagen-useragent.test";
+  const url = "https://" + host + "/nieuws/";
+  const gezien = [];
+  global.fetch = async (input, opties = {}) => {
+    gezien.push((opties.headers || {})["User-Agent"] || (opties.headers || {})["user-agent"]);
+    return antwoord(200, "<html><body>ok</body></html>");
+  };
+  try {
+    hulp.wisHostRoutes();
+    hulp.zetHostRoute(host, "anhp-user-agent");
+    const html = await hulp.haalOp(url, 1, { headers: { "User-Agent": "Niet-de-juiste-agent" }, stil: true });
+    assert.match(html, /ok/);
+    assert.deepEqual(gezien, ["ANHP/1.0"], "de opgeslagen route moet ook aangepaste User-Agent-koppen overschrijven");
+    assert.equal(hulp.gelukteRoute(host), "anhp-user-agent");
+  } finally {
+    global.fetch = oudeFetch;
+    hulp.wisHostRoutes();
+  }
+});

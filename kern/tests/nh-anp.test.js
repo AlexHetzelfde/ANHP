@@ -66,6 +66,23 @@ test("een run zonder API-sleutel levert tags, checklists en alleen de eigen best
   assert.equal(status.gemini.gebruikt, 0);
 });
 
+test("bronstatus telt per bron de verwerkingsstappen en maakt dubbele scraperresultaten zichtbaar", async () => {
+  fs.rmSync(map, { recursive: true, force: true }); fs.mkdirSync(map);
+  const dubbel = { ...BRAND };
+  await z.draai({ nu, apiKey: null, env: {}, scrape: async () => [BRAND, dubbel], haalTekst: geenTekst });
+  const bronstatus = leesData(map, "bronstatus.json");
+  const verwerking = bronstatus.bronnen.bekendmakingen.diagnostiek.verwerking;
+  assert.equal(verwerking.opgehaald, 2);
+  assert.equal(verwerking.uniekNaSamenvoegen, 1);
+  assert.equal(verwerking.naAgendaFilter, 1);
+  assert.equal(verwerking.binnenPublicatievenster, 1);
+  assert.equal(verwerking.naToekomstfilter, 1);
+  assert.equal(verwerking.detailNodig, 1);
+  assert.equal(verwerking.detailBinnenLimiet, 1);
+  assert.equal(verwerking.inBerichtplanning, 1);
+  assert.equal(verwerking.ongewijzigd, 0);
+});
+
 test("een run met AI telt verzoeken, bewaart de kwaliteit en kiest de tag", async () => {
   fs.rmSync(map, { recursive: true, force: true }); fs.mkdirSync(map);
   let aanroepen = 0;
