@@ -180,6 +180,8 @@ function kiesDoelen(gezondheid, geforceerd) {
   };
 }
 
+// Nieuwe bronnen bewaren de oorspronkelijke overzichtspagina bij het toevoegen. Oudere bronbestanden hebben
+// dit veld nog niet; voor die bronnen blijft de bestaande domein-homepage-terugval gelden.
 function ontdekUrlVan(bron) {
   if (!bron || !bron.ontdekUrl || !bron.url) return null;
   try {
