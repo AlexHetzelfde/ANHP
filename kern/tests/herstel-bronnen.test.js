@@ -2,7 +2,37 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { isBewezenHerstelResultaat, aanleidingVoor, aanleidingTekst } = require("../gereedschap/herstel-bronnen");
+const { isBewezenHerstelResultaat, zoekUrlVoor, aanleidingVoor, aanleidingTekst } = require("../gereedschap/herstel-bronnen");
+
+test("herstel gebruikt de opgegeven nieuws-overzichtspagina voor een WordPress-API-bron", () => {
+  const bron = {
+    id: "zaansetijd-archief",
+    type: "wp-rest",
+    url: "https://zaansetijd.nl/wp-json/wp/v2/posts?per_page=20",
+    ontdekUrl: "https://zaansetijd.nl/archief/nieuws-en-pers/",
+  };
+  assert.equal(zoekUrlVoor(bron), "https://zaansetijd.nl/archief/nieuws-en-pers/");
+});
+
+test("herstel behoudt de bestaande origin-terugval als geen ontdekUrl is ingesteld", () => {
+  assert.equal(
+    zoekUrlVoor({ type: "wp-rest", url: "https://voorbeeld.test/wp-json/wp/v2/posts" }),
+    "https://voorbeeld.test/"
+  );
+});
+
+test("een ontdekUrl op een andere origin wordt geweigerd", () => {
+  assert.throws(
+    () => zoekUrlVoor({
+      id: "onveilige-testbron",
+      type: "wp-rest",
+      url: "https://voorbeeld.test/wp-json/wp/v2/posts",
+      ontdekUrl: "https://ander-domein.test/nieuws/",
+    }),
+    /dezelfde http\(s\)-oorsprong/
+  );
+});
+
 
 test("een herstelresultaat is alleen bewezen als de bron-poort slaagde", () => {
   const basis = {
