@@ -48,6 +48,7 @@ const { leesIssue } = require("./bron-formulier");
 const { stelDekkingVoor } = require("./dekking");
 const detailSelector = require("./detail-selector");
 const { herkenPlatform } = require("./platform-herkenning");
+const { normaliseerUrl, registreerbaarDomein } = require("./bron-poort");
 
 const GELDIGE_HERKOMSTEN = ["signaal", "officieel", "organisatie"];
 const GELDIGE_AGENDAFILTERS = ["alles", "eerste-of-jubileum"];
@@ -58,6 +59,25 @@ const STATUS_ICOON = { toegevoegd: "✓", vervangen: "✓", bijgewerkt: "✓", b
 const GESLAAGD = new Set(["toegevoegd", "vervangen", "bijgewerkt"]);
 
 const wacht = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Bewaar de pagina waarop Bron toevoegen de berichten heeft herkend als de gekozen scraper een ander adres gebruikt
+// (bijvoorbeeld een WordPress REST API of RSS-feed). Bron herstellen kan dan later opnieuw tegen dezelfde
+// overzichtspagina controleren, in plaats van de homepage als onjuiste referentie te gebruiken.
+function bewaarOntdekUrl(bron, opgegevenUrl) {
+  if (!bron || !bron.url || !opgegevenUrl) return bron;
+  try {
+    const scraperUrl = new URL(bron.url);
+    const ontdekUrl = new URL(opgegevenUrl);
+    if (!["http:", "https:"].includes(scraperUrl.protocol) || !["http:", "https:"].includes(ontdekUrl.protocol)) return bron;
+    const scraperDomein = registreerbaarDomein(scraperUrl.toString());
+    const ontdekDomein = registreerbaarDomein(ontdekUrl.toString());
+    if (!scraperDomein || scraperDomein !== ontdekDomein) return bron;
+    if (normaliseerUrl(scraperUrl.toString()) === normaliseerUrl(ontdekUrl.toString())) return bron;
+    return { ...bron, ontdekUrl: ontdekUrl.toString() };
+  } catch {
+    return bron;
+  }
+}
 
 // De echte functies voor het ophalen en bewijzen van een bron. De tests geven eigen exemplaren mee.
 function echteDeps() {
@@ -273,6 +293,15 @@ async function verwerk(regel, basisCtx, uit) {
     uit.reden = `Alleen een twijfelachtige kandidaat (${gevonden.bron.type}). Controleer de voorbeelden en voer de url opnieuw in met "twijfelgeval toevoegen" aangevinkt.`;
     uit.voorbeelden = gevonden.oordeel ? deps.voorbeeldRegels(gevonden.oordeel, 3).join("\n") : "";
     return;
+  }
+
+  // De ophaal-URL kan een API of feed zijn. Bewaar dan de oorspronkelijke overzichtspagina als aparte referentie.
+  gevonden.bron = bewaarOntdekUrl(gevonden.bron, regel.url);
+  if (bestaand && bestaand.ontdekUrl && !gevonden.bron.ontdekUrl) {
+    gevonden.bron.ontdekUrl = bestaand.ontdekUrl;
+  }
+  if (gevonden.bron.ontdekUrl) {
+    uit.info.push(`Overzichtspagina bewaard voor later bronherstel: ${gevonden.bron.ontdekUrl}.`);
   }
 
   // Platform en keuze: wat er is herkend en waarom deze methode is gekozen (het volledige logboek staat in de Action).
@@ -690,4 +719,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { verwerkRij, verwerkUrl, maakResultaat, leesInvoer, bepaalNhanpProfiel, kiesMap, echteDeps };
+module.exports = { verwerkRij, verwerkUrl, maakResultaat, leesInvoer, bepaalNhanpProfiel, kiesMap, echteDeps, bewaarOntdekUrl };
