@@ -85,7 +85,7 @@ function bewijsUit(signalen) {
   if (h["x-datadome"]) delen.push("x-datadome aanwezig");
   if (h["x-iinfo"]) delen.push("x-iinfo aanwezig");
   if (h["x-sucuri-id"]) delen.push("x-sucuri-id aanwezig");
-  if (/\\/\\.within\\.website\\/x\\/(?:xess|cmd\\/anubis)\\//i.test(body)) delen.push("Anubis-challengepad (.within.website)");
+  if (/\/\.within\.website\/x\/(?:xess|cmd\/anubis)\//i.test(body)) delen.push("Anubis-challengepad (.within.website)");
   const markering = /just a moment|cf-chl|challenge-platform|checking your browser|checking if you(?:&#39;|&#x27;|')re human|enable javascript and cookies/i.exec(body);
   if (markering) delen.push(`pagina bevat "${markering[0].toLowerCase()}"`);
   return delen.join("; ");
@@ -129,7 +129,7 @@ function classificeerBlokkade(signalen) {
 
   // Anubis laat een herkenbaar pad voor zijn challenge-CSS achter op een eigen menselijke-controlepagina.
   // De combinatie van dat pad en de tekst voorkomt dat een willekeurige 403 als Anubis wordt bestempeld.
-  const anubisPad = /\\/\\.within\\.website\\/x\\/(?:xess|cmd\\/anubis)\\//i.test(body);
+  const anubisPad = /\/\.within\.website\/x\/(?:xess|cmd\/anubis)\//i.test(body);
   const anubisControle = /checking if you(?:&#39;|&#x27;|')re human/i.test(body);
   if (anubisPad && anubisControle) {
     return {
