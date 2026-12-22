@@ -15,7 +15,7 @@ const cheerio = require("cheerio");
 // Alle gemeenten en _regio, niet alleen de standaardgemeente: een bron in een andere map moet ook gecontroleerd worden.
 const bronnen = require("../basis/gemeenten").gewoneBronnenAlle();
 const { geldigeTypes, scraperVoorType } = require("../scrapers/scraper-register");
-const { normaliseerUrl } = require("./bron-poort");
+const { normaliseerUrl, registreerbaarDomein } = require("./bron-poort");
 
 function geldigeCssSelector(selector) {
   try {
@@ -65,6 +65,19 @@ function valideerBronnen(lijst) {
         }
       } catch {
         fouten.push(`${label}: url "${bron.url}" is geen geldige url.`);
+      }
+    }
+
+    if (bron.ontdekUrl !== undefined && bron.ontdekUrl !== null) {
+      try {
+        const ontdek = new URL(bron.ontdekUrl);
+        if (!["http:", "https:"].includes(ontdek.protocol)) {
+          fouten.push(`${label}: "ontdekUrl" moet een http(s)-adres zijn.`);
+        } else if (!registreerbaarDomein(bron.url) || registreerbaarDomein(bron.url) !== registreerbaarDomein(bron.ontdekUrl)) {
+          fouten.push(`${label}: "ontdekUrl" moet bij hetzelfde domein horen als de scraper-url.`);
+        }
+      } catch {
+        fouten.push(`${label}: "ontdekUrl" is geen geldige http(s)-url.`);
       }
     }
 

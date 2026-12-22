@@ -2,7 +2,30 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { isBewezenHerstelResultaat, aanleidingVoor, aanleidingTekst } = require("../gereedschap/herstel-bronnen");
+const { isBewezenHerstelResultaat, isBestaandeBronBewezen, ontdekUrlVan, zoekUrlVoor, aanleidingVoor, aanleidingTekst } = require("../gereedschap/herstel-bronnen");
+
+test("herstel hergebruikt de opgeslagen overzichtspagina en valideert het domein", () => {
+  const bron = {
+    type: "wp-rest",
+    url: "https://zaansetijd.nl/wp-json/wp/v2/posts",
+    ontdekUrl: "https://zaansetijd.nl/archief/nieuws-en-pers/",
+  };
+  assert.equal(ontdekUrlVan(bron), bron.ontdekUrl);
+  assert.equal(zoekUrlVoor(bron), bron.ontdekUrl);
+  assert.equal(zoekUrlVoor({ type: "wp-rest", url: bron.url }), "https://zaansetijd.nl/");
+  assert.equal(ontdekUrlVan({ ...bron, ontdekUrl: "https://anderedomein.nl/nieuws" }), null);
+  assert.equal(ontdekUrlVan({ ...bron, ontdekUrl: "javascript:alert(1)" }), null);
+});
+
+test("herstel stopt met herontdekken als de bestaande scraper nog door de poort komt", () => {
+  assert.equal(isBestaandeBronBewezen({ geslaagd: true, aantal: 20 }), true);
+  assert.equal(isBestaandeBronBewezen({ geslaagd: true }), false, "een geslaagd label zonder aangetoond aantal berichten is onvoldoende bewijs");
+  assert.equal(isBestaandeBronBewezen({ geslaagd: true, twijfel: true }), false);
+  assert.equal(isBestaandeBronBewezen({ geslaagd: true, onbewezen: true }), false);
+  assert.equal(isBestaandeBronBewezen({ geslaagd: true, infra: true }), false);
+  assert.equal(isBestaandeBronBewezen({ geslaagd: false }), false);
+  assert.equal(isBestaandeBronBewezen(null), false);
+});
 
 test("een herstelresultaat is alleen bewezen als de bron-poort slaagde", () => {
   const basis = {
