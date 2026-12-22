@@ -22,7 +22,7 @@ const { bewijsDatumUitUrl } = require("./datum-uit-url");
 const { zoekFotoRoute } = require("./foto-ladder");
 const { testBron, normaliseerUrl, voorbeeldRegels, SELECTOR_TYPES, MIN_DEKKING } = require("./bron-poort");
 const { probeerGeneriekePatronen } = require("../scrapers/generieke-lijst");
-const { feedKandidaten } = require("../scrapers/feed-varianten");
+const { feedKandidaten, joomlaFeedKandidaten } = require("../scrapers/feed-varianten");
 const { herkenPlatform } = require("./platform-herkenning");
 const { kiesBeste } = require("./bron-scoring");
 const eersteGezien = require("../basis/eerste-gezien");
@@ -140,12 +140,17 @@ const pauze = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag }) {
   let kandidaten = [];
   try {
-    kandidaten = feedKandidaten(url, cheerio.load("")).slice(0, 12);
+    // De HTML is niet beschikbaar, dus rel=alternate ontbreekt. Probeer daarom eerst ook
+    // Joomla's query-feedconventie; daarna volgen de gebruikelijke feed-paden.
+    kandidaten = [...new Set([
+      ...joomlaFeedKandidaten(url),
+      ...feedKandidaten(url, cheerio.load("")).slice(0, 12),
+    ])];
   } catch {
     return null;
   }
   if (kandidaten.length === 0) return null;
-  log.log(`  Is een feed wel bereikbaar? ${kandidaten.length} adres(sen) proberen...`);
+  log.log(`  Is een feed wel bereikbaar? ${kandidaten.length} adres(sen proberen...`);
   for (const feedUrl of kandidaten) {
     await pauze(150);
     let tekst;
