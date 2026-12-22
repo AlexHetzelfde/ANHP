@@ -1,7 +1,7 @@
 {
   "id": "zaanstad-progressiefnederland-nieuws",
   "lijst": "nieuws",
-  "volgorde": 520,
+  "volgorde": 610,
   "dekking": "zaanstad",
   "profiel": {
     "rubriek": "GEM",
@@ -12,15 +12,32 @@
   "scraper": {
     "naam": "PRO Zaanstad",
     "categorie": "lokaal",
-    "type": "generieke-lijst",
+    "type": "gemini-recept",
     "url": "https://zaanstad.progressiefnederland.nl/nieuws/",
-    "onbevestigd": true,
-    "onbevestigdSinds": "2026-12-19",
-    "blokkade": "cloudflare-uitdaging",
-    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-19; de site liet zich niet lezen (HTTP 403 voor https://zaanstad.progressiefnederland.nl/nieuws/ — oorzaak: Cloudflare vraagt een bot-controle (JavaScript-uitdaging) voordat de pagina getoond wordt. Een gewoon verzoek komt hier niet doorheen. Een feed of sitemap van deze site kan nog wel werken; anders is een andere ophaalroute nodig. [BLOKKADE_CLOUDFLARE_UITDAGING]): toegevoegd zonder bewijs (onbevestigd).",
+    "ophaalroute": "firefox",
+    "ophaalrouteDomeinen": [
+      "progressiefnederland.nl"
+    ],
+    "browser": {
+      "meerLadenMax": 5
+    },
+    "selectors": {
+      "itemSelector": ".news-grid .grid-item",
+      "titelSelector": "h2",
+      "linkSelector": "a.clickable",
+      "datumSelector": ".post-meta",
+      "datumAttribuut": null,
+      "samenvattingSelector": null,
+      "fotoSelector": "img",
+      "fotoAttribuut": "src"
+    },
+    "paginering": {
+      "soort": "volgende-link",
+      "selector": "a.pagination__next"
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-22; platform WordPress; de site liet zich alleen lezen via de route \"firefox\" (ophaalroute).",
     "eersteRun": {
-      "issue": 57,
-      "sinds": "2026-12-19"
+      "sinds": "2026-12-22"
     }
   }
 }

@@ -129,6 +129,32 @@ test("bouwBronstatus: status, sinds, voorbeeld en wat je ermee kunt", () => {
   assert.equal(hersteld.bronnen.stuk.sinds, "2026-12-01T12:00:00.000Z");
 });
 
+test("bouwBronstatus geeft scrape-, lijst- en detaildiagnostiek door en markeert oude fouten als historisch", () => {
+  const bron = { id: "diagnose", naam: "Diagnose", type: "rss", url: "https://diagnose.nl" };
+  const tijd = "2026-12-21T20:00:00.000Z";
+  const status = { bronnen: { diagnose: tel({
+    gevonden: 2, meldtLijst: true, gezien: 7, opeenvolgendFout: 0,
+    laatsteFout: { tijd: "2026-12-20T10:00:00Z", bericht: "time-out na 45s", duurSec: 45 },
+    diagnostiek: {
+      laatstePoging: tijd, uitkomst: "berichten-met-meldingen", ruweBerichten: 2, lijstRijen: 7, pogingen: 2,
+      meldingen: ["Detailtekst ophalen mislukt", "Een tweede melding"],
+      actionsRunUrl: "https://github.com/AlexHetzelfde/ANHP-playground/actions/runs/123",
+      nieuwsDetail: { totaal: 2, opgehaald: 1, metTekst: 1, geenTekst: 0, fouten: 1, overgeslagen: 0, metFoto: 0 },
+    },
+  }) } };
+  const view = bouwBronstatus({ bronnen: [bron], status, vorige: null, records: [], nu: new Date(tijd), kan: () => null });
+  const d = view.bronnen.diagnose.diagnostiek;
+  assert.equal(d.uitkomst, "berichten-met-meldingen");
+  assert.equal(d.ruweBerichten, 2);
+  assert.equal(d.lijstRijen, 7);
+  assert.equal(d.meldingen.length, 2);
+  assert.equal(d.nieuwsDetail.fouten, 1);
+  assert.equal(d.laatsteFout.categorie, "time-out");
+  assert.equal(d.laatsteFout.actueel, false);
+  assert.equal(d.laatsteFout.duurSec, 45);
+  assert.ok(d.actionsRunUrl.endsWith("/actions/runs/123"));
+});
+
 test("bouwBronstatus werkt op de echte bronbestanden: eigen scrapers zijn niet herstelbaar of verwijderbaar", () => {
   const bronnen = require("../basis/gemeenten").alleBronnen().map((x) => x.bron);
   const camera = bronnen.find((b) => b.type === "camera");

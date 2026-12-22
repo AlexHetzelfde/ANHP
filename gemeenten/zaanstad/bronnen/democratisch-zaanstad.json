@@ -1,0 +1,34 @@
+{
+  "id": "democratisch-zaanstad",
+  "lijst": "nieuws",
+  "volgorde": 550,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "Democratisch Zaanstad",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://democratischzaanstad.nl/",
+    "detailSelector": "article.small.single",
+    "selectors": {
+      "itemSelector": ".swiper-slide, .small-post, .mg-blog-post",
+      "titelSelector": "h4.title a, h5.title a",
+      "linkSelector": "a",
+      "datumSelector": null,
+      "datumAttribuut": null,
+      "samenvattingSelector": null,
+      "fotoSelector": "img",
+      "fotoAttribuut": "src"
+    },
+    "datumVanDetail": true,
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-21; platform WordPress; de datum komt van de berichtpagina.",
+    "eersteRun": {
+      "sinds": "2026-12-21"
+    }
+  }
+}
