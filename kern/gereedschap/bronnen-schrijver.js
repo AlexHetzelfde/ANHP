@@ -11,6 +11,7 @@
 // Een bestaande bron wordt vervangen in het bestand waar hij al staat, in welke gemeente of in _regio ook.
 // Bronnen met een eigen scraper (moties, camera, ...) worden nooit overschreven.
 //
+// ontdekUrl is de optionele overzichtspagina voor bronontdekking/herstel; url blijft de dagelijkse scraper-URL.
 // detailSelector en berichtSelector staan in de VOLGORDE tussen rustig en selectors, zodat de velden netjes
 // worden weggeschreven als een bron opnieuw wordt uitgezocht.
 
@@ -20,7 +21,7 @@ const path = require("path");
 const gemeenten = require("../basis/gemeenten");
 const rubrieken = require("../basis/rubrieken");
 
-const VOLGORDE = ["id", "naam", "categorie", "type", "url", "ophaalroute", "ophaalrouteDomeinen", "browser", "soort", "rustig", "detailSelector", "berichtSelector", "selectors", "paginering", "json"];
+const VOLGORDE = ["id", "naam", "categorie", "type", "url", "ontdekUrl", "ophaalroute", "ophaalrouteDomeinen", "browser", "soort", "rustig", "detailSelector", "berichtSelector", "selectors", "paginering", "json"];
 
 function ordenSleutels(bron) {
   const sleutels = [...VOLGORDE.filter((k) => bron[k] !== undefined), ...Object.keys(bron).filter((k) => !VOLGORDE.includes(k) && bron[k] !== undefined)];
