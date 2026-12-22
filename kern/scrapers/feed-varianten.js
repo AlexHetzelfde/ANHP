@@ -130,4 +130,28 @@ function feedKandidaten(url, $) {
   return uit;
 }
 
-module.exports = { feedKandidaten, STANDAARD_PADEN, QUERY_VARIANTEN };
+/**
+ * Joomla can publish a feed on the same menu/list URL through query parameters,
+ * for example /nieuws?format=feed&type=rss. Preserve the existing query because
+ * Joomla category views can need parameters such as option, view and id.
+ *
+ * Kept separate from the ordinary feed ladder: these candidates are especially
+ * useful when the HTML page is blocked and its rel=alternate link cannot be read.
+ */
+function joomlaFeedKandidaten(url) {
+  try {
+    const basis = new URL(url);
+    const uit = [];
+    for (const type of ["rss", "atom"]) {
+      const kandidaat = new URL(basis.toString());
+      kandidaat.searchParams.set("format", "feed");
+      kandidaat.searchParams.set("type", type);
+      uit.push(kandidaat.toString());
+    }
+    return [...new Set(uit)];
+  } catch {
+    return [];
+  }
+}
+
+module.exports = { feedKandidaten, joomlaFeedKandidaten, STANDAARD_PADEN, QUERY_VARIANTEN };
