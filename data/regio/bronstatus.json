@@ -1,9 +1,9 @@
 {
-  "gegenereerdOp": "2026-12-22T11:01:00.278Z",
+  "gegenereerdOp": "2026-12-22T12:00:22.528Z",
   "samenvatting": {
     "totaal": 13,
-    "gezond": 12,
-    "letOp": 0,
+    "gezond": 9,
+    "letOp": 3,
     "stuk": 1,
     "onbekend": 0
   },
@@ -17,8 +17,8 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
-      "laatsteSucces": "2026-12-22T11:01:00.278Z",
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
+      "laatsteSucces": "2026-12-22T12:00:22.528Z",
       "gevonden": 15,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -29,7 +29,7 @@
       },
       "ritme": {
         "niveau": "actief",
-        "snelheidPerDag": 1.997,
+        "snelheidPerDag": 1.846,
         "nieuwLaatste2Dagen": 5,
         "laatsteNieuw": "2026-12-22T08:00:52.954Z",
         "sindsNiveau": "2026-12-21T08:00:58.109Z"
@@ -45,19 +45,19 @@
       "status": "gezond",
       "sinds": "2026-12-20T11:01:34.068Z",
       "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
-      "laatsteSucces": "2026-12-22T11:01:00.278Z",
-      "gevonden": 15,
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
+      "laatsteSucces": "2026-12-22T12:00:22.528Z",
+      "gevonden": 3,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "laatsteBericht": {
-        "kop": "Provincie zoekt vrouwen voor locatiebezoek bij fietspad langs Vreelandseweg in Kortenhoef",
-        "url": "https://www.noord-holland.nl/Actueel/Archief/2026/December_2026/Provincie_zoekt_vrouwen_voor_locatiebezoek_bij_fietspad_langs_Vreelandseweg_in_Kortenhoef",
-        "tijd": "2026-12-21T16:24:43.000Z"
+        "kop": "38 rijksmonumenten ontvangen subsidie voor restauratie",
+        "url": "https://www.noord-holland.nl/Actueel/Archief/2026/December_2026/38_rijksmonumenten_ontvangen_subsidie_voor_restauratie",
+        "tijd": "2026-12-13T23:00:00.000Z"
       },
       "ritme": {
         "niveau": "actief",
-        "snelheidPerDag": 1.997,
+        "snelheidPerDag": 1.846,
         "nieuwLaatste2Dagen": 5,
         "laatsteNieuw": "2026-12-22T11:01:00.278Z",
         "sindsNiveau": "2026-12-21T08:00:58.109Z"
@@ -70,14 +70,22 @@
       "type": "wordpress-html",
       "soort": "nieuws",
       "url": "https://odnzkg.nl/nieuws/",
-      "status": "gezond",
-      "sinds": "2026-12-21T19:00:51.990Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
+      "status": "letop",
+      "sinds": "2026-12-22T12:00:22.528Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "Kon de pagina niet ophalen: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
       "laatsteSucces": "2026-12-22T11:01:00.278Z",
-      "gevonden": 10,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "laatsteBericht": {
         "kop": "Tata Steel vraagt uitstel; planning verduurzamingsproject schuift opnieuw op",
         "url": "https://odnzkg.nl/nieuws/tata-steel-vraagt-uitstel-planning-verduurzamingsproject-schuift-opnieuw-op/",
@@ -90,7 +98,10 @@
         "laatsteNieuw": null,
         "sindsNiveau": "2026-12-21T09:00:54.346Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": true
+      }
     },
     "rechtspraak-noord-holland": {
       "id": "rechtspraak-noord-holland",
@@ -101,8 +112,8 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
-      "laatsteSucces": "2026-12-22T11:01:00.278Z",
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
+      "laatsteSucces": "2026-12-22T12:00:22.528Z",
       "gevonden": 4,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -132,14 +143,14 @@
         "categorie": "leeg",
         "tekst": "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.",
         "tijdelijk": false,
-        "aantal": 57,
+        "aantal": 58,
         "oorzaak": "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd.",
         "actie": "Eerst de bron openen: staat er echt niets nieuws? Zo wel, dan zoekt Bron herstellen dagelijks zelf een oplossing en krijg je een voorstel."
       },
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
       "laatsteSucces": null,
       "gevonden": 0,
-      "opeenvolgendLeeg": 57,
+      "opeenvolgendLeeg": 58,
       "opeenvolgendFout": 0,
       "laatsteBericht": null,
       "ritme": {
@@ -160,14 +171,22 @@
       "type": "gemini-recept",
       "soort": "nieuws",
       "url": "https://www.veiligheidsregiozaanstreekwaterland.nl/nieuws",
-      "status": "gezond",
-      "sinds": "2026-12-21T19:00:51.990Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
+      "status": "letop",
+      "sinds": "2026-12-22T12:00:22.528Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
       "laatsteSucces": "2026-12-22T11:01:00.278Z",
-      "gevonden": 10,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "laatsteBericht": {
         "kop": "Brand en stroomstoring in Volendam: samen zorgen voor de veiligheid van bewoners",
         "url": "https://www.veiligheidsregiozaanstreekwaterland.nl/nieuws/nieuwsbericht/artikel/brand-en-stroomstoring-in-volendam-samen-zorgen-voor-de-veiligheid-van-bewoners",
@@ -180,7 +199,11 @@
         "laatsteNieuw": null,
         "sindsNiveau": "2026-12-21T09:00:54.346Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": false,
+        "uitleg": "NH-ANP gebruikt de bron \"veiligheidsregio-nieuws\" voor de rol \"hulpdienst\" (zie het veld rollen in bronnen/veiligheidsregio-nieuws.json). Haal eerst de rol weg als je het zeker weet, anders breekt er iets af."
+      }
     },
     "rekenkamer-amsterdam-zaanstad": {
       "id": "rekenkamer-amsterdam-zaanstad",
@@ -188,14 +211,22 @@
       "type": "generieke-lijst",
       "soort": "nieuws",
       "url": "https://www.rekenkamer.amsterdam.nl/nieuws/",
-      "status": "gezond",
-      "sinds": "2026-12-19T17:51:41.183Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
+      "status": "letop",
+      "sinds": "2026-12-22T12:00:22.528Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
       "laatsteSucces": "2026-12-22T11:01:00.278Z",
-      "gevonden": 100,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "laatsteBericht": {
         "kop": "We gaan onderzoek doen naar het aardgasvrij maken van bestaande woningen",
         "url": "https://www.rekenkamer.amsterdam.nl/nieuws/we-gaan-onderzoek-doen-naar-het-aardgasvrij-maken-van-bestaande-woningen/",
@@ -208,7 +239,10 @@
         "laatsteNieuw": null,
         "sindsNiveau": "2026-12-21T08:00:58.109Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": true
+      }
     },
     "vervoerregio-overzichten": {
       "id": "vervoerregio-overzichten",
@@ -219,14 +253,14 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
-      "laatsteSucces": "2026-12-22T11:01:00.278Z",
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
+      "laatsteSucces": "2026-12-22T12:00:22.528Z",
       "gevonden": 2,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "meldtLijst": true,
       "gezien": 10,
-      "laatsteLijstGelezen": "2026-12-22T11:01:00.278Z",
+      "laatsteLijstGelezen": "2026-12-22T12:00:22.528Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteBericht": {
         "kop": "Inzicht in rituitval EBS en de verdeling daarvan over buslijnen",
@@ -248,8 +282,8 @@
       "status": "gezond",
       "sinds": "2026-12-22T09:00:53.921Z",
       "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
-      "laatsteSucces": "2026-12-22T11:01:00.278Z",
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
+      "laatsteSucces": "2026-12-22T12:00:22.528Z",
       "gevonden": 2,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -273,18 +307,18 @@
       "status": "gezond",
       "sinds": "2026-12-18T03:00:48.698Z",
       "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
-      "laatsteSucces": "2026-12-22T11:01:00.278Z",
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
+      "laatsteSucces": "2026-12-22T12:00:22.528Z",
       "gevonden": 1,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "meldtLijst": true,
       "gezien": 100,
-      "laatsteLijstGelezen": "2026-12-22T11:01:00.278Z",
+      "laatsteLijstGelezen": "2026-12-22T12:00:22.528Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteBericht": {
         "kop": "Damhertenafschot in de duinen",
-        "url": "https://noordholland.bestuurlijkeinformatie.nl/Reports/Item/0f8f7cd8-9cb6-42a4-badf-94dec202279a",
+        "url": "https://noordholland.bestuurlijkeinformatie.nl/Document/View/7d6a520a-c1d4-4487-a092-31409febadcb",
         "tijd": "2026-12-17T23:00:00.000Z"
       },
       "ritme": {
@@ -305,15 +339,15 @@
       "status": "gezond",
       "sinds": "2026-12-11T23:01:03.617Z",
       "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
-      "laatsteSucces": "2026-12-22T11:01:00.278Z",
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
+      "laatsteSucces": "2026-12-22T12:00:22.528Z",
       "gevonden": 80,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "laatsteBericht": {
         "kop": "Een duurzaam kerstcadeau",
         "url": "https://www.landschapnoordholland.nl/natuurfonds/geef-natuur-cadeau",
-        "tijd": "2026-12-22T11:01:27.812Z"
+        "tijd": "2026-12-22T12:00:54.851Z"
       },
       "ritme": {
         "niveau": "actief",
@@ -333,8 +367,8 @@
       "status": "gezond",
       "sinds": "2026-12-19T17:51:41.183Z",
       "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
-      "laatsteSucces": "2026-12-22T11:01:00.278Z",
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
+      "laatsteSucces": "2026-12-22T12:00:22.528Z",
       "gevonden": 16,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -345,7 +379,7 @@
       },
       "ritme": {
         "niveau": "actief",
-        "snelheidPerDag": 1.997,
+        "snelheidPerDag": 1.846,
         "nieuwLaatste2Dagen": 2,
         "laatsteNieuw": "2026-12-22T09:00:53.921Z",
         "sindsNiveau": "2026-12-21T08:00:58.109Z"
@@ -361,14 +395,14 @@
       "status": "gezond",
       "sinds": "2026-12-16T08:00:46.003Z",
       "reden": null,
-      "laatsteScrape": "2026-12-22T11:01:00.278Z",
+      "laatsteScrape": "2026-12-22T12:00:22.528Z",
       "laatsteSucces": null,
       "gevonden": 0,
-      "opeenvolgendLeeg": 60,
+      "opeenvolgendLeeg": 61,
       "opeenvolgendFout": 0,
       "meldtLijst": true,
       "gezien": 12,
-      "laatsteLijstGelezen": "2026-12-22T11:01:00.278Z",
+      "laatsteLijstGelezen": "2026-12-22T12:00:22.528Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteBericht": null,
       "ritme": {
