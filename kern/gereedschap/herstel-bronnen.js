@@ -181,6 +181,21 @@ function kiesDoelen(gezondheid, geforceerd) {
 }
 
 function zoekUrlVoor(bron) {
+  // Bij API-bronnen is de scraper-URL niet altijd de pagina waarop de nieuwsberichten staan.
+  // Een expliciete ontdekUrl houdt die referentiepagina apart van de URL die de dagelijkse scraper gebruikt.
+  if (bron.ontdekUrl) {
+    try {
+      const ontdekUrl = new URL(bron.ontdekUrl);
+      const scraperUrl = new URL(bron.url);
+      if (!["http:", "https:"].includes(ontdekUrl.protocol) || ontdekUrl.origin !== scraperUrl.origin) {
+        throw new Error("ontdekUrl moet dezelfde http(s)-oorsprong hebben als de scraper-URL.");
+      }
+      return ontdekUrl.href;
+    } catch (fout) {
+      throw new Error(`Ongeldige ontdekUrl voor bron "${bron.id}": ${fout.message}`);
+    }
+  }
+
   if (bron.type === "rss" || bron.type === "json-api" || bron.type === "wp-rest") {
     try {
       return `${new URL(bron.url).origin}/`;
@@ -376,6 +391,8 @@ async function herstelEen(bron, gezondheid, aanleiding) {
   }
 
   if (bron.rustig && !uit.bron.rustig) uit.bron.rustig = true;
+  // De referentiepagina blijft nodig om een volgende herstelpoging goed te kunnen valideren.
+  if (bron.ontdekUrl) uit.bron.ontdekUrl = bron.ontdekUrl;
 
   if (bronNaarTekst(uit.bron) === bronNaarTekst(bron)) {
     if (GELIJKE_BEWEZEN_METHODE_VOLDOET.has(aanleiding.soort)) {
