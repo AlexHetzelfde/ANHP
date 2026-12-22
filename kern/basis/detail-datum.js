@@ -54,7 +54,7 @@ function leesLosseDatum(tekst, nu) {
 
 // Alle kandidaten wijzen dezelfde dag aan: die datum. Anders niets.
 function eenDag(datums) {
-  const dagen = new Set(datums.map((d) => d.slice(0, 10)));
+  const dagen = new Set(datums.map((d) => hulp.kalenderdagAmsterdam(d)));
   return dagen.size === 1 ? datums[0] : null;
 }
 

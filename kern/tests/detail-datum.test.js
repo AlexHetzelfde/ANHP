@@ -1,13 +1,14 @@
 // De datum van de berichtpagina (basis/detail-datum.js): het lezen, de poort van "Bron toevoegen" en de run.
 // Er is geen netwerk: de site is een server op deze machine.
 const test = require("node:test");
+const { kalenderdagAmsterdam } = require("../basis/hulpmiddelen");
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { leesPublicatieDatum, vulDatumsUitDetail } = require("../basis/detail-datum");
 const { testBron } = require("../gereedschap/bron-poort");
 
 const NU = new Date("2026-12-11T10:00:00Z");
-const dag = (html, nu = NU) => leesPublicatieDatum(html, nu)?.datum.slice(0, 10) ?? null;
+const dag = (html, nu = NU) => kalenderdagAmsterdam(leesPublicatieDatum(html, nu)?.datum);
 
 // De opbouw van een echte berichtpagina waarvan de lijst alleen "2d" toont: datum in <header>, en in de tekst de
 // datum van een evenement.
@@ -58,7 +59,7 @@ test("het geheugen: een pagina wordt maar een keer geopend, lijstdatums vervalle
   const opties = { haalHtml, nu: NU, pauzeMs: 0, log: { warn() {} } };
   const eerste = maak();
   const uit = await vulDatumsUitDetail(eerste, bronnen, { items: {} }, opties);
-  assert.equal(eerste[0].gepubliceerdOp.slice(0, 10), "2026-12-09");
+  assert.equal(kalenderdagAmsterdam(eerste[0].gepubliceerdOp), "2026-12-09");
   assert.equal(eerste[1].gepubliceerdOp, null);
   assert.equal(eerste[2].gepubliceerdOp, "2026-12-10T00:00:00.000Z", "andere bron blijft ongemoeid");
   await vulDatumsUitDetail(maak(), bronnen, uit.geheugen, opties);

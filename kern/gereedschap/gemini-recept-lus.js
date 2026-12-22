@@ -45,6 +45,7 @@
 // Gemini dat gewoon zeggen: fotoSelector = null is een geldig antwoord.
 
 const cheerio = require("cheerio");
+const { kalenderdagAmsterdam } = require("../basis/hulpmiddelen");
 const { normaliseerUrl, registreerbaarDomein } = require("./bron-poort");
 const { leesItem } = require("../scrapers/gemini-recept");
 
@@ -619,7 +620,7 @@ function bouwFeedback({ poging, model, v, resultaat, $, url, verwacht, padKandid
     aantalGevonden: oordeel ? oordeel.aantal : null,
     aantalVerwacht: verwacht.length || null,
     totaalGezien: v.totaalGezien || null,
-    voorbeeldGevonden: oordeel ? oordeel.geldig.slice(0, 3).map((b) => ({ titel: b.titel, url: b.url, datum: b.gepubliceerdOp ? String(b.gepubliceerdOp).slice(0, 10) : null })) : [],
+    voorbeeldGevonden: oordeel ? oordeel.geldig.slice(0, 3).map((b) => ({ titel: b.titel, url: b.url, datum: kalenderdagAmsterdam(b.gepubliceerdOp) })) : [],
     ontbrekend: [],
   };
   if (v.kandidaat && v.kandidaat.selectors) {

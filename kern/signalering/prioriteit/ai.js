@@ -14,12 +14,13 @@
 // kloppen. Zo blijft de prioriteitsmodule los van het pitchdeel.
 
 "use strict";
+const { kalenderdagAmsterdam } = require("../../basis/hulpmiddelen");
 const context = require("../../basis/context");
 
 function bouwVetoPrompt(items) {
   const blok = (it, i) => {
     const bewijs = (it.bewijs || [])
-      .map((b) => `  - ${b.bron || "?"}, ${String(b.datum || "").slice(0, 10)}: ${String(b.titel || "").slice(0, 140)}`)
+      .map((b) => `  - ${b.bron || "?"}, ${kalenderdagAmsterdam(b.datum) || "?"}: ${String(b.titel || "").slice(0, 140)}`)
       .join("\n");
     return (
       `ONDERWERP ${i + 1}\n` +

@@ -4,6 +4,7 @@
 // foto's echt controleren, een geblokkeerde pagina met een werkende feed, het id en de naam van een bron.
 // Niets hier kent een van die sites: de tests gebruiken verzonnen sites met dezelfde kenmerken.
 const test = require("node:test");
+const { kalenderdagAmsterdam } = require("../basis/hulpmiddelen");
 const assert = require("node:assert/strict");
 const cheerio = require("cheerio");
 
@@ -19,7 +20,7 @@ const { scoreKandidaat } = require("../gereedschap/bron-scoring");
 // ---------------------------------------------------------------- datum uit de url
 
 test("datum uit de url: compact, als mappen en met streepjes; rare getallen tellen niet", () => {
-  const dag = (u) => (haalDatumUitUrlPad(u) || "").slice(0, 10);
+  const dag = (u) => kalenderdagAmsterdam(haalDatumUitUrlPad(u));
   assert.equal(dag("https://x.nl/nieuws/20261120-titel/"), "2026-11-20");
   assert.equal(dag("https://x.nl/nieuws/2026/11/20/internationale-dag/"), "2026-11-20");
   assert.equal(dag("https://x.nl/nieuws/2026/4/2/titel/"), "2026-04-02");
