@@ -34,8 +34,8 @@ const { ONZICHTBAAR } = require("./tekstschoon");
 const { ITEM_ROUTES, DETAIL_ROUTES, haalFotoViaItemRoute, haalFotoUitHtmlViaRoute } = require("./foto-routes");
 
 const GEBRUIKERSAGENT =
-  "Mozilla/5.0 (Macintosh;
-const ANHP_USER_AGENT = "ANHP/1.0"; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
+const ANHP_USER_AGENT = "ANHP/1.0";
 
 const TZ = "Europe/Amsterdam";
 const MAX_LEEFTIJD_DAGEN = 1;
