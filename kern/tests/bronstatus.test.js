@@ -138,7 +138,7 @@ test("bouwBronstatus geeft scrape-, lijst- en detaildiagnostiek door en markeert
     diagnostiek: {
       laatstePoging: tijd, uitkomst: "berichten-met-meldingen", ruweBerichten: 2, lijstRijen: 7, pogingen: 2,
       meldingen: ["Detailtekst ophalen mislukt", "Een tweede melding"],
-      actionsRunUrl: "https://github.com/AlexHetzelfde/ANHP-playground/actions/runs/123",
+      actionsRunUrl: "https://github.com/AlexHetzelfde/ANHP/actions/runs/123",
       nieuwsDetail: { totaal: 2, opgehaald: 1, metTekst: 1, geenTekst: 0, fouten: 1, overgeslagen: 0, metFoto: 0 },
     },
   }) } };
