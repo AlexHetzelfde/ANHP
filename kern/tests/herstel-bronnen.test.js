@@ -19,6 +19,7 @@ test("herstel hergebruikt de opgeslagen overzichtspagina en valideert het domein
 
 test("herstel stopt met herontdekken als de bestaande scraper nog door de poort komt", () => {
   assert.equal(isBestaandeBronBewezen({ geslaagd: true, aantal: 20 }), true);
+  assert.equal(isBestaandeBronBewezen({ geslaagd: true }), false, "een geslaagd label zonder aangetoond aantal berichten is onvoldoende bewijs");
   assert.equal(isBestaandeBronBewezen({ geslaagd: true, twijfel: true }), false);
   assert.equal(isBestaandeBronBewezen({ geslaagd: true, onbewezen: true }), false);
   assert.equal(isBestaandeBronBewezen({ geslaagd: true, infra: true }), false);
