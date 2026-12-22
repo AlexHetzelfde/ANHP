@@ -1,0 +1,37 @@
+{
+  "id": "pvdd-zaanstad",
+  "lijst": "nieuws",
+  "volgorde": 560,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "GEM",
+    "herkomst": "officieel",
+    "prio": 3,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "Partij voor de Dieren Zaanstad",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://zaanstad.partijvoordedieren.nl/nieuws",
+    "ophaalroute": "firefox",
+    "ophaalrouteDomeinen": [
+      "partijvoordedieren.nl"
+    ],
+    "browser": {
+      "meerLadenMax": 5
+    },
+    "detailSelector": "div.w-full.flex-col",
+    "selectors": {
+      "itemSelector": "#news-grid-wrapper .grid > a",
+      "titelSelector": ".news-card--title",
+      "linkSelector": "self",
+      "datumSelector": ".text-text-sub\\/70",
+      "datumAttribuut": null,
+      "samenvattingSelector": null,
+      "fotoSelector": "img",
+      "fotoAttribuut": "src"
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-21; de site liet zich alleen lezen via de route \"firefox\" (ophaalroute)."
+  }
+}
