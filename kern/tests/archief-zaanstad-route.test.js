@@ -12,10 +12,11 @@ process.env.NHANP_HERHAAL_PAUZE_MS = "0";
 const hulp = require("../basis/hulpmiddelen");
 const { scraperVoorType } = require("../scrapers/scraper-register");
 const { bronNaarTekst } = require("../gereedschap/bronnen-schrijver");
+const bronrecord = require("../../gemeenten/zaanstad/bronnen/archief-zaanstad-nieuws.json");
 
-const HOST = "archief-zaanstad-route.test";
-const FEED_URL = `https://${HOST}/nieuws?format=feed&type=rss`;
-const LIJST_URL = `https://${HOST}/nieuws`;
+const HOST = "archief.zaanstad.nl";
+const FEED_URL = bronrecord.scraper.url;
+const LIJST_URL = bronrecord.scraper.ontdekUrl;
 const ANHP_UA = "ANHP/1.0";
 
 function antwoord(status, body = "", headers = {}) {
@@ -43,15 +44,7 @@ function rss(aantal = 9) {
 }
 
 function bronConfig() {
-  return {
-    id: "archief-zaanstad-nieuws",
-    naam: "Archief Zaanstad",
-    categorie: "lokaal",
-    type: "rss",
-    url: FEED_URL,
-    ontdekUrl: LIJST_URL,
-    ophaalroute: "anhp-user-agent",
-  };
+  return { id: bronrecord.id, ...bronrecord.scraper };
 }
 
 test("de opgeslagen RSS-URL en ophaalroute komen ongewijzigd in de dagelijkse scraper terecht", async () => {
