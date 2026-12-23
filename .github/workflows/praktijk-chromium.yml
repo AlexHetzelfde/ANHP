@@ -1,0 +1,84 @@
+name: Vergelijk echte nieuwslijsten, artikeltekst, Gemini en RSS op de werkbranch
+on:
+  push:
+    branches: [onderzoek/hhnk-nieuws]
+    paths: ['.github/workflows/praktijk-chromium.yml']
+permissions:
+  contents: read
+jobs:
+  praktijk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: kern
+    env:
+      NHANP_GEMEENTE: regio
+      NHANP_DATA_DIR: ./praktijk-data
+      NHANP_ALLES: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Controle in tijdelijke checkout
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node <<'NODE'
+          const assert = require("node:assert/strict");
+          const cheerio = require("cheerio");
+          const { metChromium } = require("./basis/chromium-ophalen");
+          const { probeerGeneriekePatronen } = require("./scrapers/generieke-lijst");
+          const { haalTekstUitHtml } = require("./basis/hulpmiddelen");
+          const { geminiAnalyse } = require("./gereedschap/gemini-recept-lus");
+          const { verzamelPaginaLinks } = require("./gereedschap/bron-ontdekking");
+          const { scraperVoorType } = require("./scrapers/scraper-register");
+          const bronnen = require("./basis/gemeenten").bronnenVoor();
+          const read = async url => {
+            const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+            if (res.status !== 200 || res.headers.has("cf-mitigated") || res.headers.has("x-amzn-waf-action")) throw Error("HTTP "+res.status);
+            const html = await res.text();
+            if (/cf-chl|challenge-platform|request blocked|access denied/i.test(html)) throw Error("Controlepagina");
+            return html;
+          };
+          (async()=>{
+            let totaal = 0, ai = 0;
+            for(const id of ["vrk-nieuws","rekenkamer-amsterdam-zaanstad","landschapnoordholland-nieuws"]){
+              try {
+                const bron = bronnen.find(b=>b.id===id);
+                const html = await read(bron.url);
+                const $ = cheerio.load(html);
+                const lijst = probeerGeneriekePatronen($, bron);
+                assert.ok(lijst?.berichten.length, "geen directe lijst");
+                const item = lijst.berichten.find(b=>new URL(b.url).origin===new URL(bron.url).origin && b.gepubliceerdOp);
+                assert.ok(item, "geen datum of link");
+                const tekst = haalTekstUitHtml(await read(item.url), {detailSelector:bron.detailSelector,titel:item.titel});
+                console.log("METING",id,"direct",lijst.berichten.length, "tekens",tekst?.tekst?.length, item.url);
+                if(!ai && process.env.GEMINI_API_KEY) {
+                  const a = await geminiAnalyse({$,html,url:bron.url,paginaLinks:verzamelPaginaLinks($,bron.url),apiKey:process.env.GEMINI_API_KEY,verslag:[],log:console});
+                  ai = a.referentie.length;
+                  console.log("METING Gemini",id,ai,"referenties");
+                }
+                await metChromium({...bron,berichtSelector:lijst.selector}, async s=>{
+                  const render = await s.haalLijst();
+                  const match = render.berichten.find(b=>b.url===item.url);
+                  assert.equal(match?.titel,item.titel);
+                  assert.equal(match?.gepubliceerdOp,item.gepubliceerdOp);
+                  const detail = await s.haalTekst(item.url,{titel:item.titel});
+                  console.log("METING",id,"chromium",render.berichten.length,"tekens",detail.tekst.length,"exact",detail.tekst===tekst?.tekst,"alleLinks",lijst.berichten.every(x=>render.berichten.some(y=>x.url===y.url)));
+                  assert.ok(detail.tekst.length>=100);
+                });
+                totaal++;
+              }catch(e){ console.log("METING fout",id,e.message.split("\n")[0].slice(0,120)); }
+            }
+            const feed = bronnen.find(b=>b.id==="vng-nieuws");
+            const items = await scraperVoorType(feed.type)(feed);
+            console.log("METING VNG RSS",items.length,"met datum",items.filter(x=>x.gepubliceerdOp).length);
+            assert.ok(items.length && ai && totaal>=2);
+          })()
+          NODE
