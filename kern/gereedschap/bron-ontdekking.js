@@ -146,21 +146,33 @@ async function probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag })
       ...joomlaFeedKandidaten(url),
       ...feedKandidaten(url, cheerio.load("")).slice(0, 12),
     ])];
+  } catch {
+    return null;
+  }
+  if (kandidaten.length === 0) return null;
+  log.log("  Is een feed wel bereikbaar? " + kandidaten.length + " adres(sen) proberen...");
+  for (const feedUrl of kandidaten) {
+    await pauze(150);
+    let tekst;
+    try {
+      // Ook op feed-adressen moeten de centrale 401/403-fallbacks kunnen werken. Sommige sites
+      // sluiten de nieuwspagina af, maar laten hun RSS-feed alleen met een alternatieve User-Agent lezen.
+      tekst = await haalOp(feedUrl, 1, { stil: true });
     } catch (fout) {
       // 404 is normaal bij een gok naar standaardfeedpaden. Andere fouten zijn belangrijk:
       // laat zien welk exact endpoint faalde, welke blokkade we herkenden en welke routes zijn geprobeerd.
-      if (!/HTTP 404\\b/.test(String(fout.message || ""))) {
+      if (!/HTTP 404\b/.test(String(fout.message || ""))) {
         const routes = Array.isArray(fout.probeerdeRoutes) ? fout.probeerdeRoutes : ["direct"];
         const blokkade = fout.blokkade ? blokkadeCode(fout.blokkade) : null;
         const details = [
           fout.message || "onbekende ophaalfout",
-          blokkade ? `blokkade: ${blokkade}` : null,
-          `routes: ${routes.join(" → ")}`,
+          blokkade ? "blokkade: " + blokkade : null,
+          "routes: " + routes.join(" → "),
         ].filter(Boolean);
-        log.log(`  Feed-kandidaat niet bereikbaar: ${feedUrl} — ${details.join("; ")}.`);
+        log.log("  Feed-kandidaat niet bereikbaar: " + feedUrl + " — " + details.join("; ") + ".");
         verslag.push({
           stap: "feed-zonder-pagina-ophaal",
-          kandidaat: `rss ${feedUrl}`,
+          kandidaat: "rss " + feedUrl,
           uitkomst: "onbereikbaar",
           redenen: details,
           codes: blokkade ? [blokkade] : [],
@@ -168,18 +180,18 @@ async function probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag })
       }
       continue;
     }
-    if (!tekst || !/<(rss|feed|rdf:RDF)[\\s>]/i.test(tekst.slice(0, 2000))) {
-      log.log(`  Feed-kandidaat gaf geen RSS/Atom/XML-feed: ${feedUrl} (${tekst ? tekst.length : 0} tekens).`);
+    if (!tekst || !/<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000))) {
+      log.log("  Feed-kandidaat gaf geen RSS/Atom/XML-feed: " + feedUrl + " (" + (tekst ? tekst.length : 0) + " tekens).");
       verslag.push({
         stap: "feed-zonder-pagina-parse",
-        kandidaat: `rss ${feedUrl}`,
+        kandidaat: "rss " + feedUrl,
         uitkomst: "geen-feed",
         redenen: ["Het antwoord bevatte geen RSS-, Atom- of RDF-feed."],
         codes: [],
       });
       continue;
     }
-    log.log(`  Feed gevonden: ${feedUrl} (${tekst.length} tekens)`);
+    log.log("  Feed gevonden: " + feedUrl + " (" + tekst.length + " tekens)");
     const oordeel = await testBron({ ...basis, type: "rss", url: feedUrl }, { feedModus: true, siteUrl: url });
     noteer(verslag, log, "feed-zonder-pagina", { type: "rss", url: feedUrl }, oordeel);
     if (oordeel.geslaagd) {
