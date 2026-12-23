@@ -677,7 +677,7 @@ async function ontdekBronIntern(opties) {
       verslag.push({ stap: "pagina-ophalen", kandidaat: `pagina ophalen: ${url}`, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0, ...(code ? { codes: [code] } : {}) });
 
       // De pagina is dicht, maar een feed staat soms wel open (sites sluiten de HTML af, niet de RSS). Eerst dat proberen.
-      const viaFeed = fout.wachtTot > Date.now() ? null : await probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag });
+      const viaFeed = blokkade?.stopHerhaling || fout.wachtTot > Date.now() ? null : await probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag });
       if (viaFeed) {
         return {
           bron: viaFeed.bron,
