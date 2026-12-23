@@ -77,3 +77,19 @@ test("een directe index met alleen korte fragmenten wordt afgekeurd", async t =>
   assert.equal(uit.bron, null);
   assert.match(uit.fout, /sitemap/i);
 });
+
+test("een leesbare lijst met onbruikbare actuele artikelen blijft een fout", async t => {
+  website(t, { datum: nu, kort: true });
+  assert.deepEqual(await scraperVoorType(bron.type)(bron), []);
+  assert.equal(neemGelezen(bron.id), 0);
+  const proef = await testBron(bron, { feedModus: true });
+  assert.equal(proef.geslaagd, false);
+  assert.equal(proef.geldig.length, 0);
+});
+
+test("een sitemap zonder nieuwslinks kan geen gezonde lijst opleveren", async t => {
+  const urls = website(t, { pad: "personen" });
+  assert.deepEqual(await scraperVoorType(bron.type)(bron), []);
+  assert.equal(neemGelezen(bron.id), 0);
+  assert.deepEqual(urls, ["/sitemaps/index", "/news-sitemap4.xml"]);
+});
