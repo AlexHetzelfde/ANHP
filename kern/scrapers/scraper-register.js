@@ -82,7 +82,7 @@ function metNaschoon(scraper) {
     if (bron?.ophaalroute === "chromium") {
       if (bron.type !== "generieke-lijst") throw new Error("Chromium vereist een generieke lijst");
       const { metChromium } = require("../basis/chromium-ophalen");
-      uit = await metChromium(bron, async sessie => (await sessie.haalLijst()).berichten);
+      uit = await metChromium(bron, sessie => sessie.haalBerichten());
       console.log(`[${bron.id}] Chromium las ${uit.length} berichten.`);
     } else {
       pasOphaalrouteToe(bron);

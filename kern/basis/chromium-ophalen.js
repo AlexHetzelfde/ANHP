@@ -2,7 +2,7 @@
 // binnen het nieuwsvenster vallen. Geen automatische routekeuze of herhalingen.
 const cheerio = require("cheerio");
 const { controleAanbieder, classificeerBlokkade, leesSignalen } = require("./blokkade");
-const { haalTekstUitHtml } = require("./hulpmiddelen");
+const { haalTekstUitHtml, volgPaginas } = require("./hulpmiddelen");
 const { probeerGeneriekePatronen } = require("../scrapers/generieke-lijst");
 
 const { AsyncLocalStorage } = require("node:async_hooks");
@@ -74,7 +74,23 @@ async function openSessie(run, bron, { timeoutMs = 20000 }) {
           if (!lijst) return (el.innerText || "").trim().length >= 100;
           const kop = el.querySelector("h1,h2,h3,h4");
           return kop?.innerText.trim().length >= 8 && !!el.querySelector("a[href]")?.getAttribute("href");
-        }).length >= minimum, { selector, lijst, minimum: lijst && (!bron.berichtSelector || bron.ophaalroute === "chromium") ? 3 : 1 }, { timeout: Math.max(1, einde - Date.now()) });
+        }).length >= minimum, { selector, lijst, minimum: lijst && !bron.berichtSelector ? 3 : 1 }, { timeout: Math.max(1, einde - Date.now()) });
+      // Een lege lijst kan in meerdere delen worden gevuld. Wacht tot de
+      // gevonden links stabiel zijn, zonder afhankelijkheid van netwerkstilte.
+      if (lijst && !klaarSelector) {
+        let vorige = "";
+        let stabielSinds = Date.now();
+        while (Date.now() - stabielSinds < 500) {
+          if (Date.now() >= einde) throw new Error("Time-out bij laden van de nieuwslijst");
+          const links = await pagina.locator(selector).evaluateAll(els =>
+            JSON.stringify(els.map(el => el.querySelector("a[href]")?.href)));
+          if (links !== vorige) {
+            vorige = links;
+            stabielSinds = Date.now();
+          }
+          await new Promise(resolve => setTimeout(resolve, 125));
+        }
+      }
       return { html: await pagina.content(), url: controleerUrl(pagina.url()) };
     } finally {
       await pagina.close();
@@ -88,6 +104,20 @@ async function openSessie(run, bron, { timeoutMs = 20000 }) {
     return { ...lijst, html: pagina.html };
   }
 
+  // Dezelfde datumgrens, ontdubbeling en paginalimiet als bij gewone HTML.
+  // Ook een laatste pagina met maar één bericht is geldig.
+  async function haalBerichten() {
+    const eerste = await haalLijst();
+    const uit = await volgPaginas(bron, ($, paginaUrl, n) => {
+      if (n === 1) return eerste.berichten;
+      return probeerGeneriekePatronen($, bron, { selector: eerste.selector, paginaUrl, minimum: 1 })?.berichten || [];
+    }, {
+      eersteHtml: eerste.html,
+      haal: async url => (await haalLijst(url)).html,
+    });
+    return uit.berichten;
+  }
+
   async function haalTekst(url, opties = {}) {
     const detailSelector = opties.detailSelector || bron.detailSelector;
     const pagina = await lees(url, detailSelector || "article,main,[role=main]", false, bron.detailKlaarSelector);
@@ -96,7 +126,7 @@ async function openSessie(run, bron, { timeoutMs = 20000 }) {
     return resultaat;
   }
 
-  return { haalLijst, haalTekst };
+  return { haalLijst, haalBerichten, haalTekst };
 }
 
 module.exports = { metChromium, metChromiumRun };

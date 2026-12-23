@@ -137,3 +137,29 @@ test("Bron toevoegen, hertesten en de nieuwsdienst gebruiken dezelfde bewezen ro
   const direct = await ontdekBron({ ...opties, url: basis + "/direct" });
   assert.ok(!direct.verslag.some(v => v.stap === "chromium"));
 });
+
+test("Chromium volgt een volgende pagina, ontdubbelt en stopt bij oude berichten", async t => {
+  const { scraperVoorType } = require("../scrapers/scraper-register");
+  const paden = [];
+  const kaart = (nr, dagen) => `<article><h2><a href="/detail-${nr}">Nieuwsbericht nummer ${nr}</a></h2>
+    <time datetime="${new Date(Date.now() - dagen * 86400000).toISOString()}"></time></article>`;
+  const server = http.createServer((req, res) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    if (req.url === "/favicon.ico") return res.end();
+    paden.push(req.url);
+    const n = Number(req.url.slice(1));
+    const kaarten = n === 1 ? kaart(1,0) + kaart(2,0) + kaart(3,0)
+      : n === 2 ? kaart(3,0) + kaart(4,1) : kaart(5,45);
+    res.end(`<main></main><a rel="next" href="/${n+1}">Volgende</a><script>
+      setTimeout(() => document.querySelector("main").innerHTML = ${JSON.stringify(kaarten)}, 100);
+    </script>`);
+  });
+  server.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  t.after(() => server.close());
+  const bron = { id:"pagina-test", type:"generieke-lijst", ophaalroute:"chromium",
+    url:"http://127.0.0.1:" + server.address().port + "/1", berichtSelector:"article" };
+  const uit = await scraperVoorType(bron.type)(bron);
+  assert.deepEqual(paden, ["/1", "/2", "/3"]);
+  assert.deepEqual(uit.map(b => new URL(b.url).pathname), [1,2,3,4,5].map(i => "/detail-" + i));
+});
