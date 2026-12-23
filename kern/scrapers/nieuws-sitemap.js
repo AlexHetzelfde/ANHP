@@ -139,6 +139,7 @@ function publicatieUitPagina($) {
     $('time[itemprop="datePublished"], time[pubdate]').first().attr("datetime"));
   if (meta) return meta;
   for (const el of $("main div, main span, main time, article time, main p").slice(0, 60).toArray()) {
+    if ($(el).closest(".prose, .entry-content, footer, aside").length) continue;
     if ($(el).children().length) continue;
     const t = $(el).text().trim().replace(/^(?:geplaatst|gepubliceerd)(?: op)?\s*:?\s*/i, "");
     if (!/^\d{1,2} [a-z]+ (?:['’]\d{2}|\d{4})$/i.test(t)) continue;
@@ -160,7 +161,11 @@ async function verwerkArtikel(bron, item) {
   const paginaDatum = item.heeftPublicatiedatum ? null : publicatieUitPagina($);
   const gepubliceerdOp = paginaDatum && kalenderdagAmsterdam(paginaDatum) !== kalenderdagAmsterdam(item.gepubliceerdOp)
     ? paginaDatum : item.gepubliceerdOp;
-  const inhoud = haalTekstUitHtml(html, { baseUrl: item.url, titel, detailSelector: bron.detailSelector });
+  // Een afgebakende tekstkolom voorkomt dat de rubriek, kop en fotocredits
+  // uit de omringende pagina als artikeltekst worden meegeleverd.
+  const kolom = "main .prose";
+  const detailSelector = bron.detailSelector || ($(kolom).length === 1 && $(kolom).find("p").length ? kolom : undefined);
+  const inhoud = haalTekstUitHtml(html, { baseUrl: item.url, titel, detailSelector });
   const tekst = inhoud && typeof inhoud.tekst === "string" ? inhoud.tekst.trim() : "";
   if (tekst.length < 100) {
     console.warn("[" + bron.id + "] Artikel overgeslagen: minder dan 100 tekens bruikbare tekst op " + item.url + ".");
@@ -186,7 +191,7 @@ async function verwerkArtikel(bron, item) {
 }
 
 function kiesSitemaps(index) {
-  const nieuws = index.filter(s => /(?:^|[-_/])(?:nieuws|news|articles?|posts?)(?:[-_.\/]|$)/i.test(new URL(s.url).pathname));
+  const nieuws = index.filter(s => /(?:^|[-_/])(?:nieuws|news|articles?|posts?)(?:[-_.\/]|$)/i.test(new URL(s.url).pathname.split("/").pop()));
   const lijst = (nieuws.length ? nieuws : index).slice().sort((a,b) =>
     (Date.parse(b.lastmod) || 0) - (Date.parse(a.lastmod) || 0) ||
     b.url.localeCompare(a.url, "en", { numeric: true }));
