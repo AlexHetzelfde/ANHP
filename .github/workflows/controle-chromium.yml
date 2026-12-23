@@ -1,0 +1,28 @@
+name: Chromium-integratietest
+on:
+  push:
+    paths:
+      - 'kern/basis/chromium-ophalen.js'
+      - 'kern/tests/chromium.integratie.js'
+      - '.github/workflows/controle-chromium.yml'
+      - 'kern/basis/hulpmiddelen.js'
+      - 'kern/basis/blokkade.js'
+      - 'kern/scrapers/generieke-lijst.js'
+      - 'kern/package*.json'
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: kern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/chromium.integratie.js
