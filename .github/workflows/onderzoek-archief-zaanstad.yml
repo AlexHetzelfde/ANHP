@@ -8,8 +8,10 @@ on:
       - "kern/gereedschap/diagnose-archief-zaanstad.js"
       - ".github/workflows/onderzoek-archief-zaanstad.yml"
       - "kern/basis/hulpmiddelen.js"
+      - "kern/gereedschap/bron-ontdekking.js"
       - "kern/scrapers/**"
       - "kern/tests/archief-zaanstad-route.test.js"
+      - "kern/tests/archief-zaanstad-discovery-diagnostics.test.js"
   workflow_dispatch:
 
 permissions:
@@ -40,5 +42,5 @@ jobs:
       - name: Test opgeslagen route en voer live-proef uit
         working-directory: kern
         run: |
-          node --test tests/archief-zaanstad-route.test.js
+          node --test tests/archief-zaanstad-route.test.js tests/archief-zaanstad-discovery-diagnostics.test.js
           node gereedschap/diagnose-archief-zaanstad.js
