@@ -11,6 +11,10 @@ const {
   wisHostRoutes,
 } = require("../basis/hulpmiddelen");
 const { scraperVoorType } = require("../scrapers/scraper-register");
+const { ontdekBron } = require("./bron-ontdekking");
+const { bewaarOntdekUrl } = require("./voeg-bron-toe");
+const { bronNaarTekst } = require("./bronnen-schrijver");
+const vm = require("node:vm");
 
 const record = require("../../gemeenten/zaanstad/bronnen/archief-zaanstad-nieuws.json");
 const bron = { id: record.id, ...record.scraper };
@@ -55,7 +59,7 @@ async function main() {
   console.log("[LIVE] Archief Zaanstad diagnostiek");
   console.log(`[LIVE] Runner-tijd: ${new Date().toISOString()}`);
   console.log(`[LIVE] ANHP User-Agent: ${ANHP_UA}`);
-  const resultaten = { lijst: [], feed: [], dagelijkseScraper: null, relay: null };
+  const resultaten = { lijst: [], feed: [], bronToevoegen: null, dagelijkseScraper: null, relay: null };
 
   for (let i = 1; i <= HERHALINGEN; i++) {
     resultaten.lijst.push(await probeer("overzichtspagina", LIJST_URL, i));
@@ -65,6 +69,76 @@ async function main() {
   for (let i = 1; i <= HERHALINGEN; i++) {
     resultaten.feed.push(await probeer("Joomla RSS-feed", FEED_URL, i));
     await wacht(1000);
+  }
+
+  console.log("[LIVE] Volledige bronontdekking vanaf de oorspronkelijke overzichtspagina");
+  wisHostRoutes();
+  try {
+    const ontdekking = await ontdekBron({
+      url: LIJST_URL,
+      id: bron.id,
+      naam: bron.naam,
+      categorie: bron.categorie,
+      soort: "nieuws",
+      vraagGemini: async () => "{}",
+      log: {
+        log: (...args) => console.log("[BRON-TOEVOEGEN]", ...args),
+        warn: (...args) => console.warn("[BRON-TOEVOEGEN]", ...args),
+        error: (...args) => console.error("[BRON-TOEVOEGEN]", ...args),
+      },
+    });
+    if (!ontdekking.bron) {
+      resultaten.bronToevoegen = {
+        ok: false,
+        fout: ontdekking.fout || "Geen bewezen bron gevonden.",
+        onbewezen: ontdekking.onbewezen === true,
+      };
+      console.log("[LIVE-RESULT] BRON-TOEVOEGEN FAIL | " + JSON.stringify(resultaten.bronToevoegen));
+    } else {
+      const aangevuld = bewaarOntdekUrl(ontdekking.bron, LIJST_URL);
+      const serialisatie = bronNaarTekst(aangevuld);
+      const opgeslagen = vm.runInNewContext("[" + serialisatie + "]")[0];
+      resultaten.bronToevoegen = {
+        ok: opgeslagen.type === "rss" && opgeslagen.url === FEED_URL && opgeslagen.ophaalroute === "anhp-user-agent",
+        type: opgeslagen.type,
+        url: opgeslagen.url,
+        ophaalroute: opgeslagen.ophaalroute || null,
+        ontdekUrl: opgeslagen.ontdekUrl || null,
+        onbevestigd: opgeslagen.onbevestigd === true,
+        verslag: (ontdekking.verslag || []).filter((v) => /feed|pagina-ophalen/.test(v.stap || "")).map((v) => ({
+          stap: v.stap,
+          kandidaat: v.kandidaat,
+          uitkomst: v.uitkomst,
+          codes: v.codes || [],
+        })),
+      };
+      console.log("[LIVE-RESULT] BRON-TOEVOEGEN " + (resultaten.bronToevoegen.ok ? "OK" : "ANDERE UITKOMST") + " | " + JSON.stringify(resultaten.bronToevoegen));
+      console.log("[LIVE] Geserialiseerde bron bevat vaste feed en route: " +
+        serialisatie.includes('url: "' + FEED_URL + '"') + " / " +
+        serialisatie.includes('ophaalroute: "anhp-user-agent"') + " / " +
+        serialisatie.includes('ontdekUrl: "' + LIJST_URL + '"'));
+
+      wisHostRoutes();
+      try {
+        const berichten = await scraperVoorType(opgeslagen.type)(opgeslagen);
+        resultaten.bronToevoegen.dagelijkseProef = {
+          ok: true,
+          route: gelukteRoute(HOST),
+          aantal: berichten.length,
+        };
+        console.log("[LIVE-RESULT] DAGELIJKSE-NA-ONTDEKKING OK | " + JSON.stringify(resultaten.bronToevoegen.dagelijkseProef));
+      } catch (fout) {
+        resultaten.bronToevoegen.dagelijkseProef = {
+          ok: false,
+          fout: fout.message,
+          blokkade: fout.blokkade?.soort || null,
+        };
+        console.log("[LIVE-RESULT] DAGELIJKSE-NA-ONTDEKKING FAIL | " + JSON.stringify(resultaten.bronToevoegen.dagelijkseProef));
+      }
+    }
+  } catch (fout) {
+    resultaten.bronToevoegen = { ok: false, fout: fout.message };
+    console.log("[LIVE-RESULT] BRON-TOEVOEGEN EXCEPTION | " + JSON.stringify(resultaten.bronToevoegen));
   }
 
   console.log("\n[LIVE] Simulatie dagelijkse scraper met vaste RSS-config en opgeslagen route");
@@ -114,7 +188,7 @@ async function main() {
   const samenvatting = {
     lijstGeslaagd: resultaten.lijst.filter((r) => r.ok).length,
     feedGeslaagd: resultaten.feed.filter((r) => r.ok).length,
-    dagelijkseScraperGeslaagd: resultaten.dagelijkseScraper?.ok === true,
+    bronToevoegenGeslaagd: resultaten.bronToevoegen?.ok === true,\n    dagelijkseNaOntdekkingGeslaagd: resultaten.bronToevoegen?.dagelijkseProef?.ok === true,\n    dagelijkseScraperGeslaagd: resultaten.dagelijkseScraper?.ok === true,
     relay: resultaten.relay,
     routesLijst: resultaten.lijst.map((r) => r.route || null),
     routesFeed: resultaten.feed.map((r) => r.route || null),
