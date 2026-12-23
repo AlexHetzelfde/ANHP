@@ -18,23 +18,43 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - name: Vergelijk tekstherkenning op vijf artikelen
+      - name: Herontdek via Bron toevoegen in tijdelijke checkout
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           node <<'NODE'
-          const {scraperVoorType}=require('./scrapers/scraper-register')
-          const {haalOp,haalTekstUitHtml}=require('./basis/hulpmiddelen')
-          const {leidAfUitMeerdere}=require('./gereedschap/detail-selector')
-          const scraper={"naam":"zaanprimair-actueel","categorie":"lokaal","type":"wp-rest","url":"https://www.zaanprimair.nl/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt","ontdekUrl":"https://www.zaanprimair.nl/actueel/","ophaalroute":"anhp-user-agent","foto":{"geen":true,"gemeten":"2026-12-23"}}
+          const {verwerkRij,echteDeps}=require('./gereedschap/voeg-bron-toe')
+          const gemeenten=require('./basis/gemeenten')
+          const {id,scraper}=require('../gemeenten/zaanstad/bronnen/zaanprimair-actueel.json')
+          const fn=global.fetch
+          global.fetch=async(...args)=>{
+            const r=await fn(...args)
+            if(r.url && new URL(r.url).origin===new URL(scraper.url).origin) console.log('METING',r.status,r.headers.get('retry-after'),new URL(r.url).pathname)
+            return r
+          }
           ;(async()=>{
-            const items=(await scraperVoorType(scraper.type)({...scraper,id:'proef'})).slice(0,5)
-            const html=new Map()
-            for(const b of items)html.set(b.url,await haalOp(b.url,1))
-            const m=await leidAfUitMeerdere(items,{haalHtml:async url=>html.get(url)})
-            console.log("RESULT",m.selector,m.dekking,m.fout)
-            for(const b of items){
-              const h=html.get(b.url),$=require('cheerio').load(h)
-              const a=haalTekstUitHtml(h,{titel:b.titel}),c=haalTekstUitHtml(h,{titel:b.titel,detailSelector:m.selector})
-              console.log("RESULT",b.url,a?.tekst?.length,c?.tekst?.length,c?.tekst?.slice(-65),$('p').filter((i,e)=>$(e).text().length>90).first().parents().map((i,e)=>e.name+'.'+$(e).attr('class')).get().join(' > ').slice(0,190))
+            if(!process.env.GEMINI_API_KEY)throw Error('API-sleutel ontbreekt')
+            const [u]=await verwerkRij([{nr:1,id,url:scraper.url}],{vervang:true,categorie:'lokaal',soort:'nieuws',gemeenten:['zaanstad'],apiKey:process.env.GEMINI_API_KEY},{deps:echteDeps(),log:console,menu:gemeenten.gemeentenMenu(),negeer:gemeenten.menuNegeer()})
+            console.log('RESULT',u.status,u.reden)
+            if(!['toegevoegd','bijgewerkt','vervangen'].includes(u.status))process.exitCode=1
+          })()
+          NODE
+      - name: Controleer opgeslagen configuratie in nieuw proces
+        run: |
+          node <<'NODE'
+          const {id,scraper}=require('../gemeenten/zaanstad/bronnen/zaanprimair-actueel.json')
+          const {scraperVoorType}=require('./scrapers/scraper-register')
+          const {haalArtikelTekst}=require('./basis/hulpmiddelen')
+          ;(async()=>{
+            console.log('RESULT',JSON.stringify(scraper))
+            if(scraper.onbevestigd)throw Error('Onbevestigde configuratie')
+            const items=await scraperVoorType(scraper.type)({...scraper,id})
+            console.log('RESULT aantal',items.length)
+            if(items.length<2)throw Error('Onvoldoende artikelen')
+            for(const item of items.slice(0,5)){
+              const data=await haalArtikelTekst(item.url,{titel:item.titel,detailSelector:scraper.detailSelector})
+              console.log('RESULT artikel',item.url,item.gepubliceerdOp,data?.tekst?.length,data?.tekst?.slice(-65))
+              if(!scraper.detailSelector || !item.gepubliceerdOp || !(data?.tekst?.length>=200))throw Error('Onvoldoende bewijs')
             }
           })()
           NODE
