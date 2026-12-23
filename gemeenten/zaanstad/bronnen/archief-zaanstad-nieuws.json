@@ -14,12 +14,14 @@
     "categorie": "lokaal",
     "type": "rss",
     "url": "https://archief.zaanstad.nl/nieuws?format=feed&type=rss",
-    "_opmerking": "Bewezen Joomla-RSS-feed van de nieuws-overzichtspagina. De dagelijkse scraper gebruikt alleen deze vaste feed-URL; de oorspronkelijke overzichtspagina is bewaard voor bronherstel.",
+    "_opmerking": "ONDERZOEKSKANDIDAAT, NIET BEVESTIGD: de Joomla-RSS-feed leverde in enkele runs 9 berichten op via ANHP/1.0, maar Anubis blokkeerde dezelfde URL in andere runs met HTTP 403. De oorspronkelijke overzichtspagina blijft als ontdekUrl bewaard. Niet naar productie overnemen voordat toegang en volledige bronvalidatie stabiel bewezen zijn.",
     "eersteRun": {
       "issue": 72,
       "sinds": "2026-12-23"
     },
     "ontdekUrl": "https://archief.zaanstad.nl/nieuws",
-    "ophaalroute": "anhp-user-agent"
+    "ophaalroute": "anhp-user-agent",
+    "onbevestigd": true,
+    "onbevestigdSinds": "2026-12-23"
   }
 }
