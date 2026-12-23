@@ -531,6 +531,7 @@ function browserHeaders(url) {
 }
 
 const hostRoutes = new Map(); // host -> browser-headers | anhp-user-agent | relay | firefox
+const hostRouteHerkomsten = new Map(); // host -> bronbestand | deze-run
 const hostBrowserOpties = new Map(); // host -> bewezen browserinstellingen
 const gelukteRoutes = new Map(); // host -> de route van het laatste geslaagde verzoek
 const gemeldeFirefoxHosts = new Set(); // per host één logregel zodra een opgeslagen Firefox-route echt gebruikt is
@@ -559,12 +560,25 @@ function blokkadeVoor(url) {
   }
 }
 
-function zetHostRoute(host, route, browserOpties = null) {
+function zetHostRoute(host, route, browserOpties = null, herkomst = "deze-run") {
   if (!host) return;
-  if (!route || route === "direct") hostRoutes.delete(host);
-  else hostRoutes.set(host, route);
+  if (!route || route === "direct") {
+    hostRoutes.delete(host);
+    hostRouteHerkomsten.delete(host);
+  } else {
+    hostRoutes.set(host, route);
+    hostRouteHerkomsten.set(host, herkomst === "bronbestand" ? "bronbestand" : "deze-run");
+  }
   if (route === "firefox" && browserOpties && typeof browserOpties === "object") hostBrowserOpties.set(host, browserOpties);
   else if (route !== "firefox") hostBrowserOpties.delete(host);
+}
+
+function hostRouteHerkomst(host) {
+  const exact = hostRouteHerkomsten.get(host);
+  if (exact) return exact;
+  const basis = basisDomein(host);
+  if (basis && basis !== host) return hostRouteHerkomsten.get(basis) || "deze-run";
+  return "deze-run";
 }
 
 function basisDomein(host) {
@@ -599,6 +613,7 @@ function gelukteHosts(route) {
 
 function wisHostRoutes() {
   hostRoutes.clear();
+  hostRouteHerkomsten.clear();
   hostBrowserOpties.clear();
   gelukteRoutes.clear();
   gemeldeFirefoxHosts.clear();
@@ -648,13 +663,13 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
       const { haalViaFirefox } = require("./firefox-ophalen");
       const tekst = await haalViaFirefox(url, { ...opties, timeoutMs });
       registreerSucces(hostname, "firefox", url);
-      hostRoutes.set(hostname, "firefox");
+      zetHostRoute(hostname, "firefox", opties.browser || null, "deze-run");
       // Artikelpagina's staan geregeld op het hoofddomein terwijl de nieuwslijst op een subdomein staat.
       // Onthoud de Firefox-route daarom ook voor het registrabele domein en zijn subdomeinen.
       const basis = basisDomein(hostname);
       if (basis && basis !== hostname) {
         registreerSucces(basis, "firefox");
-        hostRoutes.set(basis, "firefox");
+        zetHostRoute(basis, "firefox", opties.browser || null, "deze-run");
         if (opties.browser && typeof opties.browser === "object") hostBrowserOpties.set(basis, opties.browser);
       }
       if (!stil) console.log('Route "firefox" werkte voor ' + hostname + ' na de Cloudflare-JavaScriptuitdaging.');
@@ -669,7 +684,7 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
       if (dispatcher) fetchOpties.dispatcher = dispatcher;
       const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
       registreerSucces(hostname, "browser-headers", url);
-      hostRoutes.set(hostname, "browser-headers");
+      zetHostRoute(hostname, "browser-headers", null, "deze-run");
       if (!stil) console.log(`Route "browser-headers" werkte voor ${hostname} (direct was geweigerd: ${fout.blokkade.soort}).`);
       return { tekst };
     } catch (f) {
@@ -688,13 +703,13 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
       if (dispatcher) fetchOpties.dispatcher = dispatcher;
       const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
       registreerSucces(hostname, "anhp-user-agent", url);
-      hostRoutes.set(hostname, "anhp-user-agent");
+      zetHostRoute(hostname, "anhp-user-agent", null, "deze-run");
       // Bewaar de route ook op het registrabele hoofddomein: lijst- en artikelpagina's kunnen
       // bijvoorbeeld op www.example.nl en example.nl staan.
       const basis = basisDomein(hostname);
       if (basis && basis !== hostname) {
         registreerSucces(basis, "anhp-user-agent");
-        hostRoutes.set(basis, "anhp-user-agent");
+        zetHostRoute(basis, "anhp-user-agent", null, "deze-run");
       }
       if (!stil) console.log(`Route "anhp-user-agent" werkte voor ${hostname} na HTTP ${fout.status}.`);
       return { tekst };
@@ -708,7 +723,7 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
     try {
       const tekst = await haalViaRelay(url, opties, timeoutMs);
       registreerSucces(hostname, "relay", url);
-      hostRoutes.set(hostname, "relay");
+      zetHostRoute(hostname, "relay", null, "deze-run");
       if (!stil) console.log(`Route "relay" werkte voor ${hostname} (direct was geweigerd: ${fout.blokkade.soort}).`);
       return { tekst };
     } catch (f) {
@@ -738,7 +753,9 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
     standaardHeaders["User-Agent"] = ANHP_USER_AGENT;
     if (!gemeldeAnhpHosts.has(hostname)) {
       gemeldeAnhpHosts.add(hostname);
-      console.log(`[${hostname}] Opgeslagen ANHP/1.0-route daadwerkelijk gebruikt.`);
+      console.log(hostRouteHerkomst(hostname) === "bronbestand"
+        ? `[${hostname}] In bronbestand vastgelegde ANHP/1.0-route daadwerkelijk gebruikt.`
+        : `[${hostname}] In deze run bewezen ANHP/1.0-route hergebruikt; niet permanent opgeslagen.`);
     }
   }
 
@@ -750,7 +767,9 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
       registreerSucces(hostname, "firefox", url);
       if (!gemeldeFirefoxHosts.has(hostname)) {
         gemeldeFirefoxHosts.add(hostname);
-        console.log(`[${hostname}] Opgeslagen Firefox-route daadwerkelijk gebruikt.`);
+        console.log(hostRouteHerkomst(hostname) === "bronbestand"
+          ? `[${hostname}] In bronbestand vastgelegde Firefox-route daadwerkelijk gebruikt.`
+          : `[${hostname}] In deze run bewezen Firefox-route hergebruikt; niet permanent opgeslagen.`);
       }
       return tekst;
     } catch (firefoxFout) {
@@ -758,7 +777,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
       // ontbreken terwijl de volgende artikelen wel bereikbaar zijn. Pas na een latere succesvolle
       // Firefox-aanroep wordt de route opnieuw bevestigd; de HTTP-routes blijven als vangnet bestaan.
       if (!opties.stil || process.env.NHANP_DEBUG_FIREFOX === "1") {
-        console.warn("Opgeslagen Firefox-route faalde voor " + url + ": " + firefoxFout.message + "; probeer bestaande routes.");
+        console.warn((hostRouteHerkomst(hostname) === "bronbestand" ? "In bronbestand vastgelegde" : "In deze run bewezen") + " Firefox-route faalde voor " + url + ": " + firefoxFout.message + "; probeer bestaande routes.");
       }
     }
   }
