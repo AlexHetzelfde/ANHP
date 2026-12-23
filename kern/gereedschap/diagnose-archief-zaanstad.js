@@ -88,7 +88,7 @@ async function main() {
     console.log(`[LIVE-RESULT] DAGELIJKSE-SCRAPER FAIL | ${JSON.stringify(resultaten.dagelijkseScraper)}`);
   }
 
-  console.log("\n[LIVE] Geïsoleerde relay-proef op exact hetzelfde RSS-adres");
+  console.log("[LIVE] Geïsoleerde relay-proef op exact hetzelfde RSS-adres");
   if (process.env.NHANP_RELAY_URL && process.env.NHANP_RELAY_TOKEN) {
     wisHostRoutes();
     zetHostRoute(HOST, "relay");
@@ -114,7 +114,8 @@ async function main() {
   const samenvatting = {
     lijstGeslaagd: resultaten.lijst.filter((r) => r.ok).length,
     feedGeslaagd: resultaten.feed.filter((r) => r.ok).length,
-    dagelijkseScraperGeslaagd: resultaten.dagelijkseScraper?.ok === true,\n    relay: resultaten.relay,
+    dagelijkseScraperGeslaagd: resultaten.dagelijkseScraper?.ok === true,
+    relay: resultaten.relay,
     routesLijst: resultaten.lijst.map((r) => r.route || null),
     routesFeed: resultaten.feed.map((r) => r.route || null),
     dagelijkseScraper: resultaten.dagelijkseScraper,
