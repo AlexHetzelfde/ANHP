@@ -720,6 +720,22 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
   return null;
 }
 
+// Een server kan ook bij een 5xx een expliciete wachttijd geven.
+// Deel die binnen deze run met de feedcheck en andere paden van dezelfde origin.
+const uitstelPerOrigin = new Map();
+
+function onthoudWachttijd(url, fout) {
+  const waarde = fout.signalen?.headers?.["retry-after"]?.trim();
+  if (!waarde || fout.blokkade?.soort !== "te-druk") return;
+  const nu = Date.now();
+  const tot = /^\d+$/.test(waarde) ? nu + Number(waarde) * 1000
+    : /^[A-Za-z]/.test(waarde) ? Date.parse(waarde) : NaN;
+  if (!Number.isSafeInteger(tot) || tot <= nu) return;
+  const origin = new URL(url).origin;
+  if (tot > (uitstelPerOrigin.get(origin)?.tot || 0)) uitstelPerOrigin.set(origin, { tot, fout });
+  fout.wachtTot = tot;
+}
+
 async function haalOpEcht(url, pogingen = 3, opties = {}) {
   let laatsteFout;
   let dispatcher;
@@ -792,6 +808,8 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
       return tekst;
     } catch (fout) {
       laatsteFout = fout;
+      onthoudWachttijd(url, fout);
+      if (fout.wachtTot) break;
 
       if (
         fout.cause &&
@@ -833,7 +851,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
   }
 
   if (laatsteFout && laatsteFout.blokkade) {
-    if (routesAan && isWeigering(laatsteFout.blokkade)) {
+    if (!laatsteFout.wachtTot && routesAan && isWeigering(laatsteFout.blokkade)) {
       const alt = await probeerAlternatieveRoutes(url, hostname, laatsteFout, opties, timeoutMs, standaardHeaders, dispatcher, vasteRoute);
       if (alt) return alt.tekst;
     }
@@ -866,6 +884,10 @@ async function haalOp(url, pogingen = 3, opties = {}) {
   // Een POST met een andere body is een ander verzoek: de body hoort bij de cachesleutel.
   const sleutel = opties.body !== undefined ? `${opties.methode || "POST"} ${url}\n${opties.body}` : url;
   if (responsCache && responsCache.has(sleutel)) return responsCache.get(sleutel);
+  const origin = new URL(url).origin;
+  const uitstel = uitstelPerOrigin.get(origin);
+  if (uitstel && uitstel.tot > Date.now()) throw uitstel.fout;
+  if (uitstel) uitstelPerOrigin.delete(origin);
   const tekst = await haalOpEcht(url, pogingen, opties);
   if (responsCache) responsCache.set(sleutel, tekst);
   return tekst;
