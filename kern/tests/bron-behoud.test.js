@@ -59,3 +59,20 @@ test("ook een andere onbewezen methode kan een bestaande bron niet vervangen", a
   assert.equal(uit.status,"uitgesteld",uit.reden);
   assert.match(uit.reden,/serverfout/);
 });
+
+test("alleen een geldige CloudFront-referentie verschijnt in de diagnose", async () => {
+  const { maakHttpFout } = require("../basis/blokkade");
+  const referentie = "aBcd1234-efgh_9876==";
+  for (const [server, waarde, zichtbaar] of [
+    ["CloudFront", referentie, true],
+    ["CloudFront", "niet geldig", false],
+    ["voorbeeld", referentie, false],
+  ]) {
+    const reactie = new Response("Request blocked.", {
+      status: 403, headers: { server, "x-amz-cf-id": waarde, "set-cookie": "privé=waarde" },
+    });
+    const fout = await maakHttpFout(reactie, url);
+    assert.equal((fout.blokkade.bewijs || "").includes(referentie), zichtbaar);
+    assert.ok(!JSON.stringify(fout.signalen).includes("privé"));
+  }
+});
