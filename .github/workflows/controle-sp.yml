@@ -1,0 +1,39 @@
+name: Controle nieuwssitemap
+on:
+  push:
+    branches: [onderzoek/sp-zaanstreek-sitemap]
+    paths: ['.github/workflows/controle-sp.yml']
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: kern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: |
+          node <<'NODE'
+          const {id,scraper}=require('../gemeenten/zaanstad/bronnen/zaanstreek-sp-nieuws.json')
+          const {haalOp,zetHostRoute}=require('./basis/hulpmiddelen')
+          const {parseerSitemapIndex,parseerNieuwsSitemap}=require('./scrapers/nieuws-sitemap')
+          const {hostname,origin}=new URL(scraper.url)
+          zetHostRoute(hostname,scraper.ophaalroute)
+          ;(async()=>{
+            const nodes=parseerSitemapIndex(await haalOp(scraper.url,1),hostname)
+            for(const n of nodes)console.log('RESULT index',n.url,n.lastmod)
+            for(const n of nodes.filter(n=>/news|nieuws|post|article/i.test(n.url)).slice(0,3)){
+              const xml=await haalOp(n.url,1)
+              const rows=parseerNieuwsSitemap(xml,hostname)
+              console.log('RESULT rows',rows.length,xml.slice(0,650),JSON.stringify(rows.slice(0,2)))
+            }
+            const txt=await haalOp(origin+'/robots.txt',1)
+            console.log('RESULT robots',txt.match(/^sitemap:.*/gim))
+          })()
+          NODE
