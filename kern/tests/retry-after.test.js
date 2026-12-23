@@ -61,3 +61,24 @@ test("hercontrole na 520 gebruikt ANHP en deelt identificatie en pauze met foto'
   await assert.rejects(haalOp(url + "/feed", 1), /HTTP 520/);
   assert.equal(verzoeken.length, 3);
 });
+
+test("artikelcontrole vergelijkt korte metadata met lopende tekst en behoudt expliciete keuzes", async t => {
+  const { controleerArtikeltekst } = require("../gereedschap/bron-ontdekking");
+  const { haalTekstUitHtml } = require("../basis/hulpmiddelen");
+  const items = [1,2,3].map(n => ({url: "https://artikelen.example/bericht-" + n}));
+  const artikel = url => '<html><head><meta name="description" content="' + "Een korte omschrijving. ".repeat(7) +
+    '"></head><body><div class="berichttekst"><p>' + url + " Dit is de inleiding van het bericht. ".repeat(9) +
+    "</p><p>" + "Meer informatie over de bijeenkomst. ".repeat(8) + "Slotzin.</p></div></body></html>";
+  const verzoek = t.mock.method(global, "fetch", async url => new Response(artikel(url)));
+  const uit = { bron: { type: "wp-rest" }, oordeel: { geldig: items } };
+  await controleerArtikeltekst(uit, { voorbeeld: items[0].url }, stil);
+  assert.equal(verzoek.mock.callCount(), 0);
+  await controleerArtikeltekst(uit, {}, stil);
+  assert.equal(verzoek.mock.callCount(), 3);
+  assert.ok(uit.bron.detailSelector);
+  assert.match(haalTekstUitHtml(artikel(items[0].url), uit.bron).tekst, /Slotzin/);
+  uit.bron.detailSelector = ".handmatig";
+  await controleerArtikeltekst(uit, {}, stil);
+  assert.equal(uit.bron.detailSelector, ".handmatig");
+  assert.equal(verzoek.mock.callCount(), 3);
+});
