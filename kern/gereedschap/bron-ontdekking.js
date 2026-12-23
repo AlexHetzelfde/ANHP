@@ -15,14 +15,14 @@
 // ontdekBron().
 
 const cheerio = require("cheerio");
-const { haalOp, oorzaakTekst, startResponsCache, stopResponsCache, gelukteRoute, gelukteHosts } = require("../basis/hulpmiddelen");
+const { haalOp, oorzaakTekst, isNetwerkFout, startResponsCache, stopResponsCache, gelukteRoute, gelukteHosts } = require("../basis/hulpmiddelen");
 const { blokkadeCode, beschrijfBlokkade } = require("../basis/blokkade");
 const { leesSiteNaam } = require("../basis/sitenaam");
 const { bewijsDatumUitUrl } = require("./datum-uit-url");
 const { zoekFotoRoute } = require("./foto-ladder");
 const { testBron, normaliseerUrl, voorbeeldRegels, SELECTOR_TYPES, MIN_DEKKING } = require("./bron-poort");
 const { probeerGeneriekePatronen } = require("../scrapers/generieke-lijst");
-const { feedKandidaten } = require("../scrapers/feed-varianten");
+const { feedKandidaten, joomlaFeedKandidaten } = require("../scrapers/feed-varianten");
 const { herkenPlatform } = require("./platform-herkenning");
 const { kiesBeste } = require("./bron-scoring");
 const eersteGezien = require("../basis/eerste-gezien");
@@ -140,7 +140,12 @@ const pauze = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag }) {
   let kandidaten = [];
   try {
-    kandidaten = feedKandidaten(url, cheerio.load("")).slice(0, 12);
+    // De HTML is niet beschikbaar, dus rel=alternate ontbreekt. Probeer daarom eerst ook
+    // Joomla's query-feedconventie; daarna volgen de gebruikelijke feed-paden.
+    kandidaten = [...new Set([
+      ...joomlaFeedKandidaten(url),
+      ...feedKandidaten(url, cheerio.load("")).slice(0, 12),
+    ])];
   } catch {
     return null;
   }
@@ -585,11 +590,11 @@ async function ontdekBronIntern(opties) {
     // De dagelijkse scraper gebruikt alleen een route die eerder expliciet is bewezen en opgeslagen.
     html = await haalOp(url, 3, { firefoxFallback: true, browser: opties.browser || undefined });
   } catch (fout) {
-    // Een blokkade (403, 429) of serverfout (5xx, zoals een Cloudflare 520): de site laat zich nu niet lezen, maar dat
-    // zegt niets over de bron zelf. De bron wordt dan toegevoegd zonder bewijs ("onbevestigd") en de dagelijkse run
-    // probeert hem gewoon. Blijft hij leeg, dan zoekt "Bron herstellen" zelf verder; of start Bron toevoegen later
-    // opnieuw met hetzelfde id (een onbevestigde bron wordt dan altijd opnieuw bewezen).
-    if (ONBEWIJSBAAR.test(String(fout && fout.message))) {
+    // Een blokkade (403, 429), serverfout (5xx) of echte netwerkfout (zoals ETIMEDOUT):
+    // de site laat zich nu niet lezen, maar dat zegt niets over de bron zelf. Probeer daarom eerst een feed
+    // op een alternatieve URL. Lukt dat niet, dan wordt de bron onbevestigd bewaard en kan een latere run
+    // hem opnieuw bewijzen.
+    if (ONBEWIJSBAAR.test(String(fout && fout.message)) || isNetwerkFout(fout)) {
       // oorzaakTekst bevat bij een herkende blokkade ook wat voor soort het is en wat eraan te doen valt (basis/blokkade.js).
       const reden = `${fout.message}${oorzaakTekst(fout)}`;
       const blokkade = fout.blokkade || null;

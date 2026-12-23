@@ -1,8 +1,7 @@
 // basis/blokkade.js
 //
-// Wat is er aan de hand als een site ons niet binnenlaat? "HTTP 403" zegt dat niet: het kan een Cloudflare-
-// uitdaging zijn, een regel voor datacenter-adressen, een webapplicatie-firewall of gewoon een botregel op de
-// webserver. Elk van die gevallen vraagt om een andere reactie.
+// Wat is er aan de hand als een site ons niet binnenlaat? "HTTP 403" zegt dat niet: het kan gaan om een Cloudflare-uitdaging,
+// een Anubis-controle, een regel voor datacenter-adressen, een webapplicatie-firewall of een botregel op de webserver.
 //
 // Deze module leest de SIGNALEN uit het antwoord (statuscode, een handvol headers, een stukje van de body) en
 // beoordeelt daarmee de soort blokkade. Er staat nergens een hostnaam in: alles volgt uit wat de server zelf
@@ -86,7 +85,8 @@ function bewijsUit(signalen) {
   if (h["x-datadome"]) delen.push("x-datadome aanwezig");
   if (h["x-iinfo"]) delen.push("x-iinfo aanwezig");
   if (h["x-sucuri-id"]) delen.push("x-sucuri-id aanwezig");
-  const markering = /just a moment|cf-chl|challenge-platform|checking your browser|enable javascript and cookies/i.exec(body);
+  if (/\/\.within\.website\/x\/(?:xess|cmd\/anubis)\//i.test(body)) delen.push("Anubis-challengepad (.within.website)");
+  const markering = /just a moment|cf-chl|challenge-platform|checking your browser|checking if you(?:&#39;|&#x27;|')re human|enable javascript and cookies/i.exec(body);
   if (markering) delen.push(`pagina bevat "${markering[0].toLowerCase()}"`);
   return delen.join("; ");
 }
@@ -97,6 +97,7 @@ function bewijsUit(signalen) {
  * Soorten:
  *  - cloudflare-uitdaging : Cloudflare vraagt een bot-controle (JavaScript). Een gewoon verzoek komt er niet doorheen.
  *  - cloudflare-regel     : Cloudflare weigert het verzoek zonder uitdaging (regel voor bots of datacenter-adressen).
+ *  - anubis-uitdaging     : Anubis toont een menselijke controle voordat de pagina wordt vrijgegeven.
  *  - waf                  : een andere firewall (leverancier staat erbij als die herkenbaar is).
  *  - te-druk              : 429 of een retry-after: te veel verzoeken, het komt later vanzelf goed.
  *  - toegang-geweigerd    : 401 of 403 zonder verdere aanwijzing (meestal een botregel op de webserver).
@@ -123,6 +124,21 @@ function classificeerBlokkade(signalen) {
       bewijs: bewijsUit(signalen),
       tekst: "Cloudflare vraagt een bot-controle (JavaScript-uitdaging) voordat de pagina getoond wordt",
       advies: "Een gewoon verzoek komt hier niet doorheen. Een feed of sitemap van deze site kan nog wel werken; anders is een andere ophaalroute nodig.",
+    };
+  }
+
+  // Anubis laat een herkenbaar pad voor zijn challenge-CSS achter op een eigen menselijke-controlepagina.
+  // De combinatie van dat pad en de tekst voorkomt dat een willekeurige 403 als Anubis wordt bestempeld.
+  const anubisPad = /\/\.within\.website\/x\/(?:xess|cmd\/anubis)\//i.test(body);
+  const anubisControle = /checking if you(?:&#39;|&#x27;|')re human/i.test(body);
+  if (anubisPad && anubisControle) {
+    return {
+      soort: "anubis-uitdaging",
+      leverancier: "Anubis",
+      zekerheid: "sterk",
+      bewijs: bewijsUit(signalen),
+      tekst: "Anubis vraagt een menselijke controle voordat de pagina wordt getoond",
+      advies: "De gewone aanvraag krijgt een botcontrole. Probeer een andere User-Agent en controleer of een RSS-feed of API wel bereikbaar is.",
     };
   }
 
@@ -186,10 +202,10 @@ function classificeerBlokkade(signalen) {
 }
 
 // Soorten waarbij opnieuw hetzelfde verzoek sturen geen zin heeft: de weigering is bewust, niet toevallig.
-const VASTE_SOORTEN = new Set(["cloudflare-uitdaging", "cloudflare-regel", "waf"]);
+const VASTE_SOORTEN = new Set(["cloudflare-uitdaging", "cloudflare-regel", "anubis-uitdaging", "waf"]);
 
 // Soorten waarbij een andere ophaalroute (andere headers, relay) de moeite waard is.
-const WEIGERING_SOORTEN = new Set(["cloudflare-uitdaging", "cloudflare-regel", "waf", "toegang-geweigerd", "te-druk"]);
+const WEIGERING_SOORTEN = new Set(["cloudflare-uitdaging", "cloudflare-regel", "anubis-uitdaging", "waf", "toegang-geweigerd", "te-druk"]);
 
 function isVasteBlokkade(blokkade) {
   return Boolean(blokkade && VASTE_SOORTEN.has(blokkade.soort));
@@ -216,6 +232,9 @@ function blokkadeUitTekst(tekst) {
   const t = String(tekst == null ? "" : tekst);
   if (/BLOKKADE_CLOUDFLARE_UITDAGING|Cloudflare vraagt een bot-controle/i.test(t)) {
     return { soort: "cloudflare-uitdaging", leverancier: "Cloudflare", zekerheid: "sterk", bewijs: "uit de bewaarde foutmelding" };
+  }
+  if (/BLOKKADE_ANUBIS_UITDAGING|Anubis vraagt een menselijke controle/i.test(t)) {
+    return { soort: "anubis-uitdaging", leverancier: "Anubis", zekerheid: "sterk", bewijs: "uit de bewaarde foutmelding" };
   }
   if (/BLOKKADE_CLOUDFLARE_REGEL|Cloudflare weigert dit verzoek/i.test(t)) {
     return { soort: "cloudflare-regel", leverancier: "Cloudflare", zekerheid: "waarschijnlijk", bewijs: "uit de bewaarde foutmelding" };

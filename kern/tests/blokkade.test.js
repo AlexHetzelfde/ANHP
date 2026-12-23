@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 
 process.env.NHANP_HERHAAL_PAUZE_MS = "0";
 
-const { classificeerBlokkade, leesSignalen, blokkadeCode, isBlokkadeStatus } = require("../basis/blokkade");
+const { classificeerBlokkade, leesSignalen, blokkadeCode, isBlokkadeStatus, blokkadeUitTekst, isVasteBlokkade, isWeigering } = require("../basis/blokkade");
 const hulp = require("../basis/hulpmiddelen");
 
 function antwoord(status, headers = {}, body = "") {
@@ -31,6 +31,19 @@ test("classificeer: Cloudflare-uitdaging herkend aan cf-mitigated of de body", (
   assert.equal(a.soort, "cloudflare-uitdaging");
   const b = classificeerBlokkade(leesSignalen(antwoord(403, { server: "cloudflare" }), "<title>Just a moment...</title>"));
   assert.equal(b.soort, "cloudflare-uitdaging");
+});
+
+test("classificeer: Anubis wordt herkend aan de eigen challenge-resource en menselijke controle", () => {
+  const html = '<html><head><title>Checking if you&#39;re human... Please wait.</title>' +
+    '<link rel="stylesheet" href="/.within.website/x/xess/xess.min.css?cachebuster=v1.28.2"></head></html>';
+  const blokkade = classificeerBlokkade(leesSignalen(antwoord(403, { server: "nginx" }, html), html));
+  assert.equal(blokkade.soort, "anubis-uitdaging");
+  assert.equal(blokkade.leverancier, "Anubis");
+  assert.equal(blokkade.zekerheid, "sterk");
+  assert.match(blokkade.bewijs, /Anubis-challengepad/);
+  assert.equal(isVasteBlokkade(blokkade), true);
+  assert.equal(isWeigering(blokkade), true);
+  assert.equal(blokkadeUitTekst("Anubis vraagt een menselijke controle voordat de pagina wordt getoond").soort, "anubis-uitdaging");
 });
 
 test("classificeer: Cloudflare zonder uitdaging is een regel; een andere firewall krijgt zijn naam", () => {
@@ -75,6 +88,25 @@ test("haalOp: een kale 403 behoudt de oude melding, krijgt de soort mee en probe
   assert.ok(aanroepen[3].headers["Sec-Fetch-Mode"], "de vierde poging stuurt browser-headers mee");
   assert.equal(aanroepen[4].headers["User-Agent"], "ANHP/1.0", "de vijfde poging gebruikt de generieke ANHP-User-Agent");
   assert.equal(aanroepen[0].headers["Sec-Fetch-Mode"], undefined);
+});
+
+test("haalOp: Anubis-challenge wordt niet drie keer herhaald en de ANHP-User-Agent krijgt een kans", async () => {
+  const aanroepen = [];
+  const html = '<title>Checking if you&#39;re human... Please wait.</title>' +
+    '<link rel="stylesheet" href="/.within.website/x/xess/xess.min.css">';
+  await metFetch(async (url, opties) => {
+    const ua = opties.headers["User-Agent"] || opties.headers["user-agent"];
+    aanroepen.push({ ua, browserHeaders: Boolean(opties.headers["Sec-Fetch-Mode"]) });
+    return ua === "ANHP/1.0" ? antwoord(200, {}, "toegestaan") : antwoord(403, { server: "nginx" }, html);
+  }, async () => {
+    const tekst = await hulp.haalOp("https://anubis.test/nieuws", 3, { stil: true });
+    assert.equal(tekst, "toegestaan");
+    assert.equal(hulp.gelukteRoute("anubis.test"), "anhp-user-agent");
+  });
+  assert.equal(aanroepen.length, 3, "één gewone poging, browserheaders en ANHP/1.0; geen zinloze herhaling");
+  assert.equal(aanroepen[0].browserHeaders, false);
+  assert.equal(aanroepen[1].browserHeaders, true);
+  assert.equal(aanroepen[2].ua, "ANHP/1.0");
 });
 
 test("haalOp: een bewuste Cloudflare-weigering wordt niet herhaald (geen zin), maar krijgt wel de alternatieve route", async () => {
