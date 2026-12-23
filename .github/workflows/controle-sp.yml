@@ -27,13 +27,18 @@ jobs:
           zetHostRoute(hostname,scraper.ophaalroute)
           ;(async()=>{
             const nodes=parseerSitemapIndex(await haalOp(scraper.url,1),hostname)
-            for(const n of nodes)console.log('RESULT index',n.url,n.lastmod)
-            for(const n of nodes.filter(n=>/news|nieuws|post|article/i.test(n.url)).slice(0,3)){
-              const xml=await haalOp(n.url,1)
-              const rows=parseerNieuwsSitemap(xml,hostname)
-              console.log('RESULT rows',rows.length,xml.slice(0,650),JSON.stringify(rows.slice(0,2)))
+            for(const n of nodes.filter(n=>/news/.test(n.url)&&n.lastmod.startsWith("2026"))){
+              const rows=parseerNieuwsSitemap(await haalOp(n.url,1),hostname).sort((a,b)=>Date.parse(b.gepubliceerdOp)-Date.parse(a.gepubliceerdOp))
+              console.log('RESULT lijst',n.url,rows.length)
+              for(const b of rows.slice(0,4)) console.log('RESULT item',b.gepubliceerdOp,b.url)
+              for(const b of rows.slice(0,1)){
+                const html=await haalOp(b.url,1),$=require('cheerio').load(html)
+                const t=require('./basis/hulpmiddelen').haalTekstUitHtml(html,{baseUrl:b.url})
+                console.log('RESULT titel',$('h1,h2').first().text(),$('meta[property="og:title"]').attr('content'))
+                console.log('RESULT datum',$('time').first().attr('datetime'),$('meta[property="article:published_time"]').attr('content'),$('body').text().match(/Geplaatst.{0,30}/)?.[0])
+                console.log('RESULT tekst',t?.tekst?.length,t?.tekst?.slice(0,80),t?.tekst?.slice(-90))
+                console.log('RESULT klasse',$('p').filter((i,e)=>$(e).text().length>90).first().parents().map((i,e)=>e.name+'.'+$(e).attr('class')).get().join(' > ').slice(0,170))
+              }
             }
-            const txt=await haalOp(origin+'/robots.txt',1)
-            console.log('RESULT robots',txt.match(/^sitemap:.*/gim))
           })()
           NODE
