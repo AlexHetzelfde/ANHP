@@ -1,4 +1,4 @@
-name: Controleer na paginering de volledige nieuwsdienst met echte Gemini-aanroepen
+name: Controleer de inhoud van de vier recente VNG-berichten tegen de artikelpagina’s
 on:
   push:
     branches: [onderzoek/hhnk-nieuws]
@@ -24,85 +24,43 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: npx playwright install chromium
       - name: Controle in tijdelijke checkout
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NHANP_TEST_SNEL: "1"
         run: |
           node <<'NODE'
-          const fs = require("node:fs"), path = require("node:path"), http = require("node:http");
           const assert = require("node:assert/strict");
-          const {once} = require("node:events");
-          const tmp = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, "anhp-"));
-          Object.assign(process.env, {
-            NHANP_GEMEENTEN_DIR:path.join(tmp,"gemeenten"), NHANP_DATA_DIR:path.join(tmp,"data"),
-            NHANP_DEKKING_BESTAND:path.join(tmp,"gemeenten.json"), NHANP_RUNCAP:"2",
-            NHANP_AGENDA_CAP:"0", NHANP_CLUSTER_CAP:"0", NHANP_HERPOGING_MAX:"0", ALERT_MODUS:"log",
-          });
-          for (const map of fs.readdirSync("../gemeenten")) {
-            const bron = path.join("../gemeenten",map,"gemeente.json");
-            if(fs.existsSync(bron)){
-              const doel = path.join(process.env.NHANP_GEMEENTEN_DIR,map);
-              fs.mkdirSync(doel,{recursive:true});
-              fs.copyFileSync(bron,path.join(doel,"gemeente.json"));
-            }
-          }
-          const dir = path.join(tmp, "gemeenten/_regio/bronnen");
-          fs.mkdirSync(dir,{recursive:true});
-          fs.mkdirSync(process.env.NHANP_DATA_DIR);
-          for(const id of ["vrk-nieuws","vng-nieuws"]){
-            const file = id+".json";
-            fs.copyFileSync(path.join("../gemeenten/_regio/bronnen",file),path.join(dir,file));
-          }
-          const hits = [];
-          const nu = Date.now();
-          const items = ["Nieuwe fietsbrug in het centrum","Station krijgt extra fietsenstalling","Onderhoud aan het stadspark","Nieuwe dienstregeling op de pont"].map((titel,i)=>({
-            titel,url:"/actueel/bericht-"+i,datum:new Date(nu-[1,24,80,150][i]*3600000).toISOString()
-          }));
-          const kaarten = items.map(b=>`<article><h2><a href="${b.url}">${b.titel}</a></h2><time datetime="${b.datum}">${b.datum}</time></article>`).join("");
-          const server = http.createServer((req,res)=>{
-            res.setHeader("Content-Type","text/html; charset=utf-8");
-            if(req.url==="/actueel") return res.end(`<html lang="nl"><head><title>Nieuws uit de regio</title></head><body><main id="app"></main><script>
-              document.cookie="lijst=ja; path=/";
-              setTimeout(()=>document.querySelector("main").innerHTML=${JSON.stringify(kaarten)},200);
-            </script></body></html>`);
-            const item = items.find(b=>b.url===req.url);
-            if(item && req.headers.cookie==="lijst=ja"){
-              hits.push(req.url);
-              return res.end(`<article><h1>${item.titel}</h1><p>Dit is een fictief testbericht voor de redactietest. De werkzaamheden beginnen deze week in Zaandam. Het verkeer kan de alternatieve route langs het water gebruiken. De gemeente informeert alle omwonenden over de planning en de bereikbaarheid van hun woning. Dit is de laatste alinea van het bericht.</p></article>`);
-            }
-            res.statusCode=404; res.end("Niet gevonden");
-          });
+          const cheerio = require("cheerio");
+          const { metChromium } = require("./basis/chromium-ophalen");
+          const { probeerGeneriekePatronen } = require("./scrapers/generieke-lijst");
+          const { haalTekstUitHtml } = require("./basis/hulpmiddelen");
+          const { geminiAnalyse } = require("./gereedschap/gemini-recept-lus");
+          const { verzamelPaginaLinks } = require("./gereedschap/bron-ontdekking");
+          const { scraperVoorType } = require("./scrapers/scraper-register");
+          const bronnen = require("./basis/gemeenten").bronnenVoor();
+          const read = async url => {
+            const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+            if (res.status !== 200 || res.headers.has("cf-mitigated") || res.headers.has("x-amzn-waf-action")) throw Error("HTTP "+res.status);
+            const html = await res.text();
+            if (/cf-chl|challenge-platform|request blocked|access denied/i.test(html)) throw Error("Controlepagina");
+            return html;
+          };
           (async()=>{
-            server.listen(0,"127.0.0.1");await once(server,"listening");
-            const url = "http://127.0.0.1:"+server.address().port+"/actueel";
-            const { ontdekBron } = require("./gereedschap/bron-ontdekking");
-            const { schrijfBron } = require("./gereedschap/bronnen-schrijver");
-            const { testBron } = require("./gereedschap/bron-poort");
-            const gemeenten = require("./basis/gemeenten");
-            const apiKey = process.env.GEMINI_API_KEY;
-            assert.ok(apiKey,"Gemini ontbreekt");
-            const uit = await ontdekBron({url,id:"praktijk-js",naam:"Praktijktest",soort:"nieuws",apiKey,referentiePogingen:1,fotoLadder:true});
-            console.log("METING ontdekking",uit.bron?.ophaalroute,uit.oordeel?.tekstTekst,uit.fout);
-            assert.equal(uit.bron?.ophaalroute,"chromium");
-            await schrijfBron(uit.bron,"regio",{doelMap:"_regio",profiel:{rubriek:"PRV",herkomst:"organisatie",prio:4,herschrijf:true}});
-            const bronnen = gemeenten.bronnenVoor();
-            console.log("METING bronnen",bronnen.map(b=>b.id));
-            assert.deepEqual(bronnen.map(b=>b.id).sort(),["praktijk-js","vng-nieuws","vrk-nieuws"]);
-            const bron = bronnen.find(b=>b.id==="praktijk-js");
-            assert.equal(bron.ophaalroute,"chromium");
-            const hersteld = await testBron(bron);
-            console.log("METING hertest",hersteld.geslaagd,hersteld.tekstTekst);
-            assert.ok(hersteld.geslaagd);
-            hits.length=0;
-            const { draai } = require("./nh-anp");
-            const uitkomst = await draai();
-            for(const [id,b] of Object.entries(uitkomst.status.bronnen))console.log("METING run",id,b.gevonden,JSON.stringify(b.diagnostiek));
-            console.log("METING looptijd",Math.round((Date.now()-nu)/1000),"seconden, Node piek",Math.round(process.resourceUsage().maxRSS/1024),"MiB");
-            console.log("METING resultaten",uitkomst.records.length,"detailverzoeken",JSON.stringify(hits),"AI",uitkomst.status.gemini.gebruikt);
-            assert.equal(uitkomst.status.bronnen[bron.id].gevonden,4);
-            assert.deepEqual(hits.sort(),items.slice(0,2).map(b=>b.url));
-            assert.ok(uitkomst.status.bronnen[bron.id].diagnostiek.nieuwsDetail.metTekst===2);
-            assert.ok(uitkomst.status.bronnen["vng-nieuws"].gevonden>0 && uitkomst.status.bronnen["vrk-nieuws"].gevonden>0);
-          })().finally(()=>server.close());
+            const feed = bronnen.find(b=>b.id==="vng-nieuws");
+            const items = await scraperVoorType(feed.type)(feed);
+            const woorden = s => s.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+            for (const item of items.slice(0,4)) {
+              assert.equal(new URL(item.url).hostname,"vng.nl");
+              const html = await read(item.url);
+              const $ = cheerio.load(html);
+              const detail = haalTekstUitHtml(html,{titel:item.titel});
+              const lijst = woorden(item.samenvatting);
+              const artikel = woorden(detail?.tekst||"");
+              const body = $('article').first().length?$('article').first():$('main').first();
+              const paras=body.find("p").toArray().map(p=>woorden($(p).text())).filter(x=>x.length>=12);
+              const gemist=paras.filter(p=>!lijst.join(" ").includes(p.join(" ")));
+              console.log("METING",item.url, item.gepubliceerdOp, "RSS",lijst.length,"artikel",artikel.length,"inhoud",artikel.filter(w=>lijst.includes(w)).length,"alineas",paras.length,"niet in RSS",gemist.length, "woorden ontbrekend",gemist.map(p=>p.length));
+              await new Promise(r=>setTimeout(r,1100));
+            }
+          })();
           NODE
