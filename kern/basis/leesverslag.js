@@ -25,7 +25,7 @@
 
 // Brontypes die hun lijst melden. Voor alle andere types blijft de oude beoordeling gelden
 // (aantal lege scrapes achter elkaar), want daar is "0 berichten" meestal ook echt "niets gelezen".
-const MELDT_LIJST_TYPES = new Set(["moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
+const MELDT_LIJST_TYPES = new Set(["nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
 
 const gezien = new Map(); // bron-id -> aantal rijen in de lijst, deze run
 

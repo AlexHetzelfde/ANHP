@@ -14,8 +14,12 @@
     "categorie": "lokaal",
     "type": "nieuws-sitemap",
     "url": "https://zaanstreek.sp.nl/api/sitemaps/index",
-    "_opmerking": "Gebruikt de openbare nieuwssitemap. De standaard User-Agent werd geweigerd; Bron toevoegen heeft de alternatieve route ANHP/1.0 bewezen en opgeslagen. De centrale ophaallaag past die toe op sitemap- en artikelverzoeken. De scraper haalt zelf de artikeltekst op.",
+    "ontdekUrl": "https://zaanstreek.sp.nl/nieuws",
+    "ophaalroute": "anhp-user-agent",
+    "ophaalrouteDomeinen": [
+      "sp.nl"
+    ],
     "geenTekstOphalen": true,
-    "ophaalroute": "anhp-user-agent"
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-23; de site liet zich alleen lezen via de route \"anhp-user-agent\" (ophaalroute)."
   }
 }

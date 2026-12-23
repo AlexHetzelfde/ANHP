@@ -1,9 +1,13 @@
 // scrapers/nieuws-sitemap.js
 "use strict";
 
+const { meldGelezen } = require("../basis/leesverslag");
+const PROEF = Symbol("artikelsteekproef");
 const cheerio = require("cheerio");
 const {
   haalOp,
+  haalDatumUitTekst,
+  kalenderdagAmsterdam,
   binnenLeeftijdsgrens,
   haalTekstUitHtml,
   oorzaakTekst,
@@ -82,6 +86,7 @@ function parseerNieuwsSitemap(xml, hostname) {
     artikelen.push({
       url: new URL(locatie).toString(),
       gepubliceerdOp: publicatiedatum,
+      heeftPublicatiedatum: Boolean(datumNaarIso(tekstUitKind($, element, "publication_date"))),
       sitemapTitel: tekstUitKind($, element, "title") || null,
     });
   });
@@ -128,6 +133,22 @@ function maakAbsoluut(url, basis) {
   }
 }
 
+// lastmod is een wijzigingsdatum. Een oud bericht kan vandaag opnieuw zijn opgeslagen.
+function publicatieUitPagina($) {
+  const meta = datumNaarIso($('meta[property="article:published_time"], meta[itemprop="datePublished"]').first().attr("content") ||
+    $('time[itemprop="datePublished"], time[pubdate]').first().attr("datetime"));
+  if (meta) return meta;
+  for (const el of $("main div, main span, main time, article time, main p").slice(0, 60).toArray()) {
+    if ($(el).closest(".prose, .entry-content, footer, aside").length) continue;
+    if ($(el).children().length) continue;
+    const t = $(el).text().trim().replace(/^(?:geplaatst|gepubliceerd)(?: op)?\s*:?\s*/i, "");
+    if (!/^\d{1,2} [a-z]+ (?:['’]\d{2}|\d{4})$/i.test(t)) continue;
+    const datum = haalDatumUitTekst(t.replace(/['’](\d{2})$/, "20$1"));
+    if (datum) return datum;
+  }
+  return null;
+}
+
 async function verwerkArtikel(bron, item) {
   const html = await haalOp(item.url, 2, aanvraagOpties(true));
   const $ = cheerio.load(html);
@@ -137,7 +158,14 @@ async function verwerkArtikel(bron, item) {
     return null;
   }
 
-  const inhoud = haalTekstUitHtml(html, { baseUrl: item.url, titel });
+  const paginaDatum = item.heeftPublicatiedatum ? null : publicatieUitPagina($);
+  const gepubliceerdOp = paginaDatum && kalenderdagAmsterdam(paginaDatum) !== kalenderdagAmsterdam(item.gepubliceerdOp)
+    ? paginaDatum : item.gepubliceerdOp;
+  // Een afgebakende tekstkolom voorkomt dat de rubriek, kop en fotocredits
+  // uit de omringende pagina als artikeltekst worden meegeleverd.
+  const kolom = "main .prose";
+  const detailSelector = bron.detailSelector || ($(kolom).length === 1 && $(kolom).find("p").length ? kolom : undefined);
+  const inhoud = haalTekstUitHtml(html, { baseUrl: item.url, titel, detailSelector });
   const tekst = inhoud && typeof inhoud.tekst === "string" ? inhoud.tekst.trim() : "";
   if (tekst.length < 100) {
     console.warn("[" + bron.id + "] Artikel overgeslagen: minder dan 100 tekens bruikbare tekst op " + item.url + ".");
@@ -157,66 +185,73 @@ async function verwerkArtikel(bron, item) {
     samenvatting: tekst.slice(0, 6000),
     tekstBron: "artikel",
     ...(foto ? { foto } : {}),
-    gepubliceerdOp: item.gepubliceerdOp,
+    gepubliceerdOp,
     opgehaaldOp: new Date().toISOString(),
   };
 }
 
-async function scrapeNieuwsSitemap(bron) {
+function kiesSitemaps(index) {
+  const nieuws = index.filter(s => /(?:^|[-_/])(?:nieuws|news|articles?|posts?)(?:[-_.\/]|$)/i.test(new URL(s.url).pathname.split("/").pop()));
+  const lijst = (nieuws.length ? nieuws : index).slice().sort((a,b) =>
+    (Date.parse(b.lastmod) || 0) - (Date.parse(a.lastmod) || 0) ||
+    b.url.localeCompare(a.url, "en", { numeric: true }));
+  const actueel = lijst.filter(s => binnenSitemapVenster(s.lastmod));
+  // Ook bij een stille bron controleren we één echte nieuwslijst. Een personenlijst
+  // of een oude, onbekende archiefmap is daarvoor geen bewijs.
+  return actueel.length ? actueel : nieuws.length ? lijst.slice(0, 1) : [];
+}
+
+async function scrapeNieuwsSitemap(bron, modus) {
+  const proef = modus === PROEF;
+  if (!proef) meldGelezen(bron.id, 0);
   try {
-    const basis = new URL(bron.url);
-    const hostname = basis.hostname;
-    const indexXml = await haalOp(bron.url, 2, aanvraagOpties(false));
-    const alleSitemaps = parseerSitemapIndex(indexXml, hostname);
-    const actueleSitemaps = alleSitemaps
-      .filter((sitemap) => binnenSitemapVenster(sitemap.lastmod))
-      .sort((a, b) => (Date.parse(b.lastmod || "") || 0) - (Date.parse(a.lastmod || "") || 0));
-
-    console.log("[" + bron.id + "] Sitemap-index gelezen: " + alleSitemaps.length + " nieuwssitemap(s), " + actueleSitemaps.length + " recent gewijzigd (maximaal " + SITEMAP_MAX_LEEFTIJD_DAGEN + " dagen).");
-    if (actueleSitemaps.length === 0) {
-      console.log("[" + bron.id + "] Geen recent gewijzigde nieuwssitemap; geen oude artikelen opgehaald.");
-      return [];
-    }
-
-    const kandidaten = [];
-    for (const sitemap of actueleSitemaps) {
+    const { hostname, origin } = new URL(bron.url);
+    const xml = await haalOp(bron.url, 2, aanvraagOpties(false));
+    const index = parseerSitemapIndex(xml, hostname).filter(s => new URL(s.url).origin === origin);
+    if (!index.length) throw new Error("Geen bruikbare sitemap-index");
+    const selectie = kiesSitemaps(index);
+    const rijen = new Map();
+    let mislukt = false;
+    for (const sitemap of selectie) {
       try {
-        const xml = await haalOp(sitemap.url, 2, aanvraagOpties(true));
-        const items = parseerNieuwsSitemap(xml, hostname);
-        const recent = items.filter((item) => item.gepubliceerdOp && binnenLeeftijdsgrens(item.gepubliceerdOp, 1));
-        kandidaten.push(...recent);
-        console.log("[" + bron.id + "] " + sitemap.url + ": " + items.length + " artikel-URL('s), " + recent.length + " binnen het nieuwsvenster.");
+        const deel = await haalOp(sitemap.url, 2, aanvraagOpties());
+        if (!/<urlset[\s>]/i.test(deel)) throw new Error("Geen XML-urlset");
+        const items = parseerNieuwsSitemap(deel, hostname);
+        const geldig = items.filter(b => b.gepubliceerdOp && new URL(b.url).origin === origin);
+        for (const b of geldig) {
+          if (!rijen.has(b.url) || b.gepubliceerdOp > rijen.get(b.url).gepubliceerdOp) rijen.set(b.url, b);
+        }
+        console.log("[" + bron.id + "] " + sitemap.url + ": " + geldig.length + " gedateerde nieuwslinks.");
       } catch (fout) {
-        console.warn("[" + bron.id + "] Nieuwssitemap " + sitemap.url + " kon niet worden gelezen: " + fout.message + oorzaakTekst(fout));
+        mislukt = true;
+        console.error("[" + bron.id + "] Nieuwssitemap mislukt: " + fout.message + oorzaakTekst(fout));
       }
     }
-
-    const uniek = [...new Map(kandidaten.map((item) => [item.url, item])).values()]
-      .sort(sorteerNieuwsteEerst)
-      .slice(0, MAX_ARTIKELEN_PER_RUN);
-
+    const kandidaten = [...rijen.values()].filter(b => proef || binnenLeeftijdsgrens(b.gepubliceerdOp, 1))
+      .sort(sorteerNieuwsteEerst).slice(0, proef ? 5 : MAX_ARTIKELEN_PER_RUN);
     const berichten = [];
-    for (const item of uniek) {
+    for (const item of kandidaten) {
       try {
         const bericht = await verwerkArtikel(bron, item);
-        if (bericht) berichten.push(bericht);
+        if (!bericht) throw new Error("Geen titel of bruikbare tekst voor " + item.url);
+        if (proef || binnenLeeftijdsgrens(bericht.gepubliceerdOp, 1)) berichten.push(bericht);
       } catch (fout) {
-        console.warn("[" + bron.id + "] Artikelpagina kon niet worden gelezen (" + item.url + "): " + fout.message + oorzaakTekst(fout));
+        mislukt = true;
+        console.error("[" + bron.id + "] Artikelpagina mislukt: " + fout.message + oorzaakTekst(fout));
       }
     }
-
-    console.log("[" + bron.id + "] " + berichten.length + " artikel(en) met bruikbare tekst opgehaald.");
+    if (proef && mislukt) throw new Error("Onvolledige sitemapsteekproef");
+    if (!proef && !mislukt) meldGelezen(bron.id, rijen.size);
+    console.log("[" + bron.id + "] " + rijen.size + " gelezen, " + berichten.length + (proef ? " voorbeelden." : " binnen het nieuwsvenster."));
     return berichten;
   } catch (fout) {
+    if (proef) throw fout;
     console.error("[" + bron.id + "] Nieuws-sitemap-scraper mislukt: " + fout.message + oorzaakTekst(fout));
     return [];
   }
 }
 
 module.exports = {
-  scrapeNieuwsSitemap,
-  parseerSitemapIndex,
-  parseerNieuwsSitemap,
-  isNieuwsArtikelUrl,
-  binnenSitemapVenster,
+  PROEF, kiesSitemaps, publicatieUitPagina,
+  scrapeNieuwsSitemap, parseerSitemapIndex, parseerNieuwsSitemap, isNieuwsArtikelUrl, binnenSitemapVenster,
 };

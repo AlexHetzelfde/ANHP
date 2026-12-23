@@ -600,6 +600,24 @@ async function ontdekBronIntern(opties) {
     }
   }
 
+  async function probeerNieuwssitemap(indexUrl, links) {
+    const bron = { ...basis, type: "nieuws-sitemap", url: indexUrl, geenTekstOphalen: true };
+    if (behoud.detailSelector) bron.detailSelector = behoud.detailSelector;
+    const oordeel = await testBron(bron, { feedModus: true, siteUrl: url });
+    const voorbeelden = oordeel.geldig || [];
+    const gevonden = new Set(voorbeelden.map(b => normaliseerUrl(b.url)));
+    const passend = !links || (voorbeelden.every(b => links.has(normaliseerUrl(b.url))) &&
+      [...links].slice(0, 5).every(link => gevonden.has(link)));
+    if (voorbeelden.length < 2 || !passend || voorbeelden.some(b => !b.gepubliceerdOp || b.tekstBron !== "artikel" || !(b.samenvatting?.length >= 100))) {
+      oordeel.geslaagd = false;
+      oordeel.redenen.push("Minstens twee volledige, gedateerde artikelen uit dezelfde nieuwslijst vereist.");
+    }
+    noteer(verslag, log, "nieuws-sitemap", bron, oordeel);
+    if (!oordeel.geslaagd) return null;
+    if (links) bron.ontdekUrl = url;
+    return { bron, oordeel, verslag, platform: platformInfo };
+  }
+
   // ---- Is de URL zelf een feed? Dan is er niets uit te zoeken, en is Gemini niet nodig.
   // Dit moet VOOR de Gemini-verplichting hieronder.
   log.log(`Controleren of ${url} een feed is...`);
@@ -624,6 +642,14 @@ async function ontdekBronIntern(opties) {
     };
   }
   log.log(`  Nee — geen feed, doorgaan met de gewone analyse.`);
+
+  if (soortKeuze !== "agenda" && /sitemap/i.test(new URL(url).pathname)) {
+    const index = await probeerTekst(url);
+    if (index && /<sitemapindex[\s>]/i.test(index)) {
+      const uit = await probeerNieuwssitemap(url);
+      return uit || { bron: null, oordeel: null, verslag, platform: platformInfo, fout: "Nieuwssitemap kon niet worden bewezen." };
+    }
+  }
 
   if (!apiKey && !vraagGemini) {
     verslag.push({ stap: "gemini", kandidaat: "gemini", uitkomst: "afgekeurd", redenen: [GEMINI_VERPLICHT_MELDING], waarschuwingen: [], aantal: 0 });
@@ -688,6 +714,30 @@ async function ontdekBronIntern(opties) {
     if (siteNaam) {
       basis.naam = siteNaam;
       log.log(`  Naam van de bron afgeleid van de site: "${siteNaam}".`);
+    }
+  }
+
+  // Alleen voor een algemeen nieuwsoverzicht. Volg uitsluitend de door de site zelf
+  // gepubliceerde XML-index en verifieer de steekproef tegen de zichtbare links.
+  const overzicht = new URL(url);
+  if (soortKeuze !== "agenda" && /^\/nieuws\/?$/i.test(overzicht.pathname) && !overzicht.search &&
+      $("a[href]").toArray().filter(el => {
+        try {
+          const link = new URL($(el).attr("href"), url);
+          return link.origin === overzicht.origin && /^\/nieuws\/[^/]/i.test(link.pathname);
+        } catch { return false; }
+      }).length >= 2) {
+    const robots = await probeerTekst(overzicht.origin + "/robots.txt");
+    for (const [, adres] of [...(robots || "").matchAll(/^sitemap:[ \t]*(https?:\/\/[^\s#]+)/gim)].slice(0, 3)) {
+      let index;
+      try { index = new URL(adres); } catch { continue; }
+      if (index.origin !== overzicht.origin || index.username || index.password) continue;
+      const xml = await probeerTekst(index.href);
+      if (!xml || !/<sitemapindex[\s>]/i.test(xml) || !/<loc>[^<]*\/(?:news|nieuws)[-_.]/i.test(xml)) continue;
+      const nieuwsLinks = new Set([...paginaLinks].filter(link =>
+        link.startsWith(normaliseerUrl(url) + "/") && !link.includes("?")));
+      const uit = await probeerNieuwssitemap(index.href, nieuwsLinks);
+      if (uit) return uit;
     }
   }
 

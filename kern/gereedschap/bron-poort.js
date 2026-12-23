@@ -91,6 +91,8 @@ function registreerbaarDomein(url) {
 async function draaiScraper(bron) {
   const scraper = scraperVoorType(bron.type);
   if (!scraper) throw new Error(`Onbekend brontype "${bron.type}"`);
+  // Alleen bij de brontest mogen oudere voorbeelden worden opgehaald.
+  if (bron.type === "nieuws-sitemap") return scraper(bron, require("../scrapers/nieuws-sitemap").PROEF);
   return scraper(bron, new Set());
 }
 
