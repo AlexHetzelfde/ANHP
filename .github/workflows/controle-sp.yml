@@ -27,18 +27,14 @@ jobs:
           zetHostRoute(hostname,scraper.ophaalroute)
           ;(async()=>{
             const nodes=parseerSitemapIndex(await haalOp(scraper.url,1),hostname)
-            for(const n of nodes.filter(n=>/news/.test(n.url)&&n.lastmod.startsWith("2026"))){
-              const rows=parseerNieuwsSitemap(await haalOp(n.url,1),hostname).sort((a,b)=>Date.parse(b.gepubliceerdOp)-Date.parse(a.gepubliceerdOp))
-              console.log('RESULT lijst',n.url,rows.length)
-              for(const b of rows.slice(0,4)) console.log('RESULT item',b.gepubliceerdOp,b.url)
-              for(const b of rows.slice(0,1)){
-                const html=await haalOp(b.url,1),$=require('cheerio').load(html)
-                const t=require('./basis/hulpmiddelen').haalTekstUitHtml(html,{baseUrl:b.url})
-                console.log('RESULT titel',$('h1,h2').first().text(),$('meta[property="og:title"]').attr('content'))
-                console.log('RESULT datum',$('time').first().attr('datetime'),$('meta[property="article:published_time"]').attr('content'),$('body').text().match(/Geplaatst.{0,30}/)?.[0])
-                console.log('RESULT tekst',t?.tekst?.length,t?.tekst?.slice(0,80),t?.tekst?.slice(-90))
-                console.log('RESULT klasse',$('p').filter((i,e)=>$(e).text().length>90).first().parents().map((i,e)=>e.name+'.'+$(e).attr('class')).get().join(' > ').slice(0,170))
-              }
+            for(const page of [origin+'/nieuws',...nodes.filter(n=>/news/.test(n.url)&&n.lastmod.startsWith("2026")).map(n=>n.url)]){
+              const b=page.endsWith("xml")?parseerNieuwsSitemap(await haalOp(page,1),hostname).sort((a,b)=>Date.parse(b.gepubliceerdOp)-Date.parse(a.gepubliceerdOp))[0].url:page
+              const html=await haalOp(b,1),$=require('cheerio').load(html)
+              console.log('RESULT pagina',b,$('a[href*="/nieuws/"]').length)
+              console.log('RESULT tijd',html.match(/.{0,28}(?:datePublished|published_at|publishedAt|publicatiedatum|date_published|publish_date|publicationDate|13-11-|13 november).{0,55}/gi)?.slice(0,3).join(' '))
+              console.log('RESULT hoofd',$('main').text().trim().slice(0,150).replace(/\s+/g,' '))
+              console.log('RESULT staart',$('main').text().trim().slice(-125).replace(/\s+/g,' '))
+              console.log('RESULT inhoud',$('.prose').first().text().trim().length,$('.prose').first().text().trim().slice(-120).replace(/\s+/g,' '))
             }
           })()
           NODE
