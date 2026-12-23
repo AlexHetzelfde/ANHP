@@ -1,0 +1,55 @@
+name: Offline Chromium-controle
+on:
+  push:
+    branches: [onderzoek/hhnk-nieuws]
+    paths: ['.github/workflows/controle-hhnk.yml']
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: kern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          node <<'NODE'
+          const { chromium } = require("playwright");
+          const assert = require("node:assert/strict");
+          const Parser = require("rss-parser");
+          (async () => {
+            const feed = await new Parser().parseString('<rss version="2.0"><channel><title>Test</title><item><title>Nieuws</title><link>https://voorbeeld.test/detail</link></item></channel></rss>');
+            assert.equal(feed.items.length, 1);
+            assert.ok(!feed.items[0].content);
+            const browser = await chromium.launch();
+            try {
+              for (const js of [false, true, true]) {
+                const context = await browser.newContext({ javaScriptEnabled: js });
+                assert.equal((await context.cookies()).length, 0);
+                await context.route("**/*", route => route.fulfill({
+                  contentType: "text/html",
+                  body: route.request().url().endsWith("/nieuws")
+                    ? `<main></main><script>document.cookie="taal=nl; path=/";document.querySelector("main").innerHTML='<a href="/detail">Nieuws</a>'</script>`
+                    : `<article></article><script>if(document.cookie==="taal=nl")document.querySelector("article").textContent="Eerste alinea. Tweede alinea."</script>`
+                }));
+                const page = await context.newPage();
+                await page.goto("https://voorbeeld.test/nieuws");
+                assert.equal(await page.locator("a").count(), Number(js));
+                if (js) {
+                  await page.locator("a").click();
+                  await page.waitForURL(feed.items[0].link);
+                  assert.equal(await page.locator("article").textContent(), "Eerste alinea. Tweede alinea.");
+                }
+                console.log("OK JS=" + js, await page.locator("body").innerText());
+                await context.close();
+              }
+            } finally { await browser.close(); }
+          })();
+          NODE
