@@ -1,0 +1,68 @@
+name: Controle nieuwsbron
+on:
+  push:
+    branches: [onderzoek/hhnk-nieuws]
+    paths: ['.github/workflows/controle-hhnk.yml']
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: kern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Voeg HHNK blanco toe in de tijdelijke werkkopie
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs'),assert=require('node:assert/strict')
+          const pad='../gemeenten/_regio/bronnen/hhnk-nieuws.json', oud=fs.readFileSync(pad,'utf8')
+          const {id,scraper}=JSON.parse(oud)
+          fs.renameSync(pad,process.env.RUNNER_TEMP+'/bron-oud.json')
+          const {verwerkRij,echteDeps}=require('./gereedschap/voeg-bron-toe')
+          const gemeenten=require('./basis/gemeenten')
+          const origineel=global.fetch
+          let aantal=0
+          global.fetch=async(...args)=>{
+            const r=await origineel(...args)
+            if(r.url && new URL(r.url).origin===new URL(scraper.url).origin){
+              aantal++
+              console.log('RESULT antwoord',r.status,r.headers.get('server'),new URL(r.url).pathname)
+            }
+            return r
+          }
+          ;(async()=>{
+            const [u]=await verwerkRij([{nr:1,id,url:scraper.url,naam:scraper.naam,rubriek:'PRV',herkomst:'officieel'}],{vervang:false,categorie:'lokaal',soort:'nieuws',gemeenten:['*'],apiKey:process.env.GEMINI_API_KEY},{deps:echteDeps(),log:console,menu:gemeenten.gemeentenMenu(),negeer:gemeenten.menuNegeer()})
+            console.log("RESULT toevoeging",u.status,u.reden,aantal)
+            assert.equal(u.status,'toegevoegd',u.reden)
+            const nieuw=JSON.parse(fs.readFileSync(pad,'utf8'))
+            console.log("RESULT config",JSON.stringify(nieuw.scraper))
+            assert.ok(!nieuw.scraper.onbevestigd && !u.details?.onbewezen,"Alleen onbevestigde bron, geen bewezen toegang")
+          })()
+          NODE
+      - name: Bewijs artikelen in een nieuw proces
+        run: |
+          node <<'NODE'
+          const {id,scraper}=require('../gemeenten/_regio/bronnen/hhnk-nieuws.json')
+          const {scraperVoorType}=require('./scrapers/scraper-register')
+          const {haalArtikelTekst}=require('./basis/hulpmiddelen')
+          const assert=require('node:assert/strict')
+          ;(async()=>{
+            const items=await scraperVoorType(scraper.type)({id,...scraper})
+            console.log("RESULT aantal",items.length)
+            assert.ok(items.length>=5)
+            for(const b of items.slice(0,5)){
+              const data=await haalArtikelTekst(b.url,{titel:b.titel,detailSelector:scraper.detailSelector})
+              console.log("RESULT artikel",b.titel,b.gepubliceerdOp,data?.tekst?.length)
+              assert.ok(b.gepubliceerdOp && data?.tekst?.length>=100)
+            }
+          })()
+          NODE
