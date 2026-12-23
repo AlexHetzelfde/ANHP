@@ -1,4 +1,4 @@
-name: Controleer de inhoud van de vier recente VNG-berichten tegen de artikelpagina’s
+name: Controleer VNG opnieuw in een geïsoleerde nieuwsdienstrun na de RSS-correctie
 on:
   push:
     branches: [onderzoek/hhnk-nieuws]
@@ -29,38 +29,42 @@ jobs:
           NHANP_TEST_SNEL: "1"
         run: |
           node <<'NODE'
+          const fs = require("node:fs"), path = require("node:path"), http = require("node:http");
           const assert = require("node:assert/strict");
-          const cheerio = require("cheerio");
-          const { metChromium } = require("./basis/chromium-ophalen");
-          const { probeerGeneriekePatronen } = require("./scrapers/generieke-lijst");
-          const { haalTekstUitHtml } = require("./basis/hulpmiddelen");
-          const { geminiAnalyse } = require("./gereedschap/gemini-recept-lus");
-          const { verzamelPaginaLinks } = require("./gereedschap/bron-ontdekking");
-          const { scraperVoorType } = require("./scrapers/scraper-register");
-          const bronnen = require("./basis/gemeenten").bronnenVoor();
-          const read = async url => {
-            const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
-            if (res.status !== 200 || res.headers.has("cf-mitigated") || res.headers.has("x-amzn-waf-action")) throw Error("HTTP "+res.status);
-            const html = await res.text();
-            if (/cf-chl|challenge-platform|request blocked|access denied/i.test(html)) throw Error("Controlepagina");
-            return html;
-          };
-          (async()=>{
-            const feed = bronnen.find(b=>b.id==="vng-nieuws");
-            const items = await scraperVoorType(feed.type)(feed);
-            const woorden = s => s.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
-            for (const item of items.slice(0,4)) {
-              assert.equal(new URL(item.url).hostname,"vng.nl");
-              const html = await read(item.url);
-              const $ = cheerio.load(html);
-              const detail = haalTekstUitHtml(html,{titel:item.titel});
-              const lijst = woorden(item.samenvatting);
-              const artikel = woorden(detail?.tekst||"");
-              const body = $('article').first().length?$('article').first():$('main').first();
-              const paras=body.find("p").toArray().map(p=>woorden($(p).text())).filter(x=>x.length>=12);
-              const gemist=paras.filter(p=>!lijst.join(" ").includes(p.join(" ")));
-              console.log("METING",item.url, item.gepubliceerdOp, "RSS",lijst.length,"artikel",artikel.length,"inhoud",artikel.filter(w=>lijst.includes(w)).length,"alineas",paras.length,"niet in RSS",gemist.length, "woorden ontbrekend",gemist.map(p=>p.length));
-              await new Promise(r=>setTimeout(r,1100));
+          const {once} = require("node:events");
+          const tmp = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, "anhp-"));
+          Object.assign(process.env, {
+            NHANP_GEMEENTEN_DIR:path.join(tmp,"gemeenten"), NHANP_DATA_DIR:path.join(tmp,"data"),
+            NHANP_DEKKING_BESTAND:path.join(tmp,"gemeenten.json"), NHANP_RUNCAP:"2",
+            NHANP_AGENDA_CAP:"0", NHANP_CLUSTER_CAP:"0", NHANP_HERPOGING_MAX:"0", ALERT_MODUS:"log",
+          });
+          for (const map of fs.readdirSync("../gemeenten")) {
+            const bron = path.join("../gemeenten",map,"gemeente.json");
+            if(fs.existsSync(bron)){
+              const doel = path.join(process.env.NHANP_GEMEENTEN_DIR,map);
+              fs.mkdirSync(doel,{recursive:true});
+              fs.copyFileSync(bron,path.join(doel,"gemeente.json"));
             }
+          }
+          const dir = path.join(tmp, "gemeenten/_regio/bronnen");
+          fs.mkdirSync(dir,{recursive:true});
+          fs.mkdirSync(process.env.NHANP_DATA_DIR);
+          for(const id of ["vng-nieuws"]){
+            const file = id+".json";
+            fs.copyFileSync(path.join("../gemeenten/_regio/bronnen",file),path.join(dir,file));
+          }
+          
+          (async()=>{
+            const bron = require("./basis/gemeenten").bronnenVoor()[0];
+            const { scraperVoorType } = require("./scrapers/scraper-register");
+            const hulp = require("./basis/hulpmiddelen");
+            const items = (await scraperVoorType(bron.type)(bron)).slice(0,4);
+            console.log("METING voor",JSON.stringify(items.map(i=>[i.samenvatting.length,i.rssAfgekapt,!!i.foto])));
+            const { draai } = require("./nh-anp");
+            const run = await draai({apiKey:null});
+            const d=run.status.bronnen["vng-nieuws"].diagnostiek.nieuwsDetail;
+            console.log("METING na",JSON.stringify(d),run.records.length);
+            assert.equal(d.totaal,4);
+            assert.equal(d.metTekst,4);
           })();
           NODE
