@@ -40,6 +40,10 @@ jobs:
             npm install
           fi
 
+      - name: Installeer Firefox voor Anubis-proef
+        working-directory: kern
+        run: npx playwright install --with-deps firefox
+
       - name: Test opgeslagen route en voer live-proef uit
         working-directory: kern
         env:
