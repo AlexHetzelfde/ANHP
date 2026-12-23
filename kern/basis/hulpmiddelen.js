@@ -742,7 +742,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
   const timeoutMs = opties.timeoutMs || 20_000;
   const { hostname } = new URL(url);
   const routesAan = alternatieveRoutesAan(opties);
-  const vasteRoute = routesAan ? hostRoute(hostname) : null;
+  const vasteRoute = routesAan ? (hostRoute(hostname) || (opties.identificeerAnhp ? "anhp-user-agent" : null)) : null;
 
   const standaardHeaders = {
     "User-Agent": GEBRUIKERSAGENT,
@@ -805,6 +805,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
       const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
       const gebruikteRoute = ["browser-headers", "anhp-user-agent"].includes(vasteRoute) ? vasteRoute : "direct";
       registreerSucces(hostname, gebruikteRoute, url);
+      if (opties.identificeerAnhp && gebruikteRoute === "anhp-user-agent") zetHostRoute(hostname, gebruikteRoute);
       return tekst;
     } catch (fout) {
       laatsteFout = fout;
