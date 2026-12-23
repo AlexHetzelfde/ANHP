@@ -2,6 +2,7 @@ name: Controle bron
 on:
   push:
     branches: [onderzoek/zaan-primair-520]
+    paths: ['.github/workflows/controle-bron.yml']
 permissions:
   contents: read
 jobs:
@@ -17,16 +18,20 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - name: Controleer de bestaande lijst zonder herhaling
+      - name: Meet bestaande productieconfiguratie
         run: |
           node <<'NODE'
-          const {scraper} = require('../gemeenten/zaanstad/bronnen/zaanprimair-actueel.json')
-          const {load} = require('cheerio')
-          ;(async()=>{
-            const r=await fetch(scraper.url,{signal:AbortSignal.timeout(20000)})
-            const $=load(await r.text())
-            console.log('METING', r.status,r.url,r.headers.get('retry-after'),r.headers.get('server'),$('title').text().slice(0,100),$('article').length,$('link[type="application/rss+xml"]').attr('href'))
-            console.log('PAGINA',$('body').text().replace(/\s+/g,' ').trim().slice(0,220))
-            if(!r.ok) process.exitCode=1
-          })()
+          const {scraper,id}=require('../gemeenten/zaanstad/bronnen/zaanprimair-actueel.json')
+          const {scraperVoorType}=require('./scrapers/scraper-register')
+          const fn=global.fetch
+          global.fetch=async(...args)=>{
+            const r=await fn(...args)
+            console.log("METING",r.status,r.headers.get('retry-after'),r.url)
+            if(r.status===520 || r.status===429) process.exit(1)
+            return r
+          }
+          scraperVoorType(scraper.type)({...scraper,id}).then(items=>{
+            console.log('RESULT',items.length,items[0]?.url,items[0]?.gepubliceerdOp)
+            if(!items.length)process.exitCode=1
+          })
           NODE
