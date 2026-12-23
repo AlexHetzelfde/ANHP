@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-23T08:01:41.043Z",
+  "gegenereerdOp": "2026-12-23T09:01:19.935Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -433,6 +433,90 @@
   ],
   "berichten": [
     {
+      "id": "s-2688004b64-v1",
+      "groepId": "s-2688004b64",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/drugs-aan-de-klaverweg-hennep-aan-de-vaart/",
+      "kop": "Burgemeester sluit berging en appartement in Zaandam na drugsvondsten",
+      "tekst": "De burgemeester heeft op maandag 21 december een berging aan de Klaverweg en op dinsdag 22 december een appartement aan Aan de Vaart in Zaandam gesloten. In de berging troffen de politie en de gemeente na een melding via Meld Misdaad Anoniem zeker 270 wikkels met vermoedelijk harddrugs en een handelshoeveelheid vapes aan. De duur van de sluiting van de berging is nog niet bekend.\n\nIn het appartement trof de politie op 11 november een hennepplantage met 76 planten aan. Die woning is na het indienen van een zienswijze voor drie maanden gesloten. De goederen van beide locaties zijn door de politie in beslag genomen.",
+      "rubriek": "112",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-23T09:01:19.935Z",
+      "heeftTijd": true,
+      "woorden": 105,
+      "afgekapt": false,
+      "bronId": "samengesteld",
+      "bronNaam": "Samengesteld nieuws",
+      "ai": true,
+      "controle": "samengesteld-ok",
+      "eerstGezienOp": "2026-12-23T09:01:19.935Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
+      "bronTitel": "Burgemeester sluit berging en appartement in Zaandam na drugsvondsten",
+      "bronLengte": 620,
+      "samengesteld": {
+        "bronnen": [
+          {
+            "bronId": "DeOrkaan",
+            "bronNaam": "De Orkaan",
+            "url": "https://www.deorkaan.nl/drugs-aan-de-klaverweg-hennep-aan-de-vaart/",
+            "titel": "Drugs aan de Klaverweg, hennep Aan de Vaart",
+            "datum": "2026-12-21T23:00:00.000Z"
+          },
+          {
+            "bronId": "zaanstad-nieuws",
+            "bronNaam": "Zaanstad Nieuws",
+            "url": "https://zaanstad.nieuws.nl/gemeente/hennepplantage-in-wooncomplex-drugs-en-vapes-in-berging",
+            "titel": "Hennepplantage in wooncomplex; drugs en vapes in berging",
+            "datum": "2026-12-22T16:00:00.000Z"
+          }
+        ],
+        "eerste": "2026-12-21T23:00:00.000Z",
+        "laatste": "2026-12-22T16:00:00.000Z",
+        "model": "gemini-3.6-flash"
+      }
+    },
+    {
+      "id": "5e0048910e-v1",
+      "groepId": "5e0048910e",
+      "versie": 1,
+      "url": "https://regiozaanstad.nl/jaarverslag-klachten-2025-oostzaan-beschikbaar/",
+      "kop": "Jaarverslag klachten 2025 Oostzaan beschikbaar",
+      "tekst": null,
+      "rubriek": "GEM",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-23T08:31:25.000Z",
+      "heeftTijd": true,
+      "woorden": 211,
+      "afgekapt": false,
+      "bronId": "regiozaanstad",
+      "bronNaam": "regiozaanstad",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-23T09:01:19.935Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
+      "bronTitel": "Jaarverslag klachten 2025 Oostzaan beschikbaar",
+      "bronLengte": 1489,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
+    },
+    {
       "id": "248c10bcb7-v1",
       "groepId": "248c10bcb7",
       "versie": 1,
@@ -469,7 +553,8 @@
       },
       "checklistBron": "ai",
       "analyse": true,
-      "alleenAgenda": true
+      "alleenAgenda": true,
+      "tagVersie": 2
     },
     {
       "id": "s-597780b0e9-v1",
@@ -523,8 +608,8 @@
       "url": "https://regiozaanstad.nl/zaan-de-wandel-135000-euro-kankerzorg/",
       "kop": "[Z]aan de Wandel haalt 135.000 euro op voor kankerzorg",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "CUL",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-23T05:00:18.000Z",
@@ -534,11 +619,147 @@
       "bronId": "regiozaanstad",
       "bronNaam": "regiozaanstad",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-23T05:01:10.728Z",
-      "gecontroleerdOp": "2026-12-23T07:01:08.197Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
       "bronTitel": "[Z]aan de Wandel haalt 135.000 euro op voor kankerzorg",
       "bronLengte": 2771,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": 1884,
+        "geldbedragEuro": 135000,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "alleenAgenda": true,
+      "tagVersie": 2,
+      "analyse": true
+    },
+    {
+      "id": "9c0c0aba20-v1",
+      "groepId": "9c0c0aba20",
+      "versie": 1,
+      "url": "https://zoek.officielebekendmakingen.nl/gmb-2026-596711.html",
+      "kop": "Gemeente Zaanstad stelt mandaat- en machtigingsbesluit IZA, AZWA en HLO vast",
+      "tekst": null,
+      "rubriek": "GEM",
+      "tagBron": "ai",
+      "herkomst": "officieel",
+      "prio": 4,
+      "tijd": "2026-12-22T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 766,
+      "afgekapt": false,
+      "bronId": "bekendmakingen",
+      "bronNaam": "Officiële bekendmakingen — Zaanstad",
+      "ai": true,
+      "controle": "cijfers-ok",
+      "eerstGezienOp": "2026-12-23T09:01:19.935Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
+      "bronTitel": "Mandaat- en machtigingsbesluit IZA, AZWA en HLO gemeente Zaanstad",
+      "bronLengte": 5494,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": 44,
+        "geldbedragEuro": 3817699,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "persType": {
+        "soort": "uitkomst",
+        "zin": "B e s l u i t e n : Vast te stellen het Mandaat- en machtigingsbesluit IZA, HLO en AZWA gemeente Zaanstad"
+      },
+      "alert": {
+        "niveau": "oranje",
+        "categorie": "economie",
+        "reden": "bedrag van 3.8 miljoen euro (officiële bron)",
+        "aangemaaktOp": "2026-12-23T09:01:19.935Z",
+        "tot": "2026-12-24T09:01:19.935Z"
+      }
+    },
+    {
+      "id": "b43f84bc38-v1",
+      "groepId": "b43f84bc38",
+      "versie": 1,
+      "url": "https://zoek.officielebekendmakingen.nl/gmb-2026-596897.html",
+      "kop": "Gemeenteraad Zaanstad stelt voorbereidingsbesluit Hembrugterrein zuidelijk deel vast",
+      "tekst": null,
+      "rubriek": "WON",
+      "tagBron": "ai",
+      "herkomst": "officieel",
+      "prio": 3,
+      "tijd": "2026-12-22T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 791,
+      "afgekapt": true,
+      "bronId": "bekendmakingen",
+      "bronNaam": "Officiële bekendmakingen — Zaanstad",
+      "ai": true,
+      "controle": "cijfers-ok",
+      "eerstGezienOp": "2026-12-23T09:01:19.935Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
+      "bronTitel": "Voorbereidingsbesluit Hembrugterrein zuidelijk deel",
+      "bronLengte": 5997,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": true,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "persType": {
+        "soort": "uitkomst",
+        "zin": "Aldus vastgesteld door Gemeente Zaanstad, 26‑11‑2026."
+      },
+      "alert": {
+        "niveau": "oranje",
+        "categorie": "bestuur",
+        "reden": "besluit met groot gevolg (officiële bron)",
+        "aangemaaktOp": "2026-12-23T09:01:19.935Z",
+        "tot": "2026-12-24T09:01:19.935Z"
+      }
+    },
+    {
+      "id": "f5cdb91642-v1",
+      "groepId": "f5cdb91642",
+      "versie": 1,
+      "url": "https://zoek.officielebekendmakingen.nl/gmb-2026-601190.html",
+      "kop": "Gemeente Zaanstad stelt verordening maatregelen Participatiewet, IOAW en IOAZ vast",
+      "tekst": null,
+      "rubriek": "GEM",
+      "tagBron": "ai",
+      "herkomst": "officieel",
+      "prio": 4,
+      "tijd": "2026-12-22T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 871,
+      "afgekapt": true,
+      "bronId": "bekendmakingen",
+      "bronNaam": "Officiële bekendmakingen — Zaanstad",
+      "ai": true,
+      "controle": "cijfers-ok",
+      "eerstGezienOp": "2026-12-23T09:01:19.935Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
+      "bronTitel": "Verordening maatregelen Participatiewet, IOAW en IOAZ Zaanstad",
+      "bronLengte": 5998,
       "checklist": {
         "gevaar": false,
         "evacuatieOfNlAlert": false,
@@ -551,9 +772,72 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
+      "persType": {
+        "soort": "uitkomst",
+        "zin": "besluit vast te stellen de volgende verordening: Verordening maatregelen Participatiewet, IOAW en IOAZ Zaanstad"
+      }
+    },
+    {
+      "id": "21d52138f5-v1",
+      "groepId": "21d52138f5",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/de-dijk-in-top-2000-de-kift-voor-snobs/",
+      "kop": "De Dijk in Top 2000, De Kift voor snobs",
+      "tekst": null,
+      "rubriek": "CUL",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-22T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 292,
+      "afgekapt": false,
+      "bronId": "DeOrkaan",
+      "bronNaam": "De Orkaan",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-23T09:01:19.935Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
+      "bronTitel": "De Dijk in Top 2000, De Kift voor snobs",
+      "bronLengte": 1608,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": false
+      },
+      "checklistBron": "ai",
+      "analyse": true,
       "alleenAgenda": true,
-      "tagVersie": 2
+      "agendapunten": [
+        {
+          "titel": "Uitzending Snob 2000 door Pinguin Radio",
+          "dag": "2026-12-31",
+          "start": "2026-12-31T06:00:00.000Z",
+          "eind": "2026-12-31T18:00:00.000Z",
+          "plaats": "Pinguin Radio",
+          "zekerheid": "afgeleid"
+        },
+        {
+          "titel": "Uitzending Snob 2000 door Pinguin Radio",
+          "dag": "2026-12-31",
+          "start": null,
+          "eind": null,
+          "plaats": "Pinguin Radio",
+          "zekerheid": "afgeleid"
+        }
+      ],
+      "agendapuntenBron": "ai",
+      "agendaIds": [
+        "f04eaa0091"
+      ]
     },
     {
       "id": "12e592a222-v1",
@@ -592,7 +876,8 @@
       },
       "checklistBron": "ai",
       "analyse": true,
-      "alleenAgenda": true
+      "alleenAgenda": true,
+      "tagVersie": 2
     },
     {
       "id": "d15e9e7b27-v1",
@@ -679,10 +964,10 @@
       "groepId": "d0c2f81229",
       "versie": 1,
       "url": "https://www.rosa-zaanstad.nl/nieuws/over-de-zaanse-afvalberg-de-stijgende-afvalstoffenheffing-en-het-nieuwe-grondstoffenplan/",
-      "kop": "Over de Zaanse afvalberg, de stijgende afvalstoffenheffing en het nieuwe Grondstoffenplan",
+      "kop": "Gemeenteraad Zaanstad neemt motie aan over recyclekeuze in Grondstoffenplan",
       "tekst": null,
       "rubriek": "GEM",
-      "tagBron": "bron",
+      "tagBron": "ai",
       "herkomst": "officieel",
       "prio": 3,
       "tijd": "2026-12-22T18:11:19.000Z",
@@ -691,10 +976,10 @@
       "afgekapt": false,
       "bronId": "rosa-zaanstad",
       "bronNaam": "ROSA Zaanstad",
-      "ai": false,
-      "controle": null,
+      "ai": true,
+      "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-22T19:01:18.282Z",
-      "gecontroleerdOp": "2026-12-23T07:01:08.197Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
       "bronTitel": "Over de Zaanse afvalberg, de stijgende afvalstoffenheffing en het nieuwe Grondstoffenplan",
       "bronLengte": 3934,
       "checklist": {
@@ -702,15 +987,26 @@
         "evacuatieOfNlAlert": false,
         "gewondenOfDoden": false,
         "bestuurlijkeCrisis": false,
-        "besluitMetGrootGevolg": false,
+        "besluitMetGrootGevolg": true,
         "tijdkritisch": false,
         "betrokkenen": null,
-        "geldbedragEuro": 363,
+        "geldbedragEuro": 362,
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
-      "tagVersie": 2
+      "checklistBron": "ai",
+      "tagVersie": 2,
+      "persType": {
+        "soort": "uitkomst",
+        "zin": "Omdat wij vinden dat elke Zaanse inwoner hieraan mee zou moeten kunnen doen maakte we een motie om dat mogelijk te maken."
+      },
+      "alert": {
+        "niveau": "oranje",
+        "categorie": "bestuur",
+        "reden": "besluit met groot gevolg (officiële bron)",
+        "aangemaaktOp": "2026-12-23T09:01:19.935Z",
+        "tot": "2026-12-24T09:01:19.935Z"
+      }
     },
     {
       "id": "ad6183e1d1-v1",
@@ -759,8 +1055,8 @@
       "url": "https://regiozaanstad.nl/kamerverhuur-wormerveer-blijft-ondanks-uitspraak-doorgaan/",
       "kop": "Kamerverhuur Wormerveer blijft ondanks uitspraak doorgaan",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "WON",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-22T15:34:03.000Z",
@@ -770,9 +1066,9 @@
       "bronId": "regiozaanstad",
       "bronNaam": "regiozaanstad",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-22T16:01:07.329Z",
-      "gecontroleerdOp": "2026-12-23T07:01:08.197Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
       "bronTitel": "Kamerverhuur Wormerveer blijft ondanks uitspraak doorgaan",
       "bronLengte": 2089,
       "checklist": {
@@ -787,9 +1083,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "8d00209d06-v2",
@@ -837,8 +1134,8 @@
       "url": "https://regiozaanstad.nl/verkoop-osmosewater-garage-zaandam-niet-toegestaan/",
       "kop": "Verkoop osmosewater vanuit garage in Zaandam niet toegestaan",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "REC",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-22T14:33:28.000Z",
@@ -848,9 +1145,9 @@
       "bronId": "regiozaanstad",
       "bronNaam": "regiozaanstad",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-22T15:01:04.629Z",
-      "gecontroleerdOp": "2026-12-23T07:01:08.197Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
       "bronTitel": "Verkoop osmosewater vanuit garage in Zaandam niet toegestaan",
       "bronLengte": 3087,
       "checklist": {
@@ -861,13 +1158,14 @@
         "besluitMetGrootGevolg": false,
         "tijdkritisch": false,
         "betrokkenen": null,
-        "geldbedragEuro": null,
+        "geldbedragEuro": 5000,
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "a1d22fe699-v1",
@@ -922,7 +1220,7 @@
       "kop": "Mobiele horeca gezocht voor Zwaansmeer in Uitgeest",
       "tekst": null,
       "rubriek": "BED",
-      "tagBron": "trefwoord",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-22T13:30:53.000Z",
@@ -932,9 +1230,9 @@
       "bronId": "regiozaanstad",
       "bronNaam": "regiozaanstad",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-22T14:00:56.587Z",
-      "gecontroleerdOp": "2026-12-23T07:01:08.197Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
       "bronTitel": "Mobiele horeca gezocht voor Zwaansmeer in Uitgeest",
       "bronLengte": 1530,
       "checklist": {
@@ -949,9 +1247,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "cc0ebe2bb3-v1",
@@ -961,7 +1260,7 @@
       "kop": "Hornbach ziet omzet stijgen door wisselend weer",
       "tekst": null,
       "rubriek": "BED",
-      "tagBron": "trefwoord",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-22T12:31:18.000Z",
@@ -971,9 +1270,9 @@
       "bronId": "regiozaanstad",
       "bronNaam": "regiozaanstad",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-22T13:01:02.038Z",
-      "gecontroleerdOp": "2026-12-23T07:01:08.197Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
       "bronTitel": "Hornbach ziet omzet stijgen door wisselend weer",
       "bronLengte": 1709,
       "checklist": {
@@ -984,13 +1283,14 @@
         "besluitMetGrootGevolg": false,
         "tijdkritisch": false,
         "betrokkenen": null,
-        "geldbedragEuro": 5500000000,
+        "geldbedragEuro": 1700000000,
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "3eace19604-v1",
@@ -1052,7 +1352,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-22T12:00:11.632Z",
-      "gecontroleerdOp": "2026-12-23T05:01:10.728Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
       "bronTitel": "Oorzaak nieuwe hobbel bij Zaanbrug nog onderzocht",
       "bronLengte": 1572,
       "checklist": {
@@ -1092,7 +1392,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-22T12:00:11.632Z",
-      "gecontroleerdOp": "2026-12-23T05:01:10.728Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
       "bronTitel": "Werkgelegenheid groeit, maar ruimte voor bedrijven krimpt",
       "bronLengte": 2640,
       "checklist": {
@@ -1337,22 +1637,22 @@
       "groepId": "004b8d65eb",
       "versie": 1,
       "url": "https://archief.zaanstad.nl/nieuws/agenda/432-tentoonstelling-reis-door-zaans-transport",
-      "kop": "Tentoonstelling ‘Reis door Zaans Transport’",
+      "kop": "Tentoonstelling Reis door Zaans Transport te zien in stadhuis Zaandam",
       "tekst": null,
       "rubriek": "CUL",
-      "tagBron": "trefwoord",
+      "tagBron": "ai",
       "herkomst": "officieel",
-      "prio": 3,
+      "prio": 4,
       "tijd": "2026-12-22T07:28:23.000Z",
       "heeftTijd": true,
       "woorden": 358,
       "afgekapt": false,
       "bronId": "archief-zaanstad-nieuws",
       "bronNaam": "archief-zaanstad-nieuws",
-      "ai": false,
-      "controle": null,
+      "ai": true,
+      "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-23T06:01:16.629Z",
-      "gecontroleerdOp": "2026-12-23T07:01:08.197Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
       "bronTitel": "Tentoonstelling ‘Reis door Zaans Transport’",
       "bronLengte": 2460,
       "checklist": {
@@ -1367,7 +1667,7 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "tagVersie": 2,
       "agendapunten": [
         {
@@ -1382,33 +1682,37 @@
       "agendapuntenBron": "ai",
       "agendaIds": [
         "b94f367aeb"
-      ]
+      ],
+      "persType": {
+        "soort": "gepland",
+        "zin": "Van 21 januari tot en met 1 april 2027 is in de publiekshal van het stadhuis in Zaandam de tentoonstelling ‘Reis door Zaans Transport’ te zien."
+      }
     },
     {
       "id": "8aaace1fd8-v1",
       "groepId": "8aaace1fd8",
       "versie": 1,
       "url": "https://www.zaanstad.nl/pers/twee-pandsluitingen-vanwege-drugsvondsten",
-      "kop": "Twee pandsluitingen vanwege drugsvondsten",
+      "kop": "Gemeente Zaanstad sluit twee panden na drugsvondsten",
       "tekst": null,
       "rubriek": "112",
-      "tagBron": "trefwoord",
+      "tagBron": "ai",
       "herkomst": "officieel",
-      "prio": 3,
+      "prio": 2,
       "tijd": "2026-12-22T00:00:00.000Z",
       "heeftTijd": true,
       "woorden": 311,
       "afgekapt": false,
       "bronId": "zaanstad-gemeente-pers",
       "bronNaam": "zaanstad-gemeente-pers",
-      "ai": false,
-      "controle": null,
+      "ai": true,
+      "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-22T15:01:04.629Z",
-      "gecontroleerdOp": "2026-12-23T07:01:08.197Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
       "bronTitel": "Twee pandsluitingen vanwege drugsvondsten",
       "bronLengte": 2069,
       "checklist": {
-        "gevaar": false,
+        "gevaar": true,
         "evacuatieOfNlAlert": false,
         "gewondenOfDoden": false,
         "bestuurlijkeCrisis": false,
@@ -1419,13 +1723,17 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "tagVersie": 2,
       "rood": {
         "sinds": "2026-12-22T17:07:32.964Z",
         "route": "brekend",
         "reden": "Brekend: Drugs aan de Klaverweg, hennep Aan de Vaart, 2 bronnen in 1 uur (Zaanstad.nieuws.nl, De Orkaan)",
         "label": "Brekend"
+      },
+      "persType": {
+        "soort": "incident",
+        "zin": "Deze week sloot de gemeente twee panden nadat de politie hier drugs aantrof."
       }
     },
     {
@@ -9343,141 +9651,6 @@
       }
     },
     {
-      "id": "s-8ea7cf340d-v1",
-      "groepId": "s-8ea7cf340d",
-      "versie": 1,
-      "url": "https://zaanstad.nieuws.nl/bedrijvigheid/stiller-vliegen-betekent-niet-automatisch-minder-slaapverstoring",
-      "kop": "Stichting S4R start petitie voor volledige nachtsluiting Schiphol",
-      "tekst": "Stichting S4R is een petitie gestart voor een volledige nachtsluiting van Schiphol tussen 23.00 en 07.00 uur. De organisatie reageert daarmee op plannen in het coalitieakkoord, waarin staat dat de luchthaven in 2030 tussen die uren 50 procent stiller moet worden en een sluiting tussen 00.00 en 05.00 uur wordt genoemd. Volgens de stichting leidt een halvering van de geluidsproductie niet automatisch tot minder slaapverstoring voor omwonenden.\n\nVolgens cijfers waar de organisatie naar verwijst, valt in 2025 ongeveer vier op de vijf nachtvluchten buiten de sluiting van 00.00 tot 05.00 uur. S4R wil daarom dat de geluidsvermindering boven op de normale vlootvernieuwing komt en vraagt om duidelijkheid of de nachtsluiting daadwerkelijk wordt ingevoerd.",
-      "rubriek": "ALG",
-      "tagBron": "ai",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-16T09:00:48.075Z",
-      "heeftTijd": true,
-      "woorden": 113,
-      "afgekapt": false,
-      "bronId": "samengesteld",
-      "bronNaam": "Samengesteld nieuws",
-      "ai": true,
-      "controle": "samengesteld-ok",
-      "eerstGezienOp": "2026-12-16T09:00:48.075Z",
-      "gecontroleerdOp": "2026-12-16T09:00:48.075Z",
-      "bronTitel": "Stichting S4R start petitie voor volledige nachtsluiting Schiphol",
-      "bronLengte": 755,
-      "samengesteld": {
-        "bronnen": [
-          {
-            "bronId": "zaanstad-nieuws",
-            "bronNaam": "Zaanstad Nieuws",
-            "url": "https://zaanstad.nieuws.nl/bedrijvigheid/stiller-vliegen-betekent-niet-automatisch-minder-slaapverstoring",
-            "titel": "'Stiller vliegen betekent niet automatisch minder slaapverstoring'",
-            "datum": "2026-12-14T12:00:00.000Z"
-          },
-          {
-            "bronId": "regiozaanstad",
-            "bronNaam": "regiozaanstad",
-            "url": "https://regiozaanstad.nl/stiller-vliegen-niet-automatisch-minder-slaapverstoring/",
-            "titel": "Stiller vliegen betekent niet automatisch minder slaapverstoring",
-            "datum": "2026-12-14T12:30:52.000Z"
-          }
-        ],
-        "eerste": "2026-12-14T12:00:00.000Z",
-        "laatste": "2026-12-14T12:30:52.000Z",
-        "model": "gemini-3.8-flash"
-      }
-    },
-    {
-      "id": "s-0619e91ebc-v1",
-      "groepId": "s-0619e91ebc",
-      "versie": 1,
-      "url": "https://zaanstad.nieuws.nl/bedrijvigheid/aanpak-glazenwassers-nu-landelijk-op-tafel-na-zaanse-primeur",
-      "kop": "Aanpak Zaanse vergunningplicht voor glazenwassers op landelijke agenda",
-      "tekst": "De aanpak van malafide glazenwassers via een vergunningplicht in Zaandam Oost staat landelijk op de agenda bij een speciale fenomeentafel in opdracht van de minister van Justitie en Veiligheid. Burgemeester Jan Hamming zet in op landelijke wetgeving en samenwerking met andere overheidsinstanties, omdat glazenwassers over gemeentegrenzen heen werken en de lokale regels beperkt blijven tot Zaanstad.\n\nSinds de invoering op 1 juli 2024 ontving Zaanstad 138 vergunningaanvragen, waarvan er 75 zijn verleend, zeven geweigerd en drie nog in behandeling zijn. De juridische houdbaarheid van het stelsel wordt momenteel nog door de rechter beoordeeld naar aanleiding van dwangsommen die de gemeente oplegde aan overtreders.",
-      "rubriek": "ALG",
-      "tagBron": "ai",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-16T09:00:48.075Z",
-      "heeftTijd": true,
-      "woorden": 103,
-      "afgekapt": false,
-      "bronId": "samengesteld",
-      "bronNaam": "Samengesteld nieuws",
-      "ai": true,
-      "controle": "samengesteld-ok",
-      "eerstGezienOp": "2026-12-16T09:00:48.075Z",
-      "gecontroleerdOp": "2026-12-16T09:00:48.075Z",
-      "bronTitel": "Aanpak Zaanse vergunningplicht voor glazenwassers op landelijke agenda",
-      "bronLengte": 718,
-      "samengesteld": {
-        "bronnen": [
-          {
-            "bronId": "zaanstad-nieuws",
-            "bronNaam": "Zaanstad Nieuws",
-            "url": "https://zaanstad.nieuws.nl/bedrijvigheid/aanpak-glazenwassers-nu-landelijk-op-tafel-na-zaanse-primeur",
-            "titel": "Aanpak glazenwassers nu landelijk op tafel na Zaanse primeur",
-            "datum": "2026-12-13T09:58:00.000Z"
-          },
-          {
-            "bronId": "regiozaanstad",
-            "bronNaam": "regiozaanstad",
-            "url": "https://regiozaanstad.nl/zaanse-vergunningplicht-glazenwassers-landelijk-besproken/",
-            "titel": "Zaanse vergunningplicht glazenwassers landelijk besproken",
-            "datum": "2026-12-14T05:01:23.000Z"
-          }
-        ],
-        "eerste": "2026-12-13T09:58:00.000Z",
-        "laatste": "2026-12-14T05:01:23.000Z",
-        "model": "gemini-3.8-flash"
-      }
-    },
-    {
-      "id": "s-97a6b62b04-v1",
-      "groepId": "s-97a6b62b04",
-      "versie": 1,
-      "url": "https://zaanstad.nieuws.nl/gemeente/actie-van-rosa-tegen-blindheid-college-voor-waarde-cultuur",
-      "kop": "Rosa blinddoekt 23 standbeelden in Zaanstad uit protest tegen cultuurbezuinigingen",
-      "tekst": "Politieke partij Rosa heeft op zondag 13 december 23 standbeelden in Zaanstad voorzien van een blinddoek uit protest tegen aangekondigde bezuinigingen op kunst en cultuur. De partij wil daarmee aandacht vragen voor de gevolgen van het gemeentelijke beleid voor de culturele sector.\n\nVolgens de plannen wil het college in 2028 ruim 1,36 miljoen euro bezuinigen op cultuur, wat in 2029 en 2030 oploopt tot ruim 1,9 miljoen euro per jaar. Waar de bezuinigingen precies gaan vallen, is nog onduidelijk.",
-      "rubriek": "CUL",
-      "tagBron": "ai",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-16T09:00:48.075Z",
-      "heeftTijd": true,
-      "woorden": 79,
-      "afgekapt": false,
-      "bronId": "samengesteld",
-      "bronNaam": "Samengesteld nieuws",
-      "ai": true,
-      "controle": "samengesteld-ok",
-      "eerstGezienOp": "2026-12-16T09:00:48.075Z",
-      "gecontroleerdOp": "2026-12-16T09:00:48.075Z",
-      "bronTitel": "Rosa blinddoekt 23 standbeelden in Zaanstad uit protest tegen cultuurbezuinigingen",
-      "bronLengte": 498,
-      "samengesteld": {
-        "bronnen": [
-          {
-            "bronId": "zaanstad-nieuws",
-            "bronNaam": "Zaanstad Nieuws",
-            "url": "https://zaanstad.nieuws.nl/gemeente/actie-van-rosa-tegen-blindheid-college-voor-waarde-cultuur",
-            "titel": "Actie van Rosa tegen 'blindheid' college voor waarde cultuur",
-            "datum": "2026-12-13T14:00:00.000Z"
-          },
-          {
-            "bronId": "zaansactueel",
-            "bronNaam": "zaansactueel",
-            "url": "https://zaansactueel.nl/nieuws/rosa-blinddoekt-23-standbeelden-uit-protest-tegen-cultuurbezuinigingen/",
-            "titel": "ROSA blinddoekt 23 standbeelden uit protest tegen cultuurbezuinigingen",
-            "datum": "2026-12-13T15:00:25.000Z"
-          }
-        ],
-        "eerste": "2026-12-13T14:00:00.000Z",
-        "laatste": "2026-12-13T15:00:25.000Z",
-        "model": "gemini-3.8-flash"
-      }
-    },
-    {
       "id": "dc428a75c5-v1",
       "groepId": "dc428a75c5",
       "versie": 1,
@@ -9787,7 +9960,7 @@
       "ai": false,
       "controle": null,
       "eerstGezienOp": "2026-12-17T16:00:50.806Z",
-      "gecontroleerdOp": "2026-12-17T16:00:50.806Z",
+      "gecontroleerdOp": "2026-12-23T09:01:19.935Z",
       "bronTitel": "Vaststellen van het Beleid Toezicht & Handhaving Kinderopvang Gemeente Zaanstad 2026",
       "bronLengte": 164,
       "ruimVenster": true,
