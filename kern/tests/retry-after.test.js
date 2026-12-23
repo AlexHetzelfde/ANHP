@@ -43,3 +43,21 @@ test("een HTTP-datum stopt ook de dagelijkse ophaalpogingen", async t => {
   await assert.rejects(haalOp(url, 3), /HTTP 503/);
   assert.equal(verzoek.mock.callCount(), 1);
 });
+
+test("hercontrole na 520 gebruikt ANHP en deelt identificatie en pauze met foto's", async t => {
+  const { controleerFotoUrl } = require("../basis/foto-controle");
+  const url = "https://beelden.example/nieuws";
+  const verzoeken = [];
+  t.mock.method(global, "fetch", async (adres, opties) => {
+    verzoeken.push([adres, opties.headers["User-Agent"]]);
+    if (verzoeken.length === 1) return pauze("1");
+    return adres === url ? new Response("<html></html>") : pauze("60");
+  });
+  assert.equal(await isDirecteFeed(url, stil), false);
+  assert.equal(verzoeken.length, 2);
+  assert.equal(verzoeken[1][1], "ANHP/1.0");
+  assert.equal((await controleerFotoUrl(url + "/foto.jpg")).ok, false);
+  assert.equal(verzoeken[2][1], "ANHP/1.0");
+  await assert.rejects(haalOp(url + "/feed", 1), /HTTP 520/);
+  assert.equal(verzoeken.length, 3);
+});
