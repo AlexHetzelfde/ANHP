@@ -85,11 +85,19 @@ function rangschikRestTypes(types, pad, hints = new Set()) {
  * controleer of de eerste 2000 tekens een feed-root bevatten. Geen Gemini
  * nodig — de feed is zijn eigen referentie.
  */
-async function isDirecteFeed(url) {
+async function isDirecteFeed(url, logBijOntdekking = null) {
   try {
     const tekst = await haalOp(url, 1, { stil: true });
     return /<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000));
-  } catch {
+  } catch (fout) {
+    // De eerste feedcheck in verwerkRij wacht nooit. Alleen bij de eigenlijke
+    // ontdekking mag de bron na een korte serverpauze één keer opnieuw.
+    const ms = fout.wachtTot - Date.now();
+    if (logBijOntdekking && ms > 0 && ms <= 65000) {
+      logBijOntdekking.log("Retry-After: wacht " + Math.ceil(ms / 1000) + " seconden voor de hercontrole.");
+      await new Promise((klaar) => setTimeout(klaar, ms + 20));
+      return isDirecteFeed(url);
+    }
     return false;
   }
 }
@@ -556,7 +564,7 @@ async function ontdekBronIntern(opties) {
   // ---- Is de URL zelf een feed? Dan is er niets uit te zoeken, en is Gemini niet nodig.
   // Dit moet VOOR de Gemini-verplichting hieronder.
   log.log(`Controleren of ${url} een feed is...`);
-  if (await isDirecteFeed(url)) {
+  if (await isDirecteFeed(url, log)) {
     log.log(`  Ja — de URL is een RSS/Atom-feed. Direct testen als rss-bron (geen Gemini nodig).`);
     const testBronConfig = { ...basis, type: "rss", url };
     const oordeel = await testBron(testBronConfig, { feedModus: true, siteUrl: url });
@@ -604,7 +612,7 @@ async function ontdekBronIntern(opties) {
       verslag.push({ stap: "pagina-ophalen", kandidaat: `pagina ophalen: ${url}`, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0, ...(code ? { codes: [code] } : {}) });
 
       // De pagina is dicht, maar een feed staat soms wel open (sites sluiten de HTML af, niet de RSS). Eerst dat proberen.
-      const viaFeed = await probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag });
+      const viaFeed = fout.wachtTot > Date.now() ? null : await probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag });
       if (viaFeed) {
         return {
           bron: viaFeed.bron,
