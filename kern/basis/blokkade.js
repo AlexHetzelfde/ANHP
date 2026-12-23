@@ -109,6 +109,16 @@ function classificeerBlokkade(signalen) {
   const h = signalen.headers || {};
   const body = signalen.bodyStuk || "";
   const server = (h.server || "").toLowerCase();
+  // De naam van het CDN alleen bewijst geen blokkade of specifieke oorzaak.
+  if (status === 403 && server === "cloudfront" && /\brequest blocked\b/i.test(body)) {
+    return {
+      soort: "cloudfront-geweigerd", leverancier: "CloudFront", zekerheid: "sterk",
+      bewijs: bewijsUit(signalen) + "; Request blocked",
+      stopHerhaling: true,
+      tekst: "CloudFront weigert het verzoek (HTTP 403). De precieze reden is onbekend",
+      advies: "Controleer later opnieuw. Vraag bij aanhoudende weigeringen om een openbare feed of toestemming van de beheerder.",
+    };
+  }
   const isCloudflare = server.includes("cloudflare") || Boolean(h["cf-ray"]);
 
   const uitdaging =
