@@ -11,9 +11,13 @@ const {
 } = require("../basis/hulpmiddelen");
 const { scraperVoorType } = require("../scrapers/scraper-register");
 
-const LIJST_URL = "https://archief.zaanstad.nl/nieuws";
-const FEED_URL = "https://archief.zaanstad.nl/nieuws?format=feed&type=rss";
-const HOST = "archief.zaanstad.nl";
+const record = require("../../gemeenten/zaanstad/bronnen/archief-zaanstad-nieuws.json");
+const bron = { id: record.id, ...record.scraper };
+if (bron.type !== "rss") throw new Error("De kandidaatconfig moet type rss hebben.");
+if (bron.ophaalroute !== "anhp-user-agent") throw new Error("De kandidaatconfig moet de bewezen ANHP/1.0-route vastleggen.");
+const LIJST_URL = bron.ontdekUrl;
+const FEED_URL = bron.url;
+const HOST = new URL(FEED_URL).hostname;
 const ANHP_UA = "ANHP/1.0";
 const HERHALINGEN = 3;
 
@@ -64,17 +68,8 @@ async function main() {
 
   console.log("\n[LIVE] Simulatie dagelijkse scraper met vaste RSS-config en opgeslagen route");
   wisHostRoutes();
-  const bron = {
-    id: "archief-zaanstad-nieuws-live-proef",
-    naam: "Archief Zaanstad (live-proef)",
-    categorie: "lokaal",
-    type: "rss",
-    url: FEED_URL,
-    ontdekUrl: LIJST_URL,
-    ophaalroute: "anhp-user-agent",
-  };
   try {
-    const berichten = await scraperVoorType("rss")(bron);
+    const berichten = await scraperVoorType(bron.type)(bron);
     resultaten.dagelijkseScraper = {
       ok: true,
       route: gelukteRoute(HOST),
