@@ -720,13 +720,36 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
   return null;
 }
 
+// Een server kan ook bij een 5xx een expliciete wachttijd geven.
+// Deel die binnen deze run met de feedcheck en andere paden van dezelfde origin.
+const uitstelPerOrigin = new Map();
+
+function onthoudWachttijd(url, fout) {
+  const waarde = fout.signalen?.headers?.["retry-after"]?.trim();
+  if (!waarde || fout.blokkade?.soort !== "te-druk") return;
+  const nu = Date.now();
+  const tot = /^\d+$/.test(waarde) ? nu + Number(waarde) * 1000
+    : /^[A-Za-z]/.test(waarde) ? Date.parse(waarde) : NaN;
+  if (!Number.isSafeInteger(tot) || tot <= nu) return;
+  const origin = new URL(url).origin;
+  if (tot > (uitstelPerOrigin.get(origin)?.tot || 0)) uitstelPerOrigin.set(origin, { tot, fout });
+  fout.wachtTot = tot;
+}
+
+function controleerWachttijd(url) {
+  const origin = new URL(url).origin;
+  const uitstel = uitstelPerOrigin.get(origin);
+  if (uitstel && uitstel.tot > Date.now()) throw uitstel.fout;
+  if (uitstel) uitstelPerOrigin.delete(origin);
+}
+
 async function haalOpEcht(url, pogingen = 3, opties = {}) {
   let laatsteFout;
   let dispatcher;
   const timeoutMs = opties.timeoutMs || 20_000;
   const { hostname } = new URL(url);
   const routesAan = alternatieveRoutesAan(opties);
-  const vasteRoute = routesAan ? hostRoute(hostname) : null;
+  const vasteRoute = routesAan ? (hostRoute(hostname) || (opties.identificeerAnhp ? "anhp-user-agent" : null)) : null;
 
   const standaardHeaders = {
     "User-Agent": GEBRUIKERSAGENT,
@@ -789,9 +812,12 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
       const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
       const gebruikteRoute = ["browser-headers", "anhp-user-agent"].includes(vasteRoute) ? vasteRoute : "direct";
       registreerSucces(hostname, gebruikteRoute, url);
+      if (opties.identificeerAnhp && gebruikteRoute === "anhp-user-agent") zetHostRoute(hostname, gebruikteRoute);
       return tekst;
     } catch (fout) {
       laatsteFout = fout;
+      onthoudWachttijd(url, fout);
+      if (fout.wachtTot) break;
 
       if (
         fout.cause &&
@@ -833,7 +859,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
   }
 
   if (laatsteFout && laatsteFout.blokkade) {
-    if (routesAan && isWeigering(laatsteFout.blokkade)) {
+    if (!laatsteFout.wachtTot && routesAan && isWeigering(laatsteFout.blokkade)) {
       const alt = await probeerAlternatieveRoutes(url, hostname, laatsteFout, opties, timeoutMs, standaardHeaders, dispatcher, vasteRoute);
       if (alt) return alt.tekst;
     }
@@ -866,6 +892,7 @@ async function haalOp(url, pogingen = 3, opties = {}) {
   // Een POST met een andere body is een ander verzoek: de body hoort bij de cachesleutel.
   const sleutel = opties.body !== undefined ? `${opties.methode || "POST"} ${url}\n${opties.body}` : url;
   if (responsCache && responsCache.has(sleutel)) return responsCache.get(sleutel);
+  controleerWachttijd(url);
   const tekst = await haalOpEcht(url, pogingen, opties);
   if (responsCache) responsCache.set(sleutel, tekst);
   return tekst;
@@ -1586,6 +1613,9 @@ module.exports = {
   agendaUitDatums,
   parseerDatumTekst,
   GEBRUIKERSAGENT,
+  ANHP_USER_AGENT,
+  controleerWachttijd,
+  onthoudWachttijd,
   TZ,
   MAX_LEEFTIJD_DAGEN,
   IBABS_VENSTER_DAGEN,

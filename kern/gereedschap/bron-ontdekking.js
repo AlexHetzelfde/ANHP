@@ -85,11 +85,19 @@ function rangschikRestTypes(types, pad, hints = new Set()) {
  * controleer of de eerste 2000 tekens een feed-root bevatten. Geen Gemini
  * nodig — de feed is zijn eigen referentie.
  */
-async function isDirecteFeed(url) {
+async function isDirecteFeed(url, logBijOntdekking = null, identificeerAnhp = false) {
   try {
-    const tekst = await haalOp(url, 1, { stil: true });
+    const tekst = await haalOp(url, 1, { stil: true, identificeerAnhp });
     return /<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000));
-  } catch {
+  } catch (fout) {
+    // De eerste feedcheck in verwerkRij wacht nooit. Alleen bij de eigenlijke
+    // ontdekking mag de bron na een korte serverpauze één keer opnieuw.
+    const ms = fout.wachtTot - Date.now();
+    if (logBijOntdekking && ms > 0 && ms <= 65000) {
+      logBijOntdekking.log("Retry-After: wacht " + Math.ceil(ms / 1000) + " seconden voor de hercontrole.");
+      await new Promise((klaar) => setTimeout(klaar, ms + 20));
+      return isDirecteFeed(url, null, fout.status === 520);
+    }
     return false;
   }
 }
@@ -268,6 +276,40 @@ async function ontdekBron(opties) {
   }
 }
 
+async function controleerArtikeltekst(uit, opties, log) {
+  // Een WordPress-lijst kan kloppen terwijl de artikelstap alleen de metabeschrijving leest.
+  // Vergelijk twee extracties op dezelfde HTML, zonder extra verzoeken voor de vergelijking.
+  if (uit.bron.type === "wp-rest" && !uit.bron.detailSelector && !opties.detailSelector &&
+      !opties.voorbeeld && !uit.onbewezen && !uit.twijfelachtig && !uit.lijstAlleen &&
+      uit.oordeel?.geldig?.length >= 2) {
+    const { leidAfUitMeerdere } = require("./detail-selector");
+    const { haalTekstUitHtml } = require("../basis/hulpmiddelen");
+    const paginas = [];
+    const meer = await leidAfUitMeerdere(uit.oordeel.geldig, {
+      max: 5,
+      haalHtml: async url => {
+        const html = await haalOp(url, 1, { stil: true });
+        paginas.push(html);
+        return html;
+      },
+    });
+    if (meer.selector) {
+      let winst = 0, verlies = 0;
+      for (const html of paginas) {
+        const standaard = haalTekstUitHtml(html)?.tekst || "";
+        const gericht = haalTekstUitHtml(html, { detailSelector: meer.selector })?.tekst || "";
+        if (gericht.length < standaard.length) verlies++;
+        if (standaard.length <= 350 && gericht.length >= standaard.length + 150) winst++;
+      }
+      log.log("Artikelcontrole op " + paginas.length + " pagina's: " + winst + " duidelijk langere teksten, " + verlies + " kortere.");
+      if (winst >= 2 && !verlies && meer.dekking >= 0.8) {
+        uit.bron.detailSelector = meer.selector;
+        uit.info = [...(uit.info || []), "Automatisch tekstvak gekozen na vergelijking op meerdere artikelen: " + meer.selector];
+      }
+    }
+  }
+}
+
 // De bewezen route wordt opgeslagen en bij volgende runs door scraper-register.js geactiveerd.
 // Bij Firefox worden ook andere hosts van dezelfde site onthouden; artikelpagina's kunnen op een hoofddomein staan.
 async function naBewerking(uit, opties) {
@@ -300,6 +342,11 @@ async function naBewerking(uit, opties) {
     }
   } catch {
     // een url die niet te lezen is, valt eerder al op
+  }
+  try {
+    await controleerArtikeltekst(uit, opties, log);
+  } catch (fout) {
+    log.log("Extra controle van de artikeltekst mislukt: " + fout.message);
   }
   if (opties.fotoLadder === true && !uit.onbewezen && uit.oordeel) {
     try {
@@ -556,7 +603,7 @@ async function ontdekBronIntern(opties) {
   // ---- Is de URL zelf een feed? Dan is er niets uit te zoeken, en is Gemini niet nodig.
   // Dit moet VOOR de Gemini-verplichting hieronder.
   log.log(`Controleren of ${url} een feed is...`);
-  if (await isDirecteFeed(url)) {
+  if (await isDirecteFeed(url, log)) {
     log.log(`  Ja — de URL is een RSS/Atom-feed. Direct testen als rss-bron (geen Gemini nodig).`);
     const testBronConfig = { ...basis, type: "rss", url };
     const oordeel = await testBron(testBronConfig, { feedModus: true, siteUrl: url });
@@ -604,7 +651,7 @@ async function ontdekBronIntern(opties) {
       verslag.push({ stap: "pagina-ophalen", kandidaat: `pagina ophalen: ${url}`, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0, ...(code ? { codes: [code] } : {}) });
 
       // De pagina is dicht, maar een feed staat soms wel open (sites sluiten de HTML af, niet de RSS). Eerst dat proberen.
-      const viaFeed = await probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag });
+      const viaFeed = fout.wachtTot > Date.now() ? null : await probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag });
       if (viaFeed) {
         return {
           bron: viaFeed.bron,
@@ -1036,4 +1083,4 @@ function schrijfStapSamenvatting(markdown) {
   }
 }
 
-module.exports = { ontdekBron, maakRapport, restKandidaten, rangschikRestTypes, paginaTypeHints, isNegeerType, MAX_KANDIDATEN_REST, DATUM_REPARATIE_TYPES, agendaAchtig, verzamelPaginaLinks, soortVarianten, schrijfStapSamenvatting, bepaalSoort, isDirecteFeed, GEMINI_VERPLICHT_MELDING };
+module.exports = { controleerArtikeltekst, ontdekBron, maakRapport, restKandidaten, rangschikRestTypes, paginaTypeHints, isNegeerType, MAX_KANDIDATEN_REST, DATUM_REPARATIE_TYPES, agendaAchtig, verzamelPaginaLinks, soortVarianten, schrijfStapSamenvatting, bepaalSoort, isDirecteFeed, GEMINI_VERPLICHT_MELDING };
