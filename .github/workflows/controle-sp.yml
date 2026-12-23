@@ -19,3 +19,65 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: node --test tests/nieuws-sitemap*.test.js
+      - name: Bron toevoegen vanaf alleen de nieuwspagina
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node <<'NODE'
+          const path='../gemeenten/zaanstad/bronnen/zaanstreek-sp-nieuws.json'
+          const {id, scraper:{naam}}=require(path)
+          require("fs").renameSync(path,process.env.RUNNER_TEMP+'/oorspronkelijke-bron.json')
+          const {verwerkRij,echteDeps}=require('./gereedschap/voeg-bron-toe')
+          const gemeenten=require('./basis/gemeenten')
+          ;(async()=>{
+            const [u]=await verwerkRij([{nr:1,id,url:'https://zaanstreek.sp.nl/nieuws',naam,rubriek:'GEM',herkomst:'officieel'}],{categorie:'lokaal',soort:'nieuws',gemeenten:['zaanstad'],apiKey:process.env.GEMINI_API_KEY},{deps:echteDeps(),log:console,menu:gemeenten.gemeentenMenu(),negeer:gemeenten.menuNegeer()})
+            console.log("RESULT toevoeging",u.status,u.reden)
+            if(u.status!=='toegevoegd') throw Error("Niet toegevoegd")
+          })()
+          NODE
+      - name: Lees het nieuwe bestand in een afzonderlijk proces
+        run: |
+          node <<'NODE'
+          const {id,scraper}=require('../gemeenten/zaanstad/bronnen/zaanstreek-sp-nieuws.json')
+          const {scraperVoorType}=require('./scrapers/scraper-register')
+          const {neemGelezen}=require('./basis/leesverslag')
+          const {testBron}=require('./gereedschap/bron-poort')
+          const assert=require('node:assert/strict')
+          ;(async()=>{
+            console.log("RESULT config",JSON.stringify(scraper))
+            assert.equal(scraper.type,'nieuws-sitemap')
+            assert.ok(!scraper.onbevestigd)
+            const bron={id,...scraper}
+            const dag=await scraperVoorType(bron.type)(bron)
+            console.log('RESULT dag',neemGelezen(id),dag.length)
+            assert.ok(neemGelezen(id)>0)
+            assert.ok(dag.every(b=>require('./basis/hulpmiddelen').binnenLeeftijdsgrens(b.gepubliceerdOp,1)))
+            const o=await testBron(bron,{feedModus:true, siteUrl:bron.ontdekUrl})
+            for(const b of o.geldig)console.log("RESULT artikel",b.titel,b.gepubliceerdOp,b.samenvatting.length,b.samenvatting.slice(-48))
+            assert.equal(o.geslaagd,true)
+            assert.equal(o.geldig.length,5)
+            assert.ok(o.geldig.every(b=>b.tekstBron==='artikel' && b.samenvatting.length>100))
+          })()
+          NODE
+      - name: Doorloop de nieuwsdienst voor deze bron met een kopie van de bestaande status
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
+          const {id}=require('../gemeenten/zaanstad/bronnen/zaanstreek-sp-nieuws.json')
+          process.env.NHANP_DATA_DIR=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,'bron-'))
+          const oud=require('../data/zaanstad/status.json').bronnen[id]
+          fs.writeFileSync(path.join(process.env.NHANP_DATA_DIR,'status.json'),JSON.stringify({bronnen:{[id]:oud}}))
+          const gemeenten=require('./basis/gemeenten')
+          const selectie=gemeenten.bronnenVoor().filter(b=>b.id===id)
+          assert.equal(selectie.length,1)
+          gemeenten.bronnenVoor=()=>selectie
+          const gedeeld=require('./basis/gedeeld')
+          const {draai}=require('./nh-anp')
+          ;(async()=>{
+            await draai({apiKey:null,env:{NHANP_ALLES:'1'},scrape:gedeeld.scrapeAlleBronnen,schrijf:async()=>{}})
+            const b=JSON.parse(fs.readFileSync(path.join(process.env.NHANP_DATA_DIR,'bronstatus.json'))).bronnen[id]
+            console.log("RESULT status",oud.opeenvolgendLeeg,b.status,b.gevonden,b.diagnostiek.lijstRijen)
+            assert.equal(b.status,'gezond')
+            assert.ok(b.diagnostiek.lijstRijen>0)
+          })()
+          NODE
