@@ -276,6 +276,40 @@ async function ontdekBron(opties) {
   }
 }
 
+async function controleerArtikeltekst(uit, opties, log) {
+  // Een WordPress-lijst kan kloppen terwijl de artikelstap alleen de metabeschrijving leest.
+  // Vergelijk twee extracties op dezelfde HTML, zonder extra verzoeken voor de vergelijking.
+  if (uit.bron.type === "wp-rest" && !uit.bron.detailSelector && !opties.detailSelector &&
+      !opties.voorbeeld && !uit.onbewezen && !uit.twijfelachtig && !uit.lijstAlleen &&
+      uit.oordeel?.geldig?.length >= 2) {
+    const { leidAfUitMeerdere } = require("./detail-selector");
+    const { haalTekstUitHtml } = require("../basis/hulpmiddelen");
+    const paginas = [];
+    const meer = await leidAfUitMeerdere(uit.oordeel.geldig, {
+      max: 5,
+      haalHtml: async url => {
+        const html = await haalOp(url, 1, { stil: true });
+        paginas.push(html);
+        return html;
+      },
+    });
+    if (meer.selector) {
+      let winst = 0, verlies = 0;
+      for (const html of paginas) {
+        const standaard = haalTekstUitHtml(html)?.tekst || "";
+        const gericht = haalTekstUitHtml(html, { detailSelector: meer.selector })?.tekst || "";
+        if (gericht.length < standaard.length) verlies++;
+        if (standaard.length <= 350 && gericht.length >= standaard.length + 150) winst++;
+      }
+      log.log("Artikelcontrole op " + paginas.length + " pagina's: " + winst + " duidelijk langere teksten, " + verlies + " kortere.");
+      if (winst >= 2 && !verlies && meer.dekking >= 0.8) {
+        uit.bron.detailSelector = meer.selector;
+        uit.info = [...(uit.info || []), "Automatisch tekstvak gekozen na vergelijking op meerdere artikelen: " + meer.selector];
+      }
+    }
+  }
+}
+
 // De bewezen route wordt opgeslagen en bij volgende runs door scraper-register.js geactiveerd.
 // Bij Firefox worden ook andere hosts van dezelfde site onthouden; artikelpagina's kunnen op een hoofddomein staan.
 async function naBewerking(uit, opties) {
@@ -309,36 +343,10 @@ async function naBewerking(uit, opties) {
   } catch {
     // een url die niet te lezen is, valt eerder al op
   }
-  // Een WordPress-lijst kan kloppen terwijl de artikelstap alleen de metabeschrijving leest.
-  // Vergelijk twee extracties op dezelfde HTML, zonder extra verzoeken voor de vergelijking.
-  if (uit.bron.type === "wp-rest" && !uit.bron.detailSelector && !opties.detailSelector &&
-      !opties.voorbeeld && !uit.onbewezen && !uit.twijfelachtig && !uit.lijstAlleen &&
-      uit.oordeel?.geldig?.length >= 2) {
-    const { leidAfUitMeerdere } = require("./detail-selector");
-    const { haalTekstUitHtml } = require("../basis/hulpmiddelen");
-    const paginas = [];
-    const meer = await leidAfUitMeerdere(uit.oordeel.geldig, {
-      max: 5,
-      haalHtml: async url => {
-        const html = await haalOp(url, 1, { stil: true });
-        paginas.push(html);
-        return html;
-      },
-    });
-    if (meer.selector) {
-      let winst = 0, verlies = 0;
-      for (const html of paginas) {
-        const standaard = haalTekstUitHtml(html)?.tekst || "";
-        const gericht = haalTekstUitHtml(html, { detailSelector: meer.selector })?.tekst || "";
-        if (gericht.length < standaard.length) verlies++;
-        if (standaard.length <= 350 && gericht.length >= standaard.length + 150) winst++;
-      }
-      log.log("Artikelcontrole op " + paginas.length + " pagina's: " + winst + " duidelijk langere teksten, " + verlies + " kortere.");
-      if (winst >= 2 && !verlies && meer.dekking >= 0.8) {
-        uit.bron.detailSelector = meer.selector;
-        uit.info = [...(uit.info || []), "Automatisch tekstvak gekozen na vergelijking op meerdere artikelen: " + meer.selector];
-      }
-    }
+  try {
+    await controleerArtikeltekst(uit, opties, log);
+  } catch (fout) {
+    log.log("Extra controle van de artikeltekst mislukt: " + fout.message);
   }
   if (opties.fotoLadder === true && !uit.onbewezen && uit.oordeel) {
     try {
@@ -1075,4 +1083,4 @@ function schrijfStapSamenvatting(markdown) {
   }
 }
 
-module.exports = { ontdekBron, maakRapport, restKandidaten, rangschikRestTypes, paginaTypeHints, isNegeerType, MAX_KANDIDATEN_REST, DATUM_REPARATIE_TYPES, agendaAchtig, verzamelPaginaLinks, soortVarianten, schrijfStapSamenvatting, bepaalSoort, isDirecteFeed, GEMINI_VERPLICHT_MELDING };
+module.exports = { controleerArtikeltekst, ontdekBron, maakRapport, restKandidaten, rangschikRestTypes, paginaTypeHints, isNegeerType, MAX_KANDIDATEN_REST, DATUM_REPARATIE_TYPES, agendaAchtig, verzamelPaginaLinks, soortVarianten, schrijfStapSamenvatting, bepaalSoort, isDirecteFeed, GEMINI_VERPLICHT_MELDING };
