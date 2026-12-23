@@ -667,7 +667,7 @@ async function ontdekBronIntern(opties) {
     // de site laat zich nu niet lezen, maar dat zegt niets over de bron zelf. Probeer daarom eerst een feed
     // op een alternatieve URL. Lukt dat niet, dan wordt de bron onbevestigd bewaard en kan een latere run
     // hem opnieuw bewijzen.
-    if (ONBEWIJSBAAR.test(String(fout && fout.message)) || isNetwerkFout(fout)) {
+    if (fout?.blokkade?.stopHerhaling || ONBEWIJSBAAR.test(String(fout && fout.message)) || isNetwerkFout(fout)) {
       // oorzaakTekst bevat bij een herkende blokkade ook wat voor soort het is en wat eraan te doen valt (basis/blokkade.js).
       const reden = `${fout.message}${oorzaakTekst(fout)}`;
       const blokkade = fout.blokkade || null;
