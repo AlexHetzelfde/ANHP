@@ -287,3 +287,50 @@ test("Bron toevoegen vindt een Joomla-queryfeed als Anubis de nieuwspagina blokk
   assert.ok(uit.verslag.some((v) => (v.codes || []).includes("blokkade-anubis-uitdaging")), "Anubis staat met een herkenbare redencode in het verslag");
   assert.ok(uit.info.some((regel) => regel.includes(feedUrl)), "het rapport noemt de alternatieve feed");
 });
+
+
+test("Bron toevoegen probeert een Joomla-feed ook als de nieuwspagina een time-out geeft", async () => {
+  const basis = "https://joomla-timeout.test";
+  const feedUrl = basis + "/nieuws?format=feed&type=rss";
+  const aanvragen = [];
+  const anubisHtml = '<!doctype html><html lang="nl"><head>' +
+    '<title>Checking if you&#39;re human... Please wait.</title>' +
+    '<link rel="stylesheet" href="/.within.website/x/xess/xess.min.css?cachebuster=v1.28.2">' +
+    '</head><body></body></html>';
+  const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>Nieuws</title><link>${basis}/nieuws</link>${Array.from({ length: 10 }, (_, i) => {
+    const datum = new Date(Date.now() - i * 3 * 60 * 60_000).toUTCString();
+    return `<item><title>Archiefbericht ${i + 1} over de gemeente</title><link>${basis}/nieuws/bericht-${i + 1}</link><pubDate>${datum}</pubDate><description>${"Een bruikbare samenvatting van dit gemeentelijke archiefbericht. ".repeat(4)}</description></item>`;
+  }).join("")}</channel></rss>`;
+
+  const uit = await metNetwerk(async (url, opties) => {
+    const u = new URL(url);
+    const userAgent = opties.headers && (opties.headers["User-Agent"] || opties.headers["user-agent"]);
+    aanvragen.push({ url: u.toString(), userAgent });
+
+    if (u.pathname === "/nieuws" && !u.search) {
+      throw new AggregateError([new Error("connect ETIMEDOUT")], "fetch failed");
+    }
+    if (u.pathname === "/nieuws" && u.searchParams.get("format") === "feed" && u.searchParams.get("type") === "rss") {
+      return userAgent === "ANHP/1.0"
+        ? antwoord(200, xml, { "content-type": "application/rss+xml; charset=utf-8" })
+        : antwoord(403, anubisHtml, { server: "nginx", "content-type": "text/html; charset=utf-8" });
+    }
+    return antwoord(404, "niet gevonden", { server: "nginx" });
+  }, () => ontdekBron({
+    url: basis + "/nieuws",
+    id: "joomla-timeout-nieuws",
+    naam: "Testarchief",
+    categorie: "lokaal",
+    soort: "nieuws",
+    vraagGemini: nepGemini,
+    log: stil,
+  }));
+
+  assert.ok(uit.bron, uit.fout);
+  assert.equal(uit.bron.type, "rss");
+  assert.equal(uit.bron.url, feedUrl);
+  assert.equal(uit.bron.ophaalroute, "anhp-user-agent");
+  assert.equal(uit.bron.onbevestigd, undefined, "een bewezen feed mag nooit onbevestigd worden opgeslagen");
+  assert.ok(aanvragen.some((a) => a.url === basis + "/nieuws" && a.userAgent !== "ANHP/1.0"), "de time-out van de overzichtspagina is nagebootst");
+  assert.ok(aanvragen.some((a) => a.url === feedUrl && a.userAgent === "ANHP/1.0"), "de feed is via de alternatieve route gelezen");
+});
