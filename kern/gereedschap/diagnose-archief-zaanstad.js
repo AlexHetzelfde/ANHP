@@ -188,7 +188,9 @@ async function main() {
   const samenvatting = {
     lijstGeslaagd: resultaten.lijst.filter((r) => r.ok).length,
     feedGeslaagd: resultaten.feed.filter((r) => r.ok).length,
-    bronToevoegenGeslaagd: resultaten.bronToevoegen?.ok === true,\n    dagelijkseNaOntdekkingGeslaagd: resultaten.bronToevoegen?.dagelijkseProef?.ok === true,\n    dagelijkseScraperGeslaagd: resultaten.dagelijkseScraper?.ok === true,
+    bronToevoegenGeslaagd: resultaten.bronToevoegen?.ok === true,
+    dagelijkseNaOntdekkingGeslaagd: resultaten.bronToevoegen?.dagelijkseProef?.ok === true,
+    dagelijkseScraperGeslaagd: resultaten.dagelijkseScraper?.ok === true,
     relay: resultaten.relay,
     routesLijst: resultaten.lijst.map((r) => r.route || null),
     routesFeed: resultaten.feed.map((r) => r.route || null),
