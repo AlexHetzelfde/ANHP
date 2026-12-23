@@ -13,6 +13,7 @@ on:
       - "kern/scrapers/**"
       - "kern/tests/archief-zaanstad-route.test.js"
       - "kern/tests/redirect-grens.test.js"
+      - "kern/tests/ontdekking-blokkade.test.js"
       - "kern/tests/archief-zaanstad-discovery-diagnostics.test.js"
   workflow_dispatch:
 
@@ -51,5 +52,5 @@ jobs:
           NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
           NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
         run: |
-          node --test tests/archief-zaanstad-route.test.js tests/archief-zaanstad-discovery-diagnostics.test.js tests/redirect-grens.test.js
+          node --test tests/archief-zaanstad-route.test.js tests/archief-zaanstad-discovery-diagnostics.test.js tests/redirect-grens.test.js tests/ontdekking-blokkade.test.js
           node gereedschap/diagnose-archief-zaanstad.js
