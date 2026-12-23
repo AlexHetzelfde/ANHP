@@ -1,4 +1,4 @@
-name: Vergelijk echte nieuwslijsten, artikeltekst, Gemini en RSS op de werkbranch
+name: Test bron toevoegen en de volledige nieuwsdienst met drie geïsoleerde bronnen
 on:
   push:
     branches: [onderzoek/hhnk-nieuws]
@@ -30,55 +30,70 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           node <<'NODE'
+          const fs = require("node:fs"), path = require("node:path"), http = require("node:http");
           const assert = require("node:assert/strict");
-          const cheerio = require("cheerio");
-          const { metChromium } = require("./basis/chromium-ophalen");
-          const { probeerGeneriekePatronen } = require("./scrapers/generieke-lijst");
-          const { haalTekstUitHtml } = require("./basis/hulpmiddelen");
-          const { geminiAnalyse } = require("./gereedschap/gemini-recept-lus");
-          const { verzamelPaginaLinks } = require("./gereedschap/bron-ontdekking");
-          const { scraperVoorType } = require("./scrapers/scraper-register");
-          const bronnen = require("./basis/gemeenten").bronnenVoor();
-          const read = async url => {
-            const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
-            if (res.status !== 200 || res.headers.has("cf-mitigated") || res.headers.has("x-amzn-waf-action")) throw Error("HTTP "+res.status);
-            const html = await res.text();
-            if (/cf-chl|challenge-platform|request blocked|access denied/i.test(html)) throw Error("Controlepagina");
-            return html;
-          };
-          (async()=>{
-            let totaal = 0, ai = 0;
-            for(const id of ["vrk-nieuws","rekenkamer-amsterdam-zaanstad","landschapnoordholland-nieuws"]){
-              try {
-                const bron = bronnen.find(b=>b.id===id);
-                const html = await read(bron.url);
-                const $ = cheerio.load(html);
-                const lijst = probeerGeneriekePatronen($, bron);
-                assert.ok(lijst?.berichten.length, "geen directe lijst");
-                const item = lijst.berichten.find(b=>new URL(b.url).origin===new URL(bron.url).origin && b.gepubliceerdOp);
-                assert.ok(item, "geen datum of link");
-                const tekst = haalTekstUitHtml(await read(item.url), {detailSelector:bron.detailSelector,titel:item.titel});
-                console.log("METING",id,"direct",lijst.berichten.length, "tekens",tekst?.tekst?.length, item.url);
-                if(!ai && process.env.GEMINI_API_KEY) {
-                  const a = await geminiAnalyse({$,html,url:bron.url,paginaLinks:verzamelPaginaLinks($,bron.url),apiKey:process.env.GEMINI_API_KEY,verslag:[],log:console});
-                  ai = a.referentie.length;
-                  console.log("METING Gemini",id,ai,"referenties");
-                }
-                await metChromium({...bron,berichtSelector:lijst.selector}, async s=>{
-                  const render = await s.haalLijst();
-                  const match = render.berichten.find(b=>b.url===item.url);
-                  assert.equal(match?.titel,item.titel);
-                  assert.equal(match?.gepubliceerdOp,item.gepubliceerdOp);
-                  const detail = await s.haalTekst(item.url,{titel:item.titel});
-                  console.log("METING",id,"chromium",render.berichten.length,"tekens",detail.tekst.length,"exact",detail.tekst===tekst?.tekst,"alleLinks",lijst.berichten.every(x=>render.berichten.some(y=>x.url===y.url)));
-                  assert.ok(detail.tekst.length>=100);
-                });
-                totaal++;
-              }catch(e){ console.log("METING fout",id,e.message.split("\n")[0].slice(0,120)); }
+          const {once} = require("node:events");
+          const tmp = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, "anhp-"));
+          Object.assign(process.env, {
+            NHANP_GEMEENTEN_DIR:path.join(tmp,"gemeenten"), NHANP_DATA_DIR:path.join(tmp,"data"),
+            NHANP_DEKKING_BESTAND:path.join(tmp,"gemeenten.json"), NHANP_RUNCAP:"2",
+            NHANP_AGENDA_CAP:"0", NHANP_CLUSTER_CAP:"0", NHANP_HERPOGING_MAX:"0", ALERT_MODUS:"log",
+          });
+          const dir = path.join(tmp, "gemeenten/_regio/bronnen");
+          fs.mkdirSync(dir,{recursive:true});
+          fs.mkdirSync(process.env.NHANP_DATA_DIR);
+          for(const id of ["vrk-nieuws","vng-nieuws"]){
+            const file = id+".json";
+            fs.copyFileSync(path.join("../gemeenten/_regio/bronnen",file),path.join(dir,file));
+          }
+          const hits = [];
+          const nu = Date.now();
+          const items = ["Nieuwe fietsbrug in het centrum","Station krijgt extra fietsenstalling","Onderhoud aan het stadspark","Nieuwe dienstregeling op de pont"].map((titel,i)=>({
+            titel,url:"/actueel/bericht-"+i,datum:new Date(nu-[1,24,80,150][i]*3600000).toISOString()
+          }));
+          const kaarten = items.map(b=>`<article><h2><a href="${b.url}">${b.titel}</a></h2><time datetime="${b.datum}">${b.datum}</time></article>`).join("");
+          const server = http.createServer((req,res)=>{
+            res.setHeader("Content-Type","text/html; charset=utf-8");
+            if(req.url==="/actueel") return res.end(`<html lang="nl"><head><title>Nieuws uit de regio</title></head><body><main id="app"></main><script>
+              document.cookie="lijst=ja; path=/";
+              setTimeout(()=>document.querySelector("main").innerHTML=${JSON.stringify(kaarten)},200);
+            </script></body></html>`);
+            const item = items.find(b=>b.url===req.url);
+            if(item && req.headers.cookie==="lijst=ja"){
+              hits.push(req.url);
+              return res.end(`<article><h1>${item.titel}</h1><p>Dit is een fictief testbericht voor de redactietest. De werkzaamheden beginnen deze week in Zaandam. Het verkeer kan de alternatieve route langs het water gebruiken. De gemeente informeert alle omwonenden over de planning en de bereikbaarheid van hun woning. Dit is de laatste alinea van het bericht.</p></article>`);
             }
-            const feed = bronnen.find(b=>b.id==="vng-nieuws");
-            const items = await scraperVoorType(feed.type)(feed);
-            console.log("METING VNG RSS",items.length,"met datum",items.filter(x=>x.gepubliceerdOp).length);
-            assert.ok(items.length && ai && totaal>=2);
-          })()
+            res.statusCode=404; res.end("Niet gevonden");
+          });
+          (async()=>{
+            server.listen(0,"127.0.0.1");await once(server,"listening");
+            const url = "http://127.0.0.1:"+server.address().port+"/actueel";
+            const { ontdekBron } = require("./gereedschap/bron-ontdekking");
+            const { schrijfBron } = require("./gereedschap/bronnen-schrijver");
+            const { testBron } = require("./gereedschap/bron-poort");
+            const gemeenten = require("./basis/gemeenten");
+            const apiKey = process.env.GEMINI_API_KEY;
+            assert.ok(apiKey,"Gemini ontbreekt");
+            const uit = await ontdekBron({url,id:"praktijk-js",naam:"Praktijktest",soort:"nieuws",apiKey,referentiePogingen:1,fotoLadder:true});
+            console.log("METING ontdekking",uit.bron?.ophaalroute,uit.oordeel?.tekstTekst,uit.fout);
+            assert.equal(uit.bron?.ophaalroute,"chromium");
+            await schrijfBron(uit.bron,"regio",{doelMap:"_regio",profiel:{rubriek:"PRV",herkomst:"organisatie",prio:4,herschrijf:true}});
+            const bronnen = gemeenten.bronnenVoor();
+            console.log("METING bronnen",bronnen.map(b=>b.id));
+            assert.deepEqual(bronnen.map(b=>b.id).sort(),["praktijk-js","vng-nieuws","vrk-nieuws"]);
+            const bron = bronnen.find(b=>b.id==="praktijk-js");
+            assert.equal(bron.ophaalroute,"chromium");
+            const hersteld = await testBron(bron);
+            console.log("METING hertest",hersteld.geslaagd,hersteld.tekstTekst);
+            assert.ok(hersteld.geslaagd);
+            hits.length=0;
+            const { draai } = require("./nh-anp");
+            const uitkomst = await draai();
+            for(const [id,b] of Object.entries(uitkomst.status.bronnen))console.log("METING run",id,b.gevonden,JSON.stringify(b.diagnostiek));
+            console.log("METING resultaten",uitkomst.records.length,"detailverzoeken",JSON.stringify(hits),"AI",uitkomst.status.gemini.gebruikt);
+            assert.equal(uitkomst.status.bronnen[bron.id].gevonden,4);
+            assert.deepEqual(hits.sort(),items.slice(0,2).map(b=>b.url));
+            assert.ok(uitkomst.status.bronnen[bron.id].diagnostiek.nieuwsDetail.metTekst===2);
+            assert.ok(uitkomst.status.bronnen["vng-nieuws"].gevonden>0 && uitkomst.status.bronnen["vrk-nieuws"].gevonden>0);
+          })().finally(()=>server.close());
           NODE
