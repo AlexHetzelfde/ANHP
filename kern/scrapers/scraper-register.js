@@ -58,7 +58,7 @@ const SCRAPER_PER_TYPE = {
 
 // Elke scraper loopt hier door dezelfde voorzieningen, zodat ze voor élke bron gelden en niet per scraper
 // of per site apart gebouwd hoeven te worden:
-//  1. De ophaalroute die bij het toevoegen is vastgelegd (browser-headers, relay of firefox) wordt voor de host
+//  1. De ophaalroute die bij het toevoegen is vastgelegd (browser-headers, anhp-user-agent, relay of firefox) wordt voor de host
 //     van de bron gezet. Eventuele extra artikelhosts worden eveneens vastgezet.
 //  2. Wat een scraper oplevert wordt van onzichtbare tekens ontdaan (zachte afbreektekens, zero-width tekens,
 //     harde spaties) in titel en samenvatting.
@@ -68,7 +68,7 @@ function pasOphaalrouteToe(bron) {
   if (!bron || typeof bron.ophaalroute !== "string" || !bron.ophaalroute || !bron.url) return;
   try {
     const hosts = [new URL(bron.url).hostname, ...(Array.isArray(bron.ophaalrouteDomeinen) ? bron.ophaalrouteDomeinen : [])];
-    for (const host of new Set(hosts)) zetHostRoute(host, bron.ophaalroute, bron.browser || null);
+    for (const host of new Set(hosts)) zetHostRoute(host, bron.ophaalroute, bron.browser || null, "bronbestand");
   } catch {
     // Een url die niet te lezen is, valt verderop in de scraper zelf op.
   }
