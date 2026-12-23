@@ -18,6 +18,7 @@ const CATEGORIEEN = {
   "te-druk": { tekst: "De site vraagt om rustiger aan te doen (HTTP 429).", tijdelijk: true, soort: "wachten", oorzaak: "We halen te vaak op, of de site is erg streng." },
   verbinding: { tekst: "Er kwam geen verbinding tot stand met de site.", tijdelijk: true, soort: "wachten", oorzaak: "De site ligt plat of de verbinding viel weg." },
   "vaste-blokkade": { tekst: "De site laat ons bewust niet binnen: een botbeveiliging (zoals Anubis of Cloudflare) weigert onze scraper.", tijdelijk: false, soort: "vaste-blokkade", oorzaak: OORZAAK_BLOKKADE_ONZEKER },
+  "cloudfront-geweigerd": { tekst: "CloudFront heeft het verzoek geweigerd (HTTP 403).", tijdelijk: false, soort: "cloudfront", oorzaak: "De weigering is bevestigd. Uit het antwoord blijkt niet waarom het verzoek is geblokkeerd." },
   geblokkeerd: { tekst: "De site weigert ons (HTTP 401 of 403): we zijn waarschijnlijk geblokkeerd.", tijdelijk: false, soort: "blokkade", oorzaak: "Botbeveiliging, of de pagina is niet meer openbaar." },
   verdwenen: { tekst: "De pagina bestaat niet meer (HTTP 404 of 410): de site is mogelijk verhuisd.", tijdelijk: false, soort: "adres", oorzaak: "De pagina is verplaatst of verwijderd." },
   dns: { tekst: "Het adres van de site bestaat niet (meer).", tijdelijk: false, soort: "adres", oorzaak: "De domeinnaam is gewijzigd, verlopen of verkeerd getypt." },
@@ -47,6 +48,7 @@ function classificeer(bericht, { blokkade } = {}) {
   else {
     const code = httpCode(tekst);
     if ((blokkade && isVasteBlokkade(blokkade)) || blokkadeUitTekst(tekst)) categorie = "vaste-blokkade";
+    else if (blokkade?.soort === "cloudfront-geweigerd" || /CloudFront weigert het verzoek \(HTTP 403\)/i.test(tekst)) categorie = "cloudfront-geweigerd";
     else if (code === 401 || code === 403 || /forbidden|access denied|captcha/i.test(tekst)) categorie = "geblokkeerd";
     else if (code === 404 || code === 410) categorie = "verdwenen";
     else if (code === 429) categorie = "te-druk";
@@ -77,6 +79,7 @@ function advies(categorie, { kan, status, aanhoudend } = {}) {
     if (aanhoudend) return "Dit is een bewuste bot-beveiliging, geen storing: opnieuw proberen of herstellen lost het niet op. Vraag de beheerder van de site om een feed of om toelating, of kies een andere ophaalroute. De bron wordt regelmatig opnieuw geprobeerd (bij blijvende fouten minder vaak) en herstelt vanzelf als de blokkade verdwijnt.";
     return "Nog niets aanpassen: de bron wordt regelmatig opnieuw geprobeerd. Open hem alvast in je browser om te zien of hij daar wel werkt. Houdt de blokkade aan, dan zegt de bronstatus dat en volgt het advies om de beheerder om een feed of toelating te vragen.";
   }
+  if (soort === "cloudfront") return "Behoud de configuratie en controleer de volgende run. Vraag bij aanhoudende weigeringen de beheerder om toegang of een openbare feed.";
   if (soort === "blokkade") return "Open de bron in je browser. Werkt die daar wel, dan weert de site onze scraper. Start \"Bron toevoegen\" opnieuw met vervang: die probeert dan ook de feed, een andere route en (als die is ingesteld) de relay en zegt welke soort blokkade het is. Of vraag de beheerder om toegang.";
   if (soort === "adres") return zelf ? "Zoek het juiste adres en start Bron toevoegen met hetzelfde id en de nieuwe url." : `Zoek het juiste adres. ${code}`;
   if (soort === "opbouw") {
