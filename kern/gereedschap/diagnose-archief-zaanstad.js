@@ -1,0 +1,110 @@
+"use strict";
+
+// Tijdelijke live-diagnose voor Archief Zaanstad.
+// Dit script schrijft niets naar de bronbestanden. Het vergelijkt de overzichtspagina
+// met het concrete Joomla-RSS-endpoint vanaf de GitHub Actions-runner.
+
+const {
+  haalOp,
+  gelukteRoute,
+  wisHostRoutes,
+} = require("../basis/hulpmiddelen");
+const { scraperVoorType } = require("../scrapers/scraper-register");
+
+const LIJST_URL = "https://archief.zaanstad.nl/nieuws";
+const FEED_URL = "https://archief.zaanstad.nl/nieuws?format=feed&type=rss";
+const HOST = "archief.zaanstad.nl";
+const ANHP_UA = "ANHP/1.0";
+const HERHALINGEN = 3;
+
+const wacht = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function meetInhoud(tekst) {
+  const rss = /<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2500));
+  const items = (tekst.match(/<item(?:\s|>)/gi) || []).length;
+  const alternate = /rel=["']alternate["'][^>]+(rss|atom)|type=["'][^"']*(rss|atom)/i.test(tekst);
+  return {
+    tekens: tekst.length,
+    rss,
+    items,
+    linkNaarFeed: alternate,
+    anubis: /within\.website|checking if you.?re human/i.test(tekst),
+  };
+}
+
+async function probeer(label, url, ronde) {
+  wisHostRoutes();
+  console.log(`\n[LIVE] ${label} | ronde ${ronde}/${HERHALINGEN} | ${url}`);
+  try {
+    const tekst = await haalOp(url, 1, { timeoutMs: 15_000 });
+    const route = gelukteRoute(HOST);
+    console.log(`[LIVE-RESULT] OK | route=${route} | ${JSON.stringify(meetInhoud(tekst))}`);
+    return { ok: true, route, ...meetInhoud(tekst) };
+  } catch (fout) {
+    console.log(`[LIVE-RESULT] FAIL | fout=${fout.message} | blokkade=${fout.blokkade?.soort || "geen"} | routes=${JSON.stringify(fout.probeerdeRoutes || ["direct"])}`);
+    return { ok: false, fout: fout.message, blokkade: fout.blokkade?.soort || null, routes: fout.probeerdeRoutes || ["direct"] };
+  }
+}
+
+async function main() {
+  console.log("[LIVE] Archief Zaanstad diagnostiek");
+  console.log(`[LIVE] Runner-tijd: ${new Date().toISOString()}`);
+  console.log(`[LIVE] ANHP User-Agent: ${ANHP_UA}`);
+  const resultaten = { lijst: [], feed: [], dagelijkseScraper: null };
+
+  for (let i = 1; i <= HERHALINGEN; i++) {
+    resultaten.lijst.push(await probeer("overzichtspagina", LIJST_URL, i));
+    await wacht(1000);
+  }
+
+  for (let i = 1; i <= HERHALINGEN; i++) {
+    resultaten.feed.push(await probeer("Joomla RSS-feed", FEED_URL, i));
+    await wacht(1000);
+  }
+
+  console.log("\n[LIVE] Simulatie dagelijkse scraper met vaste RSS-config en opgeslagen route");
+  wisHostRoutes();
+  const bron = {
+    id: "archief-zaanstad-nieuws-live-proef",
+    naam: "Archief Zaanstad (live-proef)",
+    categorie: "lokaal",
+    type: "rss",
+    url: FEED_URL,
+    ontdekUrl: LIJST_URL,
+    ophaalroute: "anhp-user-agent",
+  };
+  try {
+    const berichten = await scraperVoorType("rss")(bron);
+    resultaten.dagelijkseScraper = {
+      ok: true,
+      route: gelukteRoute(HOST),
+      aantal: berichten.length,
+      nieuwste: berichten[0]?.titel || null,
+    };
+    console.log(`[LIVE-RESULT] DAGELIJKSE-SCRAPER OK | ${JSON.stringify(resultaten.dagelijkseScraper)}`);
+  } catch (fout) {
+    resultaten.dagelijkseScraper = {
+      ok: false,
+      fout: fout.message,
+      blokkade: fout.blokkade?.soort || null,
+      routes: fout.probeerdeRoutes || ["direct"],
+    };
+    console.log(`[LIVE-RESULT] DAGELIJKSE-SCRAPER FAIL | ${JSON.stringify(resultaten.dagelijkseScraper)}`);
+  }
+
+  const samenvatting = {
+    lijstGeslaagd: resultaten.lijst.filter((r) => r.ok).length,
+    feedGeslaagd: resultaten.feed.filter((r) => r.ok).length,
+    dagelijkseScraperGeslaagd: resultaten.dagelijkseScraper?.ok === true,
+    routesLijst: resultaten.lijst.map((r) => r.route || null),
+    routesFeed: resultaten.feed.map((r) => r.route || null),
+    dagelijkseScraper: resultaten.dagelijkseScraper,
+  };
+  console.log(`\n[LIVE-SAMENVATTING] ${JSON.stringify(samenvatting, null, 2)}`);
+  // Dit is een diagnose, geen productie-healthcheck: een tijdelijk geblokkeerde site maakt de workflow niet rood.
+}
+
+main().catch((fout) => {
+  console.error("[LIVE-DIAGNOSE-CRASH]", fout.stack || fout.message || String(fout));
+  process.exitCode = 1;
+});
