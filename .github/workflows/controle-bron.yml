@@ -26,6 +26,8 @@ jobs:
           const {verwerkRij,echteDeps}=require('./gereedschap/voeg-bron-toe')
           const gemeenten=require('./basis/gemeenten')
           const {id,scraper}=require('../gemeenten/zaanstad/bronnen/zaanprimair-actueel.json')
+          const {zetHostRoute}=require('./basis/hulpmiddelen')
+          zetHostRoute(new URL(scraper.url).hostname,'anhp-user-agent')
           const fn=global.fetch
           global.fetch=async(...args)=>{
             const r=await fn(...args)
@@ -33,6 +35,7 @@ jobs:
             return r
           }
           ;(async()=>{
+            await new Promise(r=>setTimeout(r, Math.max(0,Date.parse("2026-12-23T15:53:05Z")-Date.now())))
             if(!process.env.GEMINI_API_KEY)throw Error('API-sleutel ontbreekt')
             const [u]=await verwerkRij([{nr:1,id,url:scraper.url}],{vervang:true,categorie:'lokaal',soort:'nieuws',gemeenten:['zaanstad'],apiKey:process.env.GEMINI_API_KEY},{deps:echteDeps(),log:console,menu:gemeenten.gemeentenMenu(),negeer:gemeenten.menuNegeer()})
             console.log('RESULT',u.status,u.reden)
