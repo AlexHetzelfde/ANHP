@@ -97,6 +97,15 @@ function bewijsUit(signalen) {
   return delen.join("; ");
 }
 
+// Sommige controles zijn volgens HTTP succesvol. Controleer de gedocumenteerde
+// status en header samen, zodat gewone 202- en 405-antwoorden geldig blijven.
+function controleAanbieder(status, headers) {
+  const actie = (leesHeader(headers, "x-amzn-waf-action") || "").trim().toLowerCase();
+  if ((status === 202 && actie === "challenge") || (status === 405 && actie === "captcha")) return "AWS WAF";
+  if ((leesHeader(headers, "cf-mitigated") || "").trim().toLowerCase() === "challenge") return "Cloudflare";
+  return null;
+}
+
 /**
  * Beoordeelt de soort blokkade uit de signalen. Geeft null als het geen blokkade lijkt (een 404, een gewone fout).
  *
@@ -110,11 +119,24 @@ function bewijsUit(signalen) {
  *  - overbelast           : 502/503/504: de server zelf heeft problemen, geen weigering.
  */
 function classificeerBlokkade(signalen) {
-  if (!signalen || !isBlokkadeStatus(signalen.status)) return null;
+  if (!signalen) return null;
+  const aanbieder = controleAanbieder(signalen.status, signalen.headers);
+  if (!aanbieder && !isBlokkadeStatus(signalen.status)) return null;
   const { status } = signalen;
   const h = signalen.headers || {};
   const body = signalen.bodyStuk || "";
   const server = (h.server || "").toLowerCase();
+  // Houd de bestaande herkenning van reguliere Cloudflare-foutpagina's intact.
+  if (aanbieder === "AWS WAF" || (aanbieder && (!isBlokkadeStatus(status) || !(server.includes("cloudflare") || h["cf-ray"])))) {
+    const aws = aanbieder === "AWS WAF";
+    return {
+      soort: aws ? "aws-waf-controle" : "cloudflare-controle",
+      leverancier: aanbieder, zekerheid: "bevestigd", stopHerhaling: true,
+      bewijs: bewijsUit(signalen) + (aws ? "; x-amzn-waf-action: " + h["x-amzn-waf-action"] : ""),
+      tekst: `${aanbieder} vraagt een controle (HTTP ${status})`,
+      advies: "Bewaar de bron en controleer of er een officiële feed of API beschikbaar is.",
+    };
+  }
   // De naam van het CDN alleen bewijst geen blokkade of specifieke oorzaak.
   if (status === 403 && server === "cloudfront" && /\brequest blocked\b/i.test(body)) {
     return {
@@ -279,7 +301,7 @@ async function leesBodyStuk(response) {
 async function maakHttpFout(response, url) {
   const fout = new Error(`HTTP ${response.status} voor ${url}`);
   fout.status = response.status;
-  if (!isBlokkadeStatus(response.status)) return fout;
+  if (!isBlokkadeStatus(response.status) && !controleAanbieder(response.status, response.headers)) return fout;
   const body = await leesBodyStuk(response);
   const signalen = leesSignalen(response, body);
   fout.signalen = signalen;
@@ -295,6 +317,7 @@ async function maakHttpFout(response, url) {
 }
 
 module.exports = {
+  controleAanbieder,
   isBlokkadeStatus,
   leesSignalen,
   classificeerBlokkade,
