@@ -1,418 +1,7 @@
 {
-  "gegenereerdOp": "2026-12-23T13:01:34.789Z",
+  "gegenereerdOp": "2026-12-23T14:02:28.163Z",
   "uitleg": "Per run per onderdeel: tellers (optellend), waarden (meting van die run), voorbeelden en regels. De laatste 24 runs hebben voorbeelden en regels; 'dagen' telt de tellers per dag op.",
   "runs": [
-    {
-      "tijd": "2026-12-20T08:01:00.336Z",
-      "duurMs": 585475,
-      "onderdelen": {
-        "spelling": {
-          "tellers": {
-            "gecontroleerd": 1,
-            "ok": 1
-          },
-          "waarden": {}
-        },
-        "ai": {
-          "tellers": {},
-          "waarden": {
-            "modellenBeschikbaar": [
-              "gemini-2.5-flash",
-              "gemini-2.5-flash-lite",
-              "gemini-2.5-pro",
-              "gemini-3-flash-preview",
-              "gemini-3.1-flash-lite",
-              "gemini-3.1-flash-lite-preview",
-              "gemini-3.1-pro-preview",
-              "gemini-3.1-pro-preview-customtools",
-              "gemini-3.5-flash",
-              "gemini-3.5-flash-lite",
-              "gemini-3.6-flash",
-              "gemini-3.7-flash",
-              "gemini-3.8-flash",
-              "gemini-flash-latest",
-              "gemini-flash-lite-latest",
-              "gemini-pro-latest",
-              "nano-banana-pro-preview"
-            ],
-            "perModelVandaag": {
-              "gemini-3.5-flash-lite": 6,
-              "gemini-3.8-flash": 1,
-              "gemini-3.6-flash": 1,
-              "gemini-3.1-flash-lite": 2,
-              "gemini-2.5-flash-lite": 0
-            }
-          }
-        },
-        "bronnen": {
-          "tellers": {
-            "gescrapet": 26,
-            "fout": 0,
-            "leegZonderFout": 3
-          },
-          "waarden": {
-            "leegZonderFoutLijst": [
-              "zaanstad-moties",
-              "zaanstad-schriftelijke-vragen",
-              "zaanstad-camera"
-            ],
-            "lijstGezien": {
-              "zaanstad-moties": 500,
-              "zaanstad-schriftelijke-vragen": 300,
-              "zaanstad-camera": 87
-            },
-            "bronstatus": {
-              "totaal": 39,
-              "gezond": 33,
-              "letOp": 1,
-              "stuk": 5,
-              "onbekend": 0
-            }
-          }
-        },
-        "tekst": {
-          "tellers": {
-            "aangeboden": 2,
-            "geschreven": 2,
-            "teOudOvergeslagen": 0,
-            "leegOvergeslagen": 0,
-            "rommelRegelsWeg": 0,
-            "alineasHerleid": 1,
-            "titelHerhalingWeg": 0,
-            "methode-agenda": 1,
-            "methode-artikel": 1,
-            "oudeBestandenOvergezet": 0,
-            "dagbestandenVerwijderd": 0,
-            "bytesVerwijderd": 0
-          },
-          "waarden": {
-            "oudsteDagbestand": "2026-12-07",
-            "dekkingPct": 100,
-            "berichtenZonderTekst": 0,
-            "dekkingPerBron": {
-              "DeOrkaan": {
-                "berichten": 85,
-                "metTekst": 85,
-                "pct": 100,
-                "gemTekens": 2836
-              },
-              "regiozaanstad": {
-                "berichten": 15,
-                "metTekst": 15,
-                "pct": 100,
-                "gemTekens": 2057
-              },
-              "zaandamzuid-berichten": {
-                "berichten": 1,
-                "metTekst": 1,
-                "pct": 100,
-                "gemTekens": 886
-              },
-              "zaansactueel": {
-                "berichten": 6,
-                "metTekst": 6,
-                "pct": 100,
-                "gemTekens": 2616
-              },
-              "zaanstad-moties": {
-                "berichten": 9,
-                "metTekst": 9,
-                "pct": 100,
-                "gemTekens": 973
-              },
-              "ibabs-ingekomen-stukken": {
-                "berichten": 38,
-                "metTekst": 38,
-                "pct": 100,
-                "gemTekens": 3560
-              },
-              "bekendmakingen": {
-                "berichten": 3,
-                "metTekst": 3,
-                "pct": 100,
-                "gemTekens": 16329
-              },
-              "hvcgroep-ons-verhaal": {
-                "berichten": 1,
-                "metTekst": 1,
-                "pct": 100,
-                "gemTekens": 3101
-              },
-              "zaanstad-gemeente-actueel": {
-                "berichten": 2,
-                "metTekst": 2,
-                "pct": 100,
-                "gemTekens": 538
-              },
-              "ibabs-collegeberichten": {
-                "berichten": 38,
-                "metTekst": 38,
-                "pct": 100,
-                "gemTekens": 5148
-              },
-              "ggdzw-category": {
-                "berichten": 2,
-                "metTekst": 2,
-                "pct": 100,
-                "gemTekens": 828
-              },
-              "zaansetijd-archief": {
-                "berichten": 1,
-                "metTekst": 1,
-                "pct": 100,
-                "gemTekens": 1519
-              },
-              "zaanstad-gemeente-pers": {
-                "berichten": 1,
-                "metTekst": 1,
-                "pct": 100,
-                "gemTekens": 3838
-              },
-              "zaanstad-schriftelijke-vragen": {
-                "berichten": 2,
-                "metTekst": 2,
-                "pct": 100,
-                "gemTekens": 4179
-              },
-              "dekrommenieer": {
-                "berichten": 1,
-                "metTekst": 1,
-                "pct": 100,
-                "gemTekens": 1401
-              }
-            }
-          }
-        },
-        "agenda-stap": {
-          "tellers": {},
-          "waarden": {
-            "nieuw": 1,
-            "metSignaal": 1,
-            "zonderSignaal": 0,
-            "wachtendVooraf": 4,
-            "aanAI": 5,
-            "klaar": 5,
-            "punten": 3,
-            "verledenGefilterd": 0,
-            "teruggezet": 0,
-            "fouten": 0,
-            "mislukt": 0,
-            "geenTekst": 0,
-            "verlopen": 0,
-            "aiReden": null,
-            "nogOpen": 0
-          }
-        },
-        "agenda-claim": {
-          "tellers": {
-            "metTegenbewijs": 0,
-            "kandidaten": 6,
-            "ja": 1,
-            "nee": 5,
-            "twijfel": 0,
-            "fout": 0
-          },
-          "waarden": {}
-        },
-        "agenda-filter": {
-          "tellers": {},
-          "waarden": {
-            "dooruitsluitingGenegeerd": 0
-          }
-        },
-        "agenda-register": {
-          "tellers": {
-            "nieuw": 0,
-            "opgeruimd": 0
-          },
-          "waarden": {
-            "evenementen": 284
-          }
-        },
-        "jubileum": {
-          "tellers": {
-            "nieuwsRood": 0,
-            "agendaRood": 0,
-            "uitgesloten": 0,
-            "alRoodDoorPrioriteit": 0
-          },
-          "waarden": {}
-        },
-        "bronRood": {
-          "tellers": {
-            "rood": 0,
-            "alRood": 0
-          },
-          "waarden": {}
-        },
-        "samengesteld": {
-          "tellers": {},
-          "waarden": {
-            "modus": "aan",
-            "stats": {
-              "stukken": 106,
-              "groepen": 11,
-              "nieuw": 2,
-              "bijgewerkt": 0,
-              "ongewijzigd": 8,
-              "afgewezenEerder": 1,
-              "aiGevraagd": 2,
-              "aiNee": 0,
-              "afgekeurd": 0,
-              "uitgesteld": 0,
-              "geenAI": 0
-            }
-          }
-        },
-        "besluitenlijst": {
-          "tellers": {},
-          "waarden": {
-            "modus": "schaduw",
-            "stats": {
-              "vergaderingen": 2,
-              "gecontroleerd": 0,
-              "besluitenlijstGevonden": 0,
-              "aiGevraagd": 0,
-              "alineasAI": 0,
-              "alineasCode": 0,
-              "afgekeurd": 0,
-              "klaar": 0,
-              "fouten": 0
-            },
-            "fout-00b47192": "HTTP 403 voor https://zaanstad.bestuurlijkeinformatie.nl/Agenda/Index/00b47192-c923-41a5-9d23-82b5e62be223"
-          }
-        },
-        "verslag": {
-          "tellers": {},
-          "waarden": {
-            "modus": "schaduw",
-            "stats": {
-              "vergaderingen": 2,
-              "gecontroleerd": 0,
-              "verslagGevonden": 0,
-              "aiGevraagd": 0,
-              "onderwerpen": 0,
-              "berichten": 0,
-              "overgeslagen": 0,
-              "afgekeurd": 0,
-              "klaar": 0,
-              "fouten": 0
-            },
-            "fout-00b47192": "HTTP 403 voor https://zaanstad.bestuurlijkeinformatie.nl/Agenda/Index/00b47192-c923-41a5-9d23-82b5e62be223",
-            "fout-76120168": "HTTP 429 voor https://zaanstad.bestuurlijkeinformatie.nl/Agenda/Index/76120168-27be-4e71-a3ff-d08f7ca8ceda"
-          }
-        },
-        "dossiers": {
-          "tellers": {
-            "stubsNieuw": 1,
-            "stubsVerlopen": 0,
-            "aiControles": 2,
-            "aiJa": 1,
-            "aiNee": 1,
-            "aiFout": 0,
-            "nieuweDossiers": 1,
-            "nieuweDossiersRegels": 0,
-            "ankerAfgeleid": 0,
-            "ankerOntbreekt": 0,
-            "itemsOpgeruimd": 0,
-            "itemsToegevoegd": 3,
-            "agendaToegevoegd": 0,
-            "regioItemsToegevoegd": 0
-          },
-          "waarden": {
-            "kandidatenDezeRun": [
-              "sus (3 verhalen, 2 bronnen, naam)",
-              "kerstboom (3 verhalen, 1 bronnen)"
-            ],
-            "stubsTotaal": 471,
-            "stubsSignalering": 349,
-            "stubsRegio": 0,
-            "verhalen": 437,
-            "kandidaten": 2,
-            "dossiersActief": 19,
-            "modus": "aan",
-            "dossiers": [
-              "Vertrek directie Pact Zaandam-Oost (11)",
-              "Hogendijk (4)",
-              "Burcht (3)",
-              "Woningsluiting Parkrijklaan Assendelft (4)",
-              "Inzet SUS-teams uitgaansgebied (3)",
-              "Huurwoningen (3)",
-              "Thorbeckeweg (3)",
-              "Jaarwisseling (6)",
-              "Zaantheater (3)",
-              "Merel Kingma wethouder D66 (5)",
-              "Sluipverkeer en maatregelen Zuiddijk (3)",
-              "Zaanse Olifantenpaadjes (3)",
-              "Vergunningsplicht glazenwassers Zaanstad (7)",
-              "Megabatterij Wijdewormer en Neck (4)",
-              "Woningbouw Veerdijk 44 (3)",
-              "Opening Frankentunnel (4)",
-              "Naamsverandering Fluxus naar Cultuurbedrijf Zaanstad (4)",
-              "Jonker Juffer (3)",
-              "Vertrek wethouder Saskia Groenewoud (6)"
-            ]
-          }
-        },
-        "run": {
-          "tellers": {},
-          "waarden": {
-            "berichten": 235,
-            "agendaItems": 266,
-            "aiVerzoeken": 10,
-            "geminiDagGebruikt": "10/26",
-            "duurSeconden": 585
-          }
-        },
-        "aiVerbruik": {
-          "tellers": {},
-          "waarden": {
-            "verbruikDezeRun": [
-              {
-                "taak": "nieuwsdienst",
-                "model": "gemini-3.5-flash-lite",
-                "verzoeken": 6,
-                "tokensIn": 19037,
-                "tokensUit": 1830,
-                "tokensDenk": 0,
-                "piekVerzoekenPerMinuut": 2,
-                "piekTokensPerMinuut": 9437
-              },
-              {
-                "taak": "nieuwsdienst",
-                "model": "gemini-3.1-flash-lite",
-                "verzoeken": 2,
-                "tokensIn": 7360,
-                "tokensUit": 1037,
-                "tokensDenk": 0,
-                "piekVerzoekenPerMinuut": 2,
-                "piekTokensPerMinuut": 7360
-              },
-              {
-                "taak": "nieuwsdienst",
-                "model": "gemini-3.6-flash",
-                "verzoeken": 1,
-                "tokensIn": 1887,
-                "tokensUit": 259,
-                "tokensDenk": 1181,
-                "piekVerzoekenPerMinuut": 0,
-                "piekTokensPerMinuut": 0
-              },
-              {
-                "taak": "nieuwsdienst",
-                "model": "gemini-3.8-flash",
-                "verzoeken": 1,
-                "tokensIn": 1929,
-                "tokensUit": 214,
-                "tokensDenk": 1028,
-                "piekVerzoekenPerMinuut": 0,
-                "piekTokensPerMinuut": 0
-              }
-            ]
-          }
-        }
-      }
-    },
     {
       "tijd": "2026-12-20T09:01:11.195Z",
       "duurMs": 48060,
@@ -17650,11 +17239,7 @@
             "gecontroleerd": 1,
             "ok": 1
           },
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": [
-            "Nederlands woordenboek geladen."
-          ]
+          "waarden": {}
         },
         "ai": {
           "tellers": {},
@@ -17685,11 +17270,7 @@
               "gemini-3.1-flash-lite": 5,
               "gemini-2.5-flash-lite": 0
             }
-          },
-          "voorbeelden": [],
-          "regels": [
-            "Google kent 57 modellen; Flash/Pro: gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-3.1-flash-lite-preview, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.…"
-          ]
+          }
         },
         "bronnen": {
           "tellers": {
@@ -17720,26 +17301,7 @@
               "stuk": 5,
               "onbekend": 0
             }
-          },
-          "voorbeelden": [
-            {
-              "bron": "ibabs-ingekomen-stukken",
-              "bericht": "Lijst ophalen mislukt: This operation was aborted",
-              "duurSec": null,
-              "opeenvolgendFout": 2
-            },
-            {
-              "bron": "zaanstad-moties",
-              "bericht": "Lijst ophalen mislukt: Unexpected end of JSON input",
-              "duurSec": null,
-              "opeenvolgendFout": 2
-            }
-          ],
-          "regels": [
-            "Nieuwe poging na een tijdelijke fout: 0 van 1 bron(nen) leverden nu wel iets op.",
-            "[ibabs-ingekomen-stukken] scrapen mislukt (2x achter elkaar): Lijst ophalen mislukt: This operation was aborted",
-            "[zaanstad-moties] scrapen mislukt (2x achter elkaar): Lijst ophalen mislukt: Unexpected end of JSON input"
-          ]
+          }
         },
         "tekst": {
           "tellers": {
@@ -17853,48 +17415,7 @@
                 "gemTekens": 1519
               }
             }
-          },
-          "voorbeelden": [
-            {
-              "bron": "regiozaanstad",
-              "methode": "agenda",
-              "kop": "Kamerverhuur Wormerveer blijft ondanks uitspraak doorgaan",
-              "tekensVoor": 2089,
-              "tekensNa": 2092,
-              "alineas": 4,
-              "rommelRegelsWeg": 0,
-              "alineasHerleid": true,
-              "begin": "Door: Redactie Geplaatst op: 22 december 2026 16:34 uur Bewoners van de Weverstraat in Wormerveer zeggen dat kamerverhuur in meerdere woningen doorgaat, ondanks een uitspraak van de Raad van State over de benodigde vergu",
-              "eind": "doorgaan Verkoop osmosewater vanuit garage in Zaandam niet toegestaan Mobiele horeca gezocht voor Zwaansmeer in Uitgeest"
-            },
-            {
-              "bron": "regiozaanstad",
-              "methode": "run",
-              "kop": "Kamerverhuur Wormerveer blijft ondanks uitspraak doorgaan",
-              "tekensVoor": 2105,
-              "tekensNa": 2092,
-              "alineas": 16,
-              "rommelRegelsWeg": 1,
-              "alineasHerleid": false,
-              "begin": "Door: Redactie\n\nGeplaatst op: 22 december 2026\n\n16:34 uur\n\nBewoners van de Weverstraat in Wormerveer zeggen dat kamerverhuur in meerdere woningen doorgaat, ondanks een uitspraak van de Raad van State over de benodigde ve",
-              "eind": "orgaan\n\nVerkoop osmosewater vanuit garage in Zaandam niet toegestaan\n\nMobiele horeca gezocht voor Zwaansmeer in Uitgeest"
-            },
-            {
-              "bron": "ibabs-collegeberichten",
-              "methode": "lijst",
-              "kop": "Kennisgeving wethouder Sahin: Herinrichting Dam en Damstraat",
-              "tekensVoor": 56,
-              "tekensNa": 54,
-              "alineas": 3,
-              "rommelRegelsWeg": 0,
-              "alineasHerleid": false,
-              "begin": "Kennisgeving\n\nSahin, E.\n\nActieve informatievoorziening",
-              "eind": "Kennisgeving\n\nSahin, E.\n\nActieve informatievoorziening"
-            }
-          ],
-          "regels": [
-            "Dekking volledige tekst: 234/234 berichten (100%)."
-          ]
+          }
         },
         "agenda-stap": {
           "tellers": {},
@@ -17914,26 +17435,20 @@
             "verlopen": 0,
             "aiReden": "dagcap",
             "nogOpen": 7
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "agenda-claim": {
           "tellers": {
             "metTegenbewijs": 0,
             "kandidaten": 0
           },
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": []
+          "waarden": {}
         },
         "agenda-filter": {
           "tellers": {},
           "waarden": {
             "dooruitsluitingGenegeerd": 0
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "agenda-register": {
           "tellers": {
@@ -17942,9 +17457,7 @@
           },
           "waarden": {
             "evenementen": 295
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "jubileum": {
           "tellers": {
@@ -17953,18 +17466,14 @@
             "uitgesloten": 0,
             "alRoodDoorPrioriteit": 0
           },
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": []
+          "waarden": {}
         },
         "bronRood": {
           "tellers": {
             "rood": 0,
             "alRood": 0
           },
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": []
+          "waarden": {}
         },
         "samengesteld": {
           "tellers": {},
@@ -17983,9 +17492,7 @@
               "uitgesteld": 0,
               "geenAI": 5
             }
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "besluitenlijst": {
           "tellers": {},
@@ -18003,9 +17510,7 @@
               "fouten": 0
             },
             "fout-00b47192": "HTTP 403 voor https://zaanstad.bestuurlijkeinformatie.nl/Agenda/Index/00b47192-c923-41a5-9d23-82b5e62be223"
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "verslag": {
           "tellers": {},
@@ -18025,9 +17530,7 @@
             },
             "fout-00b47192": "HTTP 403 voor https://zaanstad.bestuurlijkeinformatie.nl/Agenda/Index/00b47192-c923-41a5-9d23-82b5e62be223",
             "fout-76120168": "HTTP 429 voor https://zaanstad.bestuurlijkeinformatie.nl/Agenda/Index/76120168-27be-4e71-a3ff-d08f7ca8ceda"
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "dossiers": {
           "tellers": {
@@ -18082,33 +17585,7 @@
               "Jonker Juffer (3)",
               "Vertrek wethouder Saskia Groenewoud (6)"
             ]
-          },
-          "voorbeelden": [
-            {
-              "besluit": "nieuw dossier",
-              "herkomst": "regels",
-              "gemeente": "zaanstad",
-              "naam": "Kamerverhuur",
-              "tag": "ALG",
-              "anker": [
-                "kamerverhuur"
-              ],
-              "zoektermen": [
-                "kamerverhuur"
-              ],
-              "berichten": 3,
-              "regio": 0,
-              "naamSpelling": "ok",
-              "koppen": [
-                "Kamerverhuur Wormerveer blijft ondanks uitspraak doorgaan",
-                "Kamerverhuur Wormerveer gaat door ondanks uitspaak RvS",
-                "Illegale kamerverhuur aan Weverstraat: eigenaar verliest hoger beroep"
-              ]
-            }
-          ],
-          "regels": [
-            "NIEUW DOSSIER \"Kamerverhuur\" [ALG] anker: kamerverhuur (regels) — 3 berichten."
-          ]
+          }
         },
         "run": {
           "tellers": {},
@@ -18118,9 +17595,7 @@
             "aiVerzoeken": 0,
             "geminiDagGebruikt": "26/26",
             "duurSeconden": 153
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         }
       }
     },
@@ -28698,6 +28173,454 @@
           "regels": []
         }
       }
+    },
+    {
+      "tijd": "2026-12-23T14:02:28.163Z",
+      "duurMs": 80623,
+      "onderdelen": {
+        "spelling": {
+          "tellers": {
+            "gecontroleerd": 1,
+            "ok": 1
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": [
+            "Nederlands woordenboek geladen."
+          ]
+        },
+        "ai": {
+          "tellers": {},
+          "waarden": {
+            "modellenBeschikbaar": [
+              "gemini-2.5-flash",
+              "gemini-2.5-flash-lite",
+              "gemini-2.5-pro",
+              "gemini-3-flash-preview",
+              "gemini-3.1-flash-lite",
+              "gemini-3.1-flash-lite-preview",
+              "gemini-3.1-pro-preview",
+              "gemini-3.1-pro-preview-customtools",
+              "gemini-3.5-flash",
+              "gemini-3.5-flash-lite",
+              "gemini-3.6-flash",
+              "gemini-3.7-flash",
+              "gemini-3.8-flash",
+              "gemini-flash-latest",
+              "gemini-flash-lite-latest",
+              "gemini-pro-latest",
+              "nano-banana-pro-preview"
+            ],
+            "perModelVandaag": {
+              "gemini-3.5-flash-lite": 12,
+              "gemini-3.8-flash": "0 (wacht tot 2026-12-24T08:00:18.008Z)",
+              "gemini-3.6-flash": "3 (wacht tot 2026-12-24T08:00:22.147Z)",
+              "gemini-3.1-flash-lite": 6,
+              "gemini-2.5-flash-lite": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": [
+            "Google kent 57 modellen; Flash/Pro: gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-3.1-flash-lite-preview, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.…"
+          ]
+        },
+        "bronnen": {
+          "tellers": {
+            "nieuwePoging": 1,
+            "nieuwePogingGelukt": 0,
+            "gescrapet": 38,
+            "fout": 1,
+            "leegZonderFout": 5
+          },
+          "waarden": {
+            "leegZonderFoutLijst": [
+              "zaanstad-moties",
+              "zaanstad-schriftelijke-vragen",
+              "zaanstad-camera",
+              "zaantheater-nl",
+              "zaanstreek-sp-nieuws"
+            ],
+            "lijstGezien": {
+              "ibabs-collegeberichten": 100,
+              "ibabs-ingekomen-stukken": 100,
+              "zaanstad-moties": 500,
+              "zaanstad-schriftelijke-vragen": 300,
+              "zaanstad-camera": 87
+            },
+            "bronstatus": {
+              "totaal": 43,
+              "gezond": 39,
+              "letOp": 1,
+              "stuk": 3,
+              "onbekend": 0
+            }
+          },
+          "voorbeelden": [
+            {
+              "bron": "archief-zaanstad-nieuws",
+              "bericht": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+              "duurSec": null,
+              "opeenvolgendFout": 2
+            }
+          ],
+          "regels": [
+            "Nieuwe poging na een tijdelijke fout: 0 van 1 bron(nen) leverden nu wel iets op.",
+            "[archief-zaanstad-nieuws] scrapen mislukt (2x achter elkaar): Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]"
+          ]
+        },
+        "agenda-stap": {
+          "tellers": {},
+          "waarden": {
+            "nieuw": 0,
+            "metSignaal": 0,
+            "zonderSignaal": 0,
+            "wachtendVooraf": 6,
+            "aanAI": 6,
+            "klaar": 0,
+            "punten": 0,
+            "verledenGefilterd": 0,
+            "teruggezet": 0,
+            "fouten": 0,
+            "mislukt": 0,
+            "geenTekst": 0,
+            "verlopen": 0,
+            "aiReden": "quotum",
+            "nogOpen": 6
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "agenda-claim": {
+          "tellers": {
+            "metTegenbewijs": 0,
+            "kandidaten": 3
+          },
+          "waarden": {
+            "aiOvergeslagen": "quotum"
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "agenda-filter": {
+          "tellers": {},
+          "waarden": {
+            "dooruitsluitingGenegeerd": 0
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "agenda-register": {
+          "tellers": {
+            "nieuw": 0,
+            "opgeruimd": 0
+          },
+          "waarden": {
+            "evenementen": 297
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "tekst": {
+          "tellers": {
+            "oudeBestandenOvergezet": 0,
+            "dagbestandenVerwijderd": 0,
+            "bytesVerwijderd": 0
+          },
+          "waarden": {
+            "oudsteDagbestand": "2026-12-09",
+            "dekkingPct": 100,
+            "berichtenZonderTekst": 0,
+            "dekkingPerBron": {
+              "regiozaanstad": {
+                "berichten": 24,
+                "metTekst": 24,
+                "pct": 100,
+                "gemTekens": 2004
+              },
+              "dekrommenieer": {
+                "berichten": 10,
+                "metTekst": 10,
+                "pct": 100,
+                "gemTekens": 2435
+              },
+              "DeOrkaan": {
+                "berichten": 84,
+                "metTekst": 84,
+                "pct": 100,
+                "gemTekens": 2609
+              },
+              "ibabs-ingekomen-stukken": {
+                "berichten": 38,
+                "metTekst": 38,
+                "pct": 100,
+                "gemTekens": 2738
+              },
+              "bekendmakingen": {
+                "berichten": 6,
+                "metTekst": 6,
+                "pct": 100,
+                "gemTekens": 19653
+              },
+              "zaansactueel": {
+                "berichten": 7,
+                "metTekst": 7,
+                "pct": 100,
+                "gemTekens": 2382
+              },
+              "rosa-zaanstad": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 3948
+              },
+              "zaanstad-schriftelijke-vragen": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 2409
+              },
+              "archief-zaanstad-nieuws": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 2484
+              },
+              "zaanstad-gemeente-pers": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 1977
+              },
+              "hvcgroep-ons-verhaal": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 2298
+              },
+              "zaanstad-moties": {
+                "berichten": 18,
+                "metTekst": 18,
+                "pct": 100,
+                "gemTekens": 994
+              },
+              "zaandamzuid-berichten": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 886
+              },
+              "zaanstad-gemeente-actueel": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 538
+              },
+              "ibabs-collegeberichten": {
+                "berichten": 28,
+                "metTekst": 28,
+                "pct": 100,
+                "gemTekens": 3413
+              },
+              "ggdzw-category": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 473
+              },
+              "zaansetijd-archief": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 1519
+              }
+            }
+          },
+          "voorbeelden": [],
+          "regels": [
+            "Dekking volledige tekst: 226/226 berichten (100%)."
+          ]
+        },
+        "jubileum": {
+          "tellers": {
+            "nieuwsRood": 0,
+            "agendaRood": 0,
+            "uitgesloten": 0,
+            "alRoodDoorPrioriteit": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "bronRood": {
+          "tellers": {
+            "rood": 0,
+            "alRood": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "samengesteld": {
+          "tellers": {},
+          "waarden": {
+            "modus": "aan",
+            "stats": {
+              "stukken": 107,
+              "groepen": 13,
+              "nieuw": 0,
+              "bijgewerkt": 0,
+              "ongewijzigd": 5,
+              "afgewezenEerder": 1,
+              "aiGevraagd": 0,
+              "aiNee": 0,
+              "afgekeurd": 0,
+              "uitgesteld": 0,
+              "geenAI": 7
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "besluitenlijst": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 2,
+              "gecontroleerd": 0,
+              "besluitenlijstGevonden": 0,
+              "aiGevraagd": 0,
+              "alineasAI": 0,
+              "alineasCode": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            },
+            "fout-00b47192": "HTTP 403 voor https://zaanstad.bestuurlijkeinformatie.nl/Agenda/Index/00b47192-c923-41a5-9d23-82b5e62be223"
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "verslag": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 2,
+              "gecontroleerd": 0,
+              "verslagGevonden": 0,
+              "aiGevraagd": 0,
+              "onderwerpen": 0,
+              "berichten": 0,
+              "overgeslagen": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            },
+            "fout-00b47192": "HTTP 403 voor https://zaanstad.bestuurlijkeinformatie.nl/Agenda/Index/00b47192-c923-41a5-9d23-82b5e62be223",
+            "fout-76120168": "HTTP 429 voor https://zaanstad.bestuurlijkeinformatie.nl/Agenda/Index/76120168-27be-4e71-a3ff-d08f7ca8ceda"
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "dossiers": {
+          "tellers": {
+            "stubsNieuw": 2,
+            "stubsVerlopen": 0,
+            "aiControles": 0,
+            "aiJa": 0,
+            "aiNee": 0,
+            "aiFout": 0,
+            "nieuweDossiers": 1,
+            "nieuweDossiersRegels": 1,
+            "ankerAfgeleid": 0,
+            "ankerOntbreekt": 0,
+            "itemsOpgeruimd": 0,
+            "itemsToegevoegd": 3,
+            "agendaToegevoegd": 0,
+            "regioItemsToegevoegd": 0
+          },
+          "waarden": {
+            "kandidatenDezeRun": [
+              "drugsvondst (3 verhalen, 3 bronnen)"
+            ],
+            "stubsTotaal": 609,
+            "stubsSignalering": 455,
+            "stubsRegio": 0,
+            "verhalen": 556,
+            "kandidaten": 1,
+            "dossiersActief": 27,
+            "modus": "aan",
+            "dossiers": [
+              "Handhaving (4)",
+              "Zaantheater (6)",
+              "Kamerverhuur (4)",
+              "Grondstoffenplan Zaanstad (5)",
+              "Stijgende afvalstoffenheffing Zaanstad (3)",
+              "Drugsvondsten (3)",
+              "Zaanse Olifantenpaadjes (5)",
+              "Woningsluiting Parkrijklaan Assendelft (6)",
+              "Sluipverkeer en maatregelen Zuiddijk (4)",
+              "Jaarwisseling (8)",
+              "Thorbeckeweg (4)",
+              "Inzet SUS-teams uitgaansgebied (4)",
+              "Opheffing camperplaats Wandelweg Wormerveer (4)",
+              "Zaanse fakkeloptocht tegen discriminatie (4)",
+              "Winterjassenactie Kledingbank Zaanstreek (3)",
+              "Burcht (4)",
+              "Vertrek directie Pact Zaandam-Oost (11)",
+              "Hogendijk (4)",
+              "Huurwoningen (3)",
+              "Merel Kingma wethouder D66 (5)",
+              "Vergunningsplicht glazenwassers Zaanstad (7)",
+              "Megabatterij Wijdewormer en Neck (4)",
+              "Woningbouw Veerdijk 44 (3)",
+              "Opening Frankentunnel (4)",
+              "Naamsverandering Fluxus naar Cultuurbedrijf Zaanstad (4)",
+              "Jonker Juffer (3)",
+              "Vertrek wethouder Saskia Groenewoud (6)"
+            ]
+          },
+          "voorbeelden": [
+            {
+              "besluit": "nieuw dossier",
+              "herkomst": "regels",
+              "gemeente": "zaanstad",
+              "naam": "Drugsvondsten",
+              "tag": "ALG",
+              "anker": [
+                "drugsvondsten"
+              ],
+              "zoektermen": [
+                "drugsvondsten"
+              ],
+              "berichten": 3,
+              "regio": 0,
+              "naamSpelling": "ok",
+              "koppen": [
+                "Harddrugs, vapes en hennep: Twee pandsluitingen in Zaandam vanwege drugsvondsten",
+                "Gemeente Zaanstad sluit twee panden na drugsvondsten",
+                "Woning Parkrijklaan Assendelft zes maanden dicht na drugsvondst"
+              ]
+            }
+          ],
+          "regels": [
+            "NIEUW DOSSIER \"Drugsvondsten\" [ALG] anker: drugsvondsten (regels) — 3 berichten."
+          ]
+        },
+        "run": {
+          "tellers": {},
+          "waarden": {
+            "berichten": 251,
+            "agendaItems": 226,
+            "aiVerzoeken": 0,
+            "geminiDagGebruikt": "21/26",
+            "duurSeconden": 81
+          },
+          "voorbeelden": [],
+          "regels": []
+        }
+      }
     }
   ],
   "dagen": {
@@ -29675,26 +29598,26 @@
       }
     },
     "2026-12-23": {
-      "runs": 15,
+      "runs": 16,
       "tellers": {
         "spelling": {
-          "gecontroleerd": 12,
-          "ok": 12
+          "gecontroleerd": 13,
+          "ok": 13
         },
         "ai": {},
         "bronnen": {
-          "nieuwePoging": 23,
+          "nieuwePoging": 24,
           "nieuwePogingGelukt": 2,
-          "gescrapet": 535,
-          "fout": 26,
-          "leegZonderFout": 69,
+          "gescrapet": 573,
+          "fout": 27,
+          "leegZonderFout": 74,
           "timeOut": 2,
           "blokkade": 3
         },
         "agenda-stap": {},
         "agenda-claim": {
           "metTegenbewijs": 0,
-          "kandidaten": 21,
+          "kandidaten": 24,
           "ja": 1,
           "nee": 1,
           "twijfel": 0,
@@ -29734,18 +29657,18 @@
         "besluitenlijst": {},
         "verslag": {},
         "dossiers": {
-          "stubsNieuw": 23,
+          "stubsNieuw": 25,
           "stubsVerlopen": 0,
           "aiControles": 3,
           "aiJa": 2,
           "aiNee": 1,
           "aiFout": 0,
-          "nieuweDossiers": 3,
-          "nieuweDossiersRegels": 1,
+          "nieuweDossiers": 4,
+          "nieuweDossiersRegels": 2,
           "ankerAfgeleid": 0,
           "ankerOntbreekt": 0,
           "itemsOpgeruimd": 0,
-          "itemsToegevoegd": 13,
+          "itemsToegevoegd": 16,
           "agendaToegevoegd": 0,
           "regioItemsToegevoegd": 0
         },
