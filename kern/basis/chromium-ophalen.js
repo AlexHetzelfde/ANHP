@@ -74,7 +74,7 @@ async function openSessie(run, bron, { timeoutMs = 20000 }) {
           if (!lijst) return (el.innerText || "").trim().length >= 100;
           const kop = el.querySelector("h1,h2,h3,h4");
           return kop?.innerText.trim().length >= 8 && !!el.querySelector("a[href]")?.getAttribute("href");
-        }).length >= minimum, { selector, lijst, minimum: lijst && !bron.berichtSelector ? 3 : 1 }, { timeout: Math.max(1, einde - Date.now()) });
+        }).length >= minimum, { selector, lijst, minimum: lijst && (!bron.berichtSelector || bron.ophaalroute === "chromium") ? 3 : 1 }, { timeout: Math.max(1, einde - Date.now()) });
       return { html: await pagina.content(), url: controleerUrl(pagina.url()) };
     } finally {
       await pagina.close();

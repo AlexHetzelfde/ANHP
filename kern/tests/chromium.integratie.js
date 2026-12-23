@@ -76,7 +76,7 @@ test("Chromium leest een dynamische bron", async t => {
 test("Bron toevoegen, hertesten en de nieuwsdienst gebruiken dezelfde bewezen route", { timeout: 90000 }, async t => {
   const { ontdekBron } = require("../gereedschap/bron-ontdekking");
   const { testBron } = require("../gereedschap/bron-poort");
-  const { bronNaarTekst } = require("../gereedschap/bronnen-schrijver");
+  const { valideerBronnen } = require("../gereedschap/valideer-bronnen");
   const { scraperVoorType } = require("../scrapers/scraper-register");
   const { vulBerichtenAanMetTekst } = require("../basis/hulpmiddelen");
   const { metChromiumRun } = require("../basis/chromium-ophalen");
@@ -114,7 +114,11 @@ test("Bron toevoegen, hertesten en de nieuwsdienst gebruiken dezelfde bewezen ro
   const uit = await ontdekBron(opties);
   assert.equal(uit.bron?.ophaalroute, "chromium");
   assert.equal(uit.bron.berichtSelector, "article");
-  const bron = JSON.parse(bronNaarTekst(uit.bron));
+  // De opslag gebruikt een JSON-record met scraperinstellingen onder 'scraper'.
+  const { id, ...scraper } = uit.bron;
+  const record = JSON.parse(JSON.stringify({ id, lijst: "nieuws", scraper }));
+  const bron = { id: record.id, ...record.scraper };
+  assert.deepEqual(valideerBronnen([bron]), []);
   assert.equal((await testBron(bron)).geslaagd, true);
   await metChromiumRun(async () => {
     const voor = details;
