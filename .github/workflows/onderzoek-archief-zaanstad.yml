@@ -1,0 +1,44 @@
+name: Onderzoek Archief Zaanstad
+
+on:
+  push:
+    branches:
+      - onderzoek/archief-zaanstad-route-persist
+    paths:
+      - "kern/gereedschap/diagnose-archief-zaanstad.js"
+      - ".github/workflows/onderzoek-archief-zaanstad.yml"
+      - "kern/basis/hulpmiddelen.js"
+      - "kern/scrapers/**"
+      - "kern/tests/archief-zaanstad-route.test.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-proef:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout onderzoeksbranch
+        uses: actions/checkout@v4
+
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Dependencies installeren
+        working-directory: kern
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Test opgeslagen route en voer live-proef uit
+        working-directory: kern
+        run: |
+          node --test tests/archief-zaanstad-route.test.js
+          node gereedschap/diagnose-archief-zaanstad.js
