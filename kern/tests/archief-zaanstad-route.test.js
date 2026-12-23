@@ -45,6 +45,8 @@ function rss(aantal = 9) {
 
 function bronConfig() {
   return { id: bronrecord.id, ...bronrecord.scraper };
+  // De route wordt getest zonder de kandidaatbron als productiebewezen te bestempelen.
+  // (De bestaande onbevestigd-vlag moet juist behouden blijven.)
 }
 
 test("de opgeslagen RSS-URL en ophaalroute komen ongewijzigd in de dagelijkse scraper terecht", async () => {
@@ -56,7 +58,9 @@ test("de opgeslagen RSS-URL en ophaalroute komen ongewijzigd in de dagelijkse sc
   hulp.wisHostRoutes();
 
   // De configserialisatie moet de route bewaren; scraper-register moet hem daarna toepassen.
-  const tekst = bronNaarTekst(bronConfig());
+  const config = bronConfig();
+  assert.equal(config.onbevestigd, true, "de onderzoeksconfig blijft expliciet onbevestigd");
+  const tekst = bronNaarTekst(config);
   assert.ok(tekst.includes(`url: "${FEED_URL}"`));
   assert.ok(tekst.includes(`ontdekUrl: "${LIJST_URL}"`));
   assert.ok(tekst.includes(`ophaalroute: "anhp-user-agent"`));
