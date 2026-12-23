@@ -42,6 +42,9 @@ jobs:
 
       - name: Test opgeslagen route en voer live-proef uit
         working-directory: kern
+        env:
+          NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
+          NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
         run: |
           node --test tests/archief-zaanstad-route.test.js tests/archief-zaanstad-discovery-diagnostics.test.js
           node gereedschap/diagnose-archief-zaanstad.js
