@@ -208,8 +208,8 @@ async function verwerk(regel, basisCtx, uit) {
       bestaand.onbevestigd === true
         ? "De bestaande bron was onbevestigd (de site liet zich bij het toevoegen niet lezen) en wordt nu opnieuw uitgezocht en bewezen."
         : oordeel.geslaagd
-          ? "De bestaande bron werkte, maar is op verzoek vervangen."
-          : `De bestaande bron was kapot (${(oordeel.redenen && oordeel.redenen[0]) || "geen bruikbare berichten"}) en is vervangen.`
+          ? "De bestaande bron werkte. Op verzoek zoeken we opnieuw."
+          : `De bestaande bron kon niet worden bevestigd (${(oordeel.redenen && oordeel.redenen[0]) || "geen bruikbare berichten"}). We zoeken opnieuw.`
     );
   }
 
@@ -286,6 +286,13 @@ async function verwerk(regel, basisCtx, uit) {
     uit.reden = gevonden.fout || "Geen enkele methode kon deze bron bewijsbaar ophalen.";
     uit.rapport = deps.maakRapport ? String(deps.maakRapport({ url: regel.url, id, verslag: gevonden.verslag, fout: gevonden.fout, platform: gevonden.platform, keuze: gevonden.keuze }) || "").slice(0, 6000) : "";
     (gevonden.info || []).forEach((t) => uit.info.push(t));
+    return;
+  }
+  // Een onbereikbare website levert geen bewijs dat de opgeslagen methode verouderd is.
+  if (bestaand && (gevonden.onbewezen || gevonden.bron.onbevestigd || gevonden.oordeel?.onbewezen)) {
+    uit.status = "uitgesteld";
+    uit.reden = "Bestaande bron behouden. De nieuwe methode is onbevestigd. " +
+      (gevonden.onbewezenReden || gevonden.blokkade?.tekst || "Probeer het later opnieuw.");
     return;
   }
   if (gevonden.twijfelachtig && !instellingen.accepteerTwijfel) {
