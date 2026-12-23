@@ -54,9 +54,9 @@ test("de opgeslagen RSS-URL en ophaalroute komen ongewijzigd in de dagelijkse sc
 
   // De configserialisatie moet de route bewaren; scraper-register moet hem daarna toepassen.
   const tekst = bronNaarTekst(bronConfig());
-  assert.match(tekst, /url: "https:\/\/archief-zaanstad-route\.test\/nieuws\?format=feed&type=rss"/);
-  assert.match(tekst, /ontdekUrl: "https:\/\/archief-zaanstad-route\.test\/nieuws"/);
-  assert.match(tekst, /ophaalroute: "anhp-user-agent"/);
+  assert.ok(tekst.includes(`url: "${FEED_URL}"`));
+  assert.ok(tekst.includes(`ontdekUrl: "${LIJST_URL}"`));
+  assert.ok(tekst.includes(`ophaalroute: "anhp-user-agent"`));
 
   global.fetch = async (input, opties = {}) => {
     const url = String(input);
