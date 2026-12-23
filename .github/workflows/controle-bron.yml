@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      - name: Afstand tussen liveproeven
+        run: sleep 85
       - name: Herontdek via Bron toevoegen in tijdelijke checkout
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -49,7 +51,7 @@ jobs:
             console.log('RESULT',JSON.stringify(scraper))
             if(scraper.onbevestigd)throw Error('Onbevestigde configuratie')
             const items=await scraperVoorType(scraper.type)({...scraper,id})
-            console.log('RESULT aantal',items.length)
+            console.log('RESULT aantal',items.length, 'foto', Boolean(items[0]?.foto))
             if(items.length<2)throw Error('Onvoldoende artikelen')
             for(const item of items.slice(0,5)){
               const data=await haalArtikelTekst(item.url,{titel:item.titel,detailSelector:scraper.detailSelector})
