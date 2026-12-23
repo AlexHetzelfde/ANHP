@@ -736,6 +736,13 @@ function onthoudWachttijd(url, fout) {
   fout.wachtTot = tot;
 }
 
+function controleerWachttijd(url) {
+  const origin = new URL(url).origin;
+  const uitstel = uitstelPerOrigin.get(origin);
+  if (uitstel && uitstel.tot > Date.now()) throw uitstel.fout;
+  if (uitstel) uitstelPerOrigin.delete(origin);
+}
+
 async function haalOpEcht(url, pogingen = 3, opties = {}) {
   let laatsteFout;
   let dispatcher;
@@ -885,10 +892,7 @@ async function haalOp(url, pogingen = 3, opties = {}) {
   // Een POST met een andere body is een ander verzoek: de body hoort bij de cachesleutel.
   const sleutel = opties.body !== undefined ? `${opties.methode || "POST"} ${url}\n${opties.body}` : url;
   if (responsCache && responsCache.has(sleutel)) return responsCache.get(sleutel);
-  const origin = new URL(url).origin;
-  const uitstel = uitstelPerOrigin.get(origin);
-  if (uitstel && uitstel.tot > Date.now()) throw uitstel.fout;
-  if (uitstel) uitstelPerOrigin.delete(origin);
+  controleerWachttijd(url);
   const tekst = await haalOpEcht(url, pogingen, opties);
   if (responsCache) responsCache.set(sleutel, tekst);
   return tekst;
@@ -1609,6 +1613,9 @@ module.exports = {
   agendaUitDatums,
   parseerDatumTekst,
   GEBRUIKERSAGENT,
+  ANHP_USER_AGENT,
+  controleerWachttijd,
+  onthoudWachttijd,
   TZ,
   MAX_LEEFTIJD_DAGEN,
   IBABS_VENSTER_DAGEN,
