@@ -1,0 +1,35 @@
+name: Controle nieuwsbron
+on:
+  push:
+    branches: [onderzoek/hhnk-nieuws]
+    paths: ['.github/workflows/controle-hhnk.yml']
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: kern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Controleer één nieuwsverzoek en noteer de referentie voor de sitebeheerder
+        run: |
+          node <<'NODE'
+          const {scraper} = require('../gemeenten/_regio/bronnen/hhnk-nieuws.json')
+          ;(async()=>{
+            const r=await fetch(scraper.url,{redirect:'manual', headers:{'User-Agent':'ANHP/1.0'},signal:AbortSignal.timeout(20000)})
+            console.log("RESULT status",r.status)
+            for(const naam of ['date','server','x-amz-cf-id','retry-after','age','x-cache','content-type','link']){
+              const waarde=r.headers.get(naam)
+              if(waarde)console.log("RESULT",naam,waarde.replace(/[\r\n]/g,' ').slice(0,200))
+            }
+            const txt=await r.text()
+            console.log("RESULT melding", /Request blocked\b/i.test(txt), "RSS of Atom vermeld", /application\/(rss|atom)\+xml/i.test(txt))
+            if(!r.ok)process.exitCode=1
+          })()
+          NODE
