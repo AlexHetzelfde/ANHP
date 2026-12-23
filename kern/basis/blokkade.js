@@ -14,6 +14,7 @@
 const SIGNAAL_HEADERS = [
   "server",
   "cf-ray",
+  "x-amz-cf-id",
   "cf-mitigated",
   "retry-after",
   "content-type",
@@ -80,6 +81,11 @@ function bewijsUit(signalen) {
   const delen = [];
   if (signalen && signalen.status) delen.push(`HTTP ${signalen.status}`);
   if (h.server) delen.push(`server: ${h.server}`);
+  // Alleen de openbare verzoekreferentie voor de beheerder, geen cookies of volledige headers.
+  const referentie = h["x-amz-cf-id"];
+  if (/^cloudfront$/i.test(h.server || "") && referentie && /^[A-Za-z0-9_+/-]{16,112}={0,2}$/.test(referentie)) {
+    delen.push("x-amz-cf-id: " + referentie);
+  }
   if (h["cf-mitigated"]) delen.push(`cf-mitigated: ${h["cf-mitigated"]}`);
   if (h["cf-ray"]) delen.push(`cf-ray: ${h["cf-ray"]}`);
   if (h["x-datadome"]) delen.push("x-datadome aanwezig");
