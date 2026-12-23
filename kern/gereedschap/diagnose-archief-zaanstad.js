@@ -11,6 +11,7 @@ const {
   wisHostRoutes,
 } = require("../basis/hulpmiddelen");
 const { scraperVoorType } = require("../scrapers/scraper-register");
+const { haalViaFirefox, sluitFirefox } = require("../basis/firefox-ophalen");
 const { ontdekBron } = require("./bron-ontdekking");
 const { bewaarOntdekUrl } = require("./voeg-bron-toe");
 const { bronNaarTekst } = require("./bronnen-schrijver");
@@ -55,11 +56,31 @@ async function probeer(label, url, ronde) {
   }
 }
 
+async function probeerFirefox(label, url, verwachtRss = false) {
+  console.log("[FIREFOX] " + label + " | " + url);
+  try {
+    const html = await haalViaFirefox(url, {
+      timeoutMs: 20_000,
+      browserSettleMs: 1_800,
+      browser: { meerLadenMax: 0 },
+    });
+    const inhoud = meetInhoud(html);
+    const bruikbaar = !inhoud.anubis && (!verwachtRss || (inhoud.rss && inhoud.items > 0));
+    const uit = { ok: bruikbaar, ...inhoud };
+    console.log("[LIVE-RESULT] FIREFOX " + label + " " + (bruikbaar ? "OK" : "ONBRUIKBAAR") + " | " + JSON.stringify(uit));
+    return uit;
+  } catch (fout) {
+    const uit = { ok: false, fout: fout.message };
+    console.log("[LIVE-RESULT] FIREFOX " + label + " FAIL | " + JSON.stringify(uit));
+    return uit;
+  }
+}
+
 async function main() {
   console.log("[LIVE] Archief Zaanstad diagnostiek");
   console.log(`[LIVE] Runner-tijd: ${new Date().toISOString()}`);
   console.log(`[LIVE] ANHP User-Agent: ${ANHP_UA}`);
-  const resultaten = { lijst: [], feed: [], bronToevoegen: null, dagelijkseScraper: null, relay: null };
+  const resultaten = { lijst: [], feed: [], firefox: null, bronToevoegen: null, dagelijkseScraper: null, relay: null };
 
   for (let i = 1; i <= HERHALINGEN; i++) {
     resultaten.lijst.push(await probeer("overzichtspagina", LIJST_URL, i));
@@ -70,6 +91,13 @@ async function main() {
     resultaten.feed.push(await probeer("Joomla RSS-feed", FEED_URL, i));
     await wacht(1000);
   }
+
+  console.log("[LIVE] Firefox-proef op dezelfde twee Archief-URLs");
+  resultaten.firefox = {
+    lijst: await probeerFirefox("overzichtspagina", LIJST_URL),
+    feed: await probeerFirefox("Joomla RSS-feed", FEED_URL, true),
+  };
+  await sluitFirefox();
 
   console.log("[LIVE] Volledige bronontdekking vanaf de oorspronkelijke overzichtspagina");
   wisHostRoutes();
@@ -99,7 +127,7 @@ async function main() {
       const serialisatie = bronNaarTekst(aangevuld);
       const opgeslagen = vm.runInNewContext("[" + serialisatie + "]")[0];
       resultaten.bronToevoegen = {
-        ok: opgeslagen.type === "rss" && opgeslagen.url === FEED_URL && opgeslagen.ophaalroute === "anhp-user-agent",
+        ok: opgeslagen.type === "rss" && opgeslagen.url === FEED_URL && opgeslagen.onbevestigd !== true && (!opgeslagen.ophaalroute || opgeslagen.ophaalroute === "anhp-user-agent"),
         type: opgeslagen.type,
         url: opgeslagen.url,
         ophaalroute: opgeslagen.ophaalroute || null,
@@ -118,22 +146,31 @@ async function main() {
         serialisatie.includes('ophaalroute: "anhp-user-agent"') + " / " +
         serialisatie.includes('ontdekUrl: "' + LIJST_URL + '"'));
 
-      wisHostRoutes();
-      try {
-        const berichten = await scraperVoorType(opgeslagen.type)(opgeslagen);
-        resultaten.bronToevoegen.dagelijkseProef = {
-          ok: true,
-          route: gelukteRoute(HOST),
-          aantal: berichten.length,
-        };
-        console.log("[LIVE-RESULT] DAGELIJKSE-NA-ONTDEKKING OK | " + JSON.stringify(resultaten.bronToevoegen.dagelijkseProef));
-      } catch (fout) {
+      if (resultaten.bronToevoegen.ok) {
+        wisHostRoutes();
+        try {
+          const berichten = await scraperVoorType(opgeslagen.type)(opgeslagen);
+          resultaten.bronToevoegen.dagelijkseProef = {
+            ok: berichten.length > 0,
+            route: gelukteRoute(HOST),
+            aantal: berichten.length,
+          };
+          console.log("[LIVE-RESULT] DAGELIJKSE-NA-ONTDEKKING " + (berichten.length > 0 ? "OK" : "LEEG") + " | " + JSON.stringify(resultaten.bronToevoegen.dagelijkseProef));
+        } catch (fout) {
+          resultaten.bronToevoegen.dagelijkseProef = {
+            ok: false,
+            fout: fout.message,
+            blokkade: fout.blokkade?.soort || null,
+          };
+          console.log("[LIVE-RESULT] DAGELIJKSE-NA-ONTDEKKING FAIL | " + JSON.stringify(resultaten.bronToevoegen.dagelijkseProef));
+        }
+      } else {
         resultaten.bronToevoegen.dagelijkseProef = {
           ok: false,
-          fout: fout.message,
-          blokkade: fout.blokkade?.soort || null,
+          overgeslagen: true,
+          reden: "Bron toevoegen heeft geen bewezen vaste RSS-configuratie teruggegeven.",
         };
-        console.log("[LIVE-RESULT] DAGELIJKSE-NA-ONTDEKKING FAIL | " + JSON.stringify(resultaten.bronToevoegen.dagelijkseProef));
+        console.log("[LIVE-RESULT] DAGELIJKSE-NA-ONTDEKKING OVERGESLAGEN | " + JSON.stringify(resultaten.bronToevoegen.dagelijkseProef));
       }
     }
   } catch (fout) {
@@ -188,6 +225,8 @@ async function main() {
   const samenvatting = {
     lijstGeslaagd: resultaten.lijst.filter((r) => r.ok).length,
     feedGeslaagd: resultaten.feed.filter((r) => r.ok).length,
+    firefoxLijstGeslaagd: resultaten.firefox?.lijst?.ok === true,
+    firefoxFeedGeslaagd: resultaten.firefox?.feed?.ok === true,
     bronToevoegenGeslaagd: resultaten.bronToevoegen?.ok === true,
     dagelijkseNaOntdekkingGeslaagd: resultaten.bronToevoegen?.dagelijkseProef?.ok === true,
     dagelijkseScraperGeslaagd: resultaten.dagelijkseScraper?.ok === true,
