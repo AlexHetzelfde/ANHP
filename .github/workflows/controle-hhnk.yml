@@ -1,0 +1,53 @@
+name: Controle nieuwsbron
+on:
+  push:
+    branches: [onderzoek/hhnk-nieuws]
+    paths: ['.github/workflows/controle-hhnk.yml']
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: kern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps firefox
+      - name: Controleer normale Firefox-navigatie en inhoud bij een geslaagde respons
+        run: |
+          node <<'NODE'
+          const {firefox}=require('playwright')
+          const {load}=require('cheerio')
+          const {id,scraper}=require('../gemeenten/_regio/bronnen/hhnk-nieuws.json')
+          const {probeerGeneriekePatronen}=require('./scrapers/generieke-lijst')
+          const {haalTekstUitHtml}=require('./basis/hulpmiddelen')
+          const assert=require('node:assert/strict')
+          ;(async()=>{
+            const browser=await firefox.launch()
+            try {
+              const page=await browser.newPage({locale:'nl-NL',timezoneId:'Europe/Amsterdam'})
+              async function lees(url){
+                assert.equal(new URL(url).origin,new URL(scraper.url).origin)
+                const r=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000})
+                console.log('RESULT Firefox',r.status(),r.headers()['server'],r.headers()['x-amz-cf-id'],await page.title())
+                if(!r.ok())throw Error('Navigatie gestopt bij HTTP '+r.status())
+                return page.content()
+              }
+              const html=await lees(scraper.url)
+              const items=probeerGeneriekePatronen(load(html),{id,...scraper})?.berichten||[]
+              console.log('RESULT lijst',items.length)
+              assert.ok(items.length>=3)
+              for(const b of items.slice(0,3)){
+                const inhoud=haalTekstUitHtml(await lees(b.url),{baseUrl:b.url,titel:b.titel,detailSelector:scraper.detailSelector})
+                console.log('RESULT artikel',b.titel,b.gepubliceerdOp,inhoud?.tekst?.length)
+                assert.ok(b.gepubliceerdOp && inhoud?.tekst?.length>=100)
+              }
+            } finally { await browser.close() }
+          })()
+          NODE
