@@ -78,8 +78,16 @@ function metNaschoon(scraper) {
   if (typeof scraper !== "function") return scraper;
   if (verpakteScrapers.has(scraper)) return verpakteScrapers.get(scraper);
   const verpakt = async function (bron, ...rest) {
-    pasOphaalrouteToe(bron);
-    const uit = await scraper(bron, ...rest);
+    let uit;
+    if (bron?.ophaalroute === "chromium") {
+      if (bron.type !== "generieke-lijst") throw new Error("Chromium vereist een generieke lijst");
+      const { metChromium } = require("../basis/chromium-ophalen");
+      uit = await metChromium(bron, async sessie => (await sessie.haalLijst()).berichten);
+      console.log(`[${bron.id}] Chromium las ${uit.length} berichten.`);
+    } else {
+      pasOphaalrouteToe(bron);
+      uit = await scraper(bron, ...rest);
+    }
     if (Array.isArray(uit)) for (const bericht of uit) schoonBericht(bericht);
     return uit;
   };

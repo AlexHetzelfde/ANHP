@@ -72,3 +72,64 @@ test("Chromium leest een dynamische bron", async t => {
     });
   }, { timeoutMs: 2000 });
 });
+
+test("Bron toevoegen, hertesten en de nieuwsdienst gebruiken dezelfde bewezen route", { timeout: 90000 }, async t => {
+  const { ontdekBron } = require("../gereedschap/bron-ontdekking");
+  const { testBron } = require("../gereedschap/bron-poort");
+  const { bronNaarTekst } = require("../gereedschap/bronnen-schrijver");
+  const { scraperVoorType } = require("../scrapers/scraper-register");
+  const { vulBerichtenAanMetTekst } = require("../basis/hulpmiddelen");
+  const { metChromiumRun } = require("../basis/chromium-ophalen");
+  const items = ["Nieuwe fietsbrug in het centrum", "Station krijgt extra fietsenstalling", "Onderhoud aan het stadspark", "Nieuwe dienstregeling op de pont"].map((titel, i) => ({
+    titel, url: "/actueel/bericht-" + i, datum: new Date(Date.now() - (i + 1) * 86400000).toISOString(),
+  }));
+  const kaarten = items.map(b => `<article><h2><a href="${b.url}">${b.titel}</a></h2><time datetime="${b.datum}">${b.datum}</time></article>`).join("");
+  const inhoud = "De werkzaamheden beginnen deze week. Het verkeer kan de alternatieve route langs het water gebruiken. De gemeente informeert alle omwonenden over de planning en de bereikbaarheid van hun woning.";
+  let details = 0;
+  let metTekst = true;
+  const server = http.createServer((req, res) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    if (req.url === "/actueel") return res.end(`<main id="app"></main><script>
+      document.cookie="lijst=ja; path=/";
+      setTimeout(() => document.querySelector("main").innerHTML = ${JSON.stringify(kaarten)}, 100);
+    </script>`);
+    if (req.url === "/direct") return res.end(kaarten);
+    if (items.some(b => b.url === req.url) && req.headers.cookie === "lijst=ja") {
+      details++;
+      if (metTekst) return res.end("<article>" + inhoud + "</article>");
+      res.statusCode = 404;
+      return res.end("Geen artikel");
+    }
+    res.statusCode = 404;
+    res.end("Niet gevonden");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const basis = "http://127.0.0.1:" + server.address().port;
+  const opties = {
+    id: "proef", naam: "Proef", url: basis + "/actueel", soort: "nieuws", referentiePogingen: 1,
+    vraagGemini: async () => ({ route: "geen", soort: "nieuws", gezienBerichten: items, totaalGezien: items.length }),
+  };
+  const uit = await ontdekBron(opties);
+  assert.equal(uit.bron?.ophaalroute, "chromium");
+  assert.equal(uit.bron.berichtSelector, "article");
+  const bron = JSON.parse(bronNaarTekst(uit.bron));
+  assert.equal((await testBron(bron)).geslaagd, true);
+  await metChromiumRun(async () => {
+    const voor = details;
+    const berichten = await scraperVoorType(bron.type)(bron);
+    assert.equal(berichten.length, 4);
+    assert.equal(details, voor);
+    const selectie = berichten.slice(0, 1);
+    await vulBerichtenAanMetTekst(selectie, { bronVoor: () => bron });
+    assert.equal(details, voor + 1);
+    assert.equal(selectie[0].samenvatting, inhoud);
+  });
+  metTekst = false;
+  const mislukt = await ontdekBron(opties);
+  assert.notEqual(mislukt.bron?.ophaalroute, "chromium");
+  assert.ok(mislukt.verslag.some(v => v.stap === "chromium" && v.uitkomst === "afgekeurd"));
+  const direct = await ontdekBron({ ...opties, url: basis + "/direct" });
+  assert.ok(!direct.verslag.some(v => v.stap === "chromium"));
+});

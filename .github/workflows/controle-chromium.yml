@@ -8,6 +8,10 @@ on:
       - 'kern/basis/hulpmiddelen.js'
       - 'kern/basis/blokkade.js'
       - 'kern/scrapers/generieke-lijst.js'
+      - 'kern/nh-anp.js'
+      - 'kern/gereedschap/bron-ontdekking.js'
+      - 'kern/gereedschap/bron-poort.js'
+      - 'kern/scrapers/scraper-register.js'
       - 'kern/package*.json'
 permissions:
   contents: read
@@ -26,3 +30,5 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: node --test tests/chromium.integratie.js
+        env:
+          NHANP_TEST_SNEL: "1"

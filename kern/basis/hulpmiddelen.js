@@ -1542,7 +1542,11 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         const detailSelector =
           b.detailSelector ?? (typeof detailSelectorVoor === "function" ? detailSelectorVoor(b) : null);
         const fotoRoute = b.fotoRoute ?? (typeof fotoRouteVoor === "function" ? fotoRouteVoor(b) : null);
-        const uit = await haalTekst(b.url, { titel: b.titel, detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
+        const bron = opties.bronVoor?.(b);
+        const leesTekst = bron?.ophaalroute === "chromium"
+          ? (url, instellingen) => require("./chromium-ophalen").metChromium(bron, sessie => sessie.haalTekst(url, instellingen))
+          : haalTekst;
+        const uit = await leesTekst(b.url, { titel: b.titel, detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
         netwerkFoutenAchtereen = 0;
         if (uit && uit.foto && !b.foto) {
           b.foto = uit.foto;

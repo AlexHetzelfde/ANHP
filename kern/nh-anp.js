@@ -437,6 +437,11 @@ function migreerAgendaItem(i) {
 }
 
 async function draai(deps = {}) {
+  const { metChromiumRun } = require("./basis/chromium-ophalen");
+  return metChromiumRun(() => draaiBinnenRun(deps));
+}
+
+async function draaiBinnenRun(deps) {
   const startRun = Date.now();
   const nu = deps.nu || new Date();
   const env = deps.env || process.env;
@@ -827,6 +832,7 @@ async function draai(deps = {}) {
       gedeeld.GEEN_TEKSTOPHAAL_TYPES.has(bronPerId[b.bronId] && bronPerId[b.bronId].type) ||
       gedeeld.GEEN_TEKSTOPHAAL_BRONNEN.has(b.bronId) ||
       (bronPerId[b.bronId] && bronPerId[b.bronId].geenTekstOphalen === true),
+    bronVoor: b => bronPerId[b.bronId],
     detailSelectorVoor: (b) => {
       const bron = bronPerId[b.bronId];
       return bron && bron.detailSelector ? bron.detailSelector : null;
