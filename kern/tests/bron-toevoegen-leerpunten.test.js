@@ -16,6 +16,15 @@ const poort = require("../gereedschap/bron-poort");
 const { maakId } = require("../gereedschap/bronnen-invoer");
 const { leesSiteNaam } = require("../basis/sitenaam");
 const { scoreKandidaat } = require("../gereedschap/bron-scoring");
+const { joomlaFeedKandidaten } = require("../scrapers/feed-varianten");
+
+test("Joomla-feedkandidaten behouden bestaande queryparameters", () => {
+  const uit = joomlaFeedKandidaten("https://site.test/index.php?option=com_content&view=category&id=7");
+  assert.deepEqual(uit, [
+    "https://site.test/index.php?option=com_content&view=category&id=7&format=feed&type=rss",
+    "https://site.test/index.php?option=com_content&view=category&id=7&format=feed&type=atom",
+  ]);
+});
 
 // ---------------------------------------------------------------- datum uit de url
 
