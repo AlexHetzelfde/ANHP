@@ -38,3 +38,21 @@ test("haalOp verwerkt een AWS-controle nooit als artikel en herhaalt de GET niet
   }
   assert.equal(fetch.mock.callCount(), 1);
 });
+
+test("alleen een afgekapt RSS-voorbeeld met foto moet alsnog de detailpagina lezen", async () => {
+  const { parseerRssTekst, vulBerichtenAanMetTekst } = require("../basis/hulpmiddelen");
+  const xml = "<rss version='2.0'><channel><title>Nieuws</title>" + [600, 720].map(n =>
+    `<item><title>Artikel ${n}</title><link>https://voorbeeld.test/${n}</link><description>${"a".repeat(n)}</description></item>`
+  ).join("") + "</channel></rss>";
+  const items = await parseerRssTekst(xml, { id: "rss-test" });
+  for (const item of items) item.foto = "https://voorbeeld.test/foto.jpg";
+  assert.deepEqual(items.map(i => i.samenvatting.length), [600, 600]);
+  const gelezen = [];
+  await vulBerichtenAanMetTekst(items, {
+    haalTekst: async url => { gelezen.push(url); return { tekst: "b".repeat(900) }; },
+  });
+  assert.deepEqual(gelezen, ["https://voorbeeld.test/720"]);
+  assert.equal(items[1].samenvatting.length, 900);
+  assert.equal(items[1].tekstBron, "artikel");
+  assert.ok(!items[1].rssAfgekapt);
+});

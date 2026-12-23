@@ -1073,13 +1073,15 @@ async function parseerRssTekst(tekst, bron) {
   const feed = await rssParser.parseString(tekst);
   const items = (feed.items || []).map((item) => {
     const foto = haalFotoUitRssItem(item);
+    const tekst = (item.contentSnippet || item.content || "").replace(/\s+/g, " ").trim();
     return {
       bronId: bron.id,
       bronNaam: bron.naam,
       categorie: bron.categorie,
       titel: kiesRssTitel(item),
       url: item.link || "",
-      samenvatting: schoonmakenSamenvatting(item.contentSnippet || item.content || ""),
+      samenvatting: tekst.slice(0, RSS_VOORBEELD_MAX),
+      ...(tekst.length > RSS_VOORBEELD_MAX ? { rssAfgekapt: true } : {}),
       gepubliceerdOp: item.isoDate || item.pubDate || null,
       ...(foto ? { foto } : {}),
       opgehaaldOp: new Date().toISOString(),
@@ -1091,9 +1093,7 @@ async function parseerRssTekst(tekst, bron) {
   return items;
 }
 
-function schoonmakenSamenvatting(tekst) {
-  return tekst.replace(/\s+/g, " ").trim().slice(0, 600);
-}
+const RSS_VOORBEELD_MAX = 600;
 
 // ---------------------------------------------------------------------------
 // Paginering
@@ -1505,7 +1505,8 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
   for (const b of berichten) {
     const tekstGenoeg = (b.samenvatting || "").length >= lijsttekstGenoeg;
     const heeftFoto = Boolean(b.foto);
-    if (tekstGenoeg && heeftFoto) {
+    // Een RSS-voorbeeld op de afkapgrens is geen bewijs van volledige inhoud.
+    if (tekstGenoeg && heeftFoto && !b.rssAfgekapt) {
       if (!b.tekstBron) b.tekstBron = "lijst";
       continue;
     }
@@ -1554,6 +1555,7 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         if (uit && uit.tekst && uit.tekst.length > (b.samenvatting || "").length) {
           b.samenvatting = uit.tekst;
           b.tekstBron = "artikel";
+          if (b.rssAfgekapt) delete b.rssAfgekapt;
           s.opgehaald++;
         } else {
           if (!b.tekstBron) b.tekstBron = "lijst";
