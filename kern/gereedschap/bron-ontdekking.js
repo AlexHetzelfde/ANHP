@@ -602,10 +602,13 @@ async function ontdekBronIntern(opties) {
 
   async function probeerNieuwssitemap(indexUrl, links) {
     const bron = { ...basis, type: "nieuws-sitemap", url: indexUrl, geenTekstOphalen: true };
+    if (behoud.detailSelector) bron.detailSelector = behoud.detailSelector;
     const oordeel = await testBron(bron, { feedModus: true, siteUrl: url });
     const voorbeelden = oordeel.geldig || [];
-    const passend = !links || voorbeelden.every(b => links.has(normaliseerUrl(b.url)));
-    if (voorbeelden.length < 2 || !passend || voorbeelden.some(b => !b.gepubliceerdOp || b.tekstBron !== "artikel" || b.samenvatting?.length < 100)) {
+    const gevonden = new Set(voorbeelden.map(b => normaliseerUrl(b.url)));
+    const passend = !links || (voorbeelden.every(b => links.has(normaliseerUrl(b.url))) &&
+      [...links].slice(0, 5).every(link => gevonden.has(link)));
+    if (voorbeelden.length < 2 || !passend || voorbeelden.some(b => !b.gepubliceerdOp || b.tekstBron !== "artikel" || !(b.samenvatting?.length >= 100))) {
       oordeel.geslaagd = false;
       oordeel.redenen.push("Minstens twee volledige, gedateerde artikelen uit dezelfde nieuwslijst vereist.");
     }
@@ -731,7 +734,9 @@ async function ontdekBronIntern(opties) {
       if (index.origin !== overzicht.origin || index.username || index.password) continue;
       const xml = await probeerTekst(index.href);
       if (!xml || !/<sitemapindex[\s>]/i.test(xml) || !/<loc>[^<]*\/(?:news|nieuws)[-_.]/i.test(xml)) continue;
-      const uit = await probeerNieuwssitemap(index.href, paginaLinks);
+      const nieuwsLinks = new Set([...paginaLinks].filter(link =>
+        link.startsWith(normaliseerUrl(url) + "/") && !link.includes("?")));
+      const uit = await probeerNieuwssitemap(index.href, nieuwsLinks);
       if (uit) return uit;
     }
   }
