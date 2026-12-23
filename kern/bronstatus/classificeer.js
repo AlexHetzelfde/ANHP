@@ -17,7 +17,7 @@ const CATEGORIEEN = {
   serverfout: { tekst: "De site meldt een storing aan haar kant (HTTP 5xx).", tijdelijk: true, soort: "wachten", oorzaak: "Storing of onderhoud bij de site zelf." },
   "te-druk": { tekst: "De site vraagt om rustiger aan te doen (HTTP 429).", tijdelijk: true, soort: "wachten", oorzaak: "We halen te vaak op, of de site is erg streng." },
   verbinding: { tekst: "Er kwam geen verbinding tot stand met de site.", tijdelijk: true, soort: "wachten", oorzaak: "De site ligt plat of de verbinding viel weg." },
-  "vaste-blokkade": { tekst: "De site laat ons bewust niet binnen: een bot-beveiliging (zoals een Cloudflare-controle) weigert onze scraper.", tijdelijk: false, soort: "vaste-blokkade", oorzaak: OORZAAK_BLOKKADE_ONZEKER },
+  "vaste-blokkade": { tekst: "De site laat ons bewust niet binnen: een botbeveiliging (zoals Anubis of Cloudflare) weigert onze scraper.", tijdelijk: false, soort: "vaste-blokkade", oorzaak: OORZAAK_BLOKKADE_ONZEKER },
   geblokkeerd: { tekst: "De site weigert ons (HTTP 401 of 403): we zijn waarschijnlijk geblokkeerd.", tijdelijk: false, soort: "blokkade", oorzaak: "Botbeveiliging, of de pagina is niet meer openbaar." },
   verdwenen: { tekst: "De pagina bestaat niet meer (HTTP 404 of 410): de site is mogelijk verhuisd.", tijdelijk: false, soort: "adres", oorzaak: "De pagina is verplaatst of verwijderd." },
   dns: { tekst: "Het adres van de site bestaat niet (meer).", tijdelijk: false, soort: "adres", oorzaak: "De domeinnaam is gewijzigd, verlopen of verkeerd getypt." },
