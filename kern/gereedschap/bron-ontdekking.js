@@ -85,9 +85,9 @@ function rangschikRestTypes(types, pad, hints = new Set()) {
  * controleer of de eerste 2000 tekens een feed-root bevatten. Geen Gemini
  * nodig — de feed is zijn eigen referentie.
  */
-async function isDirecteFeed(url, logBijOntdekking = null) {
+async function isDirecteFeed(url, logBijOntdekking = null, identificeerAnhp = false) {
   try {
-    const tekst = await haalOp(url, 1, { stil: true });
+    const tekst = await haalOp(url, 1, { stil: true, identificeerAnhp });
     return /<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000));
   } catch (fout) {
     // De eerste feedcheck in verwerkRij wacht nooit. Alleen bij de eigenlijke
@@ -96,7 +96,7 @@ async function isDirecteFeed(url, logBijOntdekking = null) {
     if (logBijOntdekking && ms > 0 && ms <= 65000) {
       logBijOntdekking.log("Retry-After: wacht " + Math.ceil(ms / 1000) + " seconden voor de hercontrole.");
       await new Promise((klaar) => setTimeout(klaar, ms + 20));
-      return isDirecteFeed(url);
+      return isDirecteFeed(url, null, fout.status === 520);
     }
     return false;
   }
@@ -308,6 +308,37 @@ async function naBewerking(uit, opties) {
     }
   } catch {
     // een url die niet te lezen is, valt eerder al op
+  }
+  // Een WordPress-lijst kan kloppen terwijl de artikelstap alleen de metabeschrijving leest.
+  // Vergelijk twee extracties op dezelfde HTML, zonder extra verzoeken voor de vergelijking.
+  if (uit.bron.type === "wp-rest" && !uit.bron.detailSelector && !opties.detailSelector &&
+      !opties.voorbeeld && !uit.onbewezen && !uit.twijfelachtig && !uit.lijstAlleen &&
+      uit.oordeel?.geldig?.length >= 2) {
+    const { leidAfUitMeerdere } = require("./detail-selector");
+    const { haalTekstUitHtml } = require("../basis/hulpmiddelen");
+    const paginas = [];
+    const meer = await leidAfUitMeerdere(uit.oordeel.geldig, {
+      max: 5,
+      haalHtml: async url => {
+        const html = await haalOp(url, 1, { stil: true });
+        paginas.push(html);
+        return html;
+      },
+    });
+    if (meer.selector) {
+      let winst = 0, verlies = 0;
+      for (const html of paginas) {
+        const standaard = haalTekstUitHtml(html)?.tekst || "";
+        const gericht = haalTekstUitHtml(html, { detailSelector: meer.selector })?.tekst || "";
+        if (gericht.length < standaard.length) verlies++;
+        if (standaard.length <= 350 && gericht.length >= standaard.length + 150) winst++;
+      }
+      log.log("Artikelcontrole op " + paginas.length + " pagina's: " + winst + " duidelijk langere teksten, " + verlies + " kortere.");
+      if (winst >= 2 && !verlies && meer.dekking >= 0.8) {
+        uit.bron.detailSelector = meer.selector;
+        uit.info = [...(uit.info || []), "Automatisch tekstvak gekozen na vergelijking op meerdere artikelen: " + meer.selector];
+      }
+    }
   }
   if (opties.fotoLadder === true && !uit.onbewezen && uit.oordeel) {
     try {
