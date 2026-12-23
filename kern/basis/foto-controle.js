@@ -9,7 +9,8 @@
 // geen extra verzoeken. De controle stuurt een Referer mee (de pagina waar de foto op staat), zoals een browser;
 // zo zien we een weigering door hotlink-bescherming alleen als die ook voor de serverkant geldt.
 
-const { GEBRUIKERSAGENT } = require("./hulpmiddelen");
+const { maakHttpFout } = require("./blokkade");
+const { GEBRUIKERSAGENT, ANHP_USER_AGENT, gelukteRoute, controleerWachttijd, onthoudWachttijd } = require("./hulpmiddelen");
 
 const MIN_BYTES = 200; // kleiner dan dit is geen echte foto (een leeg plaatje of een foutpagina)
 const AFBEELDING_EXTENSIE = /\.(jpe?g|png|gif|webp|avif|svg|bmp)(\?|#|$)/i;
@@ -18,13 +19,18 @@ async function eenAanvraag(url, methode, { referer, timeoutMs }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    controleerWachttijd(url);
     const headers = {
-      "User-Agent": GEBRUIKERSAGENT,
+      "User-Agent": gelukteRoute(new URL(url).hostname) === "anhp-user-agent" ? ANHP_USER_AGENT : GEBRUIKERSAGENT,
       Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
       ...(referer ? { Referer: referer } : {}),
       ...(methode === "GET" ? { Range: "bytes=0-2047" } : {}),
     };
     const response = await fetch(url, { method: methode, headers, redirect: "follow", signal: controller.signal });
+    if (response.status >= 400 && response.headers?.get?.("retry-after")) {
+      const fout = await maakHttpFout(response, url);
+      onthoudWachttijd(url, fout);
+    }
     const uit = {
       status: response.status,
       type: String((response.headers && response.headers.get && response.headers.get("content-type")) || "").toLowerCase(),
