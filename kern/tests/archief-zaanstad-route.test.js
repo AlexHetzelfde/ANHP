@@ -50,6 +50,9 @@ function bronConfig() {
 test("de opgeslagen RSS-URL en ophaalroute komen ongewijzigd in de dagelijkse scraper terecht", async () => {
   const vorigeFetch = global.fetch;
   const verzoeken = [];
+  const oudeLog = console.log;
+  const logregels = [];
+  console.log = (...args) => logregels.push(args.join(" "));
   hulp.wisHostRoutes();
 
   // De configserialisatie moet de route bewaren; scraper-register moet hem daarna toepassen.
@@ -76,8 +79,11 @@ test("de opgeslagen RSS-URL en ophaalroute komen ongewijzigd in de dagelijkse sc
     assert.equal(berichten.length, 9, "de vaste RSS-feed levert de negen testberichten");
     assert.deepEqual(verzoeken, [{ url: FEED_URL, userAgent: ANHP_UA }], "de geregistreerde scraper gebruikt direct de opgeslagen route en het vaste feedadres");
     assert.equal(hulp.gelukteRoute(HOST), "anhp-user-agent");
+    assert.ok(logregels.some((regel) => regel.includes("In bronbestand vastgelegde ANHP/1.0-route daadwerkelijk gebruikt.")), logregels.join("\n"));
+    assert.ok(!logregels.some((regel) => regel.includes("niet permanent opgeslagen")));
   } finally {
     global.fetch = vorigeFetch;
+    console.log = oudeLog;
     hulp.wisHostRoutes();
   }
 });
@@ -105,6 +111,38 @@ test("een verdwenen vast RSS-endpoint wordt niet vervangen door een andere feed 
     assert.ok(!verzoeken.some((v) => v.url === LIJST_URL), "de dagelijkse run valt niet terug op de oorspronkelijke overzichtspagina");
   } finally {
     global.fetch = vorigeFetch;
+    hulp.wisHostRoutes();
+  }
+});
+
+test("een tijdens dezelfde run gevonden ANHP-route wordt niet als permanent opgeslagen gelogd", async () => {
+  const vorigeFetch = global.fetch;
+  const oudeLog = console.log;
+  const logregels = [];
+  let verzoeken = 0;
+  const host = "tijdelijk-route.test";
+  const url = `https://${host}/nieuws`;
+  global.fetch = async (_input, opties = {}) => {
+    verzoeken++;
+    const headers = opties.headers || {};
+    const ua = headers["User-Agent"] || headers["user-agent"] || "";
+    if (ua === ANHP_UA) return antwoord(200, "<html><title>ok</title></html>");
+    return antwoord(403, "Anubis: menselijke controle vereist");
+  };
+  console.log = (...args) => logregels.push(args.join(" "));
+  hulp.wisHostRoutes();
+
+  try {
+    await hulp.haalOp(url, 1);
+    await hulp.haalOp(url, 1);
+
+    assert.ok(verzoeken >= 3, "eerste verzoek probeert direct en alternatieve routes; tweede hergebruikt de route");
+    assert.ok(logregels.some((regel) => regel.includes("In deze run bewezen ANHP/1.0-route hergebruikt; niet permanent opgeslagen.")), logregels.join("\n"));
+    assert.ok(!logregels.some((regel) => regel.includes("In bronbestand vastgelegde ANHP/1.0-route")));
+    assert.equal(hulp.gelukteRoute(host), "anhp-user-agent");
+  } finally {
+    global.fetch = vorigeFetch;
+    console.log = oudeLog;
     hulp.wisHostRoutes();
   }
 });
