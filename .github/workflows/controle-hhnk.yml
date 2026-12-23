@@ -1,0 +1,46 @@
+name: Controle nieuwsbron
+on:
+  push:
+    branches: [onderzoek/hhnk-nieuws]
+    paths: ['.github/workflows/controle-hhnk.yml']
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: kern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Controleer de bestaande openbare nieuwsbron
+        run: |
+          node <<'NODE'
+          const {id,scraper}=require('../gemeenten/_regio/bronnen/hhnk-nieuws.json')
+          const {load}=require('cheerio')
+          const {haalOp,haalTekstUitHtml,startResponsCache}=require('./basis/hulpmiddelen')
+          const {scraperVoorType}=require('./scrapers/scraper-register')
+          ;(async()=>{
+            startResponsCache()
+            const html=await haalOp(scraper.url,1,{alternatieven:false,headers:{'User-Agent':'ANHP/1.0'}})
+            const $=load(html)
+            console.log("RESULT pagina",$('title').text(),$('link[rel="alternate"]').map((i,e)=>$(e).attr("href")).get().join(" "))
+            const items=await scraperVoorType(scraper.type)({id,...scraper})
+            console.log('RESULT lijst',items.length)
+            for(const b of items.slice(0,4)){
+              const artikel=await haalOp(b.url,1,{alternatieven:false,headers:{'User-Agent':'ANHP/1.0'}})
+              const stuk=haalTekstUitHtml(artikel,{titel:b.titel,detailSelector:scraper.detailSelector})
+              console.log("RESULT artikel",b.titel,b.gepubliceerdOp,b.url,stuk?.tekst?.length)
+            }
+          })().catch(e=>{
+            const h=e.signalen?.headers||{}
+            console.log('RESULT fout',e.status,e.message,h.server,h['retry-after'],e.blokkade?.soort)
+            console.log('RESULT melding',load(e.signalen?.bodyStuk||'')('body').text().replace(/\s+/g,' ').slice(0,180))
+            process.exitCode=1
+          })
+          NODE
