@@ -1,0 +1,32 @@
+name: Controle bron
+on:
+  push:
+    branches: [onderzoek/zaan-primair-520]
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: kern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Controleer de bestaande lijst zonder herhaling
+        run: |
+          node <<'NODE'
+          const {scraper} = require('../gemeenten/zaanstad/bronnen/zaanprimair-actueel.json')
+          const {load} = require('cheerio')
+          ;(async()=>{
+            const r=await fetch(scraper.url,{signal:AbortSignal.timeout(20000)})
+            const $=load(await r.text())
+            console.log('METING', r.status,r.url,r.headers.get('retry-after'),r.headers.get('server'),$('title').text().slice(0,100),$('article').length,$('link[type="application/rss+xml"]').attr('href'))
+            console.log('PAGINA',$('body').text().replace(/\s+/g,' ').trim().slice(0,220))
+            if(!r.ok) process.exitCode=1
+          })()
+          NODE
