@@ -15,7 +15,7 @@
 // ontdekBron().
 
 const cheerio = require("cheerio");
-const { haalOp, oorzaakTekst, startResponsCache, stopResponsCache, gelukteRoute, gelukteHosts } = require("../basis/hulpmiddelen");
+const { haalOp, oorzaakTekst, isNetwerkFout, startResponsCache, stopResponsCache, gelukteRoute, gelukteHosts } = require("../basis/hulpmiddelen");
 const { blokkadeCode, beschrijfBlokkade } = require("../basis/blokkade");
 const { leesSiteNaam } = require("../basis/sitenaam");
 const { bewijsDatumUitUrl } = require("./datum-uit-url");
@@ -590,11 +590,11 @@ async function ontdekBronIntern(opties) {
     // De dagelijkse scraper gebruikt alleen een route die eerder expliciet is bewezen en opgeslagen.
     html = await haalOp(url, 3, { firefoxFallback: true, browser: opties.browser || undefined });
   } catch (fout) {
-    // Een blokkade (403, 429) of serverfout (5xx, zoals een Cloudflare 520): de site laat zich nu niet lezen, maar dat
-    // zegt niets over de bron zelf. De bron wordt dan toegevoegd zonder bewijs ("onbevestigd") en de dagelijkse run
-    // probeert hem gewoon. Blijft hij leeg, dan zoekt "Bron herstellen" zelf verder; of start Bron toevoegen later
-    // opnieuw met hetzelfde id (een onbevestigde bron wordt dan altijd opnieuw bewezen).
-    if (ONBEWIJSBAAR.test(String(fout && fout.message))) {
+    // Een blokkade (403, 429), serverfout (5xx) of echte netwerkfout (zoals ETIMEDOUT):
+    // de site laat zich nu niet lezen, maar dat zegt niets over de bron zelf. Probeer daarom eerst een feed
+    // op een alternatieve URL. Lukt dat niet, dan wordt de bron onbevestigd bewaard en kan een latere run
+    // hem opnieuw bewijzen.
+    if (ONBEWIJSBAAR.test(String(fout && fout.message)) || isNetwerkFout(fout)) {
       // oorzaakTekst bevat bij een herkende blokkade ook wat voor soort het is en wat eraan te doen valt (basis/blokkade.js).
       const reden = `${fout.message}${oorzaakTekst(fout)}`;
       const blokkade = fout.blokkade || null;
