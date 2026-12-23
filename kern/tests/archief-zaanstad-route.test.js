@@ -44,9 +44,9 @@ function rss(aantal = 9) {
 }
 
 function bronConfig() {
-  return { id: bronrecord.id, ...bronrecord.scraper };
   // De route wordt getest zonder de kandidaatbron als productiebewezen te bestempelen.
-  // (De bestaande onbevestigd-vlag moet juist behouden blijven.)
+  // De bestaande onbevestigd-vlag moet juist behouden blijven.
+  return { id: bronrecord.id, ...bronrecord.scraper };
 }
 
 test("de opgeslagen RSS-URL en ophaalroute komen ongewijzigd in de dagelijkse scraper terecht", async () => {
