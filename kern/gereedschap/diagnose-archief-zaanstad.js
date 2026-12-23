@@ -127,7 +127,8 @@ async function main() {
       const serialisatie = bronNaarTekst(aangevuld);
       const opgeslagen = vm.runInNewContext("[" + serialisatie + "]")[0];
       resultaten.bronToevoegen = {
-        ok: opgeslagen.type === "rss" && opgeslagen.url === FEED_URL && opgeslagen.onbevestigd !== true && (!opgeslagen.ophaalroute || opgeslagen.ophaalroute === "anhp-user-agent"),
+        ok: opgeslagen.type === "rss" && opgeslagen.url === FEED_URL && opgeslagen.onbevestigd !== true && ontdekking.twijfelachtig !== true && (!opgeslagen.ophaalroute || opgeslagen.ophaalroute === "anhp-user-agent"),
+        twijfelachtig: ontdekking.twijfelachtig === true,
         type: opgeslagen.type,
         url: opgeslagen.url,
         ophaalroute: opgeslagen.ophaalroute || null,
