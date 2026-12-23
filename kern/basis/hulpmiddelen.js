@@ -29,7 +29,7 @@ const rssParser = new Parser({
 const tls = require("tls");
 const crypto = require("crypto");
 const { Agent } = require("undici");
-const { maakHttpFout, isWeigering, isVasteBlokkade, beschrijfBlokkade, bewijsUit } = require("./blokkade");
+const { controleAanbieder, maakHttpFout, isWeigering, isVasteBlokkade, beschrijfBlokkade, bewijsUit } = require("./blokkade");
 const { ONZICHTBAAR } = require("./tekstschoon");
 const { ITEM_ROUTES, DETAIL_ROUTES, haalFotoViaItemRoute, haalFotoUitHtmlViaRoute } = require("./foto-routes");
 
@@ -624,7 +624,7 @@ async function eenVerzoek(fetchUrl, fetchOpties, timeoutMs, meldUrl = fetchUrl) 
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
-    if (!response.ok) throw await maakHttpFout(response, meldUrl);
+    if (!response.ok || controleAanbieder(response.status, response.headers)) throw await maakHttpFout(response, meldUrl);
     return await response.text();
   } finally {
     clearTimeout(timeoutId);
