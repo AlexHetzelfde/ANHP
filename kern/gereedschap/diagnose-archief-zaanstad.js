@@ -88,7 +88,7 @@ async function main() {
     console.log(`[LIVE-RESULT] DAGELIJKSE-SCRAPER FAIL | ${JSON.stringify(resultaten.dagelijkseScraper)}`);
   }
 
-  console.log("\\n[LIVE] Geïsoleerde relay-proef op exact hetzelfde RSS-adres");
+  console.log("\n[LIVE] Geïsoleerde relay-proef op exact hetzelfde RSS-adres");
   if (process.env.NHANP_RELAY_URL && process.env.NHANP_RELAY_TOKEN) {
     wisHostRoutes();
     zetHostRoute(HOST, "relay");
