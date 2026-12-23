@@ -12,9 +12,11 @@
   "scraper": {
     "naam": "zaanprimair-actueel",
     "categorie": "lokaal",
-    "type": "generieke-lijst",
-    "url": "https://www.zaanprimair.nl/actueel/",
-    "onbevestigd": true,
-    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-16; de site liet zich niet lezen (HTTP 520 voor https://www.zaanprimair.nl/actueel/): toegevoegd zonder bewijs (onbevestigd)."
+    "type": "wp-rest",
+    "url": "https://www.zaanprimair.nl/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt",
+    "ontdekUrl": "https://www.zaanprimair.nl/actueel/",
+    "ophaalroute": "anhp-user-agent",
+    "detailSelector": "div.elementor-element.elementor-widget",
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-23; platform WordPress; gekozen uit 2 werkende methodes door Gemini: De wp-rest API methode (K1) behaalt de hoogste score, levert meer berichten op (20 tegenover 9) en is als officiële API stabieler dan een HTML-recept.; de site liet zich alleen lezen via de route \"anhp-user-agent\" (ophaalroute)."
   }
 }
