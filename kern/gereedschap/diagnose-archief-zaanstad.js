@@ -7,6 +7,7 @@
 const {
   haalOp,
   gelukteRoute,
+  zetHostRoute,
   wisHostRoutes,
 } = require("../basis/hulpmiddelen");
 const { scraperVoorType } = require("../scrapers/scraper-register");
@@ -54,7 +55,7 @@ async function main() {
   console.log("[LIVE] Archief Zaanstad diagnostiek");
   console.log(`[LIVE] Runner-tijd: ${new Date().toISOString()}`);
   console.log(`[LIVE] ANHP User-Agent: ${ANHP_UA}`);
-  const resultaten = { lijst: [], feed: [], dagelijkseScraper: null };
+  const resultaten = { lijst: [], feed: [], dagelijkseScraper: null, relay: null };
 
   for (let i = 1; i <= HERHALINGEN; i++) {
     resultaten.lijst.push(await probeer("overzichtspagina", LIJST_URL, i));
@@ -87,10 +88,33 @@ async function main() {
     console.log(`[LIVE-RESULT] DAGELIJKSE-SCRAPER FAIL | ${JSON.stringify(resultaten.dagelijkseScraper)}`);
   }
 
+  console.log("\\n[LIVE] Geïsoleerde relay-proef op exact hetzelfde RSS-adres");
+  if (process.env.NHANP_RELAY_URL && process.env.NHANP_RELAY_TOKEN) {
+    wisHostRoutes();
+    zetHostRoute(HOST, "relay");
+    try {
+      const tekst = await haalOp(FEED_URL, 1, { timeoutMs: 15_000 });
+      const route = gelukteRoute(HOST);
+      resultaten.relay = { ok: route === "relay", route, ...meetInhoud(tekst) };
+      console.log("[LIVE-RESULT] RELAY " + (route === "relay" ? "OK" : "NIET VIA RELAY") + " | " + JSON.stringify(resultaten.relay));
+    } catch (fout) {
+      resultaten.relay = {
+        ok: false,
+        fout: fout.message,
+        blokkade: fout.blokkade?.soort || null,
+        routeNaPoging: gelukteRoute(HOST),
+      };
+      console.log("[LIVE-RESULT] RELAY FAIL | " + JSON.stringify(resultaten.relay));
+    }
+  } else {
+    resultaten.relay = { ok: false, nietBeschikbaar: true };
+    console.log("[LIVE-RESULT] RELAY OVERGESLAGEN | geen relay-instellingen beschikbaar");
+  }
+
   const samenvatting = {
     lijstGeslaagd: resultaten.lijst.filter((r) => r.ok).length,
     feedGeslaagd: resultaten.feed.filter((r) => r.ok).length,
-    dagelijkseScraperGeslaagd: resultaten.dagelijkseScraper?.ok === true,
+    dagelijkseScraperGeslaagd: resultaten.dagelijkseScraper?.ok === true,\n    relay: resultaten.relay,
     routesLijst: resultaten.lijst.map((r) => r.route || null),
     routesFeed: resultaten.feed.map((r) => r.route || null),
     dagelijkseScraper: resultaten.dagelijkseScraper,
