@@ -539,6 +539,8 @@ const gemeldeAnhpHosts = new Set(); // per host één logregel zodra de opgeslag
 // fout op en loggen alleen een tekstregel; dit register houdt het gestructureerde oordeel vast voor de bronstatus (nh-anp.js).
 // Een geslaagd verzoek voor dezelfde url wist de vermelding weer.
 const blokkadePerUrl = new Map();
+// Feedcheck, broncontrole en ontdekking kunnen kort na elkaar dezelfde URL opvragen.
+const geweigerdeGets = new Map();
 
 function registreerSucces(host, route, url) {
   gelukteRoutes.set(host, route);
@@ -604,6 +606,7 @@ function wisHostRoutes() {
   gemeldeFirefoxHosts.clear();
   gemeldeAnhpHosts.clear();
   blokkadePerUrl.clear();
+  geweigerdeGets.clear();
 }
 
 function relayBeschikbaar() {
@@ -850,7 +853,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
       if (!opties.stil) console.warn(`Poging ${poging}/${pogingen} mislukt voor ${url}: ${fout.message}${toelichting}`);
 
       // Een bewuste weigering (Cloudflare, firewall) verandert niet door hetzelfde verzoek te herhalen.
-      if (isVasteBlokkade(fout.blokkade)) break;
+      if (fout.blokkade?.stopHerhaling || isVasteBlokkade(fout.blokkade)) break;
 
       if (poging < pogingen) {
         await nieuweWacht(HERHAAL_PAUZE_MS * poging);
@@ -893,7 +896,17 @@ async function haalOp(url, pogingen = 3, opties = {}) {
   const sleutel = opties.body !== undefined ? `${opties.methode || "POST"} ${url}\n${opties.body}` : url;
   if (responsCache && responsCache.has(sleutel)) return responsCache.get(sleutel);
   controleerWachttijd(url);
-  const tekst = await haalOpEcht(url, pogingen, opties);
+  const get = !opties.methode && opties.body === undefined;
+  const vorig = get && geweigerdeGets.get(url);
+  if (vorig && vorig.tot > Date.now()) throw vorig.fout;
+  if (vorig) geweigerdeGets.delete(url);
+  let tekst;
+  try {
+    tekst = await haalOpEcht(url, pogingen, opties);
+  } catch (fout) {
+    if (get && fout.blokkade?.stopHerhaling) geweigerdeGets.set(url, { tot: Date.now() + 60000, fout });
+    throw fout;
+  }
   if (responsCache) responsCache.set(sleutel, tekst);
   return tekst;
 }
