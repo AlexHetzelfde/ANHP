@@ -27,7 +27,7 @@ De eerste twee runners hadden bovendien problemen bij de gemeente Zaanstad en Pa
 
 De job ophalen maakt per gemeente een tijdelijke lijst met resultaten en fouten. De normale gemeentejob leest die lijst op een nieuwe runner. Alleen voor een GET naar de bron-URL zonder HTTP-antwoord kan een extra poging volgen. De gemeentejob verwerkt alle ruwe berichten samen en blijft de enige schrijver van de nieuwsgegevens.
 
-- Geschikt zijn RSS, WordPress HTML en REST, generieke lijsten en gemini-recept zonder bijzondere ophaalroute, eigen verzoek, browser, datumModus of agenda-instelling.
+- Geschikt zijn RSS, WordPress HTML en REST, generieke lijsten en gemini-recept met een gewone GET (ook met ANHP/1.0 als identificatie), zonder eigen verzoek, browser, datumModus of agenda-instelling.
 - Bij een onbruikbare overdracht valt de gemeentejob terug op de gewone ophaalprocedure. Een geheel mislukte eerste job blijft als fout zichtbaar in Actions.
 - Een overgenomen succes, lege lijst of weigering wordt niet opnieuw opgehaald. Bij herstel staat runnerHerstel in de diagnostiek in status.json. Controleer ook de uitkomst en het aantal gevonden items.
 - De extra job per gemeente en de overdracht kosten tijd, ook als er geen time-outs zijn. GitHub garandeert geen andere netwerkroute.

@@ -7,7 +7,7 @@ const typen = new Set(["rss", "wordpress-html", "gemini-recept", "generieke-lijs
 const netwerk = new Set(["ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH"]);
 
 function geschikt(b) {
-  return typen.has(b.type) && b.soort !== "agenda" && !b.verzoek && !b.ophaalroute &&
+  return typen.has(b.type) && b.soort !== "agenda" && !b.verzoek && (!b.ophaalroute || b.ophaalroute === "anhp-user-agent") &&
     !b.browser && !b.datumModus && /^https?:\/\//.test(b.url);
 }
 

@@ -108,3 +108,22 @@ test('de tweede run haalt alleen de uitgevallen lijst op en verwerkt dubbele URL
   assert.equal(status.weigering.diagnostiek.uitkomst,'scrape-fout');
   assert.equal(status.leeg.gevonden,0);
 });
+
+test('herstel van een gewone GET behoudt de ANHP-identificatie', async t => {
+  const b = { ...bron, url:'https://identificatie.invalid/feed', ophaalroute:'anhp-user-agent' };
+  const ronde = maakRonde({}, new Map([[b.id, { url:b.url, herstel:'ETIMEDOUT' }]]));
+  assert.ok(geschikt(b));
+  ronde.selecteer([b]);
+  const { haalOp, zetHostRoute } = require('../basis/hulpmiddelen');
+  const oud = process.env.NHANP_ROUTES;
+  t.after(() => { if (oud === undefined) delete process.env.NHANP_ROUTES; else process.env.NHANP_ROUTES = oud; });
+  delete process.env.NHANP_ROUTES;
+  zetHostRoute('identificatie.invalid',b.ophaalroute);
+  const aanvragen = [];
+  t.mock.method(global,'fetch',async (url,opties)=>{
+    aanvragen.push(opties.headers['User-Agent']);
+    return new Response('ok');
+  });
+  await ronde.meet(b,()=>haalOp(b.url));
+  assert.deepEqual(aanvragen,['ANHP/1.0']);
+});

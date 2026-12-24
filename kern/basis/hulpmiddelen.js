@@ -756,7 +756,9 @@ function controleerWachttijd(url) {
 }
 
 async function haalOpEcht(url, pogingen = 3, opties = {}) {
-  if (runnerHerstel.tweedePoging()) {
+  const herstel = runnerHerstel.tweedePoging();
+  const routeToegestaan = alternatieveRoutesAan(opties);
+  if (herstel) {
     pogingen = 1;
     opties = { ...opties, alternatieven: false };
   }
@@ -765,7 +767,9 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
   const timeoutMs = opties.timeoutMs || 20_000;
   const { hostname } = new URL(url);
   const routesAan = alternatieveRoutesAan(opties);
-  const vasteRoute = routesAan ? (hostRoute(hostname) || (opties.identificeerAnhp ? "anhp-user-agent" : null)) : null;
+  const route = routeToegestaan ? (hostRoute(hostname) || (opties.identificeerAnhp ? "anhp-user-agent" : null)) : null;
+  // Houd bij herstel dezelfde ANHP-identificatie, zonder alternatieve routes.
+  const vasteRoute = herstel && route !== "anhp-user-agent" ? null : route;
 
   const standaardHeaders = {
     "User-Agent": GEBRUIKERSAGENT,
