@@ -13,7 +13,7 @@ jobs:
       max-parallel: 3
       fail-fast: false
       matrix:
-        volgorde: [5, 6, 7]
+        volgorde: [8, 9, 10]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,6 +47,7 @@ jobs:
             "https://zaanstreek.fietsersbond.nl/feed/"
           ];
           urls.splice(6,2);
+          urls.splice(3,2);
           const [mode, parallel, ...skip] = process.argv.slice(2);
           if (mode === "ruimer") net.setDefaultAutoSelectFamilyAttemptTimeout(2000);
           console.log("PROEF",process.version,mode,parallel,net.getDefaultAutoSelectFamily(),net.getDefaultAutoSelectFamilyAttemptTimeout());
