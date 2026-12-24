@@ -1,4 +1,4 @@
-name: Controleer de originele RSS-velden en verwerking van de tekstbron
+name: Controleer bewaarde VNG-teksten en het actuele datumvenster
 on:
   push:
     branches: [onderzoek/hhnk-nieuws]
@@ -28,7 +28,6 @@ jobs:
         env:
           NHANP_TEST_SNEL: "1"
         run: |
-          git grep -n -E 'tekstBron (===|!==)|tekstBron:|samenvatting.*600' -- '*.js' ':!tests/*' | cut -c1-155 | head -65 || true
           node <<'NODE'
           const fs = require("node:fs"), path = require("node:path"), http = require("node:http");
           const assert = require("node:assert/strict");
@@ -60,10 +59,23 @@ jobs:
             const hulp = require("./basis/hulpmiddelen");
             const Parser = require("rss-parser");
             const xml = await hulp.haalOp(bron.url,1);
-            const items = (await new Parser().parseString(xml)).items;
-            for(const item of items.filter(i=>i.isoDate.startsWith("2026-12-22"))){
-              const t = item.contentSnippet.trim().replace(/\s+/g," ");
-              console.log("METING",item.link,t.length, t.split(" ").length, (item.content.match(/<p\b/g)||[]).length, (item.content.match(/<img\b/g)||[]).length);
+            const items = (await hulp.parseerRssTekst(xml,bron)).filter(b=>b.gepubliceerdOp.startsWith("2026-12-22"));
+            const raw = (await new Parser().parseString(xml)).items;
+            const {perBron} = await hulp.vulBerichtenAanMetTekst(items);
+            assert.equal(items.length,4);
+            for (const b of items) {
+              const orig = raw.find(i=>i.link===b.url);
+              const woorden = s => s.replace(/\s/g,"").normalize("NFC");
+              const zelfde = woorden(orig.contentSnippet)===woorden(b.samenvatting);
+              console.log("METING",b.url,b.tekstBron,b.samenvatting.length,"gelijk zonder witruimte",zelfde,"aantal tekens origineel",woorden(orig.contentSnippet).length,"bewaard",woorden(b.samenvatting).length);
+              assert.ok(b.samenvatting.length>600);
             }
+            console.log("METING 22 december",JSON.stringify(perBron));
+            const { draai } = require("./nh-anp");
+            const run = await draai({apiKey:null});
+            const d=run.status.bronnen["vng-nieuws"].diagnostiek.nieuwsDetail;
+            console.log("METING actueel",JSON.stringify(d),run.records.length);
+            assert.equal(d.metTekst,d.totaal);
+            assert.ok(d.totaal>0);
           })();
           NODE

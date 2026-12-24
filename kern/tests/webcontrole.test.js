@@ -39,20 +39,25 @@ test("haalOp verwerkt een AWS-controle nooit als artikel en herhaalt de GET niet
   assert.equal(fetch.mock.callCount(), 1);
 });
 
-test("alleen een afgekapt RSS-voorbeeld met foto moet alsnog de detailpagina lezen", async () => {
+test("lange RSS-inhoud blijft behouden en korte of afgebroken tekst wordt aangevuld", async () => {
   const { parseerRssTekst, vulBerichtenAanMetTekst } = require("../basis/hulpmiddelen");
-  const xml = "<rss version='2.0'><channel><title>Nieuws</title>" + [600, 720].map(n =>
-    `<item><title>Artikel ${n}</title><link>https://voorbeeld.test/${n}</link><description>${"a".repeat(n)}</description></item>`
-  ).join("") + "</channel></rss>";
+  const lang = "a".repeat(780);
+  const xml = '<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Nieuws</title>' +
+    [lang, "Kort", lang + "…", "Intro"].map((tekst, i) =>
+      `<item><title>Artikel ${i}</title><link>https://voorbeeld.test/${i}</link><description>${tekst}</description>
+       ${i === 3 ? "<content:encoded><![CDATA[<p>" + lang + "</p><script>negeren</script><p>Slot.</p>]]></content:encoded>" : ""}</item>`
+    ).join("") + "</channel></rss>";
   const items = await parseerRssTekst(xml, { id: "rss-test" });
   for (const item of items) item.foto = "https://voorbeeld.test/foto.jpg";
-  assert.deepEqual(items.map(i => i.samenvatting.length), [600, 600]);
   const gelezen = [];
-  await vulBerichtenAanMetTekst(items, {
+  const { perBron } = await vulBerichtenAanMetTekst(items, {
+    pauzeMs: 0,
     haalTekst: async url => { gelezen.push(url); return { tekst: "b".repeat(900) }; },
   });
-  assert.deepEqual(gelezen, ["https://voorbeeld.test/720"]);
-  assert.equal(items[1].samenvatting.length, 900);
-  assert.equal(items[1].tekstBron, "artikel");
-  assert.ok(!items[1].rssAfgekapt);
+  assert.deepEqual(gelezen, ["https://voorbeeld.test/1", "https://voorbeeld.test/2"]);
+  assert.deepEqual(items.map(i => i.tekstBron), ["rss", "artikel", "artikel", "rss"]);
+  assert.equal(items[0].samenvatting, lang);
+  assert.equal(items[3].samenvatting, lang + "\n\nSlot.");
+  assert.equal(perBron["rss-test"].metTekst, 4);
+  assert.equal(perBron["rss-test"].opgehaald, 2);
 });

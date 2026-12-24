@@ -1069,19 +1069,36 @@ function logRssDatums(bronId, items) {
   }
 }
 
+// Bewaar ook lange RSS-inhoud. Een feed kan zowel een korte beschrijving
+// als een apart content:encoded-veld bevatten. Gebruik de rijkste tekst.
+function rssInhoud(item) {
+  function lees(waarde) {
+    if (typeof waarde !== "string") return "";
+    if (!/<[a-z][^>]*>/i.test(waarde)) return maakSchoneTekst(waarde);
+    const $ = cheerio.load(waarde);
+    $("script,style,noscript,template,iframe").remove();
+    $("p,li,div,h1,h2,h3,h4,h5,h6,br,section,tr").after("\n");
+    return $("body").text().split("\n").map(maakSchoneTekst).filter(Boolean).join("\n\n");
+  }
+  const beschrijving = lees(item.content || item.contentSnippet);
+  const inhoud = lees(item.contentEncoded || item["content:encoded"]);
+  const tekst = inhoud.length > beschrijving.length ? inhoud : beschrijving;
+  return tekst.slice(0, 150_000);
+}
+
 async function parseerRssTekst(tekst, bron) {
   const feed = await rssParser.parseString(tekst);
   const items = (feed.items || []).map((item) => {
     const foto = haalFotoUitRssItem(item);
-    const tekst = (item.contentSnippet || item.content || "").replace(/\s+/g, " ").trim();
+    const tekst = rssInhoud(item);
     return {
       bronId: bron.id,
       bronNaam: bron.naam,
       categorie: bron.categorie,
       titel: kiesRssTitel(item),
       url: item.link || "",
-      samenvatting: tekst.slice(0, RSS_VOORBEELD_MAX),
-      ...(tekst.length > RSS_VOORBEELD_MAX ? { rssAfgekapt: true } : {}),
+      samenvatting: tekst,
+      ...(tekst.length >= LIJSTTEKST_GENOEG_TEKENS ? { tekstBron: "rss" } : {}),
       gepubliceerdOp: item.isoDate || item.pubDate || null,
       ...(foto ? { foto } : {}),
       opgehaaldOp: new Date().toISOString(),
@@ -1092,8 +1109,6 @@ async function parseerRssTekst(tekst, bron) {
   }
   return items;
 }
-
-const RSS_VOORBEELD_MAX = 600;
 
 // ---------------------------------------------------------------------------
 // Paginering
@@ -1505,8 +1520,8 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
   for (const b of berichten) {
     const tekstGenoeg = (b.samenvatting || "").length >= lijsttekstGenoeg;
     const heeftFoto = Boolean(b.foto);
-    // Een RSS-voorbeeld op de afkapgrens is geen bewijs van volledige inhoud.
-    if (tekstGenoeg && heeftFoto && !b.rssAfgekapt) {
+    const teaser = b.tekstBron === "rss" && /(?:…|\.{3}|lees (?:meer|verder)\s*»?)\s*$/i.test(b.samenvatting);
+    if (tekstGenoeg && heeftFoto && !teaser) {
       if (!b.tekstBron) b.tekstBron = "lijst";
       continue;
     }
@@ -1555,7 +1570,6 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         if (uit && uit.tekst && uit.tekst.length > (b.samenvatting || "").length) {
           b.samenvatting = uit.tekst;
           b.tekstBron = "artikel";
-          if (b.rssAfgekapt) delete b.rssAfgekapt;
           s.opgehaald++;
         } else {
           if (!b.tekstBron) b.tekstBron = "lijst";
@@ -1588,7 +1602,7 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
   for (const b of berichten) {
     const s = stat(b.bronId);
     s.totaal++;
-    if (b.tekstBron === "artikel" && (b.samenvatting || "").length >= MIN_BRUIKBARE_TEKST_TEKENS) s.metTekst++;
+    if (["artikel", "rss"].includes(b.tekstBron) && (b.samenvatting || "").length >= MIN_BRUIKBARE_TEKST_TEKENS) s.metTekst++;
     if (b.foto) s.metFoto++;
   }
   return { perBron, tijdOp };
