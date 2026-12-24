@@ -591,6 +591,7 @@ async function draaiBinnenRun(deps) {
   for (const b of ruwe) aantalPerBron[b.bronId] = (aantalPerBron[b.bronId] || 0) + 1;
   const foutTekstVan = (id) => {
     if (scrapeFouten.has(id)) return scrapeFouten.get(id).bericht;
+    if (leesverslag.lijstFout(id)) return leesverslag.lijstFout(id);
     const eigen = scraperFouten.get(id);
     return !aantalPerBron[id] && eigen && eigen.length ? eigen[0] : null;
   };
@@ -610,6 +611,7 @@ async function draaiBinnenRun(deps) {
       scraperFouten.delete(id);
       pogingenPerBron.set(id, 2);
     }
+    const metOpslag = new Set([...ids].filter(id => leesverslag.lijstFout(id) && aantalPerBron[id]));
     leesverslag.vergeetGelezen(ids);
     const tweede = await vangBronFouten(ids, () =>
       scrape(herprobeer, {
@@ -622,9 +624,17 @@ async function draaiBinnenRun(deps) {
           scrapeFouten.set(bron.id, { bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec }),
       })
     );
+    // De tweede poging bouwt de resultaten opnieuw op, inclusief eerder bewaarde besluiten.
+    // Bij een afgebroken poging zonder resultaat blijft de eerste lokale kopie beschikbaar.
+    const vervangen = new Set(tweede.resultaat.map(b => b.bronId).filter(id => metOpslag.has(id)));
+    if (vervangen.size) {
+      for (let i = ruwe.length - 1; i >= 0; i--) {
+        if (vervangen.has(ruwe[i].bronId)) ruwe.splice(i, 1);
+      }
+    }
     ruwe.push(...tweede.resultaat);
     for (const [id, regels] of tweede.regelsPerBron) scraperFouten.set(id, regels);
-    const gelukt = [...ids].filter((id) => tweede.resultaat.some((b) => b.bronId === id)).length;
+    const gelukt = [...ids].filter((id) => !leesverslag.lijstFout(id) && tweede.resultaat.some((b) => b.bronId === id)).length;
     runLog.tel("bronnen", "nieuwePoging", ids.size);
     runLog.tel("bronnen", "nieuwePogingGelukt", gelukt);
     runLog.regel("bronnen", `Nieuwe poging na een tijdelijke fout: ${gelukt} van ${ids.size} bron(nen) leverden nu wel iets op.`);
@@ -706,6 +716,7 @@ async function draaiBinnenRun(deps) {
     const gevonden = gevondenPerBron[bron.id] || 0;
     const eigen = scraperFouten.get(bron.id);
     if (scrapeFouten.has(bron.id)) foutPerBron.set(bron.id, scrapeFouten.get(bron.id));
+    else if (leesverslag.lijstFout(bron.id)) foutPerBron.set(bron.id, { bericht: leesverslag.lijstFout(bron.id), duurSec: null });
     else if (gevonden === 0 && eigen && eigen.length) foutPerBron.set(bron.id, { bericht: eigen[0], duurSec: null });
     else if (gevonden > 0 && eigen && eigen.length) meldingenMetBerichten.push({ id: bron.id, gevonden, bericht: eigen[0] });
   }
@@ -778,6 +789,7 @@ async function draaiBinnenRun(deps) {
         laatstePoging: pogingTijd,
         uitkomst,
         ruweBerichten: gevonden,
+        ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
         ...(meldtLijst ? { lijstRijen: gezien } : {}),
         pogingen: pogingenPerBron.get(bron.id) || 1,
         ...(ronde.herstel.has(bron.id) ? { runnerHerstel: true } : {}),
@@ -794,7 +806,7 @@ async function draaiBinnenRun(deps) {
         : {}),
       // Voor de bronstatus (kern/bronstatus): wanneer het voor het laatst werkte, en met welk bericht.
       // Het bericht blijft bewaard ook als het uit berichten.json is verlopen.
-      ...(gevonden > 0
+      ...(gevonden > 0 && !fout
         ? { laatsteSucces: pogingTijd, laatsteBericht: kiesVoorbeeld(ruwePerBron[bron.id]) }
         : {
             ...(vorig.laatsteSucces ? { laatsteSucces: vorig.laatsteSucces } : {}),

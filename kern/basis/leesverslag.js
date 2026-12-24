@@ -27,6 +27,11 @@
 // (aantal lege scrapes achter elkaar), want daar is "0 berichten" meestal ook echt "niets gelezen".
 const MELDT_LIJST_TYPES = new Set(["nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
 
+// Een scraper kan ondanks een mislukte lijst nog opgeslagen resultaten leveren.
+const lijstFouten = new Map();
+function meldLijstFout(id, bericht) { lijstFouten.set(String(id), bericht); }
+function lijstFout(id) { return lijstFouten.get(String(id)); }
+
 const gezien = new Map(); // bron-id -> aantal rijen in de lijst, deze run
 
 /** Een scraper meldt hoeveel rijen hij in de lijst van de bron zag (voor alle filters). */
@@ -42,11 +47,14 @@ function neemGelezen(bronId) {
 
 /** Wis oude meldingen vóór een (nieuwe) scrape van deze bronnen. */
 function vergeetGelezen(bronIds) {
-  for (const id of bronIds || []) gezien.delete(String(id));
+  for (const id of bronIds || []) {
+    gezien.delete(String(id));
+    lijstFouten.delete(String(id));
+  }
 }
 
 function meldtLijst(type) {
   return MELDT_LIJST_TYPES.has(type);
 }
 
-module.exports = { MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };
+module.exports = { meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };
