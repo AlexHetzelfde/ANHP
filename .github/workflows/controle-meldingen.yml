@@ -12,7 +12,29 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: |
-          git grep -lE 'stemming|\.motie|aangenomen|stroomErnst|p2000/data/berichten' -- '*.js' | head -90
-          git grep -nE '"type": "(moties|stroomstoringen)"|provincie.*ibabs' -- 'gemeenten/*/bronnen/*.json' | cut -c1-140
-          git ls-files 'p2000/*.js' 'kern/*wire*.js' | head -60
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+        working-directory: kern
+      - working-directory: kern
+        env:
+          NHANP_GEMEENTE: zaanstad
+        run: |
+          node <<'NODE'
+          const $load=require('cheerio').load;
+          const {bouwLijstBody}=require('./scrapers/moties');
+          (async()=>{
+            const links=[require('../gemeenten/_regio/bronnen/noordholland-bestuurlijkeinformatie-reports.json'),require('../gemeenten/zaanstad/bronnen/zaanstad-moties.json')];
+            for(const b of links){
+              const url=b.scraper.url,res=await fetch(url);
+              const $=$load(await res.text());
+              console.log("RAPPORT",b.id,res.status,$("title").text().trim(),$("h1").first().text().trim(),$("th").map((_,el)=>$(el).text().trim()).get().slice(0,12));
+              if(!res.ok||b.scraper.type!=="moties")continue;
+              const headers={'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest',Cookie:res.headers.getSetCookie().map(c=>c.split(';')[0]).join('; '),Referer:url,Origin:new URL(url).origin};
+              const r=await fetch(url.replace('/Details/','/GetReportData/'),{method:'POST',headers,body:bouwLijstBody(0,1)});
+              const data=(await r.json()).data;
+              console.log("RIJEN",JSON.stringify(data.slice(0,9).map(d=>[d.title.slice(0,9),d.typeselectie,d.datummotie,d.registrationdate])));
+            }
+          })()
+          NODE
