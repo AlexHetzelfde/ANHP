@@ -1,4 +1,4 @@
-name: Bronmeting 1K overzicht en datums
+name: Bronmeting 1K controle van kaartdatums
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nr: [1, 2]
+        nr: [1]
     env:
       NR: ${{ matrix.nr }}
       TZ: Europe/Amsterdam
@@ -56,9 +56,10 @@ jobs:
             hulp.zetHostRoute(new URL(b.url).hostname,b.ophaalroute);
             const html=await hulp.haalOp(b.ontdekUrl,1);
             const $=cheerio.load(html);
-            const generiek=require('./scrapers/generieke-lijst').probeerGeneriekePatronen($,{...b,type:'generieke-lijst',url:b.ontdekUrl},{minimum:1});
+            const generiek=require('./scrapers/generieke-lijst').probeerGeneriekePatronen($,{...b,type:'generieke-lijst',url:b.ontdekUrl},{minimum:1,selector:'.e-con-inner > .e-child:has(span.elementor-heading-title):has(h3.elementor-heading-title a)'});
             console.log('LIJST generiek',generiek?.selector,generiek?.berichten?.length,JSON.stringify(generiek?.berichten?.slice(0,1)||[]).slice(0,350));
             const wp=await scrapeWpRest(b).catch(()=>[]);
+            for(const x of generiek?.berichten||[]) console.log('UIT', x.url.slice(0,86),x.gepubliceerdOp,wp.find(v=>v.url===x.url)?.gepubliceerdOp);
             const links=$('a[href]').filter((_,e)=>wp.some(x=>x.url===$(e).attr("href")));
             console.log("OVERLAP",wp.length,new Set(links.map((_,x)=>$(x).attr('href')).get()).size);
             console.log("BRONLINKS",$("main a[href]").map((i,x)=>$(x).attr('href').split('?')[0]).get().slice(0,12).join('|').slice(0,420));
