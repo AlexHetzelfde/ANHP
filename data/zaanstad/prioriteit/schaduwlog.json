@@ -1,18 +1,18 @@
 {
-  "gegenereerdOp": "2026-12-24T10:01:18.156Z",
+  "gegenereerdOp": "2026-12-24T11:01:14.997Z",
   "modus": "schaduw",
   "stempel": "v4-22806000",
   "tau": 0.5,
   "stats": {
     "modus": "schaduw",
-    "ai": true,
+    "ai": false,
     "routesModus": "aan",
     "formule": "v4-22806000",
     "routes": "r1-05d87292",
     "tekst": {
-      "werklijst": 1,
-      "lokaal": 1,
-      "opgehaald": 0,
+      "werklijst": 3,
+      "lokaal": 2,
+      "opgehaald": 1,
       "mislukt": 0,
       "uitgesteld": 0
     },
@@ -20,8 +20,8 @@
     "vergeten": 0,
     "tekstenOpgeruimd": 0,
     "tekstDekkingPct": 99,
-    "stukken": 647,
-    "bewijsStukken": 204,
+    "stukken": 650,
+    "bewijsStukken": 205,
     "kandidaten": 55,
     "metAnker": 55,
     "zonderAnker": 0,
@@ -29,23 +29,23 @@
     "dubbel": 0,
     "tau": 0.5,
     "besluit": {
-      "boven": 2,
+      "boven": 1,
       "wacht": 0,
       "onderdrukt": 0,
       "veto": 0,
-      "nieuwRood": 1,
+      "nieuwRood": 0,
       "noodrem": false
     },
     "rood": 16,
     "verhalen": {
-      "stukken": 689,
-      "verhalen": 470,
-      "metMeerStukken": 102,
+      "stukken": 693,
+      "verhalen": 471,
+      "metMeerStukken": 103,
       "bijgesneden": 3,
       "teGroot": 0,
-      "aiGevraagd": 2,
+      "aiGevraagd": 0,
       "aiBanden": 0,
-      "metRoute": 6,
+      "metRoute": 7,
       "nieuwRood": 0,
       "zonderDoel": 0,
       "routeRood": 7
@@ -654,8 +654,8 @@
       "key": "n:https://zaanstreek.sp.nl/nieuws/fijne-feestdagen-en-een-gelukkig-nieuwjaar/",
       "soort": "nieuws",
       "kop": "Fijne feestdagen en een gelukkig nieuwjaar!",
-      "S": 0.24,
-      "Sa": 0.24,
+      "S": 0.23,
+      "Sa": 0.23,
       "Sp": 0,
       "route": "aanhoudend",
       "K": 0.14,
@@ -752,6 +752,37 @@
           "c": 0.92,
           "plek": "kop",
           "titel": "Verzoek tot behandeling zienswijze kadernota Recreatieschap Alkmaarder- en Uitgeestermeer 2028"
+        }
+      ]
+    },
+    {
+      "key": "n:https://www.zaanstad.nl/pers/twee-pandsluitingen-vanwege-drugsvondsten",
+      "soort": "nieuws",
+      "kop": "Twee pandsluitingen vanwege drugsvondsten",
+      "S": 0.16,
+      "Sa": 0.16,
+      "Sp": 0,
+      "route": "aanhoudend",
+      "K": 0.35,
+      "Kp": 0.23,
+      "n": 1,
+      "dagen": 1,
+      "bronnen": 1,
+      "ankers": [
+        "pandsluiting",
+        "drugsvondst",
+        "klaverweg",
+        "vakantieperiod",
+        "criminaliteit",
+        "antrof"
+      ],
+      "bewijs": [
+        {
+          "bron": "DeOrkaan",
+          "datum": "2026-12-21T23:00:00.000Z",
+          "c": 0.85,
+          "plek": "kop",
+          "titel": "Drugs aan de Klaverweg, hennep Aan de Vaart"
         }
       ]
     },
@@ -958,12 +989,15 @@
       "bronnen": 1,
       "ankers": [
         "kerstexpositi",
-        "schilderskring",
         "vlielandstrat",
+        "schilderskring",
         "gepand",
         "geschilderd",
         "cursus",
-        "beginnerscursus"
+        "beginnerscursus",
+        "atelier",
+        "inspirer",
+        "material"
       ],
       "bewijs": [
         {
@@ -1255,8 +1289,8 @@
       "bronnen": 0,
       "ankers": [
         "dierenwelzijn",
-        "circus",
         "ingetrok",
+        "circus",
         "einde",
         "pieterson",
         "26m117",
@@ -1294,32 +1328,6 @@
         "buitenspiegel",
         "ruimt",
         "gesteg"
-      ],
-      "bewijs": []
-    },
-    {
-      "key": "n:https://zaanstad.bestuurlijkeinformatie.nl/Reports/Item/bfc73056-7c04-4433-a95a-b4d296ac5a8f",
-      "soort": "nieuws",
-      "kop": "Motie ingetrokken: Bereid Zaanstad voor op gescheiden inzameling van luiers, menstruatie- en incontinentiemateriaal",
-      "S": 0,
-      "Sa": 0,
-      "Sp": 0,
-      "route": "geen",
-      "K": 0.13,
-      "Kp": 0,
-      "n": 0,
-      "dagen": 0,
-      "bronnen": 0,
-      "ankers": [
-        "bereid",
-        "gescheid",
-        "luier",
-        "incontinentiematerial",
-        "inzameling",
-        "menstruati",
-        "nijmeg",
-        "ingetrok",
-        "mastricht"
       ],
       "bewijs": []
     }
@@ -4124,6 +4132,14 @@
         "n": 1,
         "bronnen": 1
       },
+      "n:https://www.zaanstad.nl/pers/twee-pandsluitingen-vanwege-drugsvondsten": {
+        "kop": "Twee pandsluitingen vanwege drugsvondsten",
+        "S": 0.16,
+        "route": "aanhoudend",
+        "K": 0.35,
+        "n": 1,
+        "bronnen": 1
+      },
       "a:4a549daec2": {
         "kop": "Kerstreces",
         "S": 0.14,
@@ -4169,14 +4185,6 @@
         "S": 0.09,
         "route": "aanhoudend",
         "K": 0.2,
-        "n": 1,
-        "bronnen": 1
-      },
-      "a:a3cdea0d40": {
-        "kop": "Kerstexpositie",
-        "S": 0.08,
-        "route": "aanhoudend",
-        "K": 0,
         "n": 1,
         "bronnen": 1
       }
