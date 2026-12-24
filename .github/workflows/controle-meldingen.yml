@@ -34,7 +34,15 @@ jobs:
               const headers={'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest',Cookie:res.headers.getSetCookie().map(c=>c.split(';')[0]).join('; '),Referer:url,Origin:new URL(url).origin};
               const r=await fetch(url.replace('/Details/','/GetReportData/'),{method:'POST',headers,body:bouwLijstBody(0,1)});
               const data=(await r.json()).data;
-              console.log("RIJEN",JSON.stringify(data.slice(0,9).map(d=>[d.title.slice(0,9),d.typeselectie,d.datummotie,d.registrationdate])));
+              console.log("VELDEN",JSON.stringify(Object.keys(data[0])));
+              console.log("DATA",JSON.stringify(data.slice(0,8).map(d=>[d.title.slice(0,52),d.datummotie,d.DT_RowId])));
+              console.log("ZONDER",JSON.stringify(data.filter(d=>!d.datummotie).map(d=>d.title).slice(0,4)));
+              for (const row of data.slice(0,4)){
+                const link=new URL("/Reports/Item/"+row.DT_RowId.replace(/^row_/,""),url);
+                const html=await (await fetch(link)).text();
+                const d=require("./scrapers/moties").leesDetailHtml(html);
+                console.log("UITSLAG",row.title.slice(0,25),JSON.stringify([d.uitslagTekst,d.voorPct,d.uitslag,d.agendapunt,!!d.documentId]),JSON.stringify($load(html)("dt").map((_,el)=>$load(el).text().trim()).get().slice(0,20)));
+              }
             }
           })()
           NODE
