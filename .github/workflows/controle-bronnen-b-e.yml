@@ -21,31 +21,33 @@ jobs:
       - working-directory: kern
         env:
           NHANP_GEMEENTE: zaanstad
-          NHANP_ROUTES: uit
+          NHANP_ROUTES: aan
           TZ: Europe/Amsterdam
         run: |
+          node gereedschap/valideer-bronnen.js
+          node gereedschap/valideer-configuratie.js
+          node --test tests/broncontrole.test.js
           node <<'NODE'
-          const cheerio=require('cheerio'), {leesPublicatieDatum}=require('./basis/detail-datum')
-          const urls=["https://archief.zaanstad.nl/nieuws?format=feed&type=rss","https://www.evean.nl/nieuws","https://www.noord-holland.nl/Onderwerpen/Cultuur_en_Erfgoed","https://democratischzaanstad.nl/","https://hhnk.bestuurlijkeinformatie.nl/","https://www.noord-holland.nl/pnhnieuws","https://www.noord-holland.nl/Onderwerpen/Cultuur_en_Erfgoed/feed/rss/"]
-          async function lees(url){
-           const r=await fetch(url,{headers:{'User-Agent':'ANHP/1.0'},signal:AbortSignal.timeout(18000)})
-           if(!r.ok)throw Error('HTTP '+r.status)
-           const html=await r.text()
-           if(/anubis_challenge|anubis_challenge|Just a moment/i.test(html))throw Error('controle')
-           return {html,$:cheerio.load(html,{xml:/<rss/i.test(html.slice(0,800))})}
-          }
-          ;(async()=>{for(const i of [0,2,4,5,6]){
-          try{
-          const {html,$}=await lees(urls[i])
-          function log(...x){console.log('PROEF',i,...x)}
-          if(i===0){log('lengtes',$('item').map((_,e)=>$(e).find('description').text().length).get().join(','))
-          for(const e of $('item').toArray().slice(0,2)){
-          const u=new URL($(e).find('link').text(),urls[0]);if(u.origin!==new URL(urls[0]).origin)continue;const d=await lees(u)
-          log('artikel',d.$('main p').slice(0,3).map((_,p)=>d.$(p).parentsUntil("main").map((_,a)=>a.tagName+'.'+a.attribs.class).get().join('/')).get().join(';').slice(0,360),d.$("main").text().replace(/\s+/g,' ').slice(0,170))}}
-          if(i===2){const r=require('./scrapers/generieke-lijst').probeerGeneriekePatronen($,{id:'x',url:urls[i]});log('patroon',r?.selector,JSON.stringify(r?.berichten.map(x=>[x.titel,x.url,x.gepubliceerdOp]).slice(0,4)));
-          log("links",JSON.stringify($('a[href*="Archief/"]').map((_,e)=>$(e).attr('href')).get().slice(0,4)))}
-          if(i===4)log('overviews',$('#overviewsList tbody tr').first().text().replace(/\s+/g,' ').trim(),$('#overviewsList tbody tr').first().find('a').attr('href'),JSON.stringify($('.calendar-item').map((_,e)=>$(e).find('.sr-only').text().trim()).get()))
-          if(i>4)log('feed',require('node:crypto').createHash('sha256').update($('item link').text()).digest('hex'))
-          }catch(e){console.log('PROEF',i,e.message,e.cause?.code)}
-          }})()
+          const { scraperVoorType }=require('./scrapers/scraper-register')
+          const {vulBerichtenAanMetTekst}=require('./basis/hulpmiddelen')
+          const files=["gemeenten/zaanstad/bronnen/archief-zaanstad-nieuws.json","gemeenten/_regio/bronnen/evean-nieuws.json","gemeenten/_regio/bronnen/nh-cultuur.json","gemeenten/zaanstad/bronnen/democratisch-zaanstad.json","gemeenten/_regio/bronnen/hhnk-ibabs.json","gemeenten/_regio/bronnen/hhnk-kalender.json"]
+          ;(async()=>{
+           for(const [i,p] of files.entries()){
+           const {id,scraper}=require('../'+p),b={id,...scraper}
+           try{
+           const rows=await scraperVoorType(b.type)(b)
+           const uniq=[...new Map(rows.map(r=>[r.url,r])).values()]
+           console.log("PROEF",id,rows.length,uniq.length,uniq.filter(r=>r.gepubliceerdOp).length,uniq.filter(r=>r.url.includes('/category/')).length)
+           if([0,1,3].includes(i)){
+           const sample=uniq.slice(0,2),oud=sample.map(r=>r.samenvatting?.length||0)
+           await vulBerichtenAanMetTekst(sample,{detailSelectorVoor:()=>b.detailSelector,pauzeMs:500})
+           console.log('PROEF',id,JSON.stringify(sample.map((r,j)=>[oud[j],r.samenvatting?.length,r.tekstBron])))
+           }
+           if(i===1){
+           const v=require('./basis/eerste-gezien')
+           console.log("PROEF","Evean nieuw",v.verwerk({bron:b,berichten:rows,staat:v.leegStaat()}).nieuw)
+           }
+           }catch(e){console.log('PROEF',id,'fout',e.message,e.cause?.code)}
+           }
+          })()
           NODE
