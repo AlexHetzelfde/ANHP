@@ -1,9 +1,9 @@
 {
-  "gegenereerdOp": "2026-12-24T01:00:57.145Z",
+  "gegenereerdOp": "2026-12-24T02:00:53.412Z",
   "samenvatting": {
     "totaal": 1,
-    "gezond": 1,
-    "letOp": 0,
+    "gezond": 0,
+    "letOp": 1,
     "stuk": 0,
     "onbekend": 0
   },
@@ -14,25 +14,35 @@
       "type": "generieke-lijst",
       "soort": "nieuws",
       "url": "https://haarlem.nl/nieuws-en-mededelingen",
-      "status": "gezond",
-      "sinds": "2026-12-21T17:00:57.667Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-24T01:00:57.145Z",
+      "status": "letop",
+      "sinds": "2026-12-24T02:00:53.412Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-24T02:00:53.412Z",
       "laatsteSucces": "2026-12-24T01:00:57.145Z",
-      "gevonden": 10,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "diagnostiek": {
-        "laatstePoging": "2026-12-24T01:00:57.145Z",
-        "uitkomst": "berichten-gevonden",
-        "ruweBerichten": 10,
-        "pogingen": 1,
-        "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51478271520",
+        "laatstePoging": "2026-12-24T02:00:53.412Z",
+        "uitkomst": "scrape-fout",
+        "ruweBerichten": 0,
+        "pogingen": 2,
+        "meldingen": [
+          "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]"
+        ],
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51487460295",
         "verwerking": {
-          "opgehaald": 10,
-          "uniekNaSamenvoegen": 10,
-          "naAgendaFilter": 10,
+          "opgehaald": 0,
+          "uniekNaSamenvoegen": 0,
+          "naAgendaFilter": 0,
           "binnenPublicatievenster": 0,
           "naToekomstfilter": 0,
           "detailNodig": 0,
@@ -41,11 +51,11 @@
           "ongewijzigd": 0
         },
         "laatsteFout": {
-          "tijd": "2026-12-21T16:01:10.266Z",
+          "tijd": "2026-12-24T02:00:53.412Z",
           "bericht": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
           "categorie": "verbinding",
           "duurSec": null,
-          "actueel": false
+          "actueel": true
         }
       },
       "laatsteBericht": {
@@ -60,7 +70,10 @@
         "laatsteNieuw": "2026-12-21T09:00:58.981Z",
         "sindsNiveau": "2026-12-21T08:00:52.381Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": true
+      }
     }
   }
 }
