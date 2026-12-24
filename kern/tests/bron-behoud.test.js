@@ -42,11 +42,14 @@ test("Bron toevoegen houdt bij een blokkade het bestaande recept intact", async 
   const origineel = { id:"voorbeeld", naam:"Voorbeeld", type:"generieke-lijst", url, berichtSelector:".kaart", detailSelector:"#bericht" };
   t.mock.method(gemeenten, "alleBronnen", () => [{ bron: {...origineel} }]);
   const verzoek = t.mock.method(global, "fetch", async () => antwoord());
+  const regels = [];
   const [uit] = await verwerkRij([{nr:1,url,id:origineel.id}], {vervang:true,apiKey:"test"}, {
-    deps: echteDeps(), log:stil, menu:[], negeer:[],
+    deps: echteDeps(), log:{ ...stil, log: (...args) => regels.push(args.join(" ")) }, menu:[], negeer:[],
   });
   assert.equal(uit.status, "uitgesteld", uit.reden);
   assert.match(uit.reden,/CloudFront/);
+  assert.match(regels.join("\n"), /Geen ophaalmethode bewezen/);
+  assert.doesNotMatch(regels.join("\n"), /De bron wordt toegevoegd zonder bewijs/);
   assert.equal(verzoek.mock.callCount(),1);
 });
 

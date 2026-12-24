@@ -699,7 +699,7 @@ async function ontdekBronIntern(opties) {
         };
       }
 
-      log.log("  De bron wordt toegevoegd zonder bewijs.");
+      log.log("  Geen ophaalmethode bewezen. De pagina kon niet worden gelezen.");
       const bron = {
         ...basis,
         type: "generieke-lijst",

@@ -87,8 +87,11 @@ test("Bron toevoegen, hertesten en de nieuwsdienst gebruiken dezelfde bewezen ro
   const inhoud = "De werkzaamheden beginnen deze week. Het verkeer kan de alternatieve route langs het water gebruiken. De gemeente informeert alle omwonenden over de planning en de bereikbaarheid van hun woning.";
   let details = 0;
   let metTekst = true;
+  let statisch = false;
   const server = http.createServer((req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
+    if (statisch && req.url === "/actueel") return res.end(kaarten);
+    if (statisch && items.some(b => b.url === req.url)) return res.end("<article>" + inhoud + "</article>");
     if (req.url === "/actueel") return res.end(`<main id="app"></main><script>
       document.cookie="lijst=ja; path=/";
       setTimeout(() => document.querySelector("main").innerHTML = ${JSON.stringify(kaarten)}, 100);
@@ -136,6 +139,16 @@ test("Bron toevoegen, hertesten en de nieuwsdienst gebruiken dezelfde bewezen ro
   assert.ok(mislukt.verslag.some(v => v.stap === "chromium" && v.uitkomst === "afgekeurd"));
   const direct = await ontdekBron({ ...opties, url: basis + "/direct" });
   assert.ok(!direct.verslag.some(v => v.stap === "chromium"));
+
+  // Bij een nieuw onderzoek van dezelfde URL mag een eerdere browserkeuze
+  // gewone HTML niet in de weg zitten. Controleer ook de artikelinhoud.
+  statisch = true;
+  const opnieuw = await ontdekBron(opties);
+  assert.equal(opnieuw.bron?.type, "generieke-lijst");
+  assert.equal(opnieuw.bron.ophaalroute, undefined);
+  assert.equal(opnieuw.bron.berichtSelector, "article");
+  assert.equal(opnieuw.oordeel.statistieken.tekst.opgehaald, 4);
+  assert.ok(!opnieuw.verslag.some(v => v.stap === "chromium"));
 });
 
 test("Chromium volgt een volgende pagina, ontdubbelt en stopt bij oude berichten", async t => {
