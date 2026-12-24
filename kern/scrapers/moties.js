@@ -166,6 +166,7 @@ function leesDetailHtml(html) {
     velden[naam] = dd;
   });
   const tekstVan = (naam) => (velden[naam] ? velden[naam].text().replace(/\s+/g, " ").trim() : "");
+  uit.aangemaakt = parseDatum(tekstVan("aanmaakdatum"));
   uit.herkend = Boolean(velden.titel || velden.uitslag || velden.toelichting);
   uit.toelichting = tekstVan("toelichting");
 
@@ -403,7 +404,7 @@ async function scrapeMoties(bron) {
     const open = ["ingediend", "aangehouden"].includes(m.vorige?.stemming.uitslag);
     const d = dagenGeleden(m.datum || m.registratie, nu);
     // De vergadering kan nog weken weg zijn. Blijf bekende open moties volgen.
-    if (!open && (d === null || d > MOTIE_VENSTER_DAGEN)) {
+    if (!open && d !== null && d > MOTIE_VENSTER_DAGEN) {
       stats.buitenVenster++;
       continue;
     }
@@ -449,6 +450,14 @@ async function scrapeMoties(bron) {
     if (!detail.herkend) {
       stats.mislukt++;
       return;
+    }
+    // Zonder vergaderdatum staat de aanmaakdatum soms alleen op de detailpagina.
+    if (!motie.datum && !motie.registratie && !motie.vorige) {
+      const leeftijd = dagenGeleden(detail.aangemaakt, nu);
+      if (leeftijd === null || leeftijd > MOTIE_VENSTER_DAGEN) {
+        stats.buitenVenster++;
+        return;
+      }
     }
     if (/\bniet\s+ingediend\b/i.test(detail.uitslagTekst) || /^(?:\d{2}M\d+\s+)?niet\s+ingediend\b/i.test(motie.titel)) {
       stats.nietIngediend++;

@@ -22,11 +22,12 @@ test("nieuwsdienst toont alleen rode P2000- en stroommeldingen, ook na wijziging
       { bronId, groepId: bronId + "oud", rood: {}, versie: 1 },
       { bronId, groepId: bronId + "oud", versie: 2 });
   }
+  const origineel = structuredClone(berichten);
   zetBerichten({ berichten });
   for (const lijst of [state.zichtbaar, state.berichten, [...state.perGroep.values()]]) {
     assert.deepEqual(Array.from(lijst, r => r.groepId), ["ander", "p2000rood", "stroomstoringkaartrood"]);
   }
-  assert.equal(berichten.length, 7);
+  assert.deepEqual(berichten, origineel);
 });
 
 test("motie verschijnt voor de vergadering, daarna één bijgewerkte versie met uitslag", async t => {
@@ -36,9 +37,9 @@ test("motie verschijnt voor de vergadering, daarna één bijgewerkte versie met 
   let dag = 15;
   const rij = { DT_RowId: "row_1", title: "27M1 Motie Meer bomen", typeselectie: "Motie" };
   t.mock.method(global, "fetch", async (url, opts) => {
-    if (opts.method === "POST") return Response.json({ recordsTotal: 1, data: [{ ...rij, datummotie: datum(dag) }] });
+    if (opts.method === "POST") return Response.json({ recordsTotal: 1, data: [{ ...rij, datummotie: dag === null ? "" : datum(dag) }] });
     if (!url.includes("/Item/")) return new Response("");
-    return new Response("<dt>Toelichting</dt><dd>" + "De raad verzoekt het college meer bomen te planten. ".repeat(10) +
+    return new Response("<dt>Aanmaakdatum</dt><dd>" + datum(0) + "</dd><dt>Toelichting</dt><dd>" + "De raad verzoekt het college meer bomen te planten. ".repeat(10) +
       "</dd><dt>Uitslag</dt><dd>" + uitslag + "</dd>");
   });
   const bewaar = berichten => fs.writeFileSync(path.join(map, "berichten.json"), JSON.stringify({ berichten }));
@@ -46,6 +47,9 @@ test("motie verschijnt voor de vergadering, daarna één bijgewerkte versie met 
   uitslag = "Niet ingediend";
   assert.deepEqual(await scrapeMoties(bron), []);
   uitslag = "";
+  dag = null;
+  assert.equal((await scrapeMoties(bron))[0].stemming.uitslag, "ingediend");
+  dag = 15;
   const eerste = planBerichten({ vensterBerichten: await scrapeMoties(bron) }).nieuwe[0].record;
   assert.equal(eerste.stemming.uitslag, "ingediend");
   assert.match(renderStemming(eerste), /nog geen definitieve stemuitslag/);

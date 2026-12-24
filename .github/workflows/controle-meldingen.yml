@@ -21,7 +21,7 @@ jobs:
         env:
           NHANP_GEMEENTE: zaanstad
         run: |
-          node --test tests/moties.test.js
+          node --test --test-reporter=tap tests/moties.test.js
           node <<'NODE'
           const bron=require('../gemeenten/zaanstad/bronnen/zaanstad-moties.json')
           require('./scrapers/moties').scrapeMoties({id:bron.id,...bron.scraper}).then(items=>console.log("MOTIES",items.map(x=>[x.stemming.code,x.stemming.uitslag,!!x.strekking.tekst])))
