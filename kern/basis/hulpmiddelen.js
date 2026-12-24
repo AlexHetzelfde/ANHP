@@ -1534,7 +1534,10 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
     const tekstGenoeg = (b.samenvatting || "").length >= lijsttekstGenoeg;
     const heeftFoto = Boolean(b.foto);
     const teaser = b.tekstBron === "rss" && /(?:…|\.{3}|lees (?:meer|verder)\s*»?)\s*$/i.test(b.samenvatting);
-    if (tekstGenoeg && heeftFoto && !teaser) {
+    // Ook een lange RSS-beschrijving met foto kan een inleiding zijn.
+    // Een vastgelegde artikeluitsnede geeft aan waar de volledige tekst staat.
+    const leesArtikel = b.tekstBron === "rss" && (b.detailSelector || detailSelectorVoor?.(b));
+    if (tekstGenoeg && heeftFoto && !teaser && !leesArtikel) {
       if (!b.tekstBron) b.tekstBron = "lijst";
       continue;
     }
