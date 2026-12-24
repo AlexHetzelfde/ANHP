@@ -32,3 +32,16 @@ test("een ongewijzigde lijst levert geen oud nieuws op, één nieuw artikel vers
   assert.deepEqual(run([nieuw, oud]), [{ ...nieuw, gepubliceerdOp: nu.toISOString(), datumBron: "eerste-gezien" }]);
   assert.equal(run([nieuw, oud]).length, 0);
 });
+
+test("een algemene link kiest de artikelkop en een specifieke selector houdt voorrang", () => {
+  const { leesItem } = require("../scrapers/gemini-recept");
+  const $ = require("cheerio").load('<article><a href="/category/sport">Sport</a><h4><a href="/stuk">Titel</a></h4><a class="detail" href="/detail">Bekijk</a></article>');
+  const lees = linkSelector => leesItem($, $("article")[0], {titelSelector:"h4 a",linkSelector}, "https://voorbeeld.nl/").link;
+  assert.equal(lees("a"), "/stuk");
+  assert.equal(lees(".detail"), "/detail");
+});
+
+test("iBabs eergisteren over de jaargrens", () => {
+  const { parseerDashboardDatum } = require("../scrapers/ibabs-dashboard");
+  assert.equal(parseerDashboardDatum("Eergisteren","2027-01-01"), new Date(2026,11,30).toISOString());
+});

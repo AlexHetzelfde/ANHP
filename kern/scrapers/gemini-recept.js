@@ -56,6 +56,11 @@ function leesItem($, el, selectors, paginaUrl, fotoRoute = null) {
   const titel = titelEl.text().replace(/\s+/g, " ").trim();
 
   const kandidaten = [];
+  // Een ongerichte "a" vindt vaak eerst een categorie of auteursnaam.
+  // Een gericht ingestelde linkSelector blijft leidend.
+  if (linkSelector === "a") {
+    kandidaten.push(titelEl.is("a") ? titelEl.attr("href") : titelEl.find("a[href]").first().attr("href"));
+  }
   if (linkSelector && linkSelector !== "self" && linkSelector !== "item") {
     kandidaten.push(vindInItem($, el, linkSelector).attr("href"));
   }
