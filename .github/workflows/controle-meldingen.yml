@@ -1,0 +1,18 @@
+name: Controleer meldingen en moties
+on:
+  push:
+    branches: [nieuwsdienst/rode-meldingen-en-moties]
+    paths: ['.github/workflows/controle-meldingen.yml']
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          git grep -lE 'stemming|\.motie|aangenomen|stroomErnst|p2000/data/berichten' -- '*.js' | head -90
+          git grep -nE '"type": "(moties|stroomstoringen)"|provincie.*ibabs' -- 'gemeenten/*/bronnen/*.json' | cut -c1-140
+          git ls-files 'p2000/*.js' 'kern/*wire*.js' | head -60
