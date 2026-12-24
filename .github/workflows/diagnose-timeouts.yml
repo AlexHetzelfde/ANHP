@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
-      max-parallel: 1
+      max-parallel: 2
       fail-fast: false
       matrix:
-        volgorde: [1, 2]
+        volgorde: [3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,9 +88,18 @@ jobs:
           Promise.all(Array.from({length:Number(parallel)},worker)).catch(e=>{console.error(e);process.exitCode=1});
           NODE
           touch overslaan.txt
-          rondes=("standaard 4" "standaard 1" "ruimer 4")
-          if [ "$VOLGORDE" = 2 ]; then rondes=("ruimer 4" "standaard 1" "standaard 4"); fi
-          for ronde in "${rondes[@]}"; do
-            node proef.cjs $ronde $(cat overslaan.txt)
-            sleep 4
-          done
+          node proef.cjs standaard 4
+          sleep 5
+          python3 - <<'PY'
+          from urllib.parse import urlparse
+          import json,subprocess,concurrent.futures
+          urls=json.loads(open("proef.cjs").read().split("const urls = ")[1].split(";")[0])
+          skip=open("overslaan.txt").read().splitlines()
+          def meet(url):
+              host=urlparse(url).hostname
+              if host in skip: return
+              p=subprocess.run(["curl","--silent","--output","/dev/null","--connect-timeout","10","--max-time","20","--write-out","%{http_code} dns=%{time_namelookup} tcp=%{time_connect} tls=%{time_appconnect} total=%{time_total}",url],capture_output=True,text=True)
+              print("CURL",host,p.returncode,p.stdout,flush=True)
+          with concurrent.futures.ThreadPoolExecutor(3) as pool:
+              list(pool.map(meet,urls))
+          PY
