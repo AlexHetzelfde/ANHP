@@ -1,4 +1,4 @@
-name: Bronmeting 21 eerder uitgevallen bronnen
+name: Bronmeting tweede controle van 21 bronnen
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: node --test tests/{camera-herstel,detail-herstel,antwoord,runner-herstel}.test.js
+      - run: node --test tests/{camera-herstel,detail-herstel,antwoord,runner-herstel,bronstatus-duiding}.test.js
   voorronde:
     strategy:
       fail-fast: false

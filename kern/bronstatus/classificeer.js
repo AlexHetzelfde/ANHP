@@ -30,6 +30,7 @@ const CATEGORIEEN = {
   leeg: { tekst: "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd." },
   "lijst-leeg": { tekst: "De site antwoordde, maar de scraper zag geen enkele rij in de lijst. De opbouw van de pagina of het rapport is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De lijst of het rapport is anders opgebouwd." },
   "patroon-kwijt": { tekst: "De site antwoordde, maar het onthouden patroon vindt geen berichten meer. De opbouw van de pagina is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De pagina is anders opgebouwd: het patroon dat bij het toevoegen is onthouden past niet meer." },
+  "html-in-plaats-van-feed": { tekst: "De bron gaf een webpagina terug terwijl de koppeling gegevens verwacht.", tijdelijk: false, soort: "antwoordtype", oorzaak: "De ontvangen HTML kan geen berichtenlijst leveren aan deze JSON- of XML-lezer. De reden voor dit antwoord is nog onbekend." },
   opbouw: { tekst: "De site antwoordde, maar de gegevens zien er anders uit dan verwacht.", tijdelijk: false, soort: "opbouw", oorzaak: "De site of de koppeling is vernieuwd." },
   "verzoek-geweigerd": { tekst: "De site keurt ons verzoek af (HTTP 4xx).", tijdelijk: false, soort: "opbouw", oorzaak: "De site verwacht het verzoek nu in een andere vorm." },
   instelling: { tekst: "Er klopt iets niet in de instelling van deze bron.", tijdelijk: false, soort: "adres", oorzaak: "De url in het bronbestand is onvolledig of verkeerd." },
@@ -67,6 +68,7 @@ function classificeer(bericht, { blokkade } = {}) {
     else if (/rapport-GUID|in de url|Chromium vereist een generieke lijst|Chromium verwacht een pagina van dezelfde bron|Ongeldige tijdslimiet/i.test(tekst)) categorie = "instelling";
     else if (/onverwacht veel resultaten/i.test(tekst)) categorie = "te-veel";
     else if (code && code >= 400) categorie = "verzoek-geweigerd";
+    else if (/(?:ongeldige RSS- of Atom-feed|geldige JSON|geen bruikbare sitemap-index).*\bHTML, \d+ bytes/i.test(tekst)) categorie = "html-in-plaats-van-feed";
     else if (/ongeldige RSS- of Atom-feed|geldige JSON|geen lijst|geen bruikbare (nieuwslijst|artikeltekst) in de gerenderde pagina|geen HTTP-antwoord van de pagina|geen bruikbare sitemap-index|geen XML-urlset|geen titel of bruikbare tekst|onvolledige sitemapsteekproef|niet gevonden|geen zoekmodel|geen adres|verzoekvorm|veranderd/i.test(tekst)) categorie = "opbouw";
     else categorie = "onbekend";
   }
@@ -91,6 +93,7 @@ function advies(categorie, { kan, status, aanhoudend } = {}) {
   if (soort === "cloudfront") return "Behoud de configuratie en controleer de volgende run. Vraag bij aanhoudende weigeringen de beheerder om toegang of een openbare feed.";
   if (soort === "blokkade") return "Open de bron in je browser. Werkt die daar wel, dan weert de site onze scraper. Start \"Bron toevoegen\" opnieuw met vervang: die probeert dan ook de feed, een andere route en (als die is ingesteld) de relay en zegt welke soort blokkade het is. Of vraag de beheerder om toegang.";
   if (soort === "adres") return zelf ? "Zoek het juiste adres en start Bron toevoegen met hetzelfde id en de nieuwe url." : `Zoek het juiste adres. ${code}`;
+  if (soort === "antwoordtype") return "Vergelijk het antwoordtype met de volgende run. Controleer bij herhaling de officiële feed of API voordat je de bronconfiguratie wijzigt.";
   if (soort === "opbouw") {
     if (zelf && categorie === "leeg") return "Eerst de bron openen: staat er echt niets nieuws? Zo wel, dan zoekt Bron herstellen dagelijks zelf een oplossing en krijg je een voorstel.";
     return zelf ? "Open de bron en start zo nodig Bron toevoegen met hetzelfde id." : `Open de bron om te zien wat er is veranderd. ${code}`;

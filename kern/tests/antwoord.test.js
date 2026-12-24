@@ -15,7 +15,7 @@ test("JSON en RSS houden gelijktijdige antwoorden uit elkaar, zonder inhoud of U
     assert.ok(fout.message.includes(Buffer.byteLength(tekst) + " bytes"));
     assert.doesNotMatch(fout.message, /vertrouwelijk/);
     assert.equal(fout.cause, undefined);
-    assert.equal(classificeer(fout.message).categorie, "opbouw");
+    assert.equal(classificeer(fout.message).categorie, tekst === html ? "html-in-plaats-van-feed" : "opbouw");
     return true;
   };
   await Promise.all([

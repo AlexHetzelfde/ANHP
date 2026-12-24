@@ -14,7 +14,13 @@ function beschrijf(tekst, info = {}) {
   const begin = tekst.trimStart().slice(0, 2048);
   const vorm = !begin ? "leeg" : /<!doctype html|<html\b|<head\b/i.test(begin) ? "HTML"
     : /^[\[{]/.test(begin) ? "JSON-achtig" : begin.startsWith("<") ? "XML-achtig" : "overige tekst";
-  return [info.status && "HTTP " + info.status, info.type, vorm, Buffer.byteLength(tekst) + " bytes"].filter(Boolean).join(", ");
+  // Alleen vaste signalen opslaan. Een script of een 202 op zich bewijst geen blokkade.
+  const signaal = vorm !== "HTML" ? null
+    : /<title[^>]*>[^<]*(?:captcha|checking your browser|verifying you are human|bot verification)/i.test(begin) ? "controlepagina"
+    : /<title[^>]*>[^<]*(?:service unavailable|gateway timeout|bad gateway)/i.test(begin) ? "storingspagina"
+    : /<meta[^>]*http-equiv=["']?refresh/i.test(begin) ? "HTML-doorverwijzing"
+    : null;
+  return [info.status && "HTTP " + info.status, info.type, vorm, Buffer.byteLength(tekst) + " bytes", signaal].filter(Boolean).join(", ");
 }
 
 async function leesLijst(ophalen, verwerken, naam) {
