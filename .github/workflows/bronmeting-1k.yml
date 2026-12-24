@@ -1,0 +1,82 @@
+name: Bronmeting 1K officiële methoden
+on:
+  push:
+    branches: [diagnose/terugkerende-timeouts]
+    paths: ['.github/workflows/bronmeting-1k.yml']
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        nr: [1, 2, 3]
+    env:
+      NR: ${{ matrix.nr }}
+      TZ: Europe/Amsterdam
+      NHANP_GEMEENTE: zaanstad
+    defaults:
+      run:
+        working-directory: kern
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund --ignore-scripts
+      - name: Controle zonder publicatie
+        run: |
+          node <<'NODE'
+          const hulp=require('./basis/hulpmiddelen');
+          const {scrapeRss}=require('./scrapers/rss');
+          const {scrapeWpRest}=require('./scrapers/wp-rest');
+          const {beschrijf}=require('./basis/antwoord');
+          const cheerio=require('cheerio');
+          const wait=ms=>new Promise(r=>setTimeout(r,ms));
+          const origineel=global.fetch;
+          global.fetch=async (u,o)=>{
+            const r=await origineel(u,o);
+            const s=await r.clone().text(), $=cheerio.load(s);
+            const m={pad:new URL(u).pathname,type:beschrijf(s,{status:r.status,type:r.headers.get("content-type")}),redirect:r.redirected};
+            if(/<html\b/i.test(s.slice(0,1000))){
+              m.refresh=$('meta[http-equiv="refresh" i]').length;
+              m.nieuws=$('article, .elementor-post').length;
+              m.controle=/captcha|Bot verification|security check|checking your browser|checking if the site connection|verifying you are human|cf-chl-|anubis|one moment, please|bot detection|browser verification|enable javascript and cookies/i.test(s);
+              m.feed=$('link[rel="alternate"][type="application/rss+xml"]').map((_,e)=>$(e).attr("href")).get().filter(x=>x.startsWith(new URL(u).origin)).map(x=>new URL(x).pathname).slice(0,3);
+            }
+            console.log('METING',JSON.stringify(m));
+            return r;
+          };
+          (async()=>{
+           await wait(4000*Number(process.env.NR));
+           for(const id of ['zaanprimair-actueel','zaanserfgoed-nieuws']){
+             const b={id,...require('../gemeenten/zaanstad/bronnen/'+id+'.json').scraper};
+             const u=new URL(b.url);
+             if(b.ophaalroute) hulp.zetHostRoute(u.hostname,b.ophaalroute);
+             const p={type:b.type==='rss'?'wp-rest':'rss',url:u.origin+(b.type==='rss'?'/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt':'/feed/')};
+             console.log('BRON',id,JSON.stringify(p));
+             const lijsten=[];
+             for(const bron of [b,{...b,...p}]){
+               try {
+                 const items=await (bron.type==='rss'?scrapeRss:scrapeWpRest)(bron);
+                 console.log('LIJST',bron.type,items.length,items.filter(x=>x.gepubliceerdOp).length,items.slice(0,2).map(x=>x.gepubliceerdOp).join(','));
+                 lijsten.push(items);
+               }catch(e){console.log('FOUT',id,e.message.slice(0,180));if(e.status===403||e.status===429||e.wachtTot)break;}
+               await wait(1500);
+             }
+             if(lijsten.length===2){
+               const [a,z]=lijsten;
+               console.log('OVERLAP',id,a.length,z.length,z.filter(x=>a.some(y=>y.url===x.url)).length,'nieuwste',a[0]?.url===z[0]?.url);
+               for(const x of z.slice(0,2)){
+                 if(new URL(x.url).origin!==u.origin) continue;
+                 try{const t=await hulp.haalArtikelTekst(x.url,{detailSelector:b.detailSelector});console.log('TEKST',id,x.samenvatting?.length,t?.tekst?.length)}catch(e){console.log('DETAILFOUT',e.message.slice(0,100));break}
+                 await wait(1000);
+               }
+             }
+           }
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
