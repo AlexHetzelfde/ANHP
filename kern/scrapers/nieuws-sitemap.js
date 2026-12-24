@@ -210,7 +210,7 @@ async function scrapeNieuwsSitemap(bron, modus) {
       () => haalOp(bron.url, 2, aanvraagOpties(false)),
       xml => {
         const links = parseerSitemapIndex(xml, hostname).filter(s => new URL(s.url).origin === origin);
-        if (!links.length) throw new Error("Lege index");
+        if (!links.length) throw new Error("Geen bruikbare sitemap-index");
         return links;
       }, "Geen bruikbare sitemap-index"
     );

@@ -234,7 +234,7 @@ async function scrapeCamera(bron) {
       xml => {
         const root = cheerio.load(xml, { xmlMode: true }).root().children().first()[0]?.name;
         if (!["rss", "feed"].includes(root) || (!xml.includes("</" + root + ">") && !/<feed\b[^>]*\/>\s*$/.test(xml))) {
-          throw new Error("Geen complete RSS- of Atom-feed");
+          throw new Error("Ongeldige RSS- of Atom-feed");
         }
         return leesFeed(xml);
       }, "Ongeldige RSS- of Atom-feed"
