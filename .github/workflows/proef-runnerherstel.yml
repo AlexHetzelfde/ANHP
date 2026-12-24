@@ -25,6 +25,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - working-directory: kern
         run: |
+          node --test tests/runner-herstel.test.js
           NHANP_UITVOER="$RUNNER_TEMP/test.json" node tests/proef-runner.cjs
           NHANP_UITVOER="$RUNNER_TEMP/live.json" node tests/proef-runner.cjs live
       - uses: actions/upload-artifact@v4

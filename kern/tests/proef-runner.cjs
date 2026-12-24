@@ -9,6 +9,14 @@ const bronnen = gemeenten.bronnenVoor().filter(b => ids.includes(b.id));
 const lijst = live ? bronnen : bronnen.slice(0,3).map((b,i)=>({...b,type:'rss',url:'https://test.invalid/'+i}));
 gemeenten.bronnenVoor = () => lijst;
 const requests = [];
+if (live && eerste) {
+  const origineel = global.fetch;
+  global.fetch = async (url,...args) => {
+    if(url === lijst.find(b=>b.id==='zaantheater-nl').url)
+      throw new TypeError('fetch failed',{cause:Object.assign(new Error('gesimuleerde verbindingsfout'),{code:'ETIMEDOUT'})});
+    return origineel(url,...args);
+  };
+}
 if (!live) global.fetch = async url => {
   requests.push(url);
   const nr = url.slice(-1);
@@ -30,6 +38,12 @@ require('../nh-anp').draai({
   if (!live) assert.deepEqual(verwacht,[lijst[1].id]);
   if (!eerste) {
     assert.deepEqual(aanroepen,verwacht);
+    const status = JSON.parse(fs.readFileSync(process.env.NHANP_DATA_DIR+'/status.json'));
+    if (live) {
+      console.log('HERSTEL-LIVE',status.bronnen['zaantheater-nl'].gevonden);
+      assert.ok(verwacht.includes('zaantheater-nl'));
+      assert.ok(status.bronnen['zaantheater-nl'].gevonden>0);
+    }
     if (!live) {
       assert.deepEqual(requests,[lijst[1].url]);
       const urls=result.records.map(x=>x.url);
