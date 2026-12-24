@@ -59,17 +59,10 @@ function haalFotoUitWpItem(item) {
 }
 
 async function scrapeWpRest(bron) {
-  const tekst = await haalOp(metEmbed(bron.url));
-  let data;
-  try {
-    data = JSON.parse(tekst);
-  } catch {
-    throw new Error(`Geen geldige JSON van de WordPress REST API op ${bron.url}`);
-  }
-  if (!Array.isArray(data)) {
-    const melding = data && data.message ? `: ${data.message}` : "";
-    throw new Error(`De WordPress REST API gaf geen lijst terug${melding}`);
-  }
+  const data = await require("../basis/antwoord").leesLijst(
+    () => haalOp(metEmbed(bron.url)), JSON.parse, "Geen geldige JSON van de WordPress REST API"
+  );
+  if (!Array.isArray(data)) throw new Error("De WordPress REST API gaf geen lijst terug");
 
   return data
     .map((item) => {

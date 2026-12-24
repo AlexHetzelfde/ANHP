@@ -67,7 +67,7 @@ function classificeer(bericht, { blokkade } = {}) {
     else if (/rapport-GUID|in de url|Chromium vereist een generieke lijst|Chromium verwacht een pagina van dezelfde bron|Ongeldige tijdslimiet/i.test(tekst)) categorie = "instelling";
     else if (/onverwacht veel resultaten/i.test(tekst)) categorie = "te-veel";
     else if (code && code >= 400) categorie = "verzoek-geweigerd";
-    else if (/geldige JSON|geen lijst|geen bruikbare (nieuwslijst|artikeltekst) in de gerenderde pagina|geen HTTP-antwoord van de pagina|geen bruikbare sitemap-index|geen XML-urlset|geen titel of bruikbare tekst|onvolledige sitemapsteekproef|niet gevonden|geen zoekmodel|geen adres|verzoekvorm|veranderd/i.test(tekst)) categorie = "opbouw";
+    else if (/ongeldige RSS- of Atom-feed|geldige JSON|geen lijst|geen bruikbare (nieuwslijst|artikeltekst) in de gerenderde pagina|geen HTTP-antwoord van de pagina|geen bruikbare sitemap-index|geen XML-urlset|geen titel of bruikbare tekst|onvolledige sitemapsteekproef|niet gevonden|geen zoekmodel|geen adres|verzoekvorm|veranderd/i.test(tekst)) categorie = "opbouw";
     else categorie = "onbekend";
   }
   return { categorie, tekst: CATEGORIEEN[categorie].tekst, tijdelijk: CATEGORIEEN[categorie].tijdelijk };

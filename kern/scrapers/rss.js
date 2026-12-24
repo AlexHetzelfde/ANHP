@@ -8,8 +8,9 @@
 const { haalOp, parseerRssTekst } = require("../basis/hulpmiddelen");
 
 async function scrapeRss(bron) {
-  const tekst = await haalOp(bron.url);
-  return parseerRssTekst(tekst, bron);
+  return require("../basis/antwoord").leesLijst(
+    () => haalOp(bron.url), tekst => parseerRssTekst(tekst, bron), "Ongeldige RSS- of Atom-feed"
+  );
 }
 
 module.exports = { scrapeRss };

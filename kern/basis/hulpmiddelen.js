@@ -272,6 +272,7 @@ async function haalOpMetCookies(url, opties = {}, maxHops = 20) {
     }
 
     if (!response.ok) throw new Error(`HTTP ${response.status} voor ${huidigeUrl}`);
+    require("./antwoord").noteerAntwoord(response);
     return await response.text();
   }
   throw new Error(`Ook mét cookies nog steeds meer dan ${maxHops} redirects — vermoedelijk een echte lus, geen sessieprobleem`);
@@ -634,6 +635,7 @@ async function eenVerzoek(fetchUrl, fetchOpties, timeoutMs, meldUrl = fetchUrl) 
     }
     runnerHerstel.observeer(fetchUrl, fetchOpties);
     if (!response.ok || controleAanbieder(response.status, response.headers)) throw await maakHttpFout(response, meldUrl);
+    require("./antwoord").noteerAntwoord(response);
     return await response.text();
   } finally {
     clearTimeout(timeoutId);

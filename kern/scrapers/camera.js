@@ -183,6 +183,7 @@ async function haalTekst(url) {
   try {
     const response = await fetch(url, { headers: { "User-Agent": GEBRUIKERSAGENT }, signal: controller.signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    require("../basis/antwoord").noteerAntwoord(response);
     return await response.text();
   } finally {
     clearTimeout(timer);
@@ -228,11 +229,16 @@ async function scrapeCamera(bron) {
 
   let feed = [];
   try {
-    const xml = await haalTekst(bron.url);
-    if (!/<(?:rss|feed)\b/i.test(xml) || /<html\b/i.test(xml.slice(0, 512))) {
-      throw new Error("Onverwacht antwoord in plaats van RSS of Atom");
-    }
-    feed = leesFeed(xml);
+    feed = await require("../basis/antwoord").leesLijst(
+      () => haalTekst(bron.url),
+      xml => {
+        const root = cheerio.load(xml, { xmlMode: true }).root().children().first()[0]?.name;
+        if (!["rss", "feed"].includes(root) || (!xml.includes("</" + root + ">") && !/<feed\b[^>]*\/>\s*$/.test(xml))) {
+          throw new Error("Geen complete RSS- of Atom-feed");
+        }
+        return leesFeed(xml);
+      }, "Ongeldige RSS- of Atom-feed"
+    );
     meldGelezen(bron.id, feed.length); // de feed is gelezen: ook zonder nieuwe besluiten werkt de bron
   } catch (fout) {
     const bericht = `RSS-feed ophalen mislukt: ${fout.message}${oorzaakTekst(fout)}`;

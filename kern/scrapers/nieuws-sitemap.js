@@ -206,9 +206,14 @@ async function scrapeNieuwsSitemap(bron, modus) {
   if (!proef) meldGelezen(bron.id, 0);
   try {
     const { hostname, origin } = new URL(bron.url);
-    const xml = await haalOp(bron.url, 2, aanvraagOpties(false));
-    const index = parseerSitemapIndex(xml, hostname).filter(s => new URL(s.url).origin === origin);
-    if (!index.length) throw new Error("Geen bruikbare sitemap-index");
+    const index = await require("../basis/antwoord").leesLijst(
+      () => haalOp(bron.url, 2, aanvraagOpties(false)),
+      xml => {
+        const links = parseerSitemapIndex(xml, hostname).filter(s => new URL(s.url).origin === origin);
+        if (!links.length) throw new Error("Lege index");
+        return links;
+      }, "Geen bruikbare sitemap-index"
+    );
     const selectie = kiesSitemaps(index);
     const rijen = new Map();
     let mislukt = false;
