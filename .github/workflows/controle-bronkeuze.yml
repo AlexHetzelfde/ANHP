@@ -1,0 +1,81 @@
+name: Controleer HHNK met Bron toevoegen zonder publicatie
+on:
+  push:
+    branches: [onderzoek/hhnk-nieuws]
+    paths: ['.github/workflows/controle-bronkeuze.yml']
+permissions:
+  contents: read
+jobs:
+  praktijk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: kern
+    env:
+      NHANP_GEMEENTE: regio
+      NHANP_DATA_DIR: ./praktijk-data
+      NHANP_ALLES: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install chromium
+      - name: Controle in tijdelijke checkout
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node <<'NODE'
+          const fs=require("node:fs"), assert=require("node:assert/strict");
+          const g=require("./basis/gemeenten"), {echteDeps,verwerkUrl}=require("./gereedschap/voeg-bron-toe");
+          const bestand="../gemeenten/_regio/bronnen/hhnk-nieuws.json";
+          const origineel=fs.readFileSync(bestand,"utf8");
+          const {id,scraper}=JSON.parse(origineel);
+          const deps=echteDeps(), ontdek=deps.ontdekBron, test=deps.testBron;
+          let keuze, verzoeken=0, stop=false;
+          const normaal=global.fetch;
+          global.fetch=async (url,options)=>{
+            if(stop) throw Error("Proef gestopt na weigering");
+            const res=await normaal(url,options);
+            if(new URL(url).hostname===new URL(scraper.url).hostname) {
+              verzoeken++;
+              console.log("METING HTTP",new Date().toISOString(),res.status,res.headers.get("server"),res.headers.get("x-amz-cf-id"));
+              if([401,403,429].includes(res.status)||res.headers.has("cf-mitigated")||res.headers.has("x-amzn-waf-action")) stop=true;
+            }
+            return res;
+          };
+          deps.testBron=async(...args)=>{
+            const o=await test(...args);
+            console.log("METING bestaand",o.geslaagd,o.aantal,o.tekstTekst);
+            return o;
+          };
+          deps.ontdekBron=async opts=>{
+            keuze=await ontdek(opts);
+            console.log("METING ontdekking",JSON.stringify({onbewezen:keuze.onbewezen,soort:keuze.blokkade?.soort,route:keuze.bron?.ophaalroute,keuze:keuze.keuze?.reden,kandidaten:keuze.verslag.map(x=>[x.stap,x.uitkomst]),aantal:keuze.oordeel?.aantal,tekst:keuze.oordeel?.tekstTekst}));
+            return keuze;
+          };
+          (async()=>{
+            const uit=await verwerkUrl({nr:1,id,url:scraper.url,naam:scraper.naam,soort:"nieuws",opties:["vervang"]},{deps,log:console,menu:g.gemeentenMenu(),feedStatus:new Map(),breaker:{},instellingen:{vervang:true,apiKey:process.env.GEMINI_API_KEY,categorie:"lokaal"}});
+            const gelijk=fs.readFileSync(bestand,"utf8")===origineel;
+            console.log("METING resultaat",uit.status,uit.reden,gelijk,verzoeken);
+            assert.ok(keuze);
+            if(stop){
+              assert.ok(gelijk);
+              assert.equal(uit.status,"uitgesteld");
+              assert.equal(keuze.onbewezen,true);
+              assert.equal(keuze.bron?.ophaalroute,undefined);
+              assert.equal(verzoeken,1);
+              console.log("METING uitgesteld, geen methode bewezen");
+            } else {
+              assert.ok(keuze.oordeel?.geslaagd && !keuze.onbewezen && !keuze.twijfelachtig);
+              const opgeslagen=g.bronnenVoor().find(b=>b.id===id);
+              const controle=await test(opgeslagen);
+              console.log("METING hergebruik",opgeslagen.type,opgeslagen.ophaalroute||"direct",controle.aantal,controle.tekstTekst);
+              assert.ok(controle.geslaagd && controle.statistieken?.tekst?.metTekst>0);
+            }
+          })();
+          NODE
