@@ -25,6 +25,8 @@ jobs:
           TZ: Europe/Amsterdam
         run: |
           node gereedschap/valideer-bronnen.js
+          node gereedschap/bouw-menu.js
+          git diff -U1 -- ../gemeenten.json
           node gereedschap/valideer-configuratie.js
           node --test tests/broncontrole.test.js
           node <<'NODE'
