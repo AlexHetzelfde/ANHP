@@ -10,22 +10,12 @@
     "herschrijf": true
   },
   "scraper": {
-    "naam": "zaantheater-nl",
+    "naam": "Zaantheater",
     "categorie": "lokaal",
-    "type": "gemini-recept",
-    "url": "https://zaantheater.nl/nl/theater/nieuws/",
-    "detailSelector": "div.rte",
-    "selectors": {
-      "itemSelector": "a.widget-news-item",
-      "titelSelector": "h3",
-      "linkSelector": "self",
-      "datumSelector": null,
-      "datumAttribuut": null,
-      "samenvattingSelector": "p",
-      "fotoSelector": "img",
-      "fotoAttribuut": "src"
-    },
-    "datumVanDetail": true,
-    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-12; de datum komt van de berichtpagina."
+    "type": "rss",
+    "url": "https://zaantheater.nl/feed/",
+    "ontdekUrl": "https://zaantheater.nl/nieuws/",
+    "detailSelector": "#content",
+    "_opmerking": "Nieuws via de WordPress-feed. De feed en de publicatiemetadata bepalen de datum. De datum in de lopende tekst kan afwijken."
   }
 }
