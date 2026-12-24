@@ -1,4 +1,4 @@
-name: Bronmeting 1K officiële methoden
+name: Bronmeting 1K overzicht en datums
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nr: [1, 2, 3]
+        nr: [1]
     env:
       NR: ${{ matrix.nr }}
       TZ: Europe/Amsterdam
@@ -52,31 +52,29 @@ jobs:
             return r;
           };
           (async()=>{
-           await wait(4000*Number(process.env.NR));
-           for(const id of ['zaanprimair-actueel','zaanserfgoed-nieuws']){
-             const b={id,...require('../gemeenten/zaanstad/bronnen/'+id+'.json').scraper};
-             const u=new URL(b.url);
-             if(b.ophaalroute) hulp.zetHostRoute(u.hostname,b.ophaalroute);
-             const p={type:b.type==='rss'?'wp-rest':'rss',url:u.origin+(b.type==='rss'?'/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt':'/feed/')};
-             console.log('BRON',id,JSON.stringify(p));
-             const lijsten=[];
-             for(const bron of [b,{...b,...p}]){
-               try {
-                 const items=await (bron.type==='rss'?scrapeRss:scrapeWpRest)(bron);
-                 console.log('LIJST',bron.type,items.length,items.filter(x=>x.gepubliceerdOp).length,items.slice(0,2).map(x=>x.gepubliceerdOp).join(','));
-                 lijsten.push(items);
-               }catch(e){console.log('FOUT',id,e.message.slice(0,180));if(e.status===403||e.status===429||e.wachtTot)break;}
-               await wait(1500);
-             }
-             if(lijsten.length===2){
-               const [a,z]=lijsten;
-               console.log('OVERLAP',id,a.length,z.length,z.filter(x=>a.some(y=>y.url===x.url)).length,'nieuwste',a[0]?.url===z[0]?.url);
-               for(const x of z.slice(0,2)){
-                 if(new URL(x.url).origin!==u.origin) continue;
-                 try{const t=await hulp.haalArtikelTekst(x.url,{detailSelector:b.detailSelector});console.log('TEKST',id,x.samenvatting?.length,t?.tekst?.length)}catch(e){console.log('DETAILFOUT',e.message.slice(0,100));break}
-                 await wait(1000);
-               }
-             }
-           }
-          })().catch(e=>{console.error(e);process.exitCode=1});
+            const id='zaanprimair-actueel', b={id,...require('../gemeenten/zaanstad/bronnen/'+id+'.json').scraper};
+            hulp.zetHostRoute(new URL(b.url).hostname,b.ophaalroute);
+            const html=await hulp.haalOp(b.ontdekUrl,1);
+            const $=cheerio.load(html);
+            const generiek=require('./scrapers/generieke-lijst').probeerGeneriekePatronen($,{...b,type:'generieke-lijst',url:b.ontdekUrl},{minimum:1});
+            console.log('LIJST generiek',generiek?.selector,generiek?.berichten?.length,JSON.stringify(generiek?.berichten?.slice(0,1)).slice(0,350));
+            const wp=await scrapeWpRest(b).catch(()=>[]);
+            const links=$('a[href]').filter((_,e)=>wp.some(x=>x.url===$(e).attr("href")));
+            console.log("OVERLAP",wp.length,new Set(links.map((_,x)=>$(x).attr('href')).get()).size);
+            const eerste=links.first();
+            for(let el of eerste.parents().get().slice(0,6)){
+              console.log("BRON",el.tagName,$(el).attr('class')?.slice(0,140),$(el).text().trim().replace(/\s+/g,' ').slice(0,90));
+              if($(el).text().trim().length>55){
+                console.log("BRONKAART",$(el).find('*').map((_,x)=>x.tagName+'.'+($(x).attr('class')||'').slice(0,70)).get().slice(0,34).join('|'));
+                break;
+              }
+            }
+            for(const x of wp.slice(0,2)){
+               if(new URL(x.url).origin!==new URL(b.url).origin)continue;
+               const t=await hulp.haalArtikelTekst(x.url,{detailSelector:b.detailSelector});
+               console.log("TEKST",x.samenvatting?.length,t?.tekst?.length);
+            }
+            const erf=await hulp.haalOp('https://zaanserfgoed.nl/feed/',1);
+            console.log("BRON generator",cheerio.load(erf,{xml:true})('generator').first().text().slice(0,100));
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
           NODE
