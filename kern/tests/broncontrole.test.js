@@ -45,3 +45,33 @@ test("iBabs eergisteren over de jaargrens", () => {
   const { parseerDashboardDatum } = require("../scrapers/ibabs-dashboard");
   assert.equal(parseerDashboardDatum("Eergisteren","2027-01-01"), new Date(2026,11,30).toISOString());
 });
+
+const { meetKwaliteit } = require("../bronstatus/kwaliteit");
+const { beoordeelBron } = require("../bronstatus/beoordeel");
+const berichten = [1,2,3,4].map(n => ({url: "https://voorbeeld.nl/"+n, gepubliceerdOp: "2020-01-01"}));
+const meet = (vorige, aanpassing = {}) => meetKwaliteit({
+  berichten, verwerking: { uniekNaSamenvoegen: 4, binnenPublicatievenster: 0 }, vorige, ...aanpassing
+});
+const oordeel = kwaliteit => beoordeelBron({bron:{},tellers:{
+  laatsteScrape: "2026-01-01", gevonden: 4, diagnostiek:{kwaliteit}
+}});
+test("oud nieuws, een stille lijst en besluiten zonder aparte artikelstap zijn geen fouten", () => {
+  assert.equal(meet().categorie, undefined);
+  assert.equal(meet(null,{berichten:[]}).categorie, undefined);
+  assert.equal(meet(null,{apart:true,detail:{totaal:3,fouten:3}}).categorie,undefined);
+  assert.equal(meet(null,{detail:{totaal:2,fouten:1,metTekst:1}}).categorie, undefined);
+});
+test("pas na drie gelijke afwijkingen volgt een waarschuwing, geldige verwerking wist die", () => {
+  for (const [categorie, afwijking] of [
+    ["datum-ontbreekt",{berichten:berichten.map(b=>({...b,gepubliceerdOp:null}))}],
+    ["volledige-overlap",{verwerking:{uniekNaSamenvoegen:0}}],
+    ["detail-mislukt",{detail:{totaal:2,fouten:2}}],
+  ]) {
+    const twee = meet(meet(null,afwijking),afwijking);
+    assert.equal(oordeel(twee).status,"gezond");
+    const drie = meet(twee,afwijking);
+    assert.equal(oordeel(drie).status,"letop");
+    assert.equal(oordeel(drie).reden.categorie,categorie);
+    assert.equal(oordeel(meet(drie)).status,"gezond");
+  }
+});

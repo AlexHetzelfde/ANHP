@@ -98,6 +98,7 @@ const bronritme = require("./basis/bronritme");
 const runnerHerstel = require("./basis/runner-herstel");
 const eersteGezien = require("./basis/eerste-gezien");
 const bronstatus = require("./bronstatus");
+const { meetKwaliteit } = require("./bronstatus/kwaliteit");
 const { classificeer } = require("./bronstatus/classificeer");
 const { kiesVoorbeeld } = require("./bronstatus/voorbeeld");
 const jubileum = require("./signalering/jubileum");
@@ -731,6 +732,7 @@ async function draaiBinnenRun(deps) {
     };
   };
 
+  const vorigeKwaliteit = new Map(teScrapen.map(b => [b.id, status.bronnen[b.id]?.diagnostiek?.kwaliteit]));
   const lijstGezien = {}; // bron-id -> aantal rijen dat de scraper in de lijst zag (alleen bronnen die dat melden)
   for (const bron of teScrapen) {
     const vorig = status.bronnen[bron.id] || {};
@@ -1811,6 +1813,13 @@ async function draaiBinnenRun(deps) {
     bronStatus.diagnostiek = {
       ...(bronStatus.diagnostiek || {}),
       verwerking: fasen,
+      kwaliteit: meetKwaliteit({
+        berichten: ruwePerBron[id] || [],
+        verwerking: fasen,
+        detail: detailDiagnostiekPerBron[id]?.nieuws,
+        apart: opties.nietOphalen({ bronId: id }),
+        vorige: vorigeKwaliteit.get(id),
+      }),
     };
   }
   for (const [id, fasen] of Object.entries(detailDiagnostiekPerBron)) {

@@ -863,11 +863,19 @@ function bronDiagnostiekHtml(bron) {
     "scrape-fout": "De scrape is met een fout geëindigd.",
     "berichten-met-meldingen": "Er zijn berichten gevonden, maar de scraper meldde ook problemen.",
     "berichten-gevonden": "De scraper heeft berichten teruggegeven.",
+    "lijst-gelezen-geen-nieuwe-links": "De lijst is gelezen. Alle links waren al bekend.",
     "lijst-gelezen-geen-resultaten": "De lijst is gelezen, maar de scraper gaf daarna geen berichten terug (bijvoorbeeld door filters).",
     "melding-zonder-resultaten": "De scraper meldde een probleem en gaf geen berichten terug.",
     "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
   };
   const feiten = [];
+  if (d.runnerHerstel) feiten.push(["Herstelpoging", "Op een tweede GitHub-runner"]);
+  if (d.kwaliteit?.links) {
+    feiten.push(["Unieke links zonder datum", d.kwaliteit.zonderDatum + " van " + d.kwaliteit.links]);
+    if (d.kwaliteit.nieuwste) feiten.push(["Nieuwste datum op de lijst", formatteerDatum(d.kwaliteit.nieuwste)]);
+    if (d.kwaliteit.apart) feiten.push(["Artikeltekst", "Deze bron gebruikt geen aparte artikelcontrole."]);
+    if (d.kwaliteit.aantal) feiten.push(["Opeenvolgende kwaliteitsafwijkingen", String(d.kwaliteit.aantal)]);
+  }
   if (d.laatstePoging) feiten.push(["Laatste poging", formatteerDatum(d.laatstePoging)]);
   if (d.uitkomst) feiten.push(["Uitkomst", labels[d.uitkomst] || d.uitkomst]);
   if (Number.isFinite(Number(d.ruweBerichten))) feiten.push(["Berichten teruggegeven door scraper", String(Number(d.ruweBerichten))]);
@@ -913,7 +921,7 @@ function bronDiagnostiekHtml(bron) {
   if (!feiten.length && !laatsteFout && !meldingenHtml && !d.nieuwsDetail && !d.agendaDetail && !runLink && !verwerkingsHtml) return "";
   return '<details class="bronstatus-techniek bronstatus-diagnostiek"><summary>Diagnostiek laatste poging</summary>' +
     (feiten.length ? '<dl class="bronstatus-feiten">' + feiten.map(([k, v]) => "<div><dt>" + escapeHtml(k) + "</dt><dd>" + escapeHtml(v) + "</dd></div>").join("") + "</dl>" : "") +
-    verwerkingsHtml + detailRegel("Nieuwsdetailpagina's", d.nieuwsDetail) + detailRegel("Agendadetailpagina's", d.agendaDetail) +
+    verwerkingsHtml + (d.kwaliteit?.apart ? "" : detailRegel("Nieuwsdetailpagina's", d.nieuwsDetail)) + detailRegel("Agendadetailpagina's", d.agendaDetail) +
     laatsteFout + meldingenHtml + runLink + "</details>";
 }
 

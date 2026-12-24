@@ -108,6 +108,12 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
     if (c.categorie === "vaste-blokkade") Object.assign(reden, blokkadeReden({ tellers, laatsteFout, nu, fouten }));
     return { status: fouten >= FOUT_STUK ? "stuk" : "letop", reden };
   }
+  // Een kwaliteitswaarschuwing start geen automatische vervanging.
+  const k = tellers.diagnostiek?.kwaliteit;
+  if (!agenda && k?.aantal >= 3 && CATEGORIEEN[k.categorie]?.soort === "controle") {
+    const { tekst, tijdelijk } = CATEGORIEEN[k.categorie];
+    return { status: "letop", reden: { categorie: k.categorie, tekst, tijdelijk, aantal: k.aantal } };
+  }
   // Bron die zijn lijst meldt: "geen nieuws" is hier gewoon gezond. Alleen een lijst zonder rijen niet.
   if (tellers.meldtLijst === true) {
     const zonderLijst = Number(tellers.opeenvolgendZonderLijst) || 0;

@@ -13,6 +13,9 @@ const OORZAAK_BLOKKADE_AANHOUDEND = "Bewuste bot-beveiliging van de site. Dit is
 const OORZAAK_BLOKKADE_ONZEKER = "Bot-beveiliging van de site, geen storing aan onze kant. Of ze blijft, is nog niet zeker: sommige sites zetten zo'n controle tijdelijk aan.";
 
 const CATEGORIEEN = {
+  "datum-ontbreekt": { tekst: "Bij minstens de helft van de unieke links ontbreekt de datum.", tijdelijk: false, soort: "controle", oorzaak: "De lijst of de detailcontrole levert onvoldoende datums op." },
+  "volledige-overlap": { tekst: "Alle links vervallen bij het samenvoegen.", tijdelijk: false, soort: "controle", oorzaak: "Andere bronnen leveren dezelfde links. Mogelijk verwijst een themafeed naar algemeen nieuws." },
+  "detail-mislukt": { tekst: "Alle gecontroleerde artikelpagina’s gaven een fout.", tijdelijk: true, soort: "controle", oorzaak: "De lijst werkt, maar de inhoud kon niet worden gecontroleerd." },
   "time-out": { tekst: "De site antwoordde niet op tijd (of de verbinding werd afgebroken).", tijdelijk: true, soort: "wachten", oorzaak: "De site is traag of overbelast." },
   serverfout: { tekst: "De site meldt een storing aan haar kant (HTTP 5xx).", tijdelijk: true, soort: "wachten", oorzaak: "Storing of onderhoud bij de site zelf." },
   "te-druk": { tekst: "De site vraagt om rustiger aan te doen (HTTP 429).", tijdelijk: true, soort: "wachten", oorzaak: "We halen te vaak op, of de site is erg streng." },
@@ -74,6 +77,9 @@ function classificeer(bericht, { blokkade } = {}) {
 // nooit van de naam van een bron of gemeente. Zo werkt het ook voor bronnen die er later bij komen.
 function advies(categorie, { kan, status, aanhoudend } = {}) {
   const soort = (CATEGORIEEN[categorie] || CATEGORIEEN.onbekend).soort;
+  if (categorie === "datum-ontbreekt") return "Controleer titel- en datumlinks met enkele recente artikelen.";
+  if (categorie === "volledige-overlap") return "Vergelijk de links met de themapagina voordat je de feed wijzigt.";
+  if (categorie === "detail-mislukt") return "Controleer de detailpagina en de foutmeldingen van deze run.";
   const zelf = Boolean(kan && kan.herstellen);
   const code = "Deze bron heeft een eigen scraper: dit vraagt een aanpassing in kern/.";
   if (soort === "wachten") return status === "stuk" ? "Dit houdt aan. Open de bron in je browser: werkt die daar wel, dan moet de scraper worden nagekeken." : "Nog niets: wacht de volgende runs af.";
