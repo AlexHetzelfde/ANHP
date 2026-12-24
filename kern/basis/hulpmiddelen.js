@@ -549,9 +549,10 @@ function registreerSucces(host, route, url) {
 }
 
 /** De blokkade die deze run voor een url is vastgesteld, of (bij een andere url van dezelfde host) de laatste van die host. */
-function blokkadeVoor(url) {
+function blokkadeVoor(url, exact = false) {
   if (!url) return null;
   if (blokkadePerUrl.has(url)) return blokkadePerUrl.get(url);
+  if (exact) return null;
   try {
     const host = new URL(url).hostname;
     let gevonden = null;

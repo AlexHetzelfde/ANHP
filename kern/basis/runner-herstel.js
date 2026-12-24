@@ -75,7 +75,7 @@ function maakRonde(env, invoer) {
       const items = ruwe.filter(r => r.bronId === b.id);
       const fout = fouten.get(b.id);
       const meldingen = regels.get(b.id) || [];
-      const blokkade = blokkadeVoor(b.url);
+      const blokkade = blokkadeVoor(b.url, true);
       const herstel = !items.length && !blokkade && !m?.uitsluiten && m?.code &&
         (fout || meldingen.length) ? m.code : null;
       return { id: b.id, url: b.url, items, fout, regels: meldingen, herstel,
