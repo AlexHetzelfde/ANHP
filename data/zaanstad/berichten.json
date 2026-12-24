@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-24T09:01:23.747Z",
+  "gegenereerdOp": "2026-12-24T10:01:18.156Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -562,7 +562,8 @@
       "persType": {
         "soort": "uitkomst",
         "zin": "Status: ingetrokken."
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "0a6287116a-v1",
@@ -621,7 +622,8 @@
         "route": "uitkomst",
         "reden": "Uitkomst: Motie ingetrokken: vreemd Onderzoek de samenwerking tussen de gemeente en Pact Zaandam-Oo…; eerder 4 stukken in 2 media (De Orkaan, Zaanstad.nieuws.nl)",
         "label": "Uitkomst"
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "ccd72831b2-v1",
@@ -676,7 +678,8 @@
       "persType": {
         "soort": "uitkomst",
         "zin": "Status: ingetrokken."
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "c0ca23cde0-v1",
@@ -731,7 +734,8 @@
       "persType": {
         "soort": "uitkomst",
         "zin": "Status: ingetrokken."
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "s-d08c2ad94a-v1",
@@ -966,6 +970,45 @@
       }
     },
     {
+      "id": "5666a7e982-v1",
+      "groepId": "5666a7e982",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/feestdagen-van-toen-1-86-kinderen-rond-de-kerstboom-in-oostzaan/",
+      "kop": "Feestdagen van toen #1: 86 kinderen rond de kerstboom in Oostzaan",
+      "tekst": null,
+      "rubriek": "CUL",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-23T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 371,
+      "afgekapt": false,
+      "bronId": "DeOrkaan",
+      "bronNaam": "De Orkaan",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-24T10:01:18.156Z",
+      "gecontroleerdOp": "2026-12-24T10:01:18.156Z",
+      "bronTitel": "Feestdagen van toen #1: 86 kinderen rond de kerstboom in Oostzaan",
+      "bronLengte": 2379,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": 86,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
+    },
+    {
       "id": "0ee3eabf27-v1",
       "groepId": "0ee3eabf27",
       "versie": 1,
@@ -1007,7 +1050,8 @@
         "score": 1,
         "route": "regel",
         "reden": "Eerste aanwijzing van cameratoezicht op Drielse Wetering en Eemmeer in de wijk ‘t Kalf (Zaandam)"
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "a050800357-v1",
@@ -1052,7 +1096,8 @@
         "score": 1,
         "route": "regel",
         "reden": "Eerste aanwijzing van cameratoezicht op winkelcentrum de Saen (Kaaikhof) (Assendelft)"
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "722f39ee44-v1",
@@ -1097,7 +1142,8 @@
         "score": 1,
         "route": "regel",
         "reden": "Eerste aanwijzing van cameratoezicht op Poelenburg en Peldersveld (Zaandam)"
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "f2403b4b6a-v1",
@@ -2071,7 +2117,14 @@
         "soort": "uitkomst",
         "zin": "B e s l u i t e n : Vast te stellen het Mandaat- en machtigingsbesluit IZA, HLO en AZWA gemeente Zaanstad"
       },
-      "tagVersie": 2
+      "tagVersie": 2,
+      "alert": {
+        "niveau": "oranje",
+        "categorie": "economie",
+        "reden": "bedrag van 3.8 miljoen euro (officiële bron)",
+        "aangemaaktOp": "2026-12-24T10:01:18.156Z",
+        "tot": "2026-12-25T10:01:18.156Z"
+      }
     },
     {
       "id": "b43f84bc38-v1",
@@ -2113,7 +2166,14 @@
         "soort": "uitkomst",
         "zin": "Aldus vastgesteld door Gemeente Zaanstad, 26‑11‑2026."
       },
-      "tagVersie": 2
+      "tagVersie": 2,
+      "alert": {
+        "niveau": "oranje",
+        "categorie": "bestuur",
+        "reden": "besluit met groot gevolg (officiële bron)",
+        "aangemaaktOp": "2026-12-24T10:01:18.156Z",
+        "tot": "2026-12-25T10:01:18.156Z"
+      }
     },
     {
       "id": "f5cdb91642-v1",
@@ -2379,6 +2439,13 @@
       "persType": {
         "soort": "uitkomst",
         "zin": "Omdat wij vinden dat elke Zaanse inwoner hieraan mee zou moeten kunnen doen maakte we een motie om dat mogelijk te maken."
+      },
+      "alert": {
+        "niveau": "oranje",
+        "categorie": "bestuur",
+        "reden": "besluit met groot gevolg (officiële bron)",
+        "aangemaaktOp": "2026-12-24T10:01:18.156Z",
+        "tot": "2026-12-25T10:01:18.156Z"
       }
     },
     {
@@ -9232,51 +9299,6 @@
       "alleenAgenda": true,
       "tagVersie": 2,
       "analyse": true
-    },
-    {
-      "id": "s-f975114ea2-v1",
-      "groepId": "s-f975114ea2",
-      "versie": 1,
-      "url": "https://www.deorkaan.nl/de-38e-zaanse-fakkeloptocht-tegen-discriminatie/",
-      "kop": "Op kerstavond 38e Zaanse fakkeloptocht tegen discriminatie",
-      "tekst": "Op kerstavond 24 december wordt vanuit Wormerveer en door Krommenie de 38e fakkeloptocht tegen discriminatie, haat en fascisme gehouden. De tocht start om 19.30 uur bij De Groote Weiver aan de Industrieweg 1a en voert langs de oude burgemeesterswoning aan de Zuiderhoofdstraat en de bevrijdingsboom op het H.D. Arinkplein.\n\nVoormalig burgemeester van Wormerland Peter Tange houdt halverwege een toespraak bij de burgemeesterswoning, terwijl dichter Jacob Passander bij de start een voordracht verzorgt. Bij de bevrijdingsboom treedt het Alkmaars Straatorkest op en na afloop is er in De Groote Weiver muziek van Aura en een film van Selle Inti Sellink te zien. Politieke uitingen dienen tijdens de tocht achterwege te blijven.",
-      "rubriek": "ALG",
-      "tagBron": "ai",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-17T10:00:50.140Z",
-      "heeftTijd": true,
-      "woorden": 110,
-      "afgekapt": false,
-      "bronId": "samengesteld",
-      "bronNaam": "Samengesteld nieuws",
-      "ai": true,
-      "controle": "samengesteld-ok",
-      "eerstGezienOp": "2026-12-17T10:00:50.140Z",
-      "gecontroleerdOp": "2026-12-17T10:00:50.140Z",
-      "bronTitel": "Op kerstavond 38e Zaanse fakkeloptocht tegen discriminatie",
-      "bronLengte": 726,
-      "samengesteld": {
-        "bronnen": [
-          {
-            "bronId": "DeOrkaan",
-            "bronNaam": "De Orkaan",
-            "url": "https://www.deorkaan.nl/de-38e-zaanse-fakkeloptocht-tegen-discriminatie/",
-            "titel": "De 38e Zaanse fakkeloptocht tegen discriminatie",
-            "datum": "2026-12-16T23:00:00.000Z"
-          },
-          {
-            "bronId": "zaanstad-nieuws",
-            "bronNaam": "Zaanstad Nieuws",
-            "url": "https://zaanstad.nieuws.nl/agenda/genoeg-redenen-voor-jaarlijkse-fakkeloptocht-tegen-discriminatie",
-            "titel": "Genoeg redenen voor jaarlijkse fakkeloptocht tegen discriminatie",
-            "datum": "2026-12-17T02:30:00.000Z"
-          }
-        ],
-        "eerste": "2026-12-16T23:00:00.000Z",
-        "laatste": "2026-12-17T02:30:00.000Z",
-        "model": "gemini-3.8-flash"
-      }
     },
     {
       "id": "4a349c2ae5-v1",
