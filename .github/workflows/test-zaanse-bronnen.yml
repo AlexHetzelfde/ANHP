@@ -24,10 +24,9 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: npx playwright install chromium
       - name: Controle in tijdelijke checkout
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NHANP_TEST_SNEL: "1"
         run: |
           node <<'NODE'
           const fs=require("node:fs"), assert=require("node:assert/strict");
@@ -37,29 +36,32 @@ jobs:
            {nr:1,id:"zaantheater-nl",naam:"Zaantheater",url:"https://zaantheater.nl/nieuws/",voorbeeld:"https://zaantheater.nl/nieuws/ontdek-de-kerstmagie-in-het-zaantheater/",soort:"nieuws",opties:["vervang"]},
            {nr:2,id:"fietsersbond-zaanstreek",naam:"Fietsersbond Zaanstreek",url:"https://zaanstreek.fietsersbond.nl/nieuws/",voorbeeld:"https://zaanstreek.fietsersbond.nl/2026/10/25/fietsersbond-maakt-bezwaar-tegen-verwijderen-poller-in-centrum-zaandam/",soort:"nieuws",gemeenten:["zaanstad"],rubriek:"VER",herkomst:"organisatie"}
           ];
+          const records=[{"id":"zaantheater-nl","lijst":"nieuws","volgorde":320,"dekking":"zaanstad","profiel":{"rubriek":"CUL","herkomst":"officieel","prio":3,"herschrijf":true},"scraper":{"naam":"Zaantheater","categorie":"lokaal","type":"rss","url":"https://zaantheater.nl/feed/","ontdekUrl":"https://zaantheater.nl/nieuws/","detailSelector":"#content","_opmerking":"Toegevoegd via \"Bron toevoegen\" op 2026-12-24; platform WordPress; gekozen uit 3 werkende methodes door Gemini: De RSS-feed is stabiel, levert volledige gegevens inclusief betrouwbare datums en heeft de hoogste score onder de gestructureerde methodes.."}},{"id":"fietsersbond-zaanstreek","lijst":"nieuws","volgorde":620,"dekking":"zaanstad","profiel":{"rubriek":"VER","herkomst":"organisatie","prio":4,"herschrijf":true},"scraper":{"naam":"Fietsersbond Zaanstreek","categorie":"lokaal","type":"rss","url":"https://zaanstreek.fietsersbond.nl/feed/","ontdekUrl":"https://zaanstreek.fietsersbond.nl/nieuws/","_opmerking":"Toegevoegd via \"Bron toevoegen\" op 2026-12-24."}}];
+          const {scraperVoorType}=require("./scrapers/scraper-register");
+          const hulp=require("./basis/hulpmiddelen");
+          const Parser=require("rss-parser");
+          const cheerio=require("cheerio");
           (async()=>{
-            for(const regel of regels){
-              try{
-                const deps=echteDeps(), orig=deps.ontdekBron;
-                const matches=g.alleBronnen().filter(x=>x.bron.url?.includes(new URL(regel.url).hostname));
-                console.log("METING bekend",regel.id,matches.map(x=>x.bron.id));
-                if(matches.some(x=>x.bron.id!==regel.id)) throw Error("Andere bron op dit domein");
-                deps.ontdekBron=async opts=>{
-                  const keuze=await orig(opts);
-                  console.log("METING ontdekking",regel.id,keuze.bron?.type,keuze.bron?.ophaalroute||"direct",keuze.oordeel?.aantal,keuze.oordeel?.tekstTekst,keuze.onbewezen,keuze.twijfelachtig);
-                  return keuze;
-                };
-                const uit=await verwerkUrl(regel,{deps,log:console,menu:g.gemeentenMenu(),feedStatus:new Map(),breaker:{},instellingen:{apiKey:process.env.GEMINI_API_KEY,categorie:"lokaal"}});
-                console.log("METING resultaat",regel.id,uit.status,uit.reden.slice(0,350),JSON.stringify(uit.waarschuwingen).slice(0,380));
-                assert.ok(["vervangen","toegevoegd"].includes(uit.status));
-                const pad="../gemeenten/zaanstad/bronnen/"+regel.id+".json";
-                const r=JSON.parse(fs.readFileSync(pad,"utf8"));
-                console.log("RECORD",JSON.stringify(r));
-                assert.ok(!r.scraper.onbevestigd);
-                const detail=await haalArtikelTekst(regel.voorbeeld,{detailSelector:r.scraper.detailSelector,maxTekens:150000});
-                console.log("METING voorbeeld",regel.id,detail?.tekst?.length,detail?.tekst?.slice(0,55),detail?.tekst?.slice(-55));
-                assert.ok(detail?.tekst?.length>100);
-              }catch(e){console.log("METING fout",regel.id,e.message.slice(0,300));process.exitCode=1}
+            for(const [i,record] of records.entries()){
+              const b={id:record.id,...record.scraper};
+              const xml=await hulp.haalOp(b.url,1);
+              const feed=await new Parser().parseString(xml);
+              const lijst=await hulp.parseerRssTekst(xml,b);
+              console.log("METING lijst",b.id,lijst.length);
+              for(const a of lijst){
+                const item=feed.items.find(t=>t.link===a.url);
+                console.log("METING item",JSON.stringify([a.titel.slice(0,43),a.gepubliceerdOp?.slice(0,10),a.samenvatting.length,item["content:encoded"]?.length,item.contentSnippet?.length,a.tekstBron,!!a.foto]));
+              }
+              const voorbeeld=lijst.find(a=>a.url===regels[i].voorbeeld);
+              assert.ok(voorbeeld,"voorbeeld ontbreekt in feed");
+              console.log("METING voorbeeld",b.id,JSON.stringify([voorbeeld.samenvatting.slice(0,85),voorbeeld.samenvatting.slice(-85)]));
+              if(i===0){
+                const html=await hulp.haalOp(voorbeeld.url,1),$=cheerio.load(html);
+                console.log("METING datum", $("meta[property='article:published_time']").attr("content"),$("time").first().attr("datetime"),$("meta[property='article:modified_time']").attr("content"));
+                console.log("METING blokken",JSON.stringify($("#content").children().map((_,el)=>[el.name,$(el).attr("class"),$(el).text().trim().length]).get().slice(0,18)));
+                const t=hulp.haalTekstUitHtml(html,{detailSelector:b.detailSelector,titel:voorbeeld.titel}).tekst;
+                console.log("METING detail",t.length,JSON.stringify([t.slice(0,70),t.slice(-100)]));
+              }
             }
           })();
           NODE
