@@ -1,0 +1,96 @@
+name: Diagnose verbindingstijd ANHP
+on:
+  push:
+    branches: [diagnose/terugkerende-timeouts]
+    paths: ['.github/workflows/diagnose-timeouts.yml']
+permissions:
+  contents: read
+jobs:
+  meten:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        volgorde: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund --ignore-scripts
+        working-directory: kern
+      - name: Meet DNS, TCP, TLS en HTTP
+        working-directory: kern
+        env:
+          NHANP_ROUTES: uit
+          VOLGORDE: ${{ matrix.volgorde }}
+        run: |
+          cat > proef.cjs <<'NODE'
+          // Alleen diagnose. Per proef een vers proces en dezelfde HTTP-code als de nieuwsdienst.
+          const net = require('node:net');
+          const { AsyncLocalStorage } = require('node:async_hooks');
+          const scope = new AsyncLocalStorage();
+          const { haalOp } = require('./basis/hulpmiddelen');
+          const urls = [
+            "https://odnzkg.nl/nieuws/",
+            "https://www.veiligheidsregiozaanstreekwaterland.nl/nieuws",
+            "https://www.rekenkamer.amsterdam.nl/nieuws/",
+            "https://vng.nl/rss/nieuws.xml",
+            "https://www.zaanstad.nl/actueel-feed",
+            "https://www.ggdzw.nl/category/nieuws/",
+            "https://www.pactzaandamoost.nl/wp-json/wp/v2/news?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt",
+            "https://zaantheater.nl/feed/",
+            "https://zaanstreek.fietsersbond.nl/feed/"
+          ];
+          const [mode, parallel, ...skip] = process.argv.slice(2);
+          if (mode === "ruimer") net.setDefaultAutoSelectFamilyAttemptTimeout(2000);
+          console.log("PROEF",process.version,mode,parallel,net.getDefaultAutoSelectFamily(),net.getDefaultAutoSelectFamilyAttemptTimeout());
+          const connect = net.Socket.prototype.connect;
+          net.Socket.prototype.connect = function(...args) {
+            const events = scope.getStore();
+            if (events) {
+              const start = Date.now();
+              const log = msg => events.push(msg + '@' + (Date.now() - start));
+              this.on('lookup', (e, ip, family) => log(e?.code || 'dns'+family));
+              this.on('connectionAttempt', (ip,p,f) => log('try'+f));
+              this.on('connectionAttemptTimeout', (ip,p,f) => log('timeout'+f));
+              this.on('connectionAttemptFailed', (ip,p,f,e) => log('fail'+f+'-'+e.code));
+              this.on('connect', () => log('tcp'+this.remoteFamily));
+              this.on('secureConnect', () => log('tls'));
+            }
+            return connect.apply(this,args);
+          };
+          const queue = urls.filter(u=>!skip.includes(new URL(u).hostname));
+          async function worker() {
+            while (queue.length) {
+              const url = queue.shift(), host = new URL(url).hostname;
+              const events = [], start = Date.now();
+              let result;
+              await scope.run(events,async()=>{
+                try {
+                  const body = await haalOp(url,1,{alternatieven:false,stil:true});
+                  result = body.length ? "OK" : "EMPTY";
+                } catch(e) {
+                  result = [e.cause?.code||e.name,...(e.cause?.errors||[]).map(x=>x.code)].join('/');
+                  if (e.blokkade || /HTTP (4|5)/.test(e.message)) {
+                    result = e.message.match(/HTTP \d+/)?.[0] || "HTTP";
+                    require('fs').appendFileSync('overslaan.txt',host+'\n');
+                  }
+                }
+              });
+              console.log("METING",mode,parallel,host,result,Date.now()-start,events.join(','));
+            }
+          }
+          Promise.all(Array.from({length:Number(parallel)},worker)).catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+          touch overslaan.txt
+          rondes=("standaard 4" "standaard 1" "ruimer 4")
+          if [ "$VOLGORDE" = 2 ]; then rondes=("ruimer 4" "standaard 1" "standaard 4"); fi
+          for ronde in "${rondes[@]}"; do
+            node proef.cjs $ronde $(cat overslaan.txt)
+            sleep 4
+          done
