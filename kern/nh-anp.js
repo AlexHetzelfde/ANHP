@@ -792,7 +792,7 @@ async function draaiBinnenRun(deps) {
         ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
         ...(meldtLijst ? { lijstRijen: gezien } : {}),
         pogingen: pogingenPerBron.get(bron.id) || 1,
-        ...(ronde.herstel.has(bron.id) ? { runnerHerstel: true } : {}),
+        ...(ronde.herstel.has(bron.id) ? { runnerHerstel: true, verbinding: ronde.diagnose(bron.id) } : {}),
         meldingen,
         ...(actionsRunUrl ? { actionsRunUrl } : {}),
       },
@@ -967,7 +967,8 @@ async function draaiBinnenRun(deps) {
       (vorige.controle === null || vorige.controle === "ai-fout") &&
       !vorige.ai &&
       !vorige.analyse;
-    if ((jong && lang) || mislukt) teTekst.push(b);
+    // Eén extra kans binnen het gewone venster, ook als de lijsttekst al door AI ging.
+    if ((jong && lang) || mislukt || vorige.detailHerstel === true) teTekst.push(b);
   }
   meetVerwerkingsfase("detailNodig", teTekst);
   const teTekstGekapt = teTekst.slice(0, inst.tekstMax);

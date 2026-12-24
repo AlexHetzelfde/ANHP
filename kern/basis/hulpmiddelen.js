@@ -1599,6 +1599,10 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         }
       } catch (fout) {
         s.fouten++;
+        // Alleen een aantoonbare verbindingsfout. HTTP-antwoorden (ook 403 en 429)
+        // vallen buiten dit herstel, net als een ontbrekende selector.
+        if (!fout.status && !fout.blokkade && !/HTTP \d{3}/i.test(fout.message) &&
+            (fout.name === "AbortError" || isNetwerkFout(fout))) b.detailVerbindingMislukt = true;
         if (!b.tekstBron) b.tekstBron = "lijst";
         if (s.fouten <= 5) log.warn(`[${b.bronId}] Tekst/foto ophalen mislukt voor ${b.url}: ${fout.message}${oorzaakTekst(fout)} — het bericht gaat door met de lijstgegevens.`);
         netwerkFoutenAchtereen = isNetwerkFout(fout) ? netwerkFoutenAchtereen + 1 : 0;

@@ -105,7 +105,19 @@ function maakRonde(env, invoer) {
       ruwe.sort((a, b) => volgorde.get(a.bronId) - volgorde.get(b.bronId));
     }
   }
-  return { selecteer, meet, schrijf, voegSamen, herstel, bewaard };
+  // Tel de verschillende hosts van de overgedragen verbindingsfouten. Dit
+  // bewijst samenloop binnen de voorronde, niet waar de storing is ontstaan.
+  function diagnose(id) {
+    if (!herstel.has(id)) return null;
+    const hosts = new Set([...herstel].map(k => new URL(invoer.get(k).url).hostname));
+    const tweede = metingen.get(id);
+    return {
+      eersteFout: invoer.get(id).herstel,
+      hostsMetVerbindingsfout: hosts.size,
+      ...(!tweede?.uitsluiten && tweede?.code ? { tweedeFout: tweede.code } : {}),
+    };
+  }
+  return { selecteer, meet, schrijf, voegSamen, herstel, bewaard, diagnose };
 }
 
 module.exports = { geschikt, lees, maakRonde, observeer, tweedePoging: () => !!context.getStore()?.tweede };

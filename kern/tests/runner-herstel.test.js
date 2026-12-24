@@ -127,3 +127,14 @@ test('herstel van een gewone GET behoudt de ANHP-identificatie', async t => {
   await ronde.meet(b,()=>haalOp(b.url));
   assert.deepEqual(aanvragen,['ANHP/1.0']);
 });
+
+test("herstel meet verschillende hosts en onderscheidt twee time-outs van een ontvangen antwoord", async () => {
+  const bronnen = ['een','een','twee'].map((host,i)=>({...bron,id:String(i),url:'https://'+host+'.invalid/'+i}));
+  const ronde = maakRonde({},new Map(bronnen.map(b=>[b.id,{url:b.url,herstel:'ETIMEDOUT'}])));
+  ronde.selecteer(bronnen);
+  await ronde.meet(bronnen[0],()=>observeer(bronnen[0].url,{},fout('ETIMEDOUT')));
+  await ronde.meet(bronnen[1],()=>observeer(bronnen[1].url,{}));
+  assert.deepEqual(ronde.diagnose('0'),{eersteFout:'ETIMEDOUT',hostsMetVerbindingsfout:2,tweedeFout:'ETIMEDOUT'});
+  assert.deepEqual(ronde.diagnose('1'),{eersteFout:'ETIMEDOUT',hostsMetVerbindingsfout:2});
+  assert.equal(ronde.diagnose('ander'),null);
+});
