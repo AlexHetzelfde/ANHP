@@ -50,9 +50,9 @@ jobs:
         working-directory: kern
         run: npm install
 
-      - name: Firefox installeren voor Cloudflare-fallback
+      - name: Browsers installeren voor broncontrole
         working-directory: kern
-        run: npx playwright install --with-deps firefox
+        run: npx playwright install --with-deps firefox chromium
 
       - name: Git-identiteit instellen
         run: |

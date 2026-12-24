@@ -233,6 +233,7 @@ function bouwEindBron(basis, kandidaat, oordeel, soort, behoud = {}) {
   if (oordeel.rustig || kandidaat.rustig) bron.rustig = true;
   const detailSelector = kandidaat.detailSelector || behoud.detailSelector;
   if (detailSelector) bron.detailSelector = detailSelector;
+  if (kandidaat.ophaalroute === "chromium") bron.ophaalroute = "chromium";
   if (kandidaat.berichtSelector) bron.berichtSelector = kandidaat.berichtSelector;
   if (kandidaat.selectors) bron.selectors = kandidaat.selectors;
   if (kandidaat.paginering) bron.paginering = kandidaat.paginering;
@@ -326,7 +327,7 @@ async function naBewerking(uit, opties) {
     const anhpHostsVanDezelfdeSite = gerelateerdeHosts("anhp-user-agent");
     if (route === "direct" && firefoxHostsVanDezelfdeSite.length) route = "firefox";
     if (route === "direct" && anhpHostsVanDezelfdeSite.length) route = "anhp-user-agent";
-    if (route && route !== "direct") {
+    if (uit.bron.ophaalroute !== "chromium" && route && route !== "direct") {
       uit.bron.ophaalroute = route;
       if (route === "firefox") {
         uit.bron.browser = { ...(uit.bron.browser || {}), meerLadenMax: 5 };
@@ -404,6 +405,16 @@ const DATUM_AANVULLEN_KETEN = ["detail", "eerste-gezien"];
 const ONBEWIJSBAAR = /HTTP (403|429|5\d\d)\b/;
 
 const seconden = (t0) => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
+
+function isLegeJavascriptLijst($, html) {
+  if (/cf-chl|challenge-platform|captcha|request blocked|access denied|just a moment|awswaf|checking your browser/i.test(html)) return false;
+  if (!$('script[src], script[type="module"], script:not([type])').length) return false;
+  return $("#app,#root,#__next,#__nuxt,[data-reactroot],[ng-version],app-root,main,[data-news]").toArray().some(el => {
+    const vak = $(el).clone();
+    vak.find("script,style,noscript,template").remove();
+    return !vak.find("a[href]").length && vak.text().trim().length < 120;
+  });
+}
 
 async function ontdekBronIntern(opties) {
   const { url, id, categorie = "lokaal", soort: soortKeuze = "auto", apiKey, vraagGemini, log = console } = opties;
@@ -667,7 +678,7 @@ async function ontdekBronIntern(opties) {
     // de site laat zich nu niet lezen, maar dat zegt niets over de bron zelf. Probeer daarom eerst een feed
     // op een alternatieve URL. Lukt dat niet, dan wordt de bron onbevestigd bewaard en kan een latere run
     // hem opnieuw bewijzen.
-    if (ONBEWIJSBAAR.test(String(fout && fout.message)) || isNetwerkFout(fout)) {
+    if (fout?.blokkade?.stopHerhaling || ONBEWIJSBAAR.test(String(fout && fout.message)) || isNetwerkFout(fout)) {
       // oorzaakTekst bevat bij een herkende blokkade ook wat voor soort het is en wat eraan te doen valt (basis/blokkade.js).
       const reden = `${fout.message}${oorzaakTekst(fout)}`;
       const blokkade = fout.blokkade || null;
@@ -677,7 +688,7 @@ async function ontdekBronIntern(opties) {
       verslag.push({ stap: "pagina-ophalen", kandidaat: `pagina ophalen: ${url}`, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0, ...(code ? { codes: [code] } : {}) });
 
       // De pagina is dicht, maar een feed staat soms wel open (sites sluiten de HTML af, niet de RSS). Eerst dat proberen.
-      const viaFeed = fout.wachtTot > Date.now() ? null : await probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag });
+      const viaFeed = blokkade?.stopHerhaling || fout.wachtTot > Date.now() ? null : await probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag });
       if (viaFeed) {
         return {
           bron: viaFeed.bron,
@@ -688,7 +699,7 @@ async function ontdekBronIntern(opties) {
         };
       }
 
-      log.log("  De bron wordt toegevoegd zonder bewijs.");
+      log.log("  Geen ophaalmethode bewezen. De pagina kon niet worden gelezen.");
       const bron = {
         ...basis,
         type: "generieke-lijst",
@@ -705,6 +716,7 @@ async function ontdekBronIntern(opties) {
     return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: `Kon de pagina niet ophalen: ${fout.message}${oorzaakTekst(fout)}` };
   }
   const $ = cheerio.load(html);
+  const directGelezen = gelukteRoute(new URL(url).hostname) === "direct";
   const paginaLinks = verzamelPaginaLinks($, url);
   log.log(`  Pagina opgehaald: ${html.length} tekens, ${paginaLinks.size} verschillende links.`);
 
@@ -1097,6 +1109,41 @@ async function ontdekBronIntern(opties) {
       log.log(`  → ${naamStap} levert een werkende methode op (${klaar.stap}). De overige methodes worden ook gemeten. [${seconden(tStap)}]`);
     } else {
       log.log(`  → ${naamStap}: geen werkende methode. [${seconden(tStap)}]`);
+    }
+  }
+  // Alleen bij een leesbare maar nog lege JavaScript-pagina. Een weigering,
+  // een werkende methode of een statische lijst is geen reden voor een browser.
+  if (!geslaagden.length && directGelezen && !agendaVoorkeur && !extraFragmenten.length &&
+      isLegeJavascriptLijst($, html) && !probeerGeneriekePatronen($, { ...basis, url }, { minimum: 1 })) {
+    log.log("Geen werkende methode op de lege JavaScript-pagina. Chromium controleert de nieuwslijst.");
+    try {
+      const { metChromium } = require("../basis/chromium-ophalen");
+      const dynamisch = await metChromium({ ...basis, url }, sessie => sessie.haalLijst());
+      const pagina = cheerio.load(dynamisch.html);
+      const links = verzamelPaginaLinks(pagina, url);
+      const controle = await geminiAnalyse({ $: pagina, html: dynamisch.html, url, paginaLinks: links, apiKey, vraagGemini, verslag, log });
+      if (!controle?.referentie?.length || controle.soort === "agenda") {
+        throw new Error("Geen onafhankelijke referentielijst voor het gerenderde nieuws");
+      }
+      const kandidaat = { type: "generieke-lijst", url, berichtSelector: dynamisch.selector, ophaalroute: "chromium" };
+      // Lees de lijst opnieuw met het op te slaan patroon, in een schone sessie.
+      const oordeel = await testBron({ ...basis, ...kandidaat, ...behoud }, {
+        siteUrl: url, verwacht: controle.referentie, totaalGezien: controle.totaalGezien,
+        padKandidaten: controle.padKandidaten, paginaLinks: links,
+      });
+      const tekst = oordeel.statistieken?.tekst;
+      if (oordeel.geslaagd && (!tekst?.steekproef || tekst.opgehaald !== tekst.steekproef || tekst.metTekst !== tekst.steekproef)) {
+        oordeel.geslaagd = false;
+        oordeel.redenen.push("Niet voor elk getest artikel is bruikbare detailtekst opgehaald.");
+      }
+      noteer(verslag, log, "chromium", kandidaat, oordeel);
+      if (oordeel.geslaagd && !oordeel.twijfel) {
+        geslaagden.push(maakKlaar("chromium", { kandidaat, oordeel }, "publicatie"));
+        log.log("Chromium is bevestigd voor lijst en artikeltekst. De route wordt per bron bewaard.");
+      }
+    } catch (fout) {
+      log.log("Chromium niet bewezen: " + fout.message);
+      verslag.push({ stap: "chromium", kandidaat: "generieke-lijst", uitkomst: "afgekeurd", redenen: [fout.message], waarschuwingen: [], aantal: 0 });
     }
   }
   if (extraFragmenten.length && geslaagden.length) await verrijkMetExtra();

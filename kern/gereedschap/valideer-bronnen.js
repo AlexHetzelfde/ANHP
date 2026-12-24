@@ -133,8 +133,11 @@ function valideerBronnen(lijst) {
     if (bron.datumUitUrl === true && bron.datumVanDetail === true) {
       fouten.push(`${label}: "datumUitUrl" kan niet samen met "datumVanDetail": kies één datumroute.`);
     }
-    if (bron.ophaalroute !== undefined && !["browser-headers", "anhp-user-agent", "relay", "firefox"].includes(bron.ophaalroute)) {
-      fouten.push(`${label}: "ophaalroute" moet "browser-headers", "anhp-user-agent", "relay" of "firefox" zijn (${JSON.stringify(bron.ophaalroute)}).`);
+    if (bron.ophaalroute !== undefined && !["browser-headers", "anhp-user-agent", "relay", "firefox", "chromium"].includes(bron.ophaalroute)) {
+      fouten.push(`${label}: "ophaalroute" moet "browser-headers", "anhp-user-agent", "relay", "firefox" of "chromium" zijn (${JSON.stringify(bron.ophaalroute)}).`);
+    }
+    if (bron.ophaalroute === "chromium" && (bron.type !== "generieke-lijst" || !bron.berichtSelector)) {
+      fouten.push(`${label}: Chromium vereist een generieke lijst met berichtSelector.`);
     }
     if (bron.ophaalrouteDomeinen !== undefined) {
       if (!Array.isArray(bron.ophaalrouteDomeinen) || bron.ophaalrouteDomeinen.some((h) => typeof h !== "string" || !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(h))) {

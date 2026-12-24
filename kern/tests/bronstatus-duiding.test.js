@@ -29,3 +29,10 @@ test("advies hangt af van wat er met de bron kan", () => {
   assert.match(advies("verdwenen", { kan: { herstellen: true } }), /Bron toevoegen/);
   assert.match(advies("verdwenen", { kan: { herstellen: false } }), /kern\//);
 });
+
+test("Chromium onderscheidt instellingen en ontbrekende gerenderde inhoud", () => {
+  assert.strictEqual(classificeer("Chromium vereist een generieke lijst").categorie, "instelling");
+  assert.strictEqual(classificeer("Chromium verwacht een pagina van dezelfde bron").categorie, "instelling");
+  assert.strictEqual(classificeer("Geen bruikbare nieuwslijst in de gerenderde pagina").categorie, "opbouw");
+  assert.strictEqual(classificeer("Geen bruikbare artikeltekst in de gerenderde pagina").categorie, "opbouw");
+});

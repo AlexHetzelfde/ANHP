@@ -515,6 +515,14 @@ async function controleerTekst(oordeel, bron, opties = {}) {
 }
 
 async function testBron(bron, opties = {}) {
+  if (bron.ophaalroute === "chromium") {
+    const { metChromium } = require("../basis/chromium-ophalen");
+    return metChromium(bron, sessie => voerBrontestUit(bron, { ...opties, haalTekst: sessie.haalTekst }));
+  }
+  return voerBrontestUit(bron, opties);
+}
+
+async function voerBrontestUit(bron, opties) {
   let berichten;
   if (bron && bron.id) wisPaginaVerloop(bron.id);
   try {

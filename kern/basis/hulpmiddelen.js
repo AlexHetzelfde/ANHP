@@ -29,7 +29,7 @@ const rssParser = new Parser({
 const tls = require("tls");
 const crypto = require("crypto");
 const { Agent } = require("undici");
-const { maakHttpFout, isWeigering, isVasteBlokkade, beschrijfBlokkade, bewijsUit } = require("./blokkade");
+const { controleAanbieder, maakHttpFout, isWeigering, isVasteBlokkade, beschrijfBlokkade, bewijsUit } = require("./blokkade");
 const { ONZICHTBAAR } = require("./tekstschoon");
 const { ITEM_ROUTES, DETAIL_ROUTES, haalFotoViaItemRoute, haalFotoUitHtmlViaRoute } = require("./foto-routes");
 
@@ -539,6 +539,8 @@ const gemeldeAnhpHosts = new Set(); // per host één logregel zodra de opgeslag
 // fout op en loggen alleen een tekstregel; dit register houdt het gestructureerde oordeel vast voor de bronstatus (nh-anp.js).
 // Een geslaagd verzoek voor dezelfde url wist de vermelding weer.
 const blokkadePerUrl = new Map();
+// Feedcheck, broncontrole en ontdekking kunnen kort na elkaar dezelfde URL opvragen.
+const geweigerdeGets = new Map();
 
 function registreerSucces(host, route, url) {
   gelukteRoutes.set(host, route);
@@ -604,6 +606,7 @@ function wisHostRoutes() {
   gemeldeFirefoxHosts.clear();
   gemeldeAnhpHosts.clear();
   blokkadePerUrl.clear();
+  geweigerdeGets.clear();
 }
 
 function relayBeschikbaar() {
@@ -621,7 +624,7 @@ async function eenVerzoek(fetchUrl, fetchOpties, timeoutMs, meldUrl = fetchUrl) 
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
-    if (!response.ok) throw await maakHttpFout(response, meldUrl);
+    if (!response.ok || controleAanbieder(response.status, response.headers)) throw await maakHttpFout(response, meldUrl);
     return await response.text();
   } finally {
     clearTimeout(timeoutId);
@@ -850,7 +853,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
       if (!opties.stil) console.warn(`Poging ${poging}/${pogingen} mislukt voor ${url}: ${fout.message}${toelichting}`);
 
       // Een bewuste weigering (Cloudflare, firewall) verandert niet door hetzelfde verzoek te herhalen.
-      if (isVasteBlokkade(fout.blokkade)) break;
+      if (fout.blokkade?.stopHerhaling || isVasteBlokkade(fout.blokkade)) break;
 
       if (poging < pogingen) {
         await nieuweWacht(HERHAAL_PAUZE_MS * poging);
@@ -893,7 +896,17 @@ async function haalOp(url, pogingen = 3, opties = {}) {
   const sleutel = opties.body !== undefined ? `${opties.methode || "POST"} ${url}\n${opties.body}` : url;
   if (responsCache && responsCache.has(sleutel)) return responsCache.get(sleutel);
   controleerWachttijd(url);
-  const tekst = await haalOpEcht(url, pogingen, opties);
+  const get = !opties.methode && opties.body === undefined;
+  const vorig = get && geweigerdeGets.get(url);
+  if (vorig && vorig.tot > Date.now()) throw vorig.fout;
+  if (vorig) geweigerdeGets.delete(url);
+  let tekst;
+  try {
+    tekst = await haalOpEcht(url, pogingen, opties);
+  } catch (fout) {
+    if (get && fout.blokkade?.stopHerhaling) geweigerdeGets.set(url, { tot: Date.now() + 60000, fout });
+    throw fout;
+  }
   if (responsCache) responsCache.set(sleutel, tekst);
   return tekst;
 }
@@ -1056,17 +1069,36 @@ function logRssDatums(bronId, items) {
   }
 }
 
+// Bewaar ook lange RSS-inhoud. Een feed kan zowel een korte beschrijving
+// als een apart content:encoded-veld bevatten. Gebruik de rijkste tekst.
+function rssInhoud(item) {
+  function lees(waarde) {
+    if (typeof waarde !== "string") return "";
+    if (!/<[a-z][^>]*>/i.test(waarde)) return maakSchoneTekst(waarde);
+    const $ = cheerio.load(waarde);
+    $("script,style,noscript,template,iframe").remove();
+    $("p,li,div,h1,h2,h3,h4,h5,h6,br,section,tr").after("\n");
+    return $("body").text().split("\n").map(maakSchoneTekst).filter(Boolean).join("\n\n");
+  }
+  const beschrijving = lees(item.content || item.contentSnippet);
+  const inhoud = lees(item.contentEncoded || item["content:encoded"]);
+  const tekst = inhoud.length > beschrijving.length ? inhoud : beschrijving;
+  return tekst.slice(0, 150_000);
+}
+
 async function parseerRssTekst(tekst, bron) {
   const feed = await rssParser.parseString(tekst);
   const items = (feed.items || []).map((item) => {
     const foto = haalFotoUitRssItem(item);
+    const tekst = rssInhoud(item);
     return {
       bronId: bron.id,
       bronNaam: bron.naam,
       categorie: bron.categorie,
       titel: kiesRssTitel(item),
       url: item.link || "",
-      samenvatting: schoonmakenSamenvatting(item.contentSnippet || item.content || ""),
+      samenvatting: tekst,
+      ...(tekst.length >= LIJSTTEKST_GENOEG_TEKENS ? { tekstBron: "rss" } : {}),
       gepubliceerdOp: item.isoDate || item.pubDate || null,
       ...(foto ? { foto } : {}),
       opgehaaldOp: new Date().toISOString(),
@@ -1076,10 +1108,6 @@ async function parseerRssTekst(tekst, bron) {
     logRssDatums(bron.id, items);
   }
   return items;
-}
-
-function schoonmakenSamenvatting(tekst) {
-  return tekst.replace(/\s+/g, " ").trim().slice(0, 600);
 }
 
 // ---------------------------------------------------------------------------
@@ -1492,7 +1520,8 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
   for (const b of berichten) {
     const tekstGenoeg = (b.samenvatting || "").length >= lijsttekstGenoeg;
     const heeftFoto = Boolean(b.foto);
-    if (tekstGenoeg && heeftFoto) {
+    const teaser = b.tekstBron === "rss" && /(?:…|\.{3}|lees (?:meer|verder)\s*»?)\s*$/i.test(b.samenvatting);
+    if (tekstGenoeg && heeftFoto && !teaser) {
       if (!b.tekstBron) b.tekstBron = "lijst";
       continue;
     }
@@ -1529,7 +1558,11 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         const detailSelector =
           b.detailSelector ?? (typeof detailSelectorVoor === "function" ? detailSelectorVoor(b) : null);
         const fotoRoute = b.fotoRoute ?? (typeof fotoRouteVoor === "function" ? fotoRouteVoor(b) : null);
-        const uit = await haalTekst(b.url, { titel: b.titel, detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
+        const bron = opties.bronVoor?.(b);
+        const leesTekst = bron?.ophaalroute === "chromium"
+          ? (url, instellingen) => require("./chromium-ophalen").metChromium(bron, sessie => sessie.haalTekst(url, instellingen))
+          : haalTekst;
+        const uit = await leesTekst(b.url, { titel: b.titel, detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
         netwerkFoutenAchtereen = 0;
         if (uit && uit.foto && !b.foto) {
           b.foto = uit.foto;
@@ -1569,7 +1602,7 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
   for (const b of berichten) {
     const s = stat(b.bronId);
     s.totaal++;
-    if (b.tekstBron === "artikel" && (b.samenvatting || "").length >= MIN_BRUIKBARE_TEKST_TEKENS) s.metTekst++;
+    if (["artikel", "rss"].includes(b.tekstBron) && (b.samenvatting || "").length >= MIN_BRUIKBARE_TEKST_TEKENS) s.metTekst++;
     if (b.foto) s.metFoto++;
   }
   return { perBron, tijdOp };
