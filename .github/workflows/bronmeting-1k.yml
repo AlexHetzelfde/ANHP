@@ -1,4 +1,4 @@
-name: Bronmeting 1K onbekende bronnen
+name: Bronmeting 1K controle van overdracht en bronstatus
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nr: [1]
+        nr: [1, 2]
     env:
       NR: ${{ matrix.nr }}
       TZ: Europe/Amsterdam
@@ -32,5 +32,46 @@ jobs:
       - name: Controle zonder publicatie
         run: |
           node <<'NODE'
-          console.log('PROEF afgerond')
+          const fs=require('node:fs');
+          const assert=require('node:assert/strict');
+          const path=require('node:path');
+          const dir=process.env.RUNNER_TEMP;
+          const overdracht=path.join(dir,"lijst.json");
+          const gemeenten=require('./basis/gemeenten');
+          const ids=['zaanprimair-actueel','zaanserfgoed-nieuws'];
+          const gekozen=gemeenten.bronnenVoor().filter(b=>ids.includes(b.id));
+          assert.equal(gekozen.length,2);
+          gemeenten.bronnenVoor=()=>gekozen;
+          const {draai}=require('./nh-anp');
+          const echt=global.fetch;
+          let gesimuleerd=0;
+          global.fetch=async (u,o)=>{
+            const b=gekozen.find(b=>new URL(b.url).origin+new URL(b.url).pathname===new URL(u).origin+new URL(u).pathname);
+            if(b && process.env.NR==='2'){
+              gesimuleerd++;
+              return new Response('<html><head><title>Onderhoud</title></head><body>Lijst tijdelijk niet beschikbaar</body></html>',{status:b.type==="rss"?200:202,headers:{"content-type":"text/html"}});
+            }
+            return echt(u,o);
+          };
+          const env={...process.env,NHANP_ALLES:'1',NHANP_APART:'1'};
+          (async()=>{
+            await draai({apiKey:'',env:{...env,NHANP_UITVOER:overdracht}});
+            const r=JSON.parse(fs.readFileSync(overdracht)).lijsten;
+            console.log('PROEF',process.env.NR,JSON.stringify(r.map(x=>[x.id,x.items.length,x.herstel,x.fout?.bericht?.slice(0,100)])));
+            assert.equal(r.length,2);
+            global.fetch=echt;
+            await draai({apiKey:'',env:{...env,NHANP_INVOER:overdracht}});
+            const status=JSON.parse(fs.readFileSync('../data/zaanstad/status.json')).bronnen;
+            const items=JSON.parse(fs.readFileSync('../data/zaanstad/berichten.json')).berichten;
+            assert.equal(new Set(items.map(x=>x.id)).size,items.length);
+            for(const bron of gekozen){
+              const t=status[bron.id];
+              console.log("UIT",bron.id,t.gevonden,t.diagnostiek.uitkomst,t.diagnostiek.reserveLijst?.type,t.diagnostiek.verwerking.binnenPublicatievenster,t.laatsteFout?.tijd);
+              if(process.env.NR==='2'){
+                assert.equal(t.diagnostiek.reserveLijst?.type,bron.reserveLijst.type);
+                assert.equal(t.opeenvolgendFout,0);
+              }
+            }
+            assert.equal(gesimuleerd,process.env.NR==='2'?2:0);
+          })().catch(e=>{console.error(e);process.exitCode=1});
           NODE

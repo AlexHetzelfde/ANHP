@@ -869,6 +869,10 @@ function bronDiagnostiekHtml(bron) {
     "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
   };
   const feiten = [];
+  if (d.reserveLijst?.type) {
+    feiten.push(["Reservelijst gebruikt", d.reserveLijst.type]);
+    feiten.push(["Reden voor overschakelen", d.reserveLijst.reden]);
+  }
   if (d.runnerHerstel) feiten.push(["Herstelpoging", "Op een tweede GitHub-runner"]);
   if (d.kwaliteit?.links) {
     feiten.push(["Unieke links zonder datum", d.kwaliteit.zonderDatum + " van " + d.kwaliteit.links]);

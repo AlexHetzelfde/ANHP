@@ -94,7 +94,7 @@ test("een nieuwe overzichtspagina bewaart het bewezen recept achter de API",asyn
   assert.ok(resultaten.every(x=>x.viaReserve && x.gepubliceerdOp));
 });
 
-test("rejecties, een lege lijst en een controlepagina activeren geen alternatief", async()=>{
+test("HTTP-fouten, een lege lijst en een controlepagina activeren geen alternatief", async()=>{
   const b={type:"rss",url:"https://site.test/feed",reserveLijst:{type:"wp-rest",url:"https://site.test/api"}};
   let aantal=0;
   const run=fn=>metReserve(b,fn,()=>{aantal++;return async()=>[]});
@@ -120,4 +120,26 @@ test("geen uitwijk naar een andere rubriek, onjuiste datum, dubbel bericht of ex
   assert.equal(kies(items.map(x=>({...x,url:x.url+"-anders"}))),null);
   assert.equal(kies(items,{...reserve,url:"https://ander.test/api"}),null);
   assert.ok(valideerBronnen([{...bron,reserveLijst:{...reserve,url:bron.url}}]).length);
+});
+
+test("een onbruikbare reserve blijft een fout en levert geen schijnsucces", async () => {
+  const bron = {type:"rss",url:"https://site.test/feed",reserveLijst:{type:"wp-rest",url:"https://site.test/api"}};
+  const hoofd = async () => { throw Object.assign(new Error("HTML"), {onverwachteHtml:true}); };
+  const b = {titel:"Nieuws",url:"https://site.test/a",gepubliceerdOp:"2026-03-01"};
+  for (const items of [[],[b,b],[{...b,gepubliceerdOp:null}],[{...b,url:"https://extern.test/b"}]]) {
+    await assert.rejects(metReserve(bron,hoofd,()=>async()=>items),/Reservelijst wp-rest mislukt/);
+  }
+  await assert.rejects(metReserve(bron,hoofd,()=>async()=>{throw new Error("HTTP 403")}),/HTTP 403/);
+});
+
+test("Elementor-kaarten met datum en gelinkte tussenkop worden zonder sitecode herkend", () => {
+  const {probeerGeneriekePatronen}=require("../scrapers/generieke-lijst");
+  const cheerio=require("cheerio");
+  const html='<div class="e-con-inner">'+[1,2,3].map(n=>
+    '<div class="e-child"><span class="elementor-heading-title">'+n+' juni 2026</span>'+
+    '<h3 class="elementor-heading-title"><a href="/artikel/'+n+'">Nieuws uit stadsdeel '+n+'</a></h3></div>'
+  ).join("")+'</div>';
+  const uit=probeerGeneriekePatronen(cheerio.load(html),{id:"voorbeeld",url:"https://site.test/nieuws/"});
+  assert.equal(uit.berichten.length,3);
+  assert.ok(uit.berichten.every(x=>x.gepubliceerdOp && x.url.startsWith("https://site.test/artikel/")));
 });

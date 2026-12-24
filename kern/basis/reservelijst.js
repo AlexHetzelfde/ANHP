@@ -15,7 +15,7 @@ function geschikt(bron) {
 }
 
 function geldig(bron, reserve) {
-  if (!geschikt(bron) || !reserve || !Object.hasOwn(velden, reserve.type) ||
+  if (!geschikt(bron) || !reserve || typeof reserve.type !== "string" || !Object.hasOwn(velden, reserve.type) ||
       bron.type === reserve.type || typeof reserve.url !== "string") return false;
   const toegestaan = ["type", "url", ...velden[reserve.type]];
   if (Object.keys(reserve).some(k => !toegestaan.includes(k))) return false;
@@ -37,10 +37,10 @@ function sleutels(berichten, url) {
     let u;
     try { u = new URL(b.url); } catch { return null; }
     const dag = kalenderdagAmsterdam(b.gepubliceerdOp);
-    if (!dag || !b.titel?.trim() || u.origin !== origin || u.username || u.password) return null;
+    if (!dag || typeof b.titel !== "string" || !b.titel.trim() || u.origin !== origin || u.username || u.password) return null;
     u.hash = "";
     const link = u.href;
-    if (links.has(link) && links.get(link) !== dag) return null;
+    if (links.has(link)) return null;
     links.set(link, dag);
   }
   return [...links].sort(([a,x],[b,y]) => y.localeCompare(x) || a.localeCompare(b));
@@ -81,7 +81,7 @@ async function metReserve(bron, scraper, scraperVoorType) {
       console.log("[" + bron.id + "] " + fout.message + ". Reservelijst " + reserve.type + " gebruikt (" + items.length + " berichten).");
       return items.map(item => ({...item, viaReserve: {type:reserve.type, reden:fout.message}}));
     } catch (tweede) {
-      throw new Error(fout.message + ". Reservelijst " + reserve.type + " mislukt: " + tweede.message);
+      throw new Error("Reservelijst " + reserve.type + " mislukt: " + tweede.message + ". Hoofdmethode: " + fout.message);
     }
   }
 }

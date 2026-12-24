@@ -10,10 +10,15 @@ function noteerAntwoord(response) {
   if (/^[a-z0-9.+-]+\/[a-z0-9.+-]{1,60}$/.test(type)) info.type = type;
 }
 
+function antwoordvorm(tekst) {
+  const begin = tekst.trimStart().slice(0, 2048);
+  return !begin ? "leeg" : /<!doctype html|<html\b|<head\b/i.test(begin) ? "HTML"
+    : /^[\[{]/.test(begin) ? "JSON-achtig" : begin.startsWith("<") ? "XML-achtig" : "overige tekst";
+}
+
 function beschrijf(tekst, info = {}) {
   const begin = tekst.trimStart().slice(0, 2048);
-  const vorm = !begin ? "leeg" : /<!doctype html|<html\b|<head\b/i.test(begin) ? "HTML"
-    : /^[\[{]/.test(begin) ? "JSON-achtig" : begin.startsWith("<") ? "XML-achtig" : "overige tekst";
+  const vorm = antwoordvorm(tekst);
   // Alleen vaste signalen opslaan. Een script of een 202 op zich bewijst geen blokkade.
   const signaal = vorm !== "HTML" ? null
     : /<title[^>]*>[^<]*(?:captcha|checking your browser|verifying you are human|bot verification)/i.test(begin) ? "controlepagina"
@@ -34,7 +39,7 @@ async function leesLijst(ophalen, verwerken, naam) {
     const fout = new Error(naam + " (" + melding + ")");
     // Alleen een onverwacht HTML-document bij een geslaagde HTTP-aanvraag.
     // Geen opdrachten uit de pagina uitvoeren of een refresh-link volgen.
-    if ([200, 202].includes(info.status) && melding.includes(", HTML, ") &&
+    if ([200, 202].includes(info.status) && antwoordvorm(tekst) === "HTML" &&
         !/captcha|cf-chl-|anubis|checking your browser|bot verification|verifying you are human|access denied|enable javascript and cookies/i.test(tekst)) {
       fout.onverwachteHtml = true;
     }

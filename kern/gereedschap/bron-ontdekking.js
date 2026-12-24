@@ -26,6 +26,7 @@ const { feedKandidaten, joomlaFeedKandidaten } = require("../scrapers/feed-varia
 const { herkenPlatform } = require("./platform-herkenning");
 const { kiesBeste } = require("./bron-scoring");
 const eersteGezien = require("../basis/eerste-gezien");
+const reservelijst = require("../basis/reservelijst");
 const crypto = require("crypto");
 const { leesBibliotheek, kiesPassendeRecepten } = require("./recept-bibliotheek");
 const { verrijkRecept } = require("./recept-varianten");
@@ -360,9 +361,9 @@ async function naBewerking(uit, opties) {
     log.log("Extra controle van de artikeltekst mislukt: " + fout.message);
   }
   if (uit.bron.reserveLijst) {
-    if (!require("../basis/reservelijst").geschikt(uit.bron)) delete uit.bron.reserveLijst;
+    if (!reservelijst.geschikt(uit.bron)) delete uit.bron.reserveLijst;
     else {
-      const regel = "Reservelijst bewezen via " + uit.bron.reserveLijst.type + " met gelijke artikellinks en publicatiedagen.";
+      const regel = "Reservelijst via " + uit.bron.reserveLijst.type + " gecontroleerd op overeenkomstige artikellinks en publicatiedagen.";
       log.log(regel);
       uit.info = [...(uit.info || []), regel];
     }
@@ -475,7 +476,7 @@ async function ontdekBronIntern(opties) {
       });
       const g = keuze.gekozen;
       if (soortKeuze !== "agenda" && !agendaVoorkeur) {
-        const reserve = require("../basis/reservelijst").kiesReserve(g, keuze.rangorde);
+        const reserve = reservelijst.kiesReserve(g, keuze.rangorde);
         if (reserve) g.bron.reserveLijst = reserve;
       }
       g.oordeel.keuzeReden = keuze.reden;
@@ -663,13 +664,13 @@ async function ontdekBronIntern(opties) {
       const bron = { ...basis, type: "rss", url };
       if (soortKeuze === "agenda") bron.soort = "agenda";
       if (oordeel.rustig) bron.rustig = true;
-      if (bron.soort !== "agenda" && oordeel.geldig.length >= 3) {
+      if (bron.soort !== "agenda" && oordeel.geldig?.length >= 3) {
         try {
           const xml = await haalOp(url, 1, { stil:true });
           const kandidaat = wordpressBijFeed(xml, url);
           if (kandidaat) {
             const tweede = await testBron({ ...basis, ...kandidaat }, { feedModus:true, siteUrl:url });
-            const reserve = require("../basis/reservelijst").kiesReserve({bron,oordeel}, [{bron:kandidaat,oordeel:tweede}]);
+            const reserve = reservelijst.kiesReserve({bron,oordeel}, [{bron:kandidaat,oordeel:tweede}]);
             if (reserve) bron.reserveLijst = reserve;
           }
         } catch {
