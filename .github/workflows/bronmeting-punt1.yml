@@ -1,4 +1,4 @@
-name: Bronmeting punt 1 zonder publicatie
+name: Bronmeting WordPress en offline cameracontrole
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -24,62 +24,68 @@ jobs:
         working-directory: kern
       - name: Controleer verbinding, antwoord en inhoud
         env:
+          TZ: Europe/Amsterdam
           NR: ${{ matrix.nr }}
           NHANP_GEMEENTE: zaanstad
         working-directory: kern
         run: |
           node <<'NODE'
-          const fs = require('node:fs');
-          const cheerio = require('cheerio');
-          const { metEmbed } = require('./scrapers/wp-rest');
-          const { leesFeed } = require('./scrapers/camera');
-          const { GEBRUIKERSAGENT, ANHP_USER_AGENT } = require('./basis/hulpmiddelen');
-          const wait = ms=>new Promise(r=>setTimeout(r,ms));
-          const lijst = ["zaanprimair-actueel","zaanstad-camera","zaanstad-gemeente-pers","archief-zaanstad-nieuws","zaanstreek-sp-nieuws","omgevingsdienstnoordzeekanaal","veiligheidsregio-nieuws","bekendmakingen"];
-          async function meet(id,b,url,detail=false) {
-            const t = Date.now(), m={id:detail?id+'-detail':id};
+          const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
+          const cheerio=require('cheerio');
+          const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bronproef-'));
+          process.env.NHANP_DATA_DIR=dir;
+          const lees=id=>({id,...JSON.parse(fs.readFileSync('../gemeenten/zaanstad/bronnen/'+id+'.json')).scraper});
+          async function camera(){
+            const {scrapeCamera}=require('./scrapers/camera');
+            const map=path.join(dir,'camera');
+            fs.mkdirSync(map,{recursive:true});
+            const bron=lees('zaanstad-camera');
+            const data=JSON.parse(fs.readFileSync('../data/zaanstad/camera/besluiten.json'));
+            const echt=global.fetch;
             try {
-              let headers = {'User-Agent': b.ophaalroute==='anhp-user-agent'?ANHP_USER_AGENT:GEBRUIKERSAGENT,
-                Accept:b.type==='nieuws-sitemap'?'application/xml,text/xml,application/rss+xml,text/html;q=0.9,*/*;q=0.8':'*/*',
-                'Accept-Language':'nl-NL,nl;q=0.9,en;q=0.8'};
-              if (b.type==='camera') headers = {'User-Agent':"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"};
-              const r=await fetch(url,{headers,signal:AbortSignal.timeout(b.type==='camera'?12000:20000)});
-              m.http=r.status; m.type=r.headers.get('content-type')?.split(';')[0];m.omgeleid=r.redirected;
-              const s=await r.text();
-              m.bytes=Buffer.byteLength(s);
-              const $=cheerio.load(s,{xml:/xml/.test(m.type)});
-              const signaal=s.match(/anubis|just a moment|cf-chl-|cloudflare|captcha|access denied|wordfence|javascript is required|gateway time-?out|enable javascript|bot verification|checking your browser|service unavailable|one moment please|verifying you are human/i);
-              if (!r.ok||b.type==='wp-rest'||(/html/.test(m.type)&&['rss','camera','nieuws-sitemap'].includes(b.type))) {
-                m.signaal=signaal?.[0];m.titel=$('title').first().text().trim().replace(/\s+/g,' ').slice(0,75);
+              global.fetch=async()=>new Response('Gateway timeout',{status:504});
+              for(const bekend of [true,false]){
+                fs.writeFileSync(path.join(map,'besluiten.json'),JSON.stringify(bekend?data:{besluiten:{}}));
+                const items=await scrapeCamera(bron);
+                const n=items.filter(x=>Object.hasOwn(data.besluiten,x.url)).length;
+                console.log('METING',JSON.stringify({id:'camera-offline',bekend,items:items.length,uitArchief:n}));
+                assert.equal(n,items.length);
+                if(!bekend) assert.equal(n,0);
               }
-              if (!r.ok) return;
-              if (detail) {m.tekens=$(b.detailSelector).text().trim().length;return;}
-              if (b.type==='wp-rest') {
-                try {const j=JSON.parse(s);m.items=Array.isArray(j)?j.filter(x=>x.title?.rendered&&x.link).length:'geen lijst'}
-                catch {m.json=false;m.html=/<html|<!doctype html/i.test(s);m.scripts=$('script').length;m.phpWarning=/Warning:|Fatal error:/.test(s)}
-              } else if (['camera','rss'].includes(b.type)) {
-                const feed=leesFeed(s);m.items=feed.length;
-                m.camera=feed.filter(i=>/cameratoezicht/i.test(i.beschrijving)).length;
-              } else if(b.type==='nieuws-sitemap') m.sitemaps=$('sitemap loc').length;
-              else if(b.selectors) {
-                m.items=$(b.selectors.itemSelector).length;
-                if(id==='zaanstad-gemeente-pers') {
-                  const links=$(b.selectors.itemSelector).find(b.selectors.linkSelector).map((_,x)=>$(x).attr('href')).get();
-                  m.kapper=links.some(l=>l.includes('sluiting-kapperszaak-zaandam'));
+            } finally {global.fetch=echt}
+          }
+          async function wp(){
+            const bron=lees('zaanprimair-actueel');
+            const {metEmbed,scrapeWpRest}=require('./scrapers/wp-rest');
+            const {zetHostRoute}=require('./basis/hulpmiddelen');
+            zetHostRoute(new URL(bron.url).hostname,bron.ophaalroute);
+            const echt=global.fetch, m={id:bron.id}, url=metEmbed(bron.url);
+            let teller=0;
+            try {
+              global.fetch=async (u,o)=>{
+                if(++teller>1||u!==url) throw Error('Eén aanvraag toegestaan');
+                const r=await echt(u,o);
+                m.http=r.status;m.type=r.headers.get('content-type');m.redirect=r.redirected;
+                const s=await r.clone().text();
+                m.bytes=Buffer.byteLength(s);
+                try {const j=JSON.parse(s);m.rijen=Array.isArray(j)?j.length:null}
+                catch {
+                  const $=cheerio.load(s);
+                  m.titel=$('title').first().text().trim().replace(/\s+/g,' ').slice(0,70);
+                  m.html=/<html|<!doctype html/i.test(s);
+                  m.waarschuwing=/warning:|fatal error:/i.test(s);
+                  m.scripts=$('script').length;
+                  m.signaal=s.match(/anubis|just a moment|cf-chl-|cloudflare|captcha|access denied|wordfence|javascript is required|gateway time-?out|enable javascript|bot verification|checking your browser|service unavailable|one moment please|verifying you are human|checking your connection|anti.bot|security check/i)?.[0];
                 }
-              } else m.artikelen=$('article').length;
-            } catch(e) { m.fout=e.name; m.codes=e.cause?.errors?.map(x=>x.code)||e.cause?.code||e.code }
-            finally {m.ms=Date.now()-t;console.log('METING',JSON.stringify(m))}
+                return r;
+              };
+              m.items=(await scrapeWpRest(bron)).length;
+            }catch(e){m.fout=e.message.split(' op https')[0].slice(0,100)}
+            finally{global.fetch=echt;console.log('METING',JSON.stringify(m))}
           }
           (async()=>{
-            await wait(Number(process.env.NR)*4000);
-            for (const id of lijst) {
-              const gebied=['omgevingsdienstnoordzeekanaal','veiligheidsregio-nieuws'].includes(id)?'_regio':'zaanstad';
-              const b=JSON.parse(fs.readFileSync('../gemeenten/'+gebied+'/bronnen/'+id+'.json')).scraper;
-              await meet(id,b,b.type==='wp-rest'?metEmbed(b.url):b.url);
-              await wait(900);
-            }
-            const b=JSON.parse(fs.readFileSync('../gemeenten/zaanstad/bronnen/zaanstad-gemeente-pers.json')).scraper;
-            await meet('zaanstad-gemeente-pers',b,b.url+'sluiting-kapperszaak-zaandam-na-aantreffen-verdovende-middelen',true);
+            if(process.env.NR==='1')await camera();
+            await new Promise(r=>setTimeout(r,Number(process.env.NR)*5000));
+            await wp();
           })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
