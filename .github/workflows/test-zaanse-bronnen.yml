@@ -1,0 +1,65 @@
+name: Controleer Zaanse nieuwsbronnen
+on:
+  push:
+    branches: [bronnen/zaantheater-fietsersbond-zaanstreek]
+    paths: ['.github/workflows/test-zaanse-bronnen.yml']
+permissions:
+  contents: read
+jobs:
+  praktijk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: kern
+    env:
+      NHANP_GEMEENTE: zaanstad
+      NHANP_DATA_DIR: ./praktijk-data
+      NHANP_ALLES: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install chromium
+      - name: Controle in tijdelijke checkout
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node <<'NODE'
+          const fs=require("node:fs"), assert=require("node:assert/strict");
+          const g=require("./basis/gemeenten"), {echteDeps,verwerkUrl}=require("./gereedschap/voeg-bron-toe");
+          const {haalArtikelTekst}=require("./basis/hulpmiddelen");
+          const regels=[
+           {nr:1,id:"zaantheater-nl",naam:"Zaantheater",url:"https://zaantheater.nl/nieuws/",voorbeeld:"https://zaantheater.nl/nieuws/ontdek-de-kerstmagie-in-het-zaantheater/",soort:"nieuws",opties:["vervang"]},
+           {nr:2,id:"fietsersbond-zaanstreek",naam:"Fietsersbond Zaanstreek",url:"https://zaanstreek.fietsersbond.nl/nieuws/",voorbeeld:"https://zaanstreek.fietsersbond.nl/2026/10/25/fietsersbond-maakt-bezwaar-tegen-verwijderen-poller-in-centrum-zaandam/",soort:"nieuws",gemeenten:["zaanstad"],rubriek:"VER",herkomst:"organisatie"}
+          ];
+          (async()=>{
+            for(const regel of regels){
+              try{
+                const deps=echteDeps(), orig=deps.ontdekBron;
+                const matches=g.alleBronnen().filter(x=>x.bron.url?.includes(new URL(regel.url).hostname));
+                console.log("METING bekend",regel.id,matches.map(x=>x.bron.id));
+                if(matches.some(x=>x.bron.id!==regel.id)) throw Error("Andere bron op dit domein");
+                deps.ontdekBron=async opts=>{
+                  const keuze=await orig(opts);
+                  console.log("METING ontdekking",regel.id,keuze.bron?.type,keuze.bron?.ophaalroute||"direct",keuze.oordeel?.aantal,keuze.oordeel?.tekstTekst,keuze.onbewezen,keuze.twijfelachtig);
+                  return keuze;
+                };
+                const uit=await verwerkUrl(regel,{deps,log:console,menu:g.gemeentenMenu(),feedStatus:new Map(),breaker:{},instellingen:{apiKey:process.env.GEMINI_API_KEY,categorie:"lokaal"}});
+                console.log("METING resultaat",regel.id,uit.status,uit.reden.slice(0,350),JSON.stringify(uit.waarschuwingen).slice(0,380));
+                assert.ok(["vervangen","toegevoegd"].includes(uit.status));
+                const pad="../gemeenten/zaanstad/bronnen/"+regel.id+".json";
+                const r=JSON.parse(fs.readFileSync(pad,"utf8"));
+                console.log("RECORD",JSON.stringify(r));
+                assert.ok(!r.scraper.onbevestigd);
+                const detail=await haalArtikelTekst(regel.voorbeeld,{detailSelector:r.scraper.detailSelector,maxTekens:150000});
+                console.log("METING voorbeeld",regel.id,detail?.tekst?.length,detail?.tekst?.slice(0,55),detail?.tekst?.slice(-55));
+                assert.ok(detail?.tekst?.length>100);
+              }catch(e){console.log("METING fout",regel.id,e.message.slice(0,300));process.exitCode=1}
+            }
+          })();
+          NODE
