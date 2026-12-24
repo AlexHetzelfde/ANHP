@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-24T11:00:57.574Z",
+  "gegenereerdOp": "2026-12-24T11:53:30.934Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -79,7 +79,8 @@
         "huishoudens": 25,
         "piek": 600,
         "percentage": 4
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "1d546bffe9-v2",
@@ -203,44 +204,6 @@
         "soort": "overig"
       },
       "tagVersie": 2
-    },
-    {
-      "id": "2098577c50-v1",
-      "groepId": "2098577c50",
-      "versie": 1,
-      "url": "https://www.stroomstoringkaart.nl/storing/2026/zaandam-2026-12-24-90c065",
-      "kop": "Stroomstoring in Zaandam",
-      "tekst": null,
-      "rubriek": "112",
-      "tagBron": "bron",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-24T07:30:00.000Z",
-      "heeftTijd": true,
-      "woorden": 57,
-      "afgekapt": false,
-      "bronId": "stroomstoringkaart",
-      "bronNaam": "Stroomstoringkaart: stroomstoringen Zaanstreek-Waterland",
-      "ai": false,
-      "controle": "geen-ai",
-      "eerstGezienOp": "2026-12-24T08:00:52.432Z",
-      "gecontroleerdOp": "2026-12-24T10:01:10.708Z",
-      "bronTitel": "Stroomstoring in Zaandam",
-      "bronLengte": 426,
-      "huishoudens": 600,
-      "ernst": {
-        "huishoudens": 600,
-        "piek": 600,
-        "percentage": 100
-      },
-      "tagVersie": 2,
-      "rood": {
-        "sinds": "2026-12-24T08:00:52.432Z",
-        "score": 1,
-        "route": "stroom-ernst",
-        "reden": "Stroomstoring in Zaanstreek-Waterland: 600 huishoudens, de grootste storing tot nu toe",
-        "label": "stroomstoring"
-      }
     },
     {
       "id": "1d546bffe9-v1",
@@ -1368,48 +1331,6 @@
       "persType": {
         "soort": "uitkomst",
         "zin": "De rechtbank komt in deze uitspraak tot het oordeel dat het beroep gegrond is."
-      },
-      "tagVersie": 2
-    },
-    {
-      "id": "407c28d5a1-v1",
-      "groepId": "407c28d5a1",
-      "versie": 1,
-      "url": "https://www.noord-holland.nl/Actueel/Archief/2026/December_2026/Definitieve_geluidproductieplafonds_provinciale_wegen_Noord_Holland_vastgesteld",
-      "kop": "Provincie Noord-Holland stelt definitieve geluidproductieplafonds voor provinciale wegen vast",
-      "tekst": null,
-      "rubriek": "PRV",
-      "tagBron": "ai",
-      "herkomst": "officieel",
-      "prio": 4,
-      "tijd": "2026-12-17T11:45:25.000Z",
-      "heeftTijd": true,
-      "woorden": 399,
-      "afgekapt": false,
-      "bronId": "nh-actueel",
-      "bronNaam": "Provincie Noord-Holland — Actueel",
-      "ai": true,
-      "controle": "cijfers-ok",
-      "eerstGezienOp": "2026-12-17T11:00:42.193Z",
-      "gecontroleerdOp": "2026-12-18T10:46:19.392Z",
-      "bronTitel": "Definitieve geluidproductieplafonds provinciale wegen Noord-Holland vastgesteld",
-      "bronLengte": 2717,
-      "checklist": {
-        "gevaar": false,
-        "evacuatieOfNlAlert": false,
-        "gewondenOfDoden": false,
-        "bestuurlijkeCrisis": false,
-        "besluitMetGrootGevolg": false,
-        "tijdkritisch": false,
-        "betrokkenen": 20200,
-        "geldbedragEuro": null,
-        "banen": null,
-        "inRegio": false
-      },
-      "checklistBron": "ai",
-      "persType": {
-        "soort": "uitkomst",
-        "zin": "De provincie Noord-Holland heeft de definitieve geluidproductieplafonds (GPP’s) vastgesteld voor provinciale wegen."
       },
       "tagVersie": 2
     },
