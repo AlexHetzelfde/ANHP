@@ -146,7 +146,7 @@ geheugen verloren). Beide kunnen weg zodra alle omgevingen gemigreerd zijn.
 
 | Workflow | Doet |
 |---|---|
-| `nh-anp-run.yml` | plan (controleren, gemeenten kiezen), een job per gemeente (`node nh-anp.js`), en een commit-job die alle `data/<gemeente>/` samen committen en daarna de bronstatus meldt (issues, herstelpoging; mag falen zonder de run te stoppen) |
+| `nh-anp-run.yml` | Plan, [eerste ophaalronde](../diagnose/verbindingstimeouts.md), verwerking en herstel per gemeente, gevolgd door één gezamenlijke commit en bronstatusmelding. |
 | `bron-toevoegen.yml` | via het formulier (issue) of handmatig: een of meer bronnen toevoegen, een voor een, en de bronbestanden en `gemeenten.json` committen |
 | `bron-verwijderen.yml` | via het formulier (issue) of handmatig: een of meer bronnen weghalen en de verwijdering direct op main committen (geen pull request; het vinkje in het formulier is de bevestiging) |
 | `formulier-bijwerken.yml` | maakt de formulieren "Bron toevoegen" en "Bron verwijderen" opnieuw uit `gemeenten.json`, `config/rubrieken.json` en de bronbestanden |

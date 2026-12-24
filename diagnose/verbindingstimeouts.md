@@ -23,10 +23,16 @@ De test gebruikt Node 22 en haalOp met één poging per meting, zonder alternati
 
 De eerste twee runners hadden bovendien problemen bij de gemeente Zaanstad en Pact Zaandam Oost. Rekenkamer en VNG werkten in de proeven. Hun productiefouten hebben hetzelfde tijdpatroon, maar de precieze oorzaak is voor die twee niet apart gereproduceerd. De 403 bij HHNK en de Anubis-controle bij Archief Zaanstad zijn afzonderlijke HTTP-reacties.
 
-## Aanbevolen vervolgproef
+## Uitwerking in de nieuwsdienst
 
-1. Bewaar bij een mislukte verbinding de fase, de verstreken tijd en de codes per adresfamilie, zonder IP-adressen, headers of inhoud.
-2. Probeer alleen bij een tijdelijke verbindingsfout vóór het HTTP-antwoord de mislukte leesopdracht één keer op een aparte GitHub-runner. Sluit HTTP-weigeringen, limieten, certificaatfouten, lege lijsten en parseerfouten uit.
-3. Test eerst zonder productiegegevens te schrijven. Vergelijk met een gelijktijdige herhaling op de oorspronkelijke runner. Meet hoeveel ontbrekende items werkelijk terugkomen, de extra tijd en dubbele URL’s. Laat alleen de bestaande verwerking publiceren.
+De job ophalen maakt per gemeente een tijdelijke lijst met resultaten en fouten. De normale gemeentejob leest die lijst op een nieuwe runner. Alleen voor een GET naar de bron-URL zonder HTTP-antwoord kan een extra poging volgen. De gemeentejob verwerkt alle ruwe berichten samen en blijft de enige schrijver van de nieuwsgegevens.
 
-De workflow draait uitsluitend bij wijzigingen in het diagnoseworkflowbestand op deze branch. De vier versies zijn te reproduceren vanuit de commits bij de gekoppelde runs. Er is geen wijziging aan de productiecode of de planning.
+- Geschikt zijn RSS, WordPress HTML en REST, generieke lijsten en gemini-recept zonder bijzondere ophaalroute, eigen verzoek, browser, datumModus of agenda-instelling.
+- Bij een onbruikbare overdracht valt de gemeentejob terug op de gewone ophaalprocedure. Een geheel mislukte eerste job blijft als fout zichtbaar in Actions.
+- Een overgenomen succes, lege lijst of weigering wordt niet opnieuw opgehaald. Bij herstel staat runnerHerstel in de diagnostiek in status.json. Controleer ook de uitkomst en het aantal gevonden items.
+- De extra job per gemeente en de overdracht kosten tijd, ook als er geen time-outs zijn. GitHub garandeert geen andere netwerkroute.
+- Artefacten met ruwe brongegevens blijven één dag beschikbaar, zijn gescheiden per gemeente en poging en vallen buiten het patroon data-* van de commitjob.
+
+In de [proef met twee runners](https://github.com/AlexHetzelfde/ANHP/actions/runs/51607439639) was het falen van de eerste Zaantheater-aanvraag gesimuleerd. De tweede runner haalde de echte feed op en leverde negen resultaten. De vier overige bronnen werden niet opnieuw opgevraagd. De [offline controles](https://github.com/AlexHetzelfde/ANHP/actions/runs/51607741536) testen ook dubbele artikelen en weigeringen op hetzelfde domein.
+
+De tijdelijke workflows staan in de geschiedenis van de gekoppelde runs.
