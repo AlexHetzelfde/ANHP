@@ -740,7 +740,7 @@ const uitstelPerOrigin = new Map();
 
 function onthoudWachttijd(url, fout) {
   const waarde = fout.signalen?.headers?.["retry-after"]?.trim();
-  if (!waarde || fout.blokkade?.soort !== "te-druk") return;
+  if (!waarde || !["te-druk", "overbelast"].includes(fout.blokkade?.soort)) return;
   const nu = Date.now();
   const tot = /^\d+$/.test(waarde) ? nu + Number(waarde) * 1000
     : /^[A-Za-z]/.test(waarde) ? Date.parse(waarde) : NaN;
