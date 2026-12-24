@@ -1,9 +1,10 @@
 # .github/workflows/nh-anp-run.yml
 #
-# De run van NH-ANP, de nieuwsdienst, voor alle gemeenten. Drie stappen:
+# De run van NH-ANP, de nieuwsdienst, voor alle gemeenten. Vier stappen:
 #
 #   plan      Controleert alle bronnen en de configuratie (een keer, niet per gemeente) en kiest de gemeenten die
 #             meedraaien: elke gemeente met minstens een eigen bron (kern/gereedschap/plan-run.js).
+#   ophalen   Eerste ronde voor gewone nieuwslijsten. De volgende runner herneemt mislukte verbindingen.
 #   gemeente  Een job PER gemeente, naast elkaar: draait kern/nh-anp.js voor die gemeente en bewaart data/<gemeente>/
 #             als artefact. Een gemeente die faalt laat de andere ongemoeid (fail-fast staat uit).
 #   commit    Pakt alle artefacten uit en zet ze in EEN commit, zodat parallelle jobs elkaar niet in de weg zitten
@@ -126,8 +127,43 @@ jobs:
           NHANP_GEMEENTEN: ${{ inputs.gemeenten || vars.NHANP_GEMEENTEN }}
         run: node gereedschap/plan-run.js
 
-  gemeente:
+  ophalen:
     needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - working-directory: kern
+        run: npm install --no-audit --no-fund
+      - name: Lees gewone nieuwslijsten zonder publicatie
+        working-directory: kern
+        env:
+          NHANP_GEMEENTE: ${{ matrix.gemeente }}
+          NHANP_ALLES: ${{ inputs.alles && '1' || '' }}
+          NHANP_UITVOER: ${{ runner.temp }}/lijsten.json
+          NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
+          NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
+        run: node nh-anp.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lijsten-${{ matrix.gemeente }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lijsten.json
+          if-no-files-found: error
+          retention-days: 1
+
+  gemeente:
+    needs: [plan, ophalen]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     # Een normale run duurt een paar minuten. Hang je langer, dan is er iets mis.
     timeout-minutes: 25
@@ -171,9 +207,16 @@ jobs:
             echo "Geen bron met ophaalroute firefox in $NHANP_GEMEENTE of _regio; browserinstallatie overgeslagen."
           fi
 
+      - name: Neem de lijsten over of gebruik de normale ophaalroute
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: lijsten-${{ matrix.gemeente }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/voorronde
       - name: NH-ANP-run
         working-directory: kern
         env:
+          NHANP_INVOER: ${{ runner.temp }}/voorronde/lijsten.json
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           # Optioneel: een relay voor sites die GitHub weigeren (zie relay/LEESMIJ.md). Leeg = geen relay.
           NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}

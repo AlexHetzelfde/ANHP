@@ -93,7 +93,7 @@ async function scrapeAlleBronnen(bronnenLijst = bronnen, opties = {}) {
     const startBron = Date.now();
     try {
       let berichten = await metTijdslimiet(
-        scraper(bron),
+        opties.meet ? opties.meet(bron, () => scraper(bron)) : scraper(bron),
         timeoutMs,
         `time-out na ${(timeoutMs / 1000).toFixed(1)}s bij ${bron.id}`
       );

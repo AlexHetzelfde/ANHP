@@ -95,6 +95,7 @@ const wire = require("./ai/wire");
 const runlog = require("./basis/runlog");
 const leesverslag = require("./basis/leesverslag");
 const bronritme = require("./basis/bronritme");
+const runnerHerstel = require("./basis/runner-herstel");
 const eersteGezien = require("./basis/eerste-gezien");
 const bronstatus = require("./bronstatus");
 const { classificeer } = require("./bronstatus/classificeer");
@@ -502,7 +503,10 @@ async function draaiBinnenRun(deps) {
   }
 
   const regionaal = bronnen.filter((b) => b.categorie !== "landelijk");
-  const teScrapen = regionaal.filter((b) => isAanDeBeurt(b, status, nu, inst.alles));
+  const ronde = runnerHerstel.maakRonde(env, await runnerHerstel.lees(env));
+  const gepland = regionaal.filter((b) => isAanDeBeurt(b, status, nu, inst.alles));
+  const ophalen = ronde.selecteer(gepland);
+  const teScrapen = env.NHANP_UITVOER ? ophalen : gepland;
   console.log(
     `${teScrapen.length} van ${regionaal.length} regionale bronnen aan de beurt` +
       `${
@@ -564,9 +568,10 @@ async function draaiBinnenRun(deps) {
   leesverslag.vergeetGelezen(teScrapen.map((b) => b.id)); // meldingen "lijst gelezen" beginnen elke run leeg
   // Bronnen zonder datums (datumModus "eerste-gezien"): welke berichten zijn al gezien? Zie basis/eerste-gezien.js.
   const gezienStaat = eersteGezien.leesStaat(await leesJson("gezien.json", null));
-  const { resultaat: ruwe, regelsPerBron: scraperFouten } = teScrapen.length
+  const { resultaat: ruwe, regelsPerBron: scraperFouten } = ophalen.length
     ? await vangBronFouten(new Set(teScrapen.map((b) => b.id)), () =>
-        scrape(teScrapenEffectief, {
+        scrape(teScrapenEffectief.filter(b => !ronde.bewaard.has(b.id)), {
+          meet: ronde.meet,
           parallel: SCRAPE_PARALLEL,
           timeoutMs: SCRAPE_TIMEOUT_MS,
           eersteGezien: gezienStaat,
@@ -590,6 +595,7 @@ async function draaiBinnenRun(deps) {
   };
   const herprobeer = teScrapenEffectief
     .filter((b) => {
+      if (ronde.herstel.has(b.id)) return false;
       const tekst = foutTekstVan(b.id);
       return tekst && classificeer(tekst).tijdelijk;
     })
@@ -606,6 +612,7 @@ async function draaiBinnenRun(deps) {
     leesverslag.vergeetGelezen(ids);
     const tweede = await vangBronFouten(ids, () =>
       scrape(herprobeer, {
+        meet: ronde.meet,
         parallel: SCRAPE_PARALLEL,
         timeoutMs: SCRAPE_TIMEOUT_MS,
         eersteGezien: gezienStaat,
@@ -621,6 +628,12 @@ async function draaiBinnenRun(deps) {
     runLog.tel("bronnen", "nieuwePogingGelukt", gelukt);
     runLog.regel("bronnen", `Nieuwe poging na een tijdelijke fout: ${gelukt} van ${ids.size} bron(nen) leverden nu wel iets op.`);
   }
+  const overdracht = [teScrapen, ruwe, scrapeFouten, scraperFouten, pogingenPerBron, gedeeld.afgeleideAgenda];
+  if (env.NHANP_UITVOER) {
+    await ronde.schrijf(...overdracht, blokkadeVoor);
+    return;
+  }
+  ronde.voegSamen(...overdracht);
   meetVerwerkingsfase("opgehaald", ruwe);
   logDuur(startScrapen, `Scrapen van ${teScrapen.length} bronnen`);
   if (teScrapen.some((b) => eersteGezien.isEersteGezien(b))) {
@@ -703,7 +716,7 @@ async function draaiBinnenRun(deps) {
     if (!fout) return null;
     // Alleen als de foutmelding zelf een weigering noemt, anders kan een time-out aan de blokkade van een andere pagina op dezelfde site blijven plakken.
     const weigering = /HTTP (401|403|429|5\d\d)\b|bot-controle|firewall/i.test(String(fout.bericht));
-    const nu_ = (weigering ? blokkadeVoor(bron.url) : null) || blokkadeModule.blokkadeUitTekst(fout.bericht);
+    const nu_ = (weigering ? ronde.bewaard.get(bron.id)?.blokkade || blokkadeVoor(bron.url) : null) || blokkadeModule.blokkadeUitTekst(fout.bericht);
     if (!nu_ || !blokkadeModule.isVasteBlokkade(nu_)) return null;
     const zelfde = vorig.blokkade && vorig.blokkade.soort === nu_.soort;
     return {
@@ -762,6 +775,7 @@ async function draaiBinnenRun(deps) {
         ruweBerichten: gevonden,
         ...(meldtLijst ? { lijstRijen: gezien } : {}),
         pogingen: pogingenPerBron.get(bron.id) || 1,
+        ...(ronde.herstel.has(bron.id) ? { runnerHerstel: true } : {}),
         meldingen,
         ...(actionsRunUrl ? { actionsRunUrl } : {}),
       },

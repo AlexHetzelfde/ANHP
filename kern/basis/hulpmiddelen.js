@@ -153,6 +153,7 @@ function oorzaakTekst(fout) {
 // Netwerk
 // ---------------------------------------------------------------------------
 
+const runnerHerstel = require("./runner-herstel");
 const dispatcherCache = new Map();
 
 async function haalDispatcherVoorHost(hostname, url) {
@@ -623,7 +624,14 @@ async function eenVerzoek(fetchUrl, fetchOpties, timeoutMs, meldUrl = fetchUrl) 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
+    let response;
+    try {
+      response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
+    } catch (fout) {
+      runnerHerstel.observeer(fetchUrl, fetchOpties, fout);
+      throw fout;
+    }
+    runnerHerstel.observeer(fetchUrl, fetchOpties);
     if (!response.ok || controleAanbieder(response.status, response.headers)) throw await maakHttpFout(response, meldUrl);
     return await response.text();
   } finally {
@@ -747,6 +755,10 @@ function controleerWachttijd(url) {
 }
 
 async function haalOpEcht(url, pogingen = 3, opties = {}) {
+  if (runnerHerstel.tweedePoging()) {
+    pogingen = 1;
+    opties = { ...opties, alternatieven: false };
+  }
   let laatsteFout;
   let dispatcher;
   const timeoutMs = opties.timeoutMs || 20_000;
