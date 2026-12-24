@@ -1,4 +1,4 @@
-name: Controleer VNG opnieuw in een geïsoleerde nieuwsdienstrun na de RSS-correctie
+name: Onderzoek RSS-inhoud en paginatype bij de reguliere VNG-ophaalroute
 on:
   push:
     branches: [onderzoek/hhnk-nieuws]
@@ -56,15 +56,20 @@ jobs:
           
           (async()=>{
             const bron = require("./basis/gemeenten").bronnenVoor()[0];
-            const { scraperVoorType } = require("./scrapers/scraper-register");
             const hulp = require("./basis/hulpmiddelen");
-            const items = (await scraperVoorType(bron.type)(bron)).slice(0,4);
-            console.log("METING voor",JSON.stringify(items.map(i=>[i.samenvatting.length,i.rssAfgekapt,!!i.foto])));
-            const { draai } = require("./nh-anp");
-            const run = await draai({apiKey:null});
-            const d=run.status.bronnen["vng-nieuws"].diagnostiek.nieuwsDetail;
-            console.log("METING na",JSON.stringify(d),run.records.length);
-            assert.equal(d.totaal,4);
-            assert.equal(d.metTekst,4);
+            const Parser = require("rss-parser");
+            const cheerio = require("cheerio");
+            const xml = await hulp.haalOp(bron.url,1);
+            const items = (await new Parser().parseString(xml)).items;
+            function info(str) {
+              const $=cheerio.load(str||"");
+              return [str?.length,$("p").length,$("body").text().replace(/\s+/g," ").trim().length];
+            }
+            for(const item of items.slice(0,4)){
+              console.log("METING velden",item.link, Object.keys(item).join(","),info(item.contentSnippet),info(item.content),info(item["content:encoded"]));
+            }
+            const html = await hulp.haalOp(items[0].link,1);
+            const $ = cheerio.load(html);
+            console.log("METING detail",html.length,$("title").text().slice(0,70),$("article").length,$("p").length);
           })();
           NODE
