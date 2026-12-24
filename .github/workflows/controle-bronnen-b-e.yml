@@ -1,4 +1,4 @@
-name: Proef nieuwsdienst zonder publicatie
+name: Controle alle bronnen zonder publicatie
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -81,7 +81,7 @@ jobs:
         working-directory: kern
         env:
           NHANP_GEMEENTE: ${{ matrix.gemeente }}
-          NHANP_ALLES: ${{ inputs.alles && '1' || '' }}
+          NHANP_ALLES: "1"
           NHANP_UITVOER: ${{ runner.temp }}/lijsten.json
 
 
@@ -156,7 +156,7 @@ jobs:
 
 
           ALERT_MODUS: ${{ vars.ALERT_MODUS || 'log' }}
-          NHANP_ALLES: ${{ inputs.alles && '1' || '' }}
+          NHANP_ALLES: "1"
           # Leeg betekent: de standaard uit nh-anp.js (80 per dag voor alle gemeenten samen, 25 per run).
           NHANP_DAGCAP: ${{ vars.NHANP_DAGCAP }}
           NHANP_RUNCAP: ${{ vars.NHANP_RUNCAP }}
