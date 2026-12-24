@@ -1,4 +1,4 @@
-name: Bronmeting 1K controle van kaartdatums
+name: Bronmeting 1K echte lijsten en gesimuleerde antwoordfout
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nr: [1]
+        nr: [1, 2]
     env:
       NR: ${{ matrix.nr }}
       TZ: Europe/Amsterdam
@@ -28,55 +28,50 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund --ignore-scripts
+      - run: node gereedschap/valideer-bronnen.js
       - name: Controle zonder publicatie
         run: |
           node <<'NODE'
           const hulp=require('./basis/hulpmiddelen');
-          const {scrapeRss}=require('./scrapers/rss');
-          const {scrapeWpRest}=require('./scrapers/wp-rest');
-          const {beschrijf}=require('./basis/antwoord');
-          const cheerio=require('cheerio');
-          const wait=ms=>new Promise(r=>setTimeout(r,ms));
-          const origineel=global.fetch;
-          global.fetch=async (u,o)=>{
-            const r=await origineel(u,o);
-            const s=await r.clone().text(), $=cheerio.load(s);
-            const m={pad:new URL(u).pathname,type:beschrijf(s,{status:r.status,type:r.headers.get("content-type")}),redirect:r.redirected};
-            if(/<html\b/i.test(s.slice(0,1000))){
-              m.refresh=$('meta[http-equiv="refresh" i]').length;
-              m.nieuws=$('article, .elementor-post').length;
-              m.controle=/captcha|Bot verification|security check|checking your browser|checking if the site connection|verifying you are human|cf-chl-|anubis|one moment, please|bot detection|browser verification|enable javascript and cookies/i.test(s);
-              m.feed=$('link[rel="alternate"][type="application/rss+xml"]').map((_,e)=>$(e).attr("href")).get().filter(x=>x.startsWith(new URL(u).origin)).map(x=>new URL(x).pathname).slice(0,3);
-            }
-            console.log('METING',JSON.stringify(m));
-            return r;
-          };
+          const {kiesReserve}=require('./basis/reservelijst');
+          const {scraperVoorType}=require('./scrapers/scraper-register');
+          const {scrapeAlleBronnen}=require('./basis/gedeeld');
+          const {ontdekBron}=require('./gereedschap/bron-ontdekking');
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const echt=global.fetch;
+          async function proef(id){
+           const b={id,...require('../gemeenten/zaanstad/bronnen/'+id+'.json').scraper};
+           const reserve=b.reserveLijst;
+           if(b.ophaalroute) hulp.zetHostRoute(new URL(b.url).hostname,b.ophaalroute);
+           if(b.type==='rss'){
+             const uit=await ontdekBron({url:b.url,id,soort:'nieuws',log:{log(){},warn(){},error(){}}});
+             console.log('UIT',id,uit.bron?.type,JSON.stringify(uit.bron?.reserveLijst),uit.fout);
+             assert.deepEqual(uit.bron?.reserveLijst,reserve);
+           }
+           const oorsprong=await scraperVoorType(b.type)(b);
+           const a={bron:b,oordeel:{geslaagd:true,geldig:oorsprong}};
+           let vervangen=0;
+           global.fetch=async (u,o)=>{
+             if(new URL(u).pathname===new URL(b.url).pathname){
+               vervangen++;
+               return new Response('<html><head><title>Pagina</title></head><body>Geen lijst</body></html>',{status:b.type==='rss'?200:202,headers:{'content-type':'text/html'}});
+             }
+             return echt(u,o);
+           };
+           try{
+             const items=await scrapeAlleBronnen([b],{parallel:1});
+             console.log("PROEF",id,oorsprong.length,items.length,items[0]?.viaReserve,vervangen);
+             assert.equal(vervangen,1);
+             assert.deepEqual(kiesReserve(a,[{bron:reserve,oordeel:{geslaagd:true,geldig:items}}]),reserve);
+             assert.ok(items.every(x=>x.bronId===b.id && x.viaReserve.type===reserve.type));
+             const test=items.slice(0,2);
+             await hulp.vulBerichtenAanMetTekst(test,{detailSelectorVoor:()=>b.detailSelector});
+             console.log("TEKST",id,JSON.stringify(test.map(x=>[x.tekstBron,x.samenvatting?.length])));
+             assert.ok(test.every(x=>x.samenvatting?.length>=100));
+           }finally{global.fetch=echt}
+          }
           (async()=>{
-            const id='zaanprimair-actueel', b={id,...require('../gemeenten/zaanstad/bronnen/'+id+'.json').scraper};
-            hulp.zetHostRoute(new URL(b.url).hostname,b.ophaalroute);
-            const html=await hulp.haalOp(b.ontdekUrl,1);
-            const $=cheerio.load(html);
-            const generiek=require('./scrapers/generieke-lijst').probeerGeneriekePatronen($,{...b,type:'generieke-lijst',url:b.ontdekUrl},{minimum:1,selector:'.e-con-inner > .e-child:has(span.elementor-heading-title):has(h3.elementor-heading-title a)'});
-            console.log('LIJST generiek',generiek?.selector,generiek?.berichten?.length,JSON.stringify(generiek?.berichten?.slice(0,1)||[]).slice(0,350));
-            const wp=await scrapeWpRest(b).catch(()=>[]);
-            for(const x of generiek?.berichten||[]) console.log('UIT', x.url.slice(0,86),x.gepubliceerdOp,wp.find(v=>v.url===x.url)?.gepubliceerdOp);
-            const links=$('a[href]').filter((_,e)=>wp.some(x=>x.url===$(e).attr("href")));
-            console.log("OVERLAP",wp.length,new Set(links.map((_,x)=>$(x).attr('href')).get()).size);
-            console.log("BRONLINKS",$("main a[href]").map((i,x)=>$(x).attr('href').split('?')[0]).get().slice(0,12).join('|').slice(0,420));
-            const eerste=links.first();
-            for(let el of eerste.parents().get().slice(0,6)){
-              console.log("BRON",el.tagName,$(el).attr('class')?.slice(0,140),$(el).text().trim().replace(/\s+/g,' ').slice(0,90));
-              if($(el).text().trim().length>55){
-                console.log("BRONKAART",$(el).find('*').map((_,x)=>x.tagName+'.'+($(x).attr('class')||'').slice(0,70)).get().slice(0,34).join('|'));
-                if($(el).find("a").length>=3)break;
-              }
-            }
-            for(const x of wp.slice(0,2)){
-               if(new URL(x.url).origin!==new URL(b.url).origin)continue;
-               const t=await hulp.haalArtikelTekst(x.url,{detailSelector:b.detailSelector});
-               console.log("TEKST",x.samenvatting?.length,t?.tekst?.length);
-            }
-            const erf=await hulp.haalOp('https://zaanserfgoed.nl/feed/',1);
-            console.log("BRON generator",cheerio.load(erf,{xml:true})('generator').first().text().slice(0,100));
-          })().catch(e=>{console.error(e.message);process.exitCode=1});
+            for(const id of ['zaanprimair-actueel','zaanserfgoed-nieuws'])try{await proef(id)}catch(e){console.error('UITVAL',id,e.message.slice(0,250));process.exitCode=1}
+          })()
           NODE

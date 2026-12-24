@@ -30,7 +30,15 @@ async function leesLijst(ophalen, verwerken, naam) {
     return await verwerken(tekst);
   } catch {
     // De parser kan een stukje van de invoer in zijn foutmelding opnemen.
-    throw new Error(naam + " (" + beschrijf(tekst, info) + ")");
+    const melding = beschrijf(tekst, info);
+    const fout = new Error(naam + " (" + melding + ")");
+    // Alleen een onverwacht HTML-document bij een geslaagde HTTP-aanvraag.
+    // Geen opdrachten uit de pagina uitvoeren of een refresh-link volgen.
+    if ([200, 202].includes(info.status) && melding.includes(", HTML, ") &&
+        !/captcha|cf-chl-|anubis|checking your browser|bot verification|verifying you are human|access denied|enable javascript and cookies/i.test(tekst)) {
+      fout.onverwachteHtml = true;
+    }
+    throw fout;
   }
 }
 

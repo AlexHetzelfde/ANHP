@@ -34,6 +34,8 @@ const ITEM_SELECTORS = [
   ".card",
   ".teaser",
   ".list-item",
+  // Elementor-kaarten met een datum en een gelinkte tussenkop.
+  ".e-con-inner > .e-child:has(span.elementor-heading-title):has(h3.elementor-heading-title a)",
   "li",
 ];
 

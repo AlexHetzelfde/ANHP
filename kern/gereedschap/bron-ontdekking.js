@@ -102,6 +102,16 @@ async function isDirecteFeed(url, logBijOntdekking = null, identificeerAnhp = fa
   }
 }
 
+// Alleen bij een herkenbare WordPress-hoofdfeed, zonder categorie of zoekfilter.
+function wordpressBijFeed(xml, url) {
+  const u = new URL(url);
+  if (u.search || !/\/feed\/?$/.test(u.pathname) || !/<generator>\s*https?:\/\/wordpress\.org\//i.test(xml)) return null;
+  const basis = u.pathname.replace(/feed\/?$/, "");
+  const site = cheerio.load(xml, { xmlMode:true })("channel > link").first().text().trim();
+  if (!site || new URL(site).origin !== u.origin || new URL(site).pathname.replace(/\/?$/, "/") !== basis) return null;
+  return { type:"wp-rest", url:u.origin + basis + "wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt" };
+}
+
 function agendaAchtig(url) {
   try {
     const u = new URL(url);
@@ -349,6 +359,14 @@ async function naBewerking(uit, opties) {
   } catch (fout) {
     log.log("Extra controle van de artikeltekst mislukt: " + fout.message);
   }
+  if (uit.bron.reserveLijst) {
+    if (!require("../basis/reservelijst").geschikt(uit.bron)) delete uit.bron.reserveLijst;
+    else {
+      const regel = "Reservelijst bewezen via " + uit.bron.reserveLijst.type + " met gelijke artikellinks en publicatiedagen.";
+      log.log(regel);
+      uit.info = [...(uit.info || []), regel];
+    }
+  }
   if (opties.fotoLadder === true && !uit.onbewezen && uit.oordeel) {
     try {
       let html = null;
@@ -456,6 +474,10 @@ async function ontdekBronIntern(opties) {
         log,
       });
       const g = keuze.gekozen;
+      if (soortKeuze !== "agenda" && !agendaVoorkeur) {
+        const reserve = require("../basis/reservelijst").kiesReserve(g, keuze.rangorde);
+        if (reserve) g.bron.reserveLijst = reserve;
+      }
       g.oordeel.keuzeReden = keuze.reden;
       log.log(`\n✔ Gekozen: ${g.id} — ${g.bron.type} (${g.stap}), score ${g.score}. Reden: ${keuze.reden}. Totale duur ${seconden(tStart)}.`);
       return {
@@ -641,6 +663,19 @@ async function ontdekBronIntern(opties) {
       const bron = { ...basis, type: "rss", url };
       if (soortKeuze === "agenda") bron.soort = "agenda";
       if (oordeel.rustig) bron.rustig = true;
+      if (bron.soort !== "agenda" && oordeel.geldig.length >= 3) {
+        try {
+          const xml = await haalOp(url, 1, { stil:true });
+          const kandidaat = wordpressBijFeed(xml, url);
+          if (kandidaat) {
+            const tweede = await testBron({ ...basis, ...kandidaat }, { feedModus:true, siteUrl:url });
+            const reserve = require("../basis/reservelijst").kiesReserve({bron,oordeel}, [{bron:kandidaat,oordeel:tweede}]);
+            if (reserve) bron.reserveLijst = reserve;
+          }
+        } catch {
+          log.log("Geen bevestigde WordPress-reserve voor de directe feed.");
+        }
+      }
       return { bron, oordeel, verslag, platform: platformInfo };
     }
     log.log(`  De feed gaf geen bruikbare berichten: ${oordeel.redenen[0] || "onbekende reden"}`);

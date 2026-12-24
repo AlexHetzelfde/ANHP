@@ -789,6 +789,7 @@ async function draaiBinnenRun(deps) {
         laatstePoging: pogingTijd,
         uitkomst,
         ruweBerichten: gevonden,
+        ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
         ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
         ...(meldtLijst ? { lijstRijen: gezien } : {}),
         pogingen: pogingenPerBron.get(bron.id) || 1,
