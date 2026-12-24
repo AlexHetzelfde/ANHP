@@ -1,9 +1,8 @@
 // scrapers/moties.js
 //
 // Moties van de gemeenteraad van Zaanstad, rechtstreeks uit iBabs, voor de
-// nieuwstab "Gemeente" van NH-ANP. Een motie komt pas in de stroom als er over
-// gestemd is (aangenomen of verworpen). Zonder stemming, ingetrokken of
-// aangehouden: niet.
+// nieuwstab "Gemeente" van NH-ANP. Ingediende moties verschijnen direct.
+// Bij een latere stemming volgt een nieuwe versie op dezelfde URL.
 //
 // Dit is een Node-port van de motie-logica uit IbabsLos2 (scrape_moties.py).
 // NH-ANP leest dus NIET de gegevens van IbabsLos2 en IbabsLos2 wordt niet
@@ -11,14 +10,8 @@
 //
 // Werking per run
 //   1. Lijst: POST /Reports/GetReportData/{rapport-id} (zelfde aanroep als
-//      IbabsLos2), alleen moties met een vergaderdatum van de laatste
-//      MOTIE_VENSTER_DAGEN dagen.
-//   2. Per motie de detailpagina /Reports/Item/{id}: uitslag, percentage voor,
-//      fracties voor en tegen, agendapunt.
-//   3. Alleen bij een uitslag: de PDF-bijlage, daaruit de strekking (zie
-//      moties-tekst.js, zonder AI).
-//   4. Moties die al met strekking in data/berichten.json staan worden
-//      overgeslagen: ze hoeven niet elk uur opnieuw opgehaald.
+//      IbabsLos2), met recente en komende vergaderingen.
+//   2. Lees status en strekking en controleer open moties opnieuw.
 //
 // Elk bericht krijgt de velden:
 //   stemming   { uitslag, voorPct, tegenPct, fractiesVoor[], fractiesTegen[],
@@ -120,7 +113,7 @@ function uitslagVanTekst(tekst) {
   if (!t.trim()) return null;
   if (/ingetrokken/.test(t)) return "ingetrokken";
   if (/aangehouden|uitgesteld|doorgeschoven/.test(t)) return "aangehouden";
-  if (/verworpen/.test(t)) return "verworpen";
+  if (/verworpen|niet aangenomen/.test(t)) return "verworpen";
   if (/aangenomen|overgenomen/.test(t)) return "aangenomen";
   return null;
 }
@@ -146,7 +139,7 @@ function leesDetailHtml(html) {
   }
   // Valt de uitslagtekst weg maar is het percentage er wel, dan is de uitslag
   // eenduidig, behalve bij precies 50/50 (staken).
-  if (!uit.uitslag && uit.voorPct !== null && uit.voorPct !== 50) {
+  if (!uit.uitslagTekst && uit.voorPct !== null && uit.voorPct !== 50) {
     uit.uitslag = uit.voorPct > 50 ? "aangenomen" : "verworpen";
   }
 
@@ -173,6 +166,8 @@ function leesDetailHtml(html) {
     velden[naam] = dd;
   });
   const tekstVan = (naam) => (velden[naam] ? velden[naam].text().replace(/\s+/g, " ").trim() : "");
+  uit.aangemaakt = parseDatum(tekstVan("aanmaakdatum"));
+  uit.herkend = Boolean(velden.titel || velden.uitslag || velden.toelichting);
   uit.toelichting = tekstVan("toelichting");
 
   const ap = velden["agendapunt"];
@@ -196,7 +191,7 @@ function leesDetailHtml(html) {
 function parseRij(rij) {
   const titel = String(rij.title || "").trim();
   let type = String(rij.typeselectie || "").trim();
-  if (!type) type = /\b26A|\bAmendement/i.test(titel) ? "Amendement" : "Motie";
+  if (!type) type = /\b\d{2}A\d+|\bAmendement/i.test(titel) ? "Amendement" : "Motie";
   const code = (titel.match(/^(\d{2}[A-Z]\d+)\b/) || [])[1] || null;
   const naam = titel.replace(/^\d{2}[A-Z]\d+\s+/i, "").replace(/^(?:motie|amendement)\s+/i, "").trim() || titel;
   return {
@@ -214,8 +209,7 @@ function parseRij(rij) {
 }
 
 function bouwKop(motie, uitslag) {
-  const werkwoord = uitslag === "aangenomen" ? "aangenomen" : "verworpen";
-  return `Motie ${werkwoord}: ${motie.naam}`;
+  return `Motie ${uitslag}: ${motie.naam}`;
 }
 
 function bouwSamenvatting(motie, stemming, strekking) {
@@ -223,7 +217,7 @@ function bouwSamenvatting(motie, stemming, strekking) {
   const indienend = [motie.indiener, motie.fracties.length ? `(${motie.fracties.join(", ")})` : ""].filter(Boolean).join(" ");
   if (indienend) delen.push(`Ingediend door ${indienend}.`);
   const pct = stemming.voorPct !== null ? ` met ${stemming.voorPct}% voor` : "";
-  delen.push(`Uitslag: ${stemming.uitslag}${pct}.`);
+  delen.push(stemming.uitslag === "ingediend" ? "Nog geen definitieve stemuitslag bekend." : `Status: ${stemming.uitslag}${pct}.`);
   if (stemming.fractiesVoor.length) delen.push(`Voor: ${stemming.fractiesVoor.join(", ")}.`);
   if (stemming.fractiesTegen.length) delen.push(`Tegen: ${stemming.fractiesTegen.join(", ")}.`);
   if (strekking.aanleiding) delen.push(strekking.aanleiding);
@@ -279,13 +273,15 @@ function bouwLijstBody(start, draw) {
   return p.toString();
 }
 
-/** Moties die al met strekking in berichten.json staan: die slaan we over. */
+/** De laatste versie bepaalt of er nog een uitslag kan volgen. */
 function bekendeMoties(berichtenPad) {
-  const bekend = new Set();
+  const bekend = new Map();
   try {
     const data = JSON.parse(fs.readFileSync(berichtenPad, "utf8"));
     for (const r of Array.isArray(data.berichten) ? data.berichten : []) {
-      if (r && r.url && r.stemming && r.strekking && r.strekking.tekst) bekend.add(r.url);
+      if (!r?.url || !r.stemming) continue;
+      const vorige = bekend.get(r.url);
+      if (!vorige || (r.versie || 1) > (vorige.versie || 1)) bekend.set(r.url, r);
     }
   } catch {
     // geen bestand of kapot: dan is niets bekend en halen we alles op
@@ -399,12 +395,16 @@ async function scrapeMoties(bron) {
 
   const moties = rijen.map(parseRij).filter((m) => m.id && m.titel);
   meldGelezen(bron.id, moties.length); // lijst gelezen, vóór het filter op vergaderdatum, type en "al bekend"
-  const stats = { lijst: moties.length, buitenVenster: 0, amendement: 0, bekend: 0, zonderUitslag: 0, nietGestemd: 0, mislukt: 0, nieuw: 0 };
+  const stats = { lijst: moties.length, buitenVenster: 0, amendement: 0, bekend: 0, zonderUitslag: 0, nietIngediend: 0, mislukt: 0, nieuw: 0 };
 
+  const bekend = bekendeMoties(path.join(DATA_MAP, "berichten.json"));
   const inVenster = [];
   for (const m of moties) {
-    const d = dagenGeleden(m.datum, nu);
-    if (d === null || d < -1 || d > MOTIE_VENSTER_DAGEN) {
+    m.vorige = bekend.get(`${BASE_URL}/Reports/Item/${m.id}`);
+    const open = ["ingediend", "aangehouden"].includes(m.vorige?.stemming.uitslag);
+    const d = dagenGeleden(m.datum || m.registratie, nu);
+    // De vergadering kan nog weken weg zijn. Blijf bekende open moties volgen.
+    if (!open && d !== null && d > MOTIE_VENSTER_DAGEN) {
       stats.buitenVenster++;
       continue;
     }
@@ -415,9 +415,8 @@ async function scrapeMoties(bron) {
     inVenster.push(m);
   }
 
-  const bekend = bekendeMoties(path.join(DATA_MAP, "berichten.json"));
   const teDoen = inVenster.filter((m) => {
-    if (bekend.has(`${BASE_URL}/Reports/Item/${m.id}`)) {
+    if (m.vorige?.strekking?.tekst && ["aangenomen", "verworpen", "ingetrokken"].includes(m.vorige.stemming.uitslag)) {
       stats.bekend++;
       return false;
     }
@@ -448,12 +447,30 @@ async function scrapeMoties(bron) {
     }
 
     const detail = leesDetailHtml(html);
-    if (!detail.uitslag) {
-      stats.zonderUitslag++;
+    if (!detail.herkend) {
+      stats.mislukt++;
       return;
     }
-    if (detail.uitslag !== "aangenomen" && detail.uitslag !== "verworpen") {
-      stats.nietGestemd++; // ingetrokken, aangehouden
+    // Zonder vergaderdatum staat de aanmaakdatum soms alleen op de detailpagina.
+    if (!motie.datum && !motie.registratie && !motie.vorige) {
+      const leeftijd = dagenGeleden(detail.aangemaakt, nu);
+      if (leeftijd === null || leeftijd > MOTIE_VENSTER_DAGEN) {
+        stats.buitenVenster++;
+        return;
+      }
+    }
+    if (/\bniet\s+ingediend\b/i.test(detail.uitslagTekst) || /^(?:\d{2}M\d+\s+)?niet\s+ingediend\b/i.test(motie.titel)) {
+      stats.nietIngediend++;
+      return;
+    }
+    const vorige = motie.vorige;
+    if (!detail.uitslag) {
+      stats.zonderUitslag++;
+      detail.uitslag = "ingediend";
+    }
+    if (vorige && ((detail.uitslag === "ingediend" && vorige.stemming.uitslag !== "ingediend") ||
+        (vorige.stemming.uitslag === detail.uitslag && vorige.strekking?.tekst))) {
+      stats.bekend++;
       return;
     }
     if (ruweLogs < MAX_RUWE_LOGS) {
@@ -474,6 +491,9 @@ async function scrapeMoties(bron) {
     if (!strekking.strekking && detail.toelichting) {
       const t = knipStrekking(detail.toelichting, motie.titel);
       if (t.strekking) strekking = { ...t, bron: "toelichting" };
+    }
+    if (!strekking.strekking && vorige?.strekking?.tekst) {
+      strekking = { ...vorige.strekking, strekking: vorige.strekking.tekst };
     }
     if (!strekking.strekking) {
       console.warn(`[${bron.id}] Geen strekking gevonden voor "${motie.titel}" (de motie komt er wel in, zonder strekking).`);
@@ -504,7 +524,7 @@ async function scrapeMoties(bron) {
       itemId: motie.id,
       url: itemUrl,
       samenvatting: bouwSamenvatting(motie, stemming, { aanleiding: strekking.aanleiding, tekst: strekking.strekking }),
-      // Het moment waarop NH-ANP de stemming zag; een motie wordt pas nieuws als er gestemd is.
+      // Het moment waarop NH-ANP de indiening of een nieuwe status zag.
       gepubliceerdOp: nu.toISOString(),
       opgehaaldOp: nu.toISOString(),
       stemming,
@@ -525,9 +545,9 @@ async function scrapeMoties(bron) {
 
   const overgeslagenDoorTijd = Math.max(0, teDoen.length - volgende);
   console.log(
-    `[${bron.id}] ${stats.lijst} in het rapport, ${inVenster.length} motie(s) in het venster van ${MOTIE_VENSTER_DAGEN} dagen ` +
+    `[${bron.id}] ${stats.lijst} in het rapport, ${inVenster.length} motie(s) te beoordelen ` +
       `(${stats.buitenVenster} buiten het venster, ${stats.amendement} amendement), ${stats.bekend} al bekend. ` +
-      `Nu: ${stats.nieuw} met stemming, ${stats.zonderUitslag} zonder uitslag, ${stats.nietGestemd} ingetrokken/aangehouden, ${stats.mislukt} mislukt` +
+      `Nu: ${stats.nieuw} nieuw of bijgewerkt, ${stats.zonderUitslag} zonder uitslag, ${stats.nietIngediend} niet ingediend, ${stats.mislukt} mislukt` +
       `${overgeslagenDoorTijd ? `, ${overgeslagenDoorTijd} voor de volgende run (tijdbudget)` : ""}.`
   );
   return resultaat;
