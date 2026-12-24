@@ -34,28 +34,18 @@ jobs:
            if(/anubis_challenge|anubis_challenge|Just a moment/i.test(html))throw Error('controle')
            return {html,$:cheerio.load(html,{xml:/<rss/i.test(html.slice(0,800))})}
           }
-          async function meet(url,i){
-           const {html,$}=await lees(url)
-           const log=(...a)=>console.log('PROEF',i,...a)
-           log('pagina',html.length,$('title').first().text().trim().slice(0,70))
-           if($('item').length){
-           const items=$('item').toArray().map(e=>[$(e).find('link').text(),$(e).find('description').text().length,$(e).find('content\\:encoded').text().length])
-           log("RSS",items.length,JSON.stringify(items.slice(0,2)))
-           if(i===0){const u=new URL(items[0][0],url);if(u.origin!==new URL(url).origin)return;const d=await lees(u);log('artikel',d.$('article,main,[itemprop=articleBody]').map((_,e)=>[e.tagName+':'+d.$(e).text().trim().length]).get().join(','))}
-           return
-           }
-           if(i===1){
-           const rows=$('.views-row').map((_,e)=>$(e).find('.link--read-more').attr('href')).get()
-           log('rijen',rows.length,JSON.stringify(rows.slice(0,2)),JSON.stringify(rows.slice(-1)))
-           for(const href of rows.slice(0,3)){
-           const u=new URL(href,url);if(u.origin!==new URL(url).origin)continue;const d=await lees(u)
-           log('detail',d.$('div.field.field--name-field-text').text().trim().length,leesPublicatieDatum(d.html),d.$('time').attr('datetime'),d.$('article').text().trim().slice(0,100))}
-           }
-           if(i===2){log("links",JSON.stringify($('a[href*="/Nieuws/"],a[href*="/nieuws/"]').map((_,e)=>$(e).attr('href')).get().slice(0,5)));log('voorbeeld',$('a[href*="/Nieuws/"]').first().parents('li,article').first().text().trim().slice(0,150))}
-           if(i===3){for(const sel of ['a','h4.title a, h5.title a']){
-           const u=$('.swiper-slide, .small-post, .mg-blog-post').map((_,e)=>$(e).find(sel).first().attr('href')).get()
-           log(sel,u.length,new Set(u).size,u.filter(x=>x.includes('/category/')).length,JSON.stringify(u.slice(0,3)))}}
-           if(i===4)log('hhnk',$('.calendar-item').length,$('#overviewsList tbody tr').length,JSON.stringify($('.calendar-item').map((_,e)=>$(e).find('.sr-only').text().trim()).get().slice(-7)))
-          }
-          ;(async()=>{for(const [i,url] of urls.entries())try{await meet(url,i)}catch(e){console.log('PROEF',i,e.message,e.cause?.code)}})()
+          ;(async()=>{for(const i of [0,2,4,5,6]){
+          try{
+          const {html,$}=await lees(urls[i])
+          function log(...x){console.log('PROEF',i,...x)}
+          if(i===0){log('lengtes',$('item').map((_,e)=>$(e).find('description').text().length).get().join(','))
+          for(const e of $('item').toArray().slice(0,2)){
+          const u=new URL($(e).find('link').text(),urls[0]);if(u.origin!==new URL(urls[0]).origin)continue;const d=await lees(u)
+          log('artikel',d.$('main p').slice(0,3).map((_,p)=>d.$(p).parentsUntil("main").map((_,a)=>a.tagName+'.'+a.attribs.class).get().join('/')).get().join(';').slice(0,360),d.$("main").text().replace(/\s+/g,' ').slice(0,170))}}
+          if(i===2){const r=require('./scrapers/generieke-lijst').probeerGeneriekePatronen($,{id:'x',url:urls[i]});log('patroon',r?.selector,JSON.stringify(r?.berichten.map(x=>[x.titel,x.url,x.gepubliceerdOp]).slice(0,4)));
+          log("links",JSON.stringify($('a[href*="Archief/"]').map((_,e)=>$(e).attr('href')).get().slice(0,4)))}
+          if(i===4)log('overviews',$('#overviewsList tbody tr').first().text().replace(/\s+/g,' ').trim(),$('#overviewsList tbody tr').first().find('a').attr('href'),JSON.stringify($('.calendar-item').map((_,e)=>$(e).find('.sr-only').text().trim()).get()))
+          if(i>4)log('feed',require('node:crypto').createHash('sha256').update($('item link').text()).digest('hex'))
+          }catch(e){console.log('PROEF',i,e.message,e.cause?.code)}
+          }})()
           NODE
