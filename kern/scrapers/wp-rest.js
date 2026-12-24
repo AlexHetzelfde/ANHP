@@ -92,4 +92,4 @@ async function scrapeWpRest(bron) {
     .filter((b) => b.titel && b.url);
 }
 
-module.exports = { scrapeWpRest, platteTekst };
+module.exports = { scrapeWpRest, platteTekst, metEmbed };

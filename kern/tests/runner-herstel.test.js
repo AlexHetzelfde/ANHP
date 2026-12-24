@@ -65,12 +65,18 @@ test('de tweede run haalt alleen de uitgevallen lijst op en verwerkt dubbele URL
   const lijst = ['normaal','verbinding','weigering','leeg'].map(id => ({
     id, naam:id, categorie:'lokaal', soort:'nieuws', type:'rss', url:'https://test.invalid/'+id
   }));
+  lijst.push({ ...lijst[0], id:'wp', type:'wp-rest', url:'https://test.invalid/wp?_fields=title,link' });
   t.mock.method(gemeenten,'bronnenVoor',()=>lijst);
   let eerste = true;
   const aanvragen = [];
   t.mock.method(global,'fetch',async url=>{
     aanvragen.push(url);
     const id = url.split('/').pop();
+    if (id.startsWith('wp?')) {
+      assert.ok(url.includes('_embed=wp%3Afeaturedmedia'));
+      if (eerste) throw new TypeError('fetch failed',{ cause: { code:'UND_ERR_CONNECT_TIMEOUT' } });
+      return Response.json([{title:{rendered:'Aanvullend bericht'},link:'https://test.invalid/bericht/wp',date_gmt:new Date().toISOString()}]);
+    }
     if (id==='verbinding' && eerste) {
       throw new TypeError('fetch failed',{ cause: Object.assign(new Error('connect'),{code:'ETIMEDOUT'}) });
     }
@@ -86,18 +92,19 @@ test('de tweede run haalt alleen de uitgevallen lijst op en verwerkt dubbele URL
     apiKey:'', pauze:async()=>{}, haalTekst:async()=>({}), scrape:gedeeld.scrapeAlleBronnen});
   await run({NHANP_UITVOER:pad});
   const data = JSON.parse(await fs.readFile(pad));
-  assert.deepEqual(data.lijsten.filter(r=>r.herstel).map(r=>r.id),['verbinding']);
+  assert.deepEqual(data.lijsten.filter(r=>r.herstel).map(r=>r.id),['verbinding','wp']);
   await assert.rejects(fs.access(path.join(dir,'berichten.json')), {code:'ENOENT'});
   eerste = false;
   aanvragen.length = 0;
   const resultaat = await run({NHANP_INVOER:pad});
-  assert.deepEqual(aanvragen,[lijst[1].url]);
+  assert.deepEqual(aanvragen.sort(),[lijst[1].url,require('../scrapers/wp-rest').metEmbed(lijst[4].url)]);
   const urls = resultaat.records.map(r=>r.url);
-  assert.equal(urls.length,3);
-  assert.equal(new Set(urls).size,3);
+  assert.equal(urls.length,4);
+  assert.equal(new Set(urls).size,4);
   const status = JSON.parse(await fs.readFile(path.join(dir,'status.json'))).bronnen;
   assert.equal(status.verbinding.diagnostiek.runnerHerstel,true);
   assert.equal(status.verbinding.gevonden,2);
+  assert.equal(status.wp.gevonden,1);
   assert.equal(status.weigering.diagnostiek.uitkomst,'scrape-fout');
   assert.equal(status.leeg.gevonden,0);
 });

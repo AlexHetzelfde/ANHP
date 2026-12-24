@@ -66,7 +66,11 @@ function maakRonde(env, invoer) {
   }
   function meet(b, werk) {
     if (!env.NHANP_UITVOER && !herstel.has(b.id)) return werk();
-    if (!metingen.has(b.id)) metingen.set(b.id, { url: b.url, tweede: herstel.has(b.id) });
+    if (!metingen.has(b.id)) {
+      // De WP-scraper vraagt dezelfde lijst op met een extra parameter voor foto's.
+      const url = b.type === "wp-rest" ? require("../scrapers/wp-rest").metEmbed(b.url) : b.url;
+      metingen.set(b.id, { url, tweede: herstel.has(b.id), tijd: new Date().toISOString() });
+    }
     return context.run(metingen.get(b.id), werk);
   }
   async function schrijf(bronnen, ruwe, fouten, regels, pogingen, agenda, blokkadeVoor) {
@@ -78,7 +82,7 @@ function maakRonde(env, invoer) {
       const blokkade = blokkadeVoor(b.url, true);
       const herstel = !items.length && !blokkade && !m?.uitsluiten && m?.code &&
         (fout || meldingen.length) ? m.code : null;
-      return { id: b.id, url: b.url, items, fout, regels: meldingen, herstel,
+      return { id: b.id, url: b.url, tijd: m?.tijd, items, fout, regels: meldingen, herstel,
         agenda: agenda.get(b.id), pogingen: pogingen.get(b.id) || 1, blokkade };
     });
     console.log("Voorronde:", lijsten.length, "lijsten, herstel nodig:", lijsten.filter(x => x.herstel).map(x => x.id));

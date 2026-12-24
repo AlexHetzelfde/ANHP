@@ -765,12 +765,13 @@ async function draaiBinnenRun(deps) {
         console.log(`[${bron.id}] ritme: ${r.van} -> ${r.naar} (${r.reden}).`);
       }
     }
+    const pogingTijd = ronde.bewaard.get(bron.id)?.tijd || nu.toISOString();
     status.bronnen[bron.id] = {
-      laatsteScrape: nu.toISOString(),
+      laatsteScrape: pogingTijd,
       ...(ritmeNu ? { ritme: ritmeNu } : {}),
       gevonden,
       diagnostiek: {
-        laatstePoging: nu.toISOString(),
+        laatstePoging: pogingTijd,
         uitkomst,
         ruweBerichten: gevonden,
         ...(meldtLijst ? { lijstRijen: gezien } : {}),
@@ -790,7 +791,7 @@ async function draaiBinnenRun(deps) {
       // Voor de bronstatus (kern/bronstatus): wanneer het voor het laatst werkte, en met welk bericht.
       // Het bericht blijft bewaard ook als het uit berichten.json is verlopen.
       ...(gevonden > 0
-        ? { laatsteSucces: nu.toISOString(), laatsteBericht: kiesVoorbeeld(ruwePerBron[bron.id]) }
+        ? { laatsteSucces: pogingTijd, laatsteBericht: kiesVoorbeeld(ruwePerBron[bron.id]) }
         : {
             ...(vorig.laatsteSucces ? { laatsteSucces: vorig.laatsteSucces } : {}),
             ...(vorig.laatsteBericht ? { laatsteBericht: vorig.laatsteBericht } : {}),
