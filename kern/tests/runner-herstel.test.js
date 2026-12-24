@@ -34,6 +34,7 @@ test('alleen een mislukte lijstverbinding krijgt herstel, ook bij parallel ophal
     url => observeer(url, {}, fout('ETIMEDOUT')),
     url => observeer(url, {}, fout('ETIMEDOUT')),
     url => observeer(url, {}, fout('ETIMEDOUT')),
+    url => observeer(url, {}, fout('ECONNREFUSED')),
   ];
   const bs = acties.map((_,i)=>({ ...bron, id:'b'+i, url:bron.url+i }));
   await Promise.all(bs.map((b,i)=>eerste.meet(b,async()=>{
@@ -41,11 +42,12 @@ test('alleen een mislukte lijstverbinding krijgt herstel, ook bij parallel ophal
     acties[i](b.url);
   })));
   const fouten = new Map(bs.slice(0,9).map(b=>[b.id,{bericht:'fout'}]));
+  fouten.set("b10",{bericht:"verbinding geweigerd vóór HTTP"});
   await eerste.schrijf(bs,[{bronId:'b7'}],fouten,new Map(),new Map(),new Map(),
     url=>url.endsWith('8') ? {soort:'weigering'} : null);
   const invoer = await lees({...env,NHANP_INVOER:pad});
   const tweede = maakRonde(env,invoer);
-  assert.deepEqual(tweede.selecteer(bs),bs.slice(0,3));
+  assert.deepEqual(tweede.selecteer(bs),[...bs.slice(0,3),bs[10]]);
   assert.equal(tweede.meet(bs[0],tweedePoging),true);
   assert.equal(tweedePoging(),false);
   assert.equal((await lees({...env,NHANP_INVOER:pad,GITHUB_RUN_ID:'9'})).size,0);

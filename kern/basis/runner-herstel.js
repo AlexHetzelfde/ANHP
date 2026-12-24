@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const context = new AsyncLocalStorage();
 const typen = new Set(["rss", "wordpress-html", "gemini-recept", "generieke-lijst", "wp-rest"]);
-const netwerk = new Set(["ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH"]);
+const netwerk = new Set(["ECONNREFUSED", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH"]);
 
 function geschikt(b) {
   return typen.has(b.type) && b.soort !== "agenda" && !b.verzoek && (!b.ophaalroute || b.ophaalroute === "anhp-user-agent") &&

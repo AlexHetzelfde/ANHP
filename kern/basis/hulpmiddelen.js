@@ -1601,8 +1601,10 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         s.fouten++;
         // Alleen een aantoonbare verbindingsfout. HTTP-antwoorden (ook 403 en 429)
         // vallen buiten dit herstel, net als een ontbrekende selector.
+        const codes = fout.cause?.errors?.length ? fout.cause.errors.map(e => e.code) : [fout.cause?.code || fout.code];
+        const verbinding = codes.every(code => /^(?:ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|UND_ERR_(?:CONNECT_TIMEOUT|HEADERS_TIMEOUT|SOCKET))$/.test(code));
         if (!fout.status && !fout.blokkade && !/HTTP \d{3}/i.test(fout.message) &&
-            (fout.name === "AbortError" || isNetwerkFout(fout))) b.detailVerbindingMislukt = true;
+            (verbinding || fout.name === "AbortError" || /^timeout na /i.test(fout.message))) b.detailVerbindingMislukt = true;
         if (!b.tekstBron) b.tekstBron = "lijst";
         if (s.fouten <= 5) log.warn(`[${b.bronId}] Tekst/foto ophalen mislukt voor ${b.url}: ${fout.message}${oorzaakTekst(fout)} — het bericht gaat door met de lijstgegevens.`);
         netwerkFoutenAchtereen = isNetwerkFout(fout) ? netwerkFoutenAchtereen + 1 : 0;

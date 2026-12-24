@@ -1243,7 +1243,7 @@ function voegBerichtenSamen(bestaand, nieuwe, nu = new Date()) {
     const oud = perId.get(r.id);
     // Behoud een eerdere goede bewerking als de AI tijdens artikelherstel uitvalt.
     if (oud?.detailHerstel && (oud.ai || oud.analyse) && !r.ai && !r.analyse) {
-      const bewaard = { ...oud, gecontroleerdOp: r.gecontroleerdOp };
+      const bewaard = { ...oud, gecontroleerdOp: r.gecontroleerdOp, bronLengte: r.bronLengte, woorden: r.woorden, afgekapt: r.afgekapt };
       delete bewaard.detailHerstel;
       perId.set(r.id, bewaard);
     } else perId.set(r.id, r);

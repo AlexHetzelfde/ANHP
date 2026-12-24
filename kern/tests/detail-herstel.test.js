@@ -41,3 +41,8 @@ test('403 en 429 plannen geen extra poging voor artikeltekst', async () => {
     assert.equal(plan(b).nieuwe[0].record.detailHerstel,undefined);
   }
 });
+
+test('een ongeldig certificaat geeft geen extra kans bij artikelherstel', async () => {
+  const b = await ophalen(new TypeError('fetch failed',{cause:{code:'CERT_HAS_EXPIRED'}}));
+  assert.equal(plan(b).nieuwe[0].record.detailHerstel,undefined);
+});
