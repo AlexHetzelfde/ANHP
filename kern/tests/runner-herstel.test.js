@@ -52,3 +52,52 @@ test('alleen een mislukte lijstverbinding krijgt herstel, ook bij parallel ophal
   await fs.writeFile(pad, '{');
   assert.equal((await lees({...env,NHANP_INVOER:pad})).size,0);
 });
+
+test('de tweede run haalt alleen de uitgevallen lijst op en verwerkt dubbele URLs één keer', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nieuwsdienst-'));
+  t.after(() => fs.rm(dir, {recursive:true, force:true}));
+  const pad = path.join(dir,'lijsten.json');
+  process.env.NHANP_DATA_DIR = dir;
+  process.env.NHANP_GEMEENTE = 'zaanstad';
+  process.env.NHANP_ROUTES = 'uit';
+  process.env.NHANP_HERHAAL_PAUZE_MS = '0';
+  const gemeenten = require('../basis/gemeenten');
+  const lijst = ['normaal','verbinding','weigering','leeg'].map(id => ({
+    id, naam:id, categorie:'lokaal', soort:'nieuws', type:'rss', url:'https://test.invalid/'+id
+  }));
+  t.mock.method(gemeenten,'bronnenVoor',()=>lijst);
+  let eerste = true;
+  const aanvragen = [];
+  t.mock.method(global,'fetch',async url=>{
+    aanvragen.push(url);
+    const id = url.split('/').pop();
+    if (id==='verbinding' && eerste) {
+      throw new TypeError('fetch failed',{ cause: Object.assign(new Error('connect'),{code:'ETIMEDOUT'}) });
+    }
+    if (id==='weigering') return new Response('Forbidden',{status:403});
+    const regels = id==='leeg' ? [] : [id,'samen'];
+    const items = regels.map(k => '<item><title>Nieuws '+k+'</title><link>https://test.invalid/bericht/'+k+
+      '</link><pubDate>'+new Date().toUTCString()+'</pubDate><description>Inhoud</description></item>');
+    return new Response('<rss version="2.0"><channel><title>Test</title>'+items.join('')+'</channel></rss>');
+  });
+  const gedeeld = require('../basis/gedeeld');
+  const { draai } = require('../nh-anp');
+  const run = env => draai({env:{NHANP_ALLES:'1',NHANP_GEMEENTE:'zaanstad',...env},
+    apiKey:'', pauze:async()=>{}, haalTekst:async()=>({}), scrape:gedeeld.scrapeAlleBronnen});
+  await run({NHANP_UITVOER:pad});
+  const data = JSON.parse(await fs.readFile(pad));
+  assert.deepEqual(data.lijsten.filter(r=>r.herstel).map(r=>r.id),['verbinding']);
+  await assert.rejects(fs.access(path.join(dir,'berichten.json')), {code:'ENOENT'});
+  eerste = false;
+  aanvragen.length = 0;
+  const resultaat = await run({NHANP_INVOER:pad});
+  assert.deepEqual(aanvragen,[lijst[1].url]);
+  const urls = resultaat.records.map(r=>r.url);
+  assert.equal(urls.length,3);
+  assert.equal(new Set(urls).size,3);
+  const status = JSON.parse(await fs.readFile(path.join(dir,'status.json'))).bronnen;
+  assert.equal(status.verbinding.diagnostiek.runnerHerstel,true);
+  assert.equal(status.verbinding.gevonden,2);
+  assert.equal(status.weigering.diagnostiek.uitkomst,'scrape-fout');
+  assert.equal(status.leeg.gevonden,0);
+});
