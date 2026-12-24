@@ -628,6 +628,12 @@ body {
 .wire-item.prioriteit-2:hover {
   background: var(--nhanp-primair-licht-hover);
 }
+.wire-item.motie-aangenomen {
+  background: #fff3bd;
+}
+.wire-item.motie-aangenomen:hover {
+  background: #ffe990;
+}
 /* Rood door de prioriteitsfunctie van NH-ANP (veld "rood"); wint van prioriteit 2. */
 .wire-item.rood-prio {
   background: var(--nhanp-rood-licht);
@@ -1732,7 +1738,7 @@ body.modal-open {
 }
 
 .wire-label.stemming-aangenomen {
-  background: var(--kleur-accent-licht);
+  background: #fff3bd;
   color: var(--kleur-donker);
 }
 

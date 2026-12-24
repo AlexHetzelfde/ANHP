@@ -499,6 +499,13 @@ function zetBerichten(data) {
     const v = nieuwste.get(r.groepId);
     if (!v || (r.versie || 1) > (v.versie || 1)) nieuwste.set(r.groepId, r);
   }
+  // Alleen de rode meldingen van deze twee bronnen horen in de nieuwsdienst.
+  // Eerst de nieuwste versie kiezen, zodat een oude rode versie niet terugkomt.
+  const melding = (r) => r.bronId === "p2000" || r.bronId === "stroomstoringkaart";
+  for (const [id, r] of nieuwste) {
+    if (melding(r) && !r.rood) nieuwste.delete(id);
+  }
+  state.berichten = state.berichten.filter((r) => !melding(r) || (r.rood && nieuwste.has(r.groepId)));
   state.perGroep = nieuwste;
 
   const perCluster = new Map();
@@ -516,6 +523,7 @@ function zetBerichten(data) {
     ook.set(p.groepId, leden.filter((l) => l.groepId !== p.groepId).map((l) => ({ bronNaam: l.bronNaam, url: l.url })));
   }
   state.zichtbaar = state.berichten
+    .filter((r) => !r.stemming || nieuwste.get(r.groepId) === r)
     .filter((r) => !r.clusterId || !primair.has(r.clusterId) || primair.get(r.clusterId) === r.groepId)
     .map((r) => (ook.has(r.groepId) ? { ...r, ookGemeld: ook.get(r.groepId) } : r));
 }
@@ -1390,8 +1398,13 @@ function renderCameraReeks(r) {
 function renderStemming(r) {
   const s = r.stemming || {};
   const k = r.strekking || {};
-  const aangenomen = s.uitslag === "aangenomen";
-  const voor = Number.isFinite(s.voorPct) ? Math.max(0, Math.min(100, s.voorPct)) : null;
+  const gestemd = ["aangenomen", "verworpen"].includes(s.uitslag);
+  const status = new Map([
+    ["aangenomen", "Aangenomen"], ["verworpen", "Verworpen"],
+    ["ingediend", "Ingediend · nog geen definitieve stemuitslag bekend"],
+    ["aangehouden", "Aangehouden"], ["ingetrokken", "Ingetrokken"],
+  ]).get(s.uitslag) || "Status onbekend";
+  const voor = gestemd && Number.isFinite(s.voorPct) ? Math.max(0, Math.min(100, s.voorPct)) : null;
   const tegen = voor === null ? null : 100 - voor;
   const lijst = (a) => (Array.isArray(a) && a.length ? a.map(escapeHtml).join(", ") : "");
   const rij = (label, waarde) => (waarde ? `<div class="stemming-rij"><dt>${label}</dt><dd>${waarde}</dd></div>` : "");
@@ -1423,8 +1436,8 @@ function renderStemming(r) {
 
   return (
     `<section class="stemming">` +
-    `<p><span class="wire-label ${aangenomen ? "stemming-aangenomen" : "stemming-verworpen"}">Stemming</span>` +
-    `<strong>${aangenomen ? "Aangenomen" : "Verworpen"}</strong></p>` +
+    `<p><span class="wire-label ${gestemd ? `stemming-${s.uitslag}` : ""}">${gestemd ? "Stemming" : "Status"}</span>` +
+    `<strong>${status}</strong></p>` +
     balk +
     `<dl class="stemming-lijst">` +
     rij("Voor", lijst(s.fractiesVoor)) +
@@ -1434,7 +1447,7 @@ function renderStemming(r) {
     rij("Agendapunt", agendapunt) +
     `</dl>` +
     strekking +
-    `<p class="stemming-bron">Uitslag en motietekst uit iBabs (officiële bron).</p>` +
+    `<p class="stemming-bron">Motiegegevens uit iBabs (officiële bron).</p>` +
     `</section>`
   );
 }
@@ -1470,12 +1483,13 @@ function renderWireItem(r, kolomCode) {
   const tijd = r.heeftTijd ? tijdVan(r.tijd) : "–";
   const woorden = r.woorden == null ? "–" : `${r.woorden}${r.afgekapt ? "+" : ""}`;
   const prio = Number.isInteger(r.prio) ? r.prio : 3;
+  const geel = r.stemming?.uitslag === "aangenomen" && !r.rood && prio !== 1;
   const heeftAlert = r.alert && state.alertModus === "aan" && new Date(r.alert.tot).getTime() > Date.now();
   const isNieuw = state.bezoekStart && String(r.eerstGezienOp) > state.bezoekStart;
   // In de totaalkolom staat de tag erbij; in een tagkolom is dat overbodig.
   const tag = kolomCode === "ALL" && r.rubriek && r.rubriek !== "ALG" ? `<div><dt>tag</dt><dd>${escapeHtml(r.rubriek)}</dd></div>` : "";
   return `
-    <article class="wire-item prioriteit-${prio}${r.rood ? " rood-prio" : ""}${heeftAlert ? ` heeft-alert alert-${r.alert.niveau}` : ""}" data-id="${escapeHtml(r.id)}"${r.rood ? ` title="${escapeHtml(r.rood.reden || "Groot onderwerp")}"` : ""}>
+    <article class="wire-item prioriteit-${prio}${geel ? " motie-aangenomen" : ""}${r.rood ? " rood-prio" : ""}${heeftAlert ? ` heeft-alert alert-${r.alert.niveau}` : ""}" data-id="${escapeHtml(r.id)}"${r.rood ? ` title="${escapeHtml(r.rood.reden || "Groot onderwerp")}"` : ""}>
       <div class="title-row">
         <button type="button" class="wire-kop" aria-haspopup="dialog">${isNieuw ? '<span class="nieuw-stip">nieuw</span> ' : ""}${escapeHtml(r.kop)}${r.versie > 1 ? ` <span class="versie-suffix">(${r.versie})</span>` : ""}</button>
         ${r.rood && r.rood.label ? `<span class="chip chip-rood" title="${escapeHtml(r.rood.reden || "")}">${escapeHtml(r.rood.label)}</span>` : ""}
