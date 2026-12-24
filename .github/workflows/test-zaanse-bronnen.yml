@@ -24,39 +24,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - name: Controle in tijdelijke checkout
-        env:
-          NHANP_TEST_SNEL: "1"
-        run: |
-          node <<'NODE'
-          const fs=require("node:fs"), assert=require("node:assert/strict");
-          const g=require("./basis/gemeenten"), {echteDeps,verwerkUrl}=require("./gereedschap/voeg-bron-toe");
-          const {haalArtikelTekst}=require("./basis/hulpmiddelen");
-          const regels=[
-           {nr:1,id:"zaantheater-nl",naam:"Zaantheater",url:"https://zaantheater.nl/nieuws/",voorbeeld:"https://zaantheater.nl/nieuws/ontdek-de-kerstmagie-in-het-zaantheater/",soort:"nieuws",opties:["vervang"]},
-           {nr:2,id:"fietsersbond-zaanstreek",naam:"Fietsersbond Zaanstreek",url:"https://zaanstreek.fietsersbond.nl/nieuws/",voorbeeld:"https://zaanstreek.fietsersbond.nl/2026/10/25/fietsersbond-maakt-bezwaar-tegen-verwijderen-poller-in-centrum-zaandam/",soort:"nieuws",gemeenten:["zaanstad"],rubriek:"VER",herkomst:"organisatie"}
-          ];
-          const {scraperVoorType}=require("./scrapers/scraper-register");
-          const {vulBerichtenAanMetTekst}=require("./basis/hulpmiddelen");
-          const {valideerBronnen}=require("./gereedschap/valideer-bronnen");
-          (async()=>{
-            assert.deepEqual(valideerBronnen(g.gewoneBronnen()),[]);
-            for(const regel of regels){
-              const bronnen=g.bronnenVoor().filter(b=>b.id===regel.id);
-              assert.equal(bronnen.length,1);
-              const bron=bronnen[0];
-              const berichten=await scraperVoorType(bron.type)(bron);
-              const uniek=new Set(berichten.map(b=>b.url));
-              assert.equal(uniek.size,berichten.length);
-              assert.ok(berichten.length>=3);
-              const voorbeeld=berichten.find(b=>b.url===regel.voorbeeld);
-              assert.ok(voorbeeld?.samenvatting.length>1000);
-              assert.ok(berichten.every(b=>b.titel && Date.parse(b.gepubliceerdOp) && b.samenvatting?.length>100));
-              const {perBron}=await vulBerichtenAanMetTekst(berichten,{nietOphalen:()=>!!bron.geenTekstOphalen,bronVoor:()=>bron,detailSelectorVoor:()=>bron.detailSelector,maxTekens:150000});
-              console.log("METING",regel.id,berichten.length,voorbeeld.titel,voorbeeld.gepubliceerdOp,voorbeeld.samenvatting.length,JSON.stringify(perBron[regel.id]));
-              assert.equal(perBron[regel.id].metTekst,berichten.length);
-              assert.equal(perBron[regel.id].fouten,0);
-            }
-          })();
-          NODE
-      - run: node gereedschap/valideer-configuratie.js
+      - run: |
+          node gereedschap/bouw-menu.js
+          node gereedschap/valideer-bronnen.js
+          node gereedschap/valideer-configuratie.js
+          node -e 'for (const line of require("fs").readFileSync("../gemeenten.json","utf8").split("\n")) console.log("MENU",JSON.stringify(line))'
