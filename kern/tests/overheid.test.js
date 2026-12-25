@@ -75,3 +75,11 @@ test("bij dubbele uitval wordt een officiële feed niet als gewone website heron
   assert.equal(uit.bron,null);
   assert.match(uit.fout,/zoekdienst/);
 });
+
+test("eerste feedcontrole zonder AI-sleutel stelt een onbereikbare officiële bron uit", async () => {
+  const {verwerkRij} = require("../gereedschap/voeg-bron-toe");
+  const deps = {normaliseerUrl: url => url, isDirecteFeed: async () => false};
+  const [uit] = await verwerkRij([{nr:1, id:"proef-testdam", url:feed, rubriek:"GEM"}], {}, {deps,log:console});
+  assert.equal(uit.status, "uitgesteld", uit.reden);
+  assert.match(uit.reden,/zoekdienst/);
+});

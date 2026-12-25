@@ -24,6 +24,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: |
+          node --test tests/overheid.test.js tests/runner-herstel.test.js
           node <<'NODE'
           const cheerio=require('cheerio')
           const {scrapeRss}=require('./scrapers/rss')
@@ -33,11 +34,20 @@ jobs:
           const assert=require('node:assert/strict')
           ;(async()=>{
           const {ontdekBron}=require('./gereedschap/bron-ontdekking')
-          const url='https://zoek.officielebekendmakingen.nl/rss?q='+encodeURIComponent('(c.product-area=="officielepublicaties") AND dt.creator=="Alkmaar" AND w.publicatienaam=="Gemeenteblad"')
-          assert.ok(url.includes('Alkmaar'))
-          const echt=global.fetch
-          global.fetch=async (u,o)=>String(u?.url||u).startsWith('https://zoek.officielebekendmakingen.nl/')?new Response('Forbidden',{status:403}):echt(u,o)
-          const uit=await ontdekBron({url,id:"proef-alkmaar",naam:"Proef Alkmaar",soort:"nieuws"})
+          const url='https://zoek.officielebekendmakingen.nl/rss?q='+encodeURIComponent('(c.product-area=="officielepublicaties") AND dt.creator=="Testdam"')
+          const dag=require('./basis/hulpmiddelen').vandaagAmsterdam()
+          const ids=Array.from({length:6},(_,i)=>'gmb-'+dag.slice(0,4)+'-'+(10001+i))
+          global.fetch=async u=>{
+            const adres=new URL(u.url||u)
+            if(adres.hostname!=='repository.overheid.nl')return new Response('Forbidden',{status:403})
+            if(adres.pathname==='/sru'){
+             assert.ok(adres.searchParams.get('query').includes('Testdam'))
+             return new Response('<sru:searchRetrieveResponse><sru:numberOfRecords>6</sru:numberOfRecords><sru:records>'+ids.map((id,i)=>'<sru:record><dcterms:identifier>'+id+'</dcterms:identifier><dcterms:available>'+dag+'</dcterms:available><dcterms:title>Bekendmaking vergunning voor de Markt nummer '+i+' in Testdam</dcterms:title><gzd:preferredUrl>https://zoek.officielebekendmakingen.nl/'+id+'.html</gzd:preferredUrl><url manifestation="html">https://repository.overheid.nl/frbr/officielepublicaties/gmb/'+dag.slice(0,4)+'/'+id+'/1/html/'+id+'.html</url></sru:record>').join('')+'</sru:records></sru:searchRetrieveResponse>',{headers:{'content-type':'application/xml'}})
+            }
+            const id=ids.find(i=>adres.pathname.endsWith(i+'.html'))
+            return new Response('<meta name="DC.identifier" content="'+id+'"><form><div id="broodtekst"><div class="officiele-publicatie"><p>'+('De gemeente Testdam heeft een vergunning verleend voor werkzaamheden op de Markt. Publicatienummer '+id+'. ').repeat(4)+'</p></div></div></form>',{headers:{'content-type':'text/html'}})
+          }
+          const uit=await ontdekBron({url,id:"proef-testdam",naam:"Testdam",soort:"nieuws"})
           console.log("PROEF",uit.bron?.type,uit.oordeel?.aantal,uit.oordeel?.geslaagd,uit.fout)
           assert.equal(uit.bron?.url,url)
           assert.equal(uit.bron?.type,"rss")
