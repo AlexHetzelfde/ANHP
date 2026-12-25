@@ -13,6 +13,7 @@ const BROWSER_UA =
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_AANVRAAG_BYTES = 64 * 1024;
 const MAX_BRONNEN = 10;
+const TURNSTILE_ACTION = "bronaanvraag";
 const STANDAARD_REPO = "AlexHetzelfde/ANHP";
 
 function tekst(status, bericht, headers) {
@@ -250,7 +251,7 @@ async function maakModeratieLabels(repo, token) {
 
 async function controleerTurnstile(token, request, env) {
   if (!env.TURNSTILE_SECRET_KEY || !env.TURNSTILE_SITE_KEY) return false;
-  if (typeof token !== "string" || token.length < 10 || token.length > 4096) return false;
+  if (typeof token !== "string" || token.length < 10 || token.length > 2048) return false;
 
   const gegevens = new URLSearchParams({
     secret: env.TURNSTILE_SECRET_KEY,
@@ -269,7 +270,11 @@ async function controleerTurnstile(token, request, env) {
   const resultaat = await antwoord.json();
   const origin = verwachteOrigin(env);
   if (!origin) return false;
-  return Boolean(resultaat.success && resultaat.hostname === new URL(origin).hostname);
+  return Boolean(
+    resultaat.success &&
+    resultaat.hostname === new URL(origin).hostname &&
+    resultaat.action === TURNSTILE_ACTION
+  );
 }
 
 async function ontvangBronaanvraag(request, env, cors) {
@@ -283,19 +288,49 @@ async function ontvangBronaanvraag(request, env, cors) {
 
   let invoer;
   try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > MAX_AANVRAAG_BYTES) {
+    const contentLength = Number(request.headers.get("Content-Length") || 0);
+    if (Number.isFinite(contentLength) && contentLength > MAX_AANVRAAG_BYTES) {
       return json(413, { ok: false, error: "De aanvraag is te groot." }, cors);
     }
-    invoer = JSON.parse(raw);
+    if (!request.body) {
+      return json(400, { ok: false, error: "De aanvraag kon niet worden gelezen." }, cors);
+    }
+
+    // Lees de body in kleine stukken, zodat ook zonder Content-Length de limiet geldt.
+    const reader = request.body.getReader();
+    const stukken = [];
+    let totaal = 0;
+    while (true) {
+      const deel = await reader.read();
+      if (deel.done) break;
+      totaal += deel.value.byteLength;
+      if (totaal > MAX_AANVRAAG_BYTES) {
+        await reader.cancel();
+        return json(413, { ok: false, error: "De aanvraag is te groot." }, cors);
+      }
+      stukken.push(deel.value);
+    }
+
+    const bytes = new Uint8Array(totaal);
+    let offset = 0;
+    for (const stuk of stukken) {
+      bytes.set(stuk, offset);
+      offset += stuk.byteLength;
+    }
+    invoer = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
+    return json(400, { ok: false, error: "De aanvraag kon niet worden gelezen." }, cors);
+  }
+
+  if (!invoer || typeof invoer !== "object" || Array.isArray(invoer)) {
     return json(400, { ok: false, error: "De aanvraag kon niet worden gelezen." }, cors);
   }
 
   // Honeypot: bots die het verborgen veld invullen krijgen een neutrale succesmelding.
   if (String(invoer.website || "").trim()) return json(202, { ok: true }, cors);
 
-  if (!Array.isArray(invoer.rows) || invoer.rows.length < 1 || invoer.rows.length > MAX_BRONNEN) {
+  if (!Array.isArray(invoer.rows) || invoer.rows.length < 1 || invoer.rows.length > MAX_BRONNEN ||
+      invoer.rows.some(function (bron) { return !bron || typeof bron !== "object" || Array.isArray(bron); })) {
     return json(400, { ok: false, error: "Dien één tot " + MAX_BRONNEN + " bronnen tegelijk in." }, cors);
   }
 
