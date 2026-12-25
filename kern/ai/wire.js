@@ -931,7 +931,22 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
     // Alles in het bericht zelf (versies, woordental, kop-, tag- en checklistverzoek) werkt
     // met de tekst op AI_TEKST_MAX_TEKENS, zoals altijd; alleen de agenda-stap ziet de rest.
     const tekst = kapAf(volledig, AI_TEKST_MAX_TEKENS);
-    const vorige = laatste.get(b.url);
+    let vorige = laatste.get(b.url);
+    if (vorige?.detailHerstel) {
+      // De eerste tekst was alleen een inleiding. Een aangevulde tekst onder
+      // dezelfde kop is geen redactionele update en behoudt id en publicatietijd.
+      vorige = { ...vorige };
+      if (!b.detailUitgesteld) delete vorige.detailHerstel;
+      if (b.tekstBron === "artikel" && b.bronId === vorige.bronId &&
+          opschonen(b.titel) === opschonen(vorige.bronTitel) && tekst.length > vorige.bronLengte) {
+        const record = maakBerichtRecord(b, profiel, vorige.versie, tekst, nu);
+        record.tijd = vorige.tijd;
+        record.eerstGezienOp = vorige.eerstGezienOp;
+        nieuwe.push({ record, invoer: maakInvoer(record, b, profiel, tekst), agenda: maakAgendaInvoer(record, b, volledig) });
+        stats.opnieuw++;
+        continue;
+      }
+    }
 
     let versie = 1;
     if (vorige) {
@@ -957,6 +972,7 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
     }
 
     const record = maakBerichtRecord(b, profiel, versie, tekst, nu);
+    if (!vorige && (b.detailVerbindingMislukt || b.detailUitgesteld)) record.detailHerstel = true;
     nieuwe.push({ record, invoer: maakInvoer(record, b, profiel, tekst), agenda: maakAgendaInvoer(record, b, volledig) });
   }
 
@@ -1223,7 +1239,15 @@ function nieuwsteEerst(a, b) {
 function voegBerichtenSamen(bestaand, nieuwe, nu = new Date()) {
   const perId = new Map();
   for (const r of bestaand) perId.set(r.id, r);
-  for (const r of nieuwe) perId.set(r.id, r);
+  for (const r of nieuwe) {
+    const oud = perId.get(r.id);
+    // Behoud een eerdere goede bewerking als de AI tijdens artikelherstel uitvalt.
+    if (oud?.detailHerstel && (oud.ai || oud.analyse) && !r.ai && !r.analyse) {
+      const bewaard = { ...oud, gecontroleerdOp: r.gecontroleerdOp, bronLengte: r.bronLengte, woorden: r.woorden, afgekapt: r.afgekapt };
+      if (!r.detailHerstel) delete bewaard.detailHerstel;
+      perId.set(r.id, bewaard);
+    } else perId.set(r.id, r);
+  }
 
   const grens = nu.getTime() - BERICHTEN_MAX_DAGEN * DAG_MS;
   let lijst = [...perId.values()].filter((r) => {

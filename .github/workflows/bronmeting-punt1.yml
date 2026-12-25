@@ -1,0 +1,107 @@
+name: Punt 1 · Alle bronnen behalve HHNK · C
+on:
+  push:
+    branches: [diagnose/terugkerende-timeouts]
+    paths: ['.github/workflows/bronmeting-punt1.yml']
+permissions:
+  contents: read
+env:
+  TZ: Europe/Amsterdam
+  NHANP_APART: '1'
+  NHANP_ALLES: '1'
+  NHANP_PRIORITEIT_MODUS: 'schaduw'
+  NHANP_ROOD_ROUTES: 'schaduw'
+  NHANP_BEWIJS: '1'
+defaults:
+  run:
+    working-directory: kern
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --test tests/vergaderpagina.test.js tests/rss-keuze.test.js
+      - id: plan
+        run: node gereedschap/plan-run.js
+  lijsten:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      NHANP_GEMEENTE: ${{ matrix.gemeente }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: |
+          mkdir -p "$RUNNER_TEMP/uit"
+          mv ../gemeenten/_regio/bronnen/hhnk-*.json "$RUNNER_TEMP/uit/"
+          NHANP_UITVOER="$RUNNER_TEMP/lijsten.json" node nh-anp.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lijsten-${{ matrix.gemeente }}
+          path: ${{ runner.temp }}/lijsten.json
+          retention-days: 1
+  verwerking:
+    needs: [plan, lijsten]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      NHANP_GEMEENTE: ${{ matrix.gemeente }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: lijsten-${{ matrix.gemeente }}
+          path: ${{ runner.temp }}/in
+      - run: |
+          mkdir -p "$RUNNER_TEMP/uit"
+          mv ../gemeenten/_regio/bronnen/hhnk-*.json "$RUNNER_TEMP/uit/"
+          for browser in firefox chromium; do
+            if grep -R --include='*.json' "\"ophaalroute\": \"$browser\"" ../gemeenten/ >/dev/null; then npx playwright install --with-deps "$browser"; fi
+          done
+          NHANP_INVOER="$RUNNER_TEMP/in/lijsten.json" node nh-anp.js
+      - run: |
+          node <<'NODE'
+          const g=process.env.NHANP_GEMEENTE
+          const dir='../data/'+g+'/'
+          const {bronnen,samenvatting}=require(dir+'bronstatus.json')
+          const ids=require('./basis/gemeenten').bronnenVoor().map(b=>b.id)
+          console.log('BEWIJS',require('./basis/gemeenten').bewijsBronnen().map(b=>b.id).join(','))
+          const status=require(dir+'status.json')
+          console.log('EXTRA',JSON.stringify(status.laatsteRun?.bewijs||{}))
+          const berichten=require(dir+'berichten.json').berichten
+          const assert=require('node:assert/strict')
+          console.log('PROEF',g,ids.length,JSON.stringify(samenvatting),berichten.length)
+          for(const id of ids){
+           const b=bronnen[id]
+           const d=b?.diagnostiek||{}
+           console.log('BRON',JSON.stringify([id,b?.status,d.uitkomst,d.lijstRijen,d.ruweBerichten,d.verwerking?.binnenPublicatievenster,d.nieuwsDetail||d.agendaDetail,b?.reden?.categorie,d.meldingen?.[0]?.slice?.(0,100)]))
+           if(b?.status!=='gezond'||/archief-zaanstad|vng-nieuws/.test(id))console.log('INFO',id,JSON.stringify(d).slice(0,1050))
+          }
+          assert.ok(!ids.some(id=>id.startsWith('hhnk-')))
+          assert.ok(ids.every(id=>bronnen[id]))
+          assert.equal(new Set(berichten.map(b=>b.id)).size,berichten.length)
+          NODE

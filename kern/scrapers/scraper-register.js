@@ -105,4 +105,4 @@ function geldigeTypes() {
   return Object.keys(SCRAPER_PER_TYPE);
 }
 
-module.exports = { SCRAPER_PER_TYPE, scraperVoorType, geldigeTypes };
+module.exports = { SCRAPER_PER_TYPE, scraperVoorType, geldigeTypes, pasOphaalrouteToe };

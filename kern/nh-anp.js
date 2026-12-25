@@ -95,8 +95,10 @@ const wire = require("./ai/wire");
 const runlog = require("./basis/runlog");
 const leesverslag = require("./basis/leesverslag");
 const bronritme = require("./basis/bronritme");
+const runnerHerstel = require("./basis/runner-herstel");
 const eersteGezien = require("./basis/eerste-gezien");
 const bronstatus = require("./bronstatus");
+const { meetKwaliteit } = require("./bronstatus/kwaliteit");
 const { classificeer } = require("./bronstatus/classificeer");
 const { kiesVoorbeeld } = require("./bronstatus/voorbeeld");
 const jubileum = require("./signalering/jubileum");
@@ -502,7 +504,10 @@ async function draaiBinnenRun(deps) {
   }
 
   const regionaal = bronnen.filter((b) => b.categorie !== "landelijk");
-  const teScrapen = regionaal.filter((b) => isAanDeBeurt(b, status, nu, inst.alles));
+  const ronde = runnerHerstel.maakRonde(env, await runnerHerstel.lees(env));
+  const gepland = regionaal.filter((b) => isAanDeBeurt(b, status, nu, inst.alles));
+  const ophalen = ronde.selecteer(gepland);
+  const teScrapen = env.NHANP_UITVOER ? ophalen : gepland;
   console.log(
     `${teScrapen.length} van ${regionaal.length} regionale bronnen aan de beurt` +
       `${
@@ -532,6 +537,12 @@ async function draaiBinnenRun(deps) {
   // Twee bronnen van informatie: opFout (scrapen gooide een fout of liep op de tijdslimiet)
   // en de console.error-regels van de scrapers zelf (die vangen hun eigen fout vaak op).
   const scrapeFouten = new Map(); // bron-id -> { bericht, duurSec }
+  const registreerScrapeFout = (bron, fout, duurSec) => {
+    scrapeFouten.set(bron.id, {
+      bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec,
+      ...(fout.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
+    });
+  };
   const detailDiagnostiekPerBron = {}; // bestaande statistieken van artikelpagina's, per fase
   const verwerkingsDiagnostiekPerBron = {}; // aantallen per stap in de nieuwsverwerking
   for (const bron of teScrapen) verwerkingsDiagnostiekPerBron[bron.id] = {};
@@ -555,6 +566,11 @@ async function draaiBinnenRun(deps) {
       detailDiagnostiekPerBron[id][fase] = {
         totaal: getal("totaal"), opgehaald: getal("opgehaald"), metTekst: getal("metTekst"),
         geenTekst: getal("geenTekst"), fouten: getal("fouten"), overgeslagen: getal("overgeslagen"), metFoto: getal("metFoto"),
+        ...(getal("rssZonderVerzoek") ? { rssZonderVerzoek: getal("rssZonderVerzoek") } : {}),
+        ...(getal("rssNaFout") ? { rssNaFout: getal("rssNaFout") } : {}),
+        ...(statistiek.foutredenen ? { foutredenen: { ...statistiek.foutredenen } } : {}),
+        ...(getal("naVerbindingsstop") ? { naVerbindingsstop: getal("naVerbindingsstop") } : {}),
+        ...(statistiek.verbindingssignalen?.length ? { verbindingssignalen: statistiek.verbindingssignalen } : {}),
       };
     }
   };
@@ -564,15 +580,15 @@ async function draaiBinnenRun(deps) {
   leesverslag.vergeetGelezen(teScrapen.map((b) => b.id)); // meldingen "lijst gelezen" beginnen elke run leeg
   // Bronnen zonder datums (datumModus "eerste-gezien"): welke berichten zijn al gezien? Zie basis/eerste-gezien.js.
   const gezienStaat = eersteGezien.leesStaat(await leesJson("gezien.json", null));
-  const { resultaat: ruwe, regelsPerBron: scraperFouten } = teScrapen.length
+  const { resultaat: ruwe, regelsPerBron: scraperFouten } = ophalen.length
     ? await vangBronFouten(new Set(teScrapen.map((b) => b.id)), () =>
-        scrape(teScrapenEffectief, {
+        scrape(teScrapenEffectief.filter(b => !ronde.bewaard.has(b.id)), {
+          meet: ronde.meet,
           parallel: SCRAPE_PARALLEL,
           timeoutMs: SCRAPE_TIMEOUT_MS,
           eersteGezien: gezienStaat,
           nu,
-          opFout: (bron, fout, duurSec) =>
-            scrapeFouten.set(bron.id, { bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec }),
+          opFout: registreerScrapeFout,
         })
       )
     : { resultaat: [], regelsPerBron: new Map() };
@@ -585,11 +601,17 @@ async function draaiBinnenRun(deps) {
   for (const b of ruwe) aantalPerBron[b.bronId] = (aantalPerBron[b.bronId] || 0) + 1;
   const foutTekstVan = (id) => {
     if (scrapeFouten.has(id)) return scrapeFouten.get(id).bericht;
+    if (leesverslag.lijstFout(id)) return leesverslag.lijstFout(id);
     const eigen = scraperFouten.get(id);
     return !aantalPerBron[id] && eigen && eigen.length ? eigen[0] : null;
   };
   const herprobeer = teScrapenEffectief
     .filter((b) => {
+      if (ronde.herstel.has(b.id)) return false;
+      if (!aantalPerBron[b.id] && foutTekstVan(b.id) && ronde.directOverdragen(b, blokkadeVoor)) {
+        console.log("[" + b.id + "] Herhaalde verbindingsfout. Herkansing op de tweede runner.");
+        return false;
+      }
       const tekst = foutTekstVan(b.id);
       return tekst && classificeer(tekst).tijdelijk;
     })
@@ -603,24 +625,39 @@ async function draaiBinnenRun(deps) {
       scraperFouten.delete(id);
       pogingenPerBron.set(id, 2);
     }
+    const metOpslag = new Set([...ids].filter(id => leesverslag.lijstFout(id) && aantalPerBron[id]));
     leesverslag.vergeetGelezen(ids);
     const tweede = await vangBronFouten(ids, () =>
       scrape(herprobeer, {
+        meet: ronde.meet,
         parallel: SCRAPE_PARALLEL,
         timeoutMs: SCRAPE_TIMEOUT_MS,
         eersteGezien: gezienStaat,
         nu,
-        opFout: (bron, fout, duurSec) =>
-          scrapeFouten.set(bron.id, { bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec }),
+        opFout: registreerScrapeFout,
       })
     );
+    // De tweede poging bouwt de resultaten opnieuw op, inclusief eerder bewaarde besluiten.
+    // Bij een afgebroken poging zonder resultaat blijft de eerste lokale kopie beschikbaar.
+    const vervangen = new Set(tweede.resultaat.map(b => b.bronId).filter(id => metOpslag.has(id)));
+    if (vervangen.size) {
+      for (let i = ruwe.length - 1; i >= 0; i--) {
+        if (vervangen.has(ruwe[i].bronId)) ruwe.splice(i, 1);
+      }
+    }
     ruwe.push(...tweede.resultaat);
     for (const [id, regels] of tweede.regelsPerBron) scraperFouten.set(id, regels);
-    const gelukt = [...ids].filter((id) => tweede.resultaat.some((b) => b.bronId === id)).length;
+    const gelukt = [...ids].filter((id) => !leesverslag.lijstFout(id) && tweede.resultaat.some((b) => b.bronId === id)).length;
     runLog.tel("bronnen", "nieuwePoging", ids.size);
     runLog.tel("bronnen", "nieuwePogingGelukt", gelukt);
     runLog.regel("bronnen", `Nieuwe poging na een tijdelijke fout: ${gelukt} van ${ids.size} bron(nen) leverden nu wel iets op.`);
   }
+  const overdracht = [teScrapen, ruwe, scrapeFouten, scraperFouten, pogingenPerBron, gedeeld.afgeleideAgenda];
+  if (env.NHANP_UITVOER) {
+    await ronde.schrijf(...overdracht, blokkadeVoor);
+    return;
+  }
+  ronde.voegSamen(...overdracht);
   meetVerwerkingsfase("opgehaald", ruwe);
   logDuur(startScrapen, `Scrapen van ${teScrapen.length} bronnen`);
   if (teScrapen.some((b) => eersteGezien.isEersteGezien(b))) {
@@ -692,6 +729,7 @@ async function draaiBinnenRun(deps) {
     const gevonden = gevondenPerBron[bron.id] || 0;
     const eigen = scraperFouten.get(bron.id);
     if (scrapeFouten.has(bron.id)) foutPerBron.set(bron.id, scrapeFouten.get(bron.id));
+    else if (leesverslag.lijstFout(bron.id)) foutPerBron.set(bron.id, { bericht: leesverslag.lijstFout(bron.id), duurSec: null });
     else if (gevonden === 0 && eigen && eigen.length) foutPerBron.set(bron.id, { bericht: eigen[0], duurSec: null });
     else if (gevonden > 0 && eigen && eigen.length) meldingenMetBerichten.push({ id: bron.id, gevonden, bericht: eigen[0] });
   }
@@ -703,7 +741,7 @@ async function draaiBinnenRun(deps) {
     if (!fout) return null;
     // Alleen als de foutmelding zelf een weigering noemt, anders kan een time-out aan de blokkade van een andere pagina op dezelfde site blijven plakken.
     const weigering = /HTTP (401|403|429|5\d\d)\b|bot-controle|firewall/i.test(String(fout.bericht));
-    const nu_ = (weigering ? blokkadeVoor(bron.url) : null) || blokkadeModule.blokkadeUitTekst(fout.bericht);
+    const nu_ = (weigering ? ronde.bewaard.get(bron.id)?.blokkade || blokkadeVoor(bron.url) : null) || blokkadeModule.blokkadeUitTekst(fout.bericht);
     if (!nu_ || !blokkadeModule.isVasteBlokkade(nu_)) return null;
     const zelfde = vorig.blokkade && vorig.blokkade.soort === nu_.soort;
     return {
@@ -718,6 +756,7 @@ async function draaiBinnenRun(deps) {
     };
   };
 
+  const vorigeKwaliteit = new Map(teScrapen.map(b => [b.id, status.bronnen[b.id]?.diagnostiek?.kwaliteit]));
   const lijstGezien = {}; // bron-id -> aantal rijen dat de scraper in de lijst zag (alleen bronnen die dat melden)
   for (const bron of teScrapen) {
     const vorig = status.bronnen[bron.id] || {};
@@ -730,7 +769,9 @@ async function draaiBinnenRun(deps) {
       ? "scrape-fout"
       : gevonden > 0
         ? (meldingen.length ? "berichten-met-meldingen" : "berichten-gevonden")
-        : leesverslag.meldtLijst(bron.type) && (leesverslag.neemGelezen(bron.id) || 0) > 0
+        : eersteGezien.isEersteGezien(bron) && (leesverslag.neemGelezen(bron.id) || 0) > 0 && !meldingen.length
+          ? "lijst-gelezen-geen-nieuwe-links"
+          : leesverslag.meldtLijst(bron.type) && (leesverslag.neemGelezen(bron.id) || 0) > 0
           ? "lijst-gelezen-geen-resultaten"
           : meldingen.length
             ? "melding-zonder-resultaten"
@@ -752,16 +793,21 @@ async function draaiBinnenRun(deps) {
         console.log(`[${bron.id}] ritme: ${r.van} -> ${r.naar} (${r.reden}).`);
       }
     }
+    const pogingTijd = ronde.bewaard.get(bron.id)?.tijd || nu.toISOString();
     status.bronnen[bron.id] = {
-      laatsteScrape: nu.toISOString(),
+      laatsteScrape: pogingTijd,
       ...(ritmeNu ? { ritme: ritmeNu } : {}),
       gevonden,
       diagnostiek: {
-        laatstePoging: nu.toISOString(),
+        laatstePoging: pogingTijd,
         uitkomst,
         ruweBerichten: gevonden,
+        ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
+        ...(fout?.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
+        ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
         ...(meldtLijst ? { lijstRijen: gezien } : {}),
         pogingen: pogingenPerBron.get(bron.id) || 1,
+        ...(ronde.herstel.has(bron.id) ? { runnerHerstel: true, verbinding: ronde.diagnose(bron.id) } : {}),
         meldingen,
         ...(actionsRunUrl ? { actionsRunUrl } : {}),
       },
@@ -775,8 +821,8 @@ async function draaiBinnenRun(deps) {
         : {}),
       // Voor de bronstatus (kern/bronstatus): wanneer het voor het laatst werkte, en met welk bericht.
       // Het bericht blijft bewaard ook als het uit berichten.json is verlopen.
-      ...(gevonden > 0
-        ? { laatsteSucces: nu.toISOString(), laatsteBericht: kiesVoorbeeld(ruwePerBron[bron.id]) }
+      ...(gevonden > 0 && !fout
+        ? { laatsteSucces: pogingTijd, laatsteBericht: kiesVoorbeeld(ruwePerBron[bron.id]) }
         : {
             ...(vorig.laatsteSucces ? { laatsteSucces: vorig.laatsteSucces } : {}),
             ...(vorig.laatsteBericht ? { laatsteBericht: vorig.laatsteBericht } : {}),
@@ -936,7 +982,8 @@ async function draaiBinnenRun(deps) {
       (vorige.controle === null || vorige.controle === "ai-fout") &&
       !vorige.ai &&
       !vorige.analyse;
-    if ((jong && lang) || mislukt) teTekst.push(b);
+    // Eén extra kans binnen het gewone venster, ook als de lijsttekst al door AI ging.
+    if ((jong && lang) || mislukt || vorige.detailHerstel === true) teTekst.push(b);
   }
   meetVerwerkingsfase("detailNodig", teTekst);
   const teTekstGekapt = teTekst.slice(0, inst.tekstMax);
@@ -1487,6 +1534,8 @@ async function draaiBinnenRun(deps) {
   // (niet Zaanstad Beraad) komt de besluitenlijst online (PDF). De code deelt hem in blokken, een
   // sterk model schrijft per blok een alinea, de code controleert die, en het geheel wordt één bericht.
   // Modus: NHANP_BESLUITENLIJST_MODUS (uit, schaduw = standaard, aan). Een fout stopt de run niet.
+  // Besluitenlijst en verslag lezen dezelfde vergadering binnen deze run.
+  const haalVergaderpagina = besluitenlijstModule.deelVergaderpagina();
   const besluitModus = besluitenlijstModule.leesModus(env);
   let besluitRecords = [];
   const schrijfBesluitStaat = async (staat, extra = {}) => schrijfJson("besluitenlijsten.json", { ...staat, modus: besluitModus, ...extra });
@@ -1529,7 +1578,7 @@ async function draaiBinnenRun(deps) {
         staat: bestaandeStaat,
         nu,
         vraagAI: vraagAI || undefined,
-        haalHtml: testDeps.haalHtml,
+        haalHtml: testDeps.haalHtml || haalVergaderpagina,
         haalPdfTekst: testDeps.haalPdfTekst,
         maxAI: Math.min(besluitenlijstModule.leesMaxAI(env), testDeps.vraagAI ? 99 : aiRuimte),
       });
@@ -1539,7 +1588,7 @@ async function draaiBinnenRun(deps) {
       runLog.zet("besluitenlijst", "modus", besluitModus);
       runLog.zet("besluitenlijst", "stats", uit.stats);
       for (const v of Object.values(uit.staat.vergaderingen)) {
-        if (v.fout && v.status !== "klaar") runLog.zet("besluitenlijst", `fout-${v.id.slice(0, 8)}`, v.fout);
+        if (v.fout && v.status !== "klaar") runLog.zet("besluitenlijst", `${v.foutOp === nu.toISOString() ? "fout" : "bewaarde-melding"}-${v.id.slice(0, 8)}`, v.fout);
       }
       if (besluitModus === "aan") besluitRecords = besluitenlijstModule.maakRecords(uit.staat, { nu });
     } catch (fout) {
@@ -1601,7 +1650,7 @@ async function draaiBinnenRun(deps) {
         besluitStaat,
         nu,
         vraagAI: vraagAI || undefined,
-        haalHtml: testDeps.haalHtml,
+        haalHtml: testDeps.haalHtml || haalVergaderpagina,
         haalPdfTekst: testDeps.haalPdfTekst,
         maxAI: Math.min(verslagModule.leesMaxAI(env), testDeps.vraagAI ? 99 : aiRuimte),
       });
@@ -1611,7 +1660,7 @@ async function draaiBinnenRun(deps) {
       runLog.zet("verslag", "modus", verslagModus);
       runLog.zet("verslag", "stats", uit.stats);
       for (const v of Object.values(uit.staat.vergaderingen)) {
-        if (v.fout && v.status !== "klaar") runLog.zet("verslag", `fout-${v.id.slice(0, 8)}`, v.fout);
+        if (v.fout && v.status !== "klaar") runLog.zet("verslag", `${v.foutOp === nu.toISOString() ? "fout" : "bewaarde-melding"}-${v.id.slice(0, 8)}`, v.fout);
       }
       if (verslagModus === "aan") verslagRecords = verslagModule.maakRecords(uit.staat, { nu });
     } catch (fout) {
@@ -1794,6 +1843,13 @@ async function draaiBinnenRun(deps) {
     bronStatus.diagnostiek = {
       ...(bronStatus.diagnostiek || {}),
       verwerking: fasen,
+      kwaliteit: meetKwaliteit({
+        berichten: ruwePerBron[id] || [],
+        verwerking: fasen,
+        detail: detailDiagnostiekPerBron[id]?.nieuws,
+        apart: opties.nietOphalen({ bronId: id }),
+        vorige: vorigeKwaliteit.get(id),
+      }),
     };
   }
   for (const [id, fasen] of Object.entries(detailDiagnostiekPerBron)) {

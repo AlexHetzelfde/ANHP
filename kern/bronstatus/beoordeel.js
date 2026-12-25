@@ -55,7 +55,9 @@ function blokkadeReden({ tellers, laatsteFout, nu, fouten = 0 }) {
   const wie = afgeleid.leverancier || "een bot-beveiliging";
   const wat = afgeleid.soort === "cloudflare-uitdaging" ? "een bot-controle (JavaScript-uitdaging)" : afgeleid.soort === "cloudflare-regel" ? "een regel voor bots of datacenter-adressen" : "een weigering";
   let tekst;
-  if (aanhoudend) {
+  if (afgeleid.zekerheid === "waarschijnlijk") {
+    tekst = `Verzoek geweigerd. Aanwijzingen voor ${wie}, oorzaak onbekend. ${opeenvolgend} run(s) achter elkaar sinds ${kortTijdstip(sinds)}.`;
+  } else if (aanhoudend) {
     tekst = `${wie} blokkeert ons met ${wat}, al ${opeenvolgend} runs achter elkaar sinds ${sinds.slice(0, 10)}. Dit gaat niet vanzelf over.`;
   } else {
     const delen = [
@@ -107,6 +109,12 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
     const reden = { ...c, nu: korteFout(laatsteFout.bericht), aantal: fouten };
     if (c.categorie === "vaste-blokkade") Object.assign(reden, blokkadeReden({ tellers, laatsteFout, nu, fouten }));
     return { status: fouten >= FOUT_STUK ? "stuk" : "letop", reden };
+  }
+  // Een kwaliteitswaarschuwing start geen automatische vervanging.
+  const k = tellers.diagnostiek?.kwaliteit;
+  if (!agenda && k?.aantal >= 3 && CATEGORIEEN[k.categorie]?.soort === "controle") {
+    const { tekst, tijdelijk } = CATEGORIEEN[k.categorie];
+    return { status: "letop", reden: { categorie: k.categorie, tekst, tijdelijk, aantal: k.aantal } };
   }
   // Bron die zijn lijst meldt: "geen nieuws" is hier gewoon gezond. Alleen een lijst zonder rijen niet.
   if (tellers.meldtLijst === true) {

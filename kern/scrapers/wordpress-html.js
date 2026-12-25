@@ -18,11 +18,12 @@ const { feedKandidaten } = require("./feed-varianten");
 
 const MAX_KANDIDATEN_MET_RETRY = 5;
 
-async function scrapeWordpress(bron) {
+async function scrapeWordpress(bron, opties) {
   let html;
   try {
     html = await haalOp(bron.url);
   } catch (fout) {
+    if (opties?.meldOphaalfout) throw fout;
     console.error(`[${bron.id}] Kon de pagina niet ophalen: ${fout.message}${oorzaakTekst(fout)}`);
     return [];
   }

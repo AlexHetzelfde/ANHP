@@ -23,6 +23,7 @@ const fs = require("fs/promises");
 const path = require("path");
 
 const bronnen = require("./gemeenten").bronnenVoor();
+const { metReserve } = require("./reservelijst");
 const { scraperVoorType } = require("../scrapers/scraper-register");
 const eersteGezien = require("./eerste-gezien");
 const { meldGelezen } = require("./leesverslag");
@@ -92,8 +93,9 @@ async function scrapeAlleBronnen(bronnenLijst = bronnen, opties = {}) {
 
     const startBron = Date.now();
     try {
+      const ophalen = () => bron.reserveLijst ? metReserve(bron, scraper, scraperVoorType) : scraper(bron);
       let berichten = await metTijdslimiet(
-        scraper(bron),
+        opties.meet ? opties.meet(bron, ophalen) : ophalen(),
         timeoutMs,
         `time-out na ${(timeoutMs / 1000).toFixed(1)}s bij ${bron.id}`
       );

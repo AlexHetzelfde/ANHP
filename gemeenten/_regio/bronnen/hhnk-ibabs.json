@@ -10,26 +10,10 @@
     "herschrijf": false
   },
   "scraper": {
-    "naam": "HHNK iBabs",
+    "naam": "HHNK iBabs — overzichten",
     "categorie": "lokaal",
-    "type": "gemini-recept",
+    "type": "ibabs-dashboard",
     "url": "https://hhnk.bestuurlijkeinformatie.nl/",
-    "detailSelector": "ol",
-    "selectors": {
-      "itemSelector": "#overviewsList tbody tr, .calendar-item",
-      "titelSelector": "th a, .calendar-item-label",
-      "linkSelector": "self",
-      "datumSelector": "td:nth-child(3), .sr-only",
-      "datumAttribuut": null,
-      "samenvattingSelector": null,
-      "fotoSelector": null,
-      "fotoAttribuut": null
-    },
-    "foto": {
-      "geen": true,
-      "gemeten": "2026-12-21"
-    },
-    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-21; platform iBabs (raadsinformatie); geen foto-route gevonden (foto.geen): de bron toont een grijs vak.",
     "alleenAgenda": true
   }
 }

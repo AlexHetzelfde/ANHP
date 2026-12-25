@@ -863,11 +863,36 @@ function bronDiagnostiekHtml(bron) {
     "scrape-fout": "De scrape is met een fout geëindigd.",
     "berichten-met-meldingen": "Er zijn berichten gevonden, maar de scraper meldde ook problemen.",
     "berichten-gevonden": "De scraper heeft berichten teruggegeven.",
+    "lijst-gelezen-geen-nieuwe-links": "De lijst is gelezen. Alle links waren al bekend.",
     "lijst-gelezen-geen-resultaten": "De lijst is gelezen, maar de scraper gaf daarna geen berichten terug (bijvoorbeeld door filters).",
     "melding-zonder-resultaten": "De scraper meldde een probleem en gaf geen berichten terug.",
     "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
   };
   const feiten = [];
+  if (d.reserveMislukt?.type) {
+    feiten.push(["Hoofdmethode mislukt", d.reserveMislukt.hoofd]);
+    feiten.push(["Reserve ook mislukt", d.reserveMislukt.type + " (" + d.reserveMislukt.reden + ")"]);
+  }
+  if (d.reserveLijst?.type) {
+    feiten.push(["Reservelijst gebruikt", d.reserveLijst.type]);
+    feiten.push(["Reden voor overschakelen", d.reserveLijst.reden]);
+  }
+  if (d.runnerHerstel) {
+    feiten.push(["Herstelpoging", "Op een tweede GitHub-runner"]);
+    const v = d.verbinding;
+    if (v?.eersteFout) feiten.push(["Verbinding in de voorronde", Array.isArray(v.eersteNetwerk) ? v.eersteNetwerk.join(", ") : v.eersteFout]);
+    if (v?.verbindingsfouten) feiten.push(["Mislukte verbindingen in de voorronde", String(v.verbindingsfouten)]);
+    if (v?.hostsMetVerbindingsfout) feiten.push(["Hosts met verbindingsuitval in deze voorronde", String(v.hostsMetVerbindingsfout)]);
+    if (Array.isArray(v?.voorrondeMs)) feiten.push(["Duur per mislukt verzoek", v.voorrondeMs.join(" / ") + " ms"]);
+    if (Array.isArray(v?.herstelMs)) feiten.push(["Duur mislukte herstelpoging", v.herstelMs.join(" / ") + " ms"]);
+    if (v?.tweedeFout) feiten.push(["Verbinding bij herstel", Array.isArray(v.tweedeNetwerk) ? v.tweedeNetwerk.join(", ") : v.tweedeFout]);
+  }
+  if (d.kwaliteit?.links) {
+    feiten.push(["Unieke links zonder datum", d.kwaliteit.zonderDatum + " van " + d.kwaliteit.links]);
+    if (d.kwaliteit.nieuwste) feiten.push(["Nieuwste datum op de lijst", formatteerDatum(d.kwaliteit.nieuwste)]);
+    if (d.kwaliteit.apart) feiten.push(["Artikeltekst", "Deze bron gebruikt geen aparte artikelcontrole."]);
+    if (d.kwaliteit.aantal) feiten.push(["Opeenvolgende kwaliteitsafwijkingen", String(d.kwaliteit.aantal)]);
+  }
   if (d.laatstePoging) feiten.push(["Laatste poging", formatteerDatum(d.laatstePoging)]);
   if (d.uitkomst) feiten.push(["Uitkomst", labels[d.uitkomst] || d.uitkomst]);
   if (Number.isFinite(Number(d.ruweBerichten))) feiten.push(["Berichten teruggegeven door scraper", String(Number(d.ruweBerichten))]);
@@ -876,9 +901,14 @@ function bronDiagnostiekHtml(bron) {
   const detailRegel = (naam, s) => {
     if (!s || typeof s !== "object") return "";
     const n = (sleutel) => Number(s[sleutel]) || 0;
-    return "<p><strong>" + escapeHtml(naam) + ":</strong> " + n("totaal") + " pagina's gecontroleerd; " +
-      n("opgehaald") + " met langere artikeltekst, " + n("fouten") + " fouten, " +
-      n("geenTekst") + " zonder bruikbare tekst, " + n("overgeslagen") + " overgeslagen.</p>";
+    const redenen = Object.entries(s.foutredenen || {}).map(([reden, aantal]) =>
+      (Number(aantal) || 0) + "× " + escapeHtml(reden)).join(", ");
+    return "<p><strong>" + escapeHtml(naam) + "</strong> " + n("totaal") + " berichten, " +
+      n("opgehaald") + " met langere artikeltekst, " + n("fouten") + " fouten" +
+      (redenen ? " (" + redenen + ")" : "") +
+      (Array.isArray(s.verbindingssignalen) ? " [" + escapeHtml(s.verbindingssignalen.join(", ")) + "]" : "") + ", " +
+      n("geenTekst") + " zonder extra tekst, " + n("overgeslagen") + " overgeslagen" +
+      (n("naVerbindingsstop") ? " (waarvan " + n("naVerbindingsstop") + " na verbindingsuitval)" : "") + ".</p>";
   };
   const lf = d.laatsteFout;
   const laatsteFout = lf && lf.bericht
@@ -913,7 +943,7 @@ function bronDiagnostiekHtml(bron) {
   if (!feiten.length && !laatsteFout && !meldingenHtml && !d.nieuwsDetail && !d.agendaDetail && !runLink && !verwerkingsHtml) return "";
   return '<details class="bronstatus-techniek bronstatus-diagnostiek"><summary>Diagnostiek laatste poging</summary>' +
     (feiten.length ? '<dl class="bronstatus-feiten">' + feiten.map(([k, v]) => "<div><dt>" + escapeHtml(k) + "</dt><dd>" + escapeHtml(v) + "</dd></div>").join("") + "</dl>" : "") +
-    verwerkingsHtml + detailRegel("Nieuwsdetailpagina's", d.nieuwsDetail) + detailRegel("Agendadetailpagina's", d.agendaDetail) +
+    verwerkingsHtml + (d.kwaliteit?.apart ? "" : detailRegel("Nieuwsdetailpagina's", d.nieuwsDetail)) + detailRegel("Agendadetailpagina's", d.agendaDetail) +
     laatsteFout + meldingenHtml + runLink + "</details>";
 }
 

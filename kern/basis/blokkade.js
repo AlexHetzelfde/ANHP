@@ -114,7 +114,7 @@ function controleAanbieder(status, headers) {
  *  - cloudflare-regel     : Cloudflare weigert het verzoek zonder uitdaging (regel voor bots of datacenter-adressen).
  *  - anubis-uitdaging     : Anubis toont een menselijke controle voordat de pagina wordt vrijgegeven.
  *  - waf                  : een andere firewall (leverancier staat erbij als die herkenbaar is).
- *  - te-druk              : 429 of een retry-after: te veel verzoeken, het komt later vanzelf goed.
+ *  - te-druk              : 429: te veel verzoeken, het komt later vanzelf goed.
  *  - toegang-geweigerd    : 401 of 403 zonder verdere aanwijzing (meestal een botregel op de webserver).
  *  - overbelast           : 502/503/504: de server zelf heeft problemen, geen weigering.
  */
@@ -176,10 +176,19 @@ function classificeerBlokkade(signalen) {
       zekerheid: "sterk",
       bewijs: bewijsUit(signalen),
       tekst: "Anubis vraagt een menselijke controle voordat de pagina wordt getoond",
-      advies: "De gewone aanvraag krijgt een botcontrole. Probeer een andere User-Agent en controleer of een RSS-feed of API wel bereikbaar is.",
+      advies: "Deze aanvraag kreeg een botcontrole. Controleer of de beheerder een toegankelijke feed of API aanbiedt.",
     };
   }
 
+  // Een wachttijd bij een serverfout zegt niets over het aantal verzoeken.
+  if (status >= 500 && h["retry-after"]) {
+    return {
+      soort: "overbelast",
+      leverancier: leverancierUit(signalen) || (isCloudflare ? "Cloudflare" : null),
+      tekst: `Serverfout (HTTP ${status}) met een opgegeven wachttijd (Retry-After: ${h["retry-after"]})`,
+      advies: "Respecteer de wachttijd en controleer de volgende run.",
+    };
+  }
   if (status === 429 || (h["retry-after"] && status !== 403)) {
     return {
       soort: "te-druk",
@@ -214,7 +223,7 @@ function classificeerBlokkade(signalen) {
       leverancier: "Cloudflare",
       zekerheid: "waarschijnlijk", // wel Cloudflare, maar zonder uitdaging: de reden van de weigering zien we niet
       bewijs: bewijsUit(signalen),
-      tekst: `Cloudflare weigert dit verzoek (HTTP ${status}), waarschijnlijk een regel voor bots of datacenter-adressen`,
+      tekst: `Cloudflare weigert dit verzoek (HTTP ${status}). De precieze reden is onbekend`,
       advies: "Probeer de feed of sitemap van de site, of een andere ophaalroute; de beheerder van de site kan GitHub-verkeer toestaan.",
     };
   }

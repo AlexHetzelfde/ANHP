@@ -30,7 +30,7 @@ const fs = require("fs");
 const path = require("path");
 const cheerio = require("cheerio");
 const { oorzaakTekst, kalenderdagAmsterdam, vandaagAmsterdam, MAX_LEEFTIJD_DAGEN } = require("../basis/hulpmiddelen");
-const { meldGelezen } = require("../basis/leesverslag");
+const { meldGelezen, meldLijstFout } = require("../basis/leesverslag");
 const { bouwReeksen, locatieNaam, plaatsUit, soortVanTitel, volgendeDagVan } = require("../verwerking/camera-reeks");
 
 // Zelfde map als gedeeld.js (hier niet geïmporteerd: gedeeld.js laadt het register, dat deze scraper).
@@ -178,11 +178,16 @@ function bouwSamenvatting(b) {
 // ---------------------------------------------------------------------------
 
 async function haalTekst(url) {
+  return require("../basis/overheid").lees(url, haalOrigineel);
+}
+
+async function haalOrigineel(url) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(url, { headers: { "User-Agent": GEBRUIKERSAGENT }, signal: controller.signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    require("../basis/antwoord").noteerAntwoord(response);
     return await response.text();
   } finally {
     clearTimeout(timer);
@@ -228,10 +233,21 @@ async function scrapeCamera(bron) {
 
   let feed = [];
   try {
-    feed = leesFeed(await haalTekst(bron.url));
+    feed = await require("../basis/antwoord").leesLijst(
+      () => haalTekst(bron.url),
+      xml => {
+        const root = cheerio.load(xml, { xmlMode: true }).root().children().first()[0]?.name;
+        if (!["rss", "feed"].includes(root) || (!xml.includes("</" + root + ">") && !/<feed\b[^>]*\/>\s*$/.test(xml))) {
+          throw new Error("Ongeldige RSS- of Atom-feed");
+        }
+        return leesFeed(xml);
+      }, "Ongeldige RSS- of Atom-feed"
+    );
     meldGelezen(bron.id, feed.length); // de feed is gelezen: ook zonder nieuwe besluiten werkt de bron
   } catch (fout) {
-    console.error(`[${bron.id}] RSS-feed ophalen mislukt: ${fout.message}${oorzaakTekst(fout)}`);
+    const bericht = `RSS-feed ophalen mislukt: ${fout.message}${oorzaakTekst(fout)}`;
+    meldLijstFout(bron.id, bericht);
+    console.error(`[${bron.id}] ${bericht}`);
   }
   const cameraItems = feed.filter(
     (i) => i.link && /cameratoezicht/i.test(i.beschrijving) && (kalenderdagAmsterdam(i.pubdateIso) || "9999-99-99") >= CAMERA_VANAF

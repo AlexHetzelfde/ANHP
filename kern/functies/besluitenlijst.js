@@ -545,6 +545,15 @@ function maakBatches(blokken) {
 const GEBRUIKERSAGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
+// Eén resultaat per URL, ook bij een weigering. Een volgende run begint leeg.
+function deelVergaderpagina(haal = standaardHaalHtml) {
+  const paginas = new Map();
+  return url => {
+    if (!paginas.has(url)) paginas.set(url, Promise.resolve().then(() => haal(url)));
+    return paginas.get(url);
+  };
+}
+
 async function standaardHaalHtml(url) {
   const { haalOp } = require("../basis/hulpmiddelen");
   return haalOp(url, 2);
@@ -617,7 +626,14 @@ async function draaiBesluitenlijst(o) {
     v.laatsteCheck = nu.toISOString();
     try {
       const bijlage = kiesBesluitenlijst(leesBijlagen(await haalHtml(v.url)));
-      if (!bijlage) continue; // nog niet gepubliceerd
+      if (!bijlage) {
+        // De pagina is weer bereikbaar. Houd de pogingenteller voor de PDF intact.
+        if (!v.docUrl && /^HTTP (?:4|5)\d\d\b/.test(v.fout || '')) {
+          v.fout = null;
+          delete v.foutOp;
+        }
+        continue;
+      }
       v.docNaam = bijlage.naam;
       v.docUrl = bijlage.url;
       const tekst = await haalPdfTekst(bijlage.url, log);
@@ -628,10 +644,12 @@ async function draaiBesluitenlijst(o) {
       v.status = "pdf";
       v.gevondenOp = nu.toISOString();
       v.fout = null;
+      delete v.foutOp;
       stats.besluitenlijstGevonden++;
     } catch (fout) {
       v.pogingenPdf = (v.pogingenPdf || 0) + 1;
       v.fout = String(fout && fout.message).slice(0, 300);
+      v.foutOp = nu.toISOString();
       stats.fouten++;
       log.warn && log.warn(`[besluitenlijst] ${v.url}: ${v.fout}`);
       if (v.pogingenPdf >= MAX_POGINGEN_PDF) v.status = "mislukt";
@@ -790,6 +808,7 @@ function maakRecords(staat, { nu = new Date() } = {}) {
 }
 
 module.exports = {
+  deelVergaderpagina,
   standaardHaalHtml,
   standaardHaalPdfTekst,
   datumLang,
