@@ -195,7 +195,8 @@ async function verwerk(regel, basisCtx, uit) {
     // Een onbevestigde bron (toegevoegd toen de site zich niet liet lezen) is nooit bewezen: die wordt bij elke nieuwe
     // aanvraag opnieuw uitgezocht, ook zonder "vervangen".
     const vervang = instellingen.vervang === true || bestaand.onbevestigd === true;
-    if (!vervang && oordeel.infra && oordeel.codes?.includes("artikelcontrole-onvolledig")) {
+    if ((oordeel.verbinding && !instellingen.vervang) ||
+        (!vervang && oordeel.infra && oordeel.codes?.includes("artikelcontrole-onvolledig"))) {
       uit.status = "uitgesteld";
       uit.reden = "Bestaande bron behouden. " + oordeel.redenen.join(" ");
       return;
@@ -218,10 +219,17 @@ async function verwerk(regel, basisCtx, uit) {
     );
   }
 
-  const isFeed = ctx.feedStatus.has(regel.url) ? ctx.feedStatus.get(regel.url) : await deps.isDirecteFeed(regel.url);
+  let uitval = ctx.feedUitval?.get(regel.url);
+  const isFeed = ctx.feedStatus.has(regel.url) ? ctx.feedStatus.get(regel.url)
+    : await deps.isDirecteFeed(regel.url, null, false, v => { uitval = v; });
   // Een iBabs-rapport of -kalender heeft een eigen ontdekking zonder Gemini (zie ibabs-ontdekking.js).
   const platformVooraf = herkenPlatform({ url: regel.url });
   const eigenOntdekking = platformVooraf.platform !== null && platformVooraf.adapter === true;
+  if (!isFeed && !eigenOntdekking && !instellingen.apiKey && uitval) {
+    uit.status = "uitgesteld";
+    uit.reden = require("../basis/verbinding").omschrijving(uitval) + " Het feedtype kon niet worden gecontroleerd.";
+    return;
+  }
   if (!isFeed && !eigenOntdekking && !instellingen.apiKey) {
     uit.status = "mislukt";
     uit.reden = deps.GEMINI_VERPLICHT_MELDING || "GEMINI_API_KEY ontbreekt. Voor een gewone HTML-pagina heeft het toevoegen van een bron Gemini nodig.";
@@ -287,7 +295,7 @@ async function verwerk(regel, basisCtx, uit) {
   if (ctx.breaker.zag429) ctx.breaker.gestopt = true;
 
   if (!gevonden.bron) {
-    uit.status = "mislukt";
+    uit.status = gevonden.uitgesteld ? "uitgesteld" : "mislukt";
     uit.reden = gevonden.fout || "Geen enkele methode kon deze bron bewijsbaar ophalen.";
     uit.rapport = deps.maakRapport ? String(deps.maakRapport({ url: regel.url, id, verslag: gevonden.verslag, fout: gevonden.fout, platform: gevonden.platform, keuze: gevonden.keuze }) || "").slice(0, 6000) : "";
     (gevonden.info || []).forEach((t) => uit.info.push(t));
@@ -538,16 +546,18 @@ async function verwerkRij(regels, instellingen, ctx) {
 
   // Welke urls zijn feeds? Die kosten geen AI-verzoek en gaan eerst.
   const feedStatus = new Map();
+  const feedUitval = new Map();
+  const bekendeFeeds = new Set(gemeenten.alleBronnen().filter(x => x.bron.ophaalroute === "anhp-user-agent").map(x => x.bron.url));
   for (const r of aanBod) {
     try {
-      feedStatus.set(r.url, Boolean(await deps.isDirecteFeed(r.url)));
+      feedStatus.set(r.url, Boolean(await deps.isDirecteFeed(r.url, null, bekendeFeeds.has(r.url), v => feedUitval.set(r.url, v))));
     } catch {
       feedStatus.set(r.url, false);
     }
   }
   const volgorde = [...aanBod.filter((r) => feedStatus.get(r.url)), ...aanBod.filter((r) => !feedStatus.get(r.url))];
 
-  const c = { ...ctx, instellingen, feedStatus, breaker: { gestopt: false, zag429: false } };
+  const c = { ...ctx, instellingen, feedStatus, feedUitval, breaker: { gestopt: false, zag429: false } };
   const uitkomsten = [];
   for (let i = 0; i < volgorde.length; i++) {
     const regel = volgorde[i];

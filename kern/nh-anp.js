@@ -567,6 +567,7 @@ async function draaiBinnenRun(deps) {
         totaal: getal("totaal"), opgehaald: getal("opgehaald"), metTekst: getal("metTekst"),
         geenTekst: getal("geenTekst"), fouten: getal("fouten"), overgeslagen: getal("overgeslagen"), metFoto: getal("metFoto"),
         ...(statistiek.foutredenen ? { foutredenen: { ...statistiek.foutredenen } } : {}),
+        ...(getal("naVerbindingsstop") ? { naVerbindingsstop: getal("naVerbindingsstop") } : {}),
       };
     }
   };

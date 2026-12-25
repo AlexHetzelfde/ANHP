@@ -628,10 +628,11 @@ async function eenVerzoek(fetchUrl, fetchOpties, timeoutMs, meldUrl = fetchUrl) 
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
     let response;
+    const begin = performance.now();
     try {
       response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
     } catch (fout) {
-      runnerHerstel.observeer(fetchUrl, fetchOpties, fout);
+      runnerHerstel.observeer(fetchUrl, fetchOpties, fout, Math.round(performance.now() - begin));
       throw fout;
     }
     runnerHerstel.observeer(fetchUrl, fetchOpties);
@@ -1564,11 +1565,16 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
   async function verwerkHost(host, lijst) {
     let netwerkFoutenAchtereen = 0;
     let hostGestopt = false;
+    let alleenVerbinding = true;
     for (let i = 0; i < lijst.length; i++) {
       const b = lijst[i];
       const s = stat(b.bronId);
       if (hostGestopt) {
         s.overgeslagen++;
+        if (alleenVerbinding) {
+          b.detailUitgesteld = true;
+          s.naVerbindingsstop = (s.naVerbindingsstop || 0) + 1;
+        }
         if (!b.tekstBron) b.tekstBron = "lijst";
         continue;
       }
@@ -1588,6 +1594,7 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
           : haalTekst;
         const uit = await leesTekst(b.url, { titel: b.titel, detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
         netwerkFoutenAchtereen = 0;
+        alleenVerbinding = true;
         if (uit && uit.foto && !b.foto) {
           b.foto = uit.foto;
         }
@@ -1612,7 +1619,15 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
             (verbinding || fout.name === "AbortError" || /^timeout na /i.test(fout.message))) b.detailVerbindingMislukt = true;
         if (!b.tekstBron) b.tekstBron = "lijst";
         if (s.fouten <= 5) log.warn(`[${b.bronId}] Tekst/foto ophalen mislukt voor ${b.url}: ${fout.message}${oorzaakTekst(fout)} — het bericht gaat door met de lijstgegevens.`);
-        netwerkFoutenAchtereen = isNetwerkFout(fout) ? netwerkFoutenAchtereen + 1 : 0;
+        // Een stop na uitsluitend verbindingsfouten laat nog niet bezochte
+        // URL's in aanmerking komen. Geen extra poging bij HTTP of TLS.
+        if (isNetwerkFout(fout) || b.detailVerbindingMislukt) {
+          netwerkFoutenAchtereen++;
+          alleenVerbinding = alleenVerbinding && !!b.detailVerbindingMislukt;
+        } else {
+          netwerkFoutenAchtereen = 0;
+          alleenVerbinding = true;
+        }
         if (netwerkFoutenAchtereen >= MAX_NETWERKFOUTEN_ACHTEREEN) {
           hostGestopt = true;
           log.warn(`[${b.bronId}] ${host} gaf ${MAX_NETWERKFOUTEN_ACHTEREEN} keer achter elkaar een netwerkfout; de overige berichten van deze site houden hun lijstgegevens.`);
@@ -1652,6 +1667,7 @@ function tekstStatistiekRegel(s) {
   if (s.geenTekst) delen.push(`${s.geenTekst} pagina('s) zonder bruikbare tekst`);
   if (s.fouten) delen.push(`${s.fouten} mislukt` + (s.foutredenen ? " (" + beschrijfFouten(s.foutredenen) + ")" : ""));
   if (s.overgeslagen) delen.push(`${s.overgeslagen} overgeslagen`);
+  if (s.naVerbindingsstop) delen.push(`${s.naVerbindingsstop} na verbindingsuitval`);
   if (s.metFoto) delen.push(`${s.metFoto} met foto`);
   return `${s.metTekst} van ${s.totaal} met artikeltekst (${delen.join(", ")})`;
 }

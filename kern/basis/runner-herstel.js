@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const context = new AsyncLocalStorage();
 const typen = new Set(["rss", "wordpress-html", "gemini-recept", "generieke-lijst", "wp-rest"]);
-const netwerk = new Set(["ECONNREFUSED", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH"]);
+const { bekend, verbindingsfout } = require("./verbinding");
 
 function geschikt(b) {
   return typen.has(b.type) && b.soort !== "agenda" && !b.verzoek && (!b.ophaalroute || b.ophaalroute === "anhp-user-agent") &&
@@ -13,25 +13,21 @@ function geschikt(b) {
 
 // Alleen directe GET's naar de geconfigureerde lijst. Een ander antwoord
 // (ook een lege 200, HTTP-fout of certificaatfout) sluit overdracht uit.
-function observeer(url, opties, fout) {
+function observeer(url, opties, fout, duurMs) {
   const c = context.getStore();
   if (!c || url !== c.url || opties.method || opties.body !== undefined) return;
-  const oorzaak = fout?.cause;
-  const codes = oorzaak?.errors?.length ? oorzaak.errors.map(e => e.code) : [oorzaak?.code];
-  if (codes.every(code => netwerk.has(code))) {
-    c.code ||= codes[0];
-    // Node kan meerdere fouten per aanvraag teruggeven. Bewaar alleen
-    // de adresfamilie en bekende foutcodes, nooit het adres zelf.
-    for (const e of oorzaak.errors?.length ? oorzaak.errors : [oorzaak]) {
-      const familie = require("node:net").isIP(e.address || "");
-      if (!familie || e.syscall !== "connect") continue;
-      c.netwerk ||= [];
-      const regel = "IPv" + familie + " " + e.code;
-      if (!c.netwerk.includes(regel)) c.netwerk.push(regel);
-    }
-    c.mislukt = (c.mislukt || 0) + 1;
+  const meting = verbindingsfout(fout);
+  if (!meting) {
+    c.uitsluiten = true;
+    return;
   }
-  else c.uitsluiten = true;
+  c.code ||= meting.code;
+  if (Number.isSafeInteger(duurMs) && duurMs >= 0) {
+    c.duurMs ||= [];
+    if (c.duurMs.length < 6) c.duurMs.push(duurMs);
+  }
+  if (meting.netwerk.length) c.netwerk = [...new Set([...(c.netwerk || []), ...meting.netwerk])];
+  c.mislukt = (c.mislukt || 0) + 1;
 }
 
 function sleutel(env) {
@@ -46,7 +42,7 @@ async function lees(env) {
     const map = new Map();
     for (const r of data.lijsten) {
       if (!r.id || map.has(r.id) || !Array.isArray(r.items) || r.items.some(b => b.bronId !== r.id) ||
-          !Array.isArray(r.regels) || (r.herstel && (r.items.length || !netwerk.has(r.herstel)))) {
+          !Array.isArray(r.regels) || (r.herstel && (r.items.length || !bekend(r.herstel)))) {
         throw Error("ongeldige lijst");
       }
       map.set(r.id, r);
@@ -101,13 +97,20 @@ function maakRonde(env, invoer) {
       const herstel = !items.length && !blokkade && !m?.uitsluiten && m?.code &&
         (fout || meldingen.length) ? m.code : null;
       return { id: b.id, url: b.url, tijd: m?.tijd, items, fout, regels: meldingen, herstel,
-        ...(herstel ? { verbindingsfouten: m.mislukt, netwerk: m.netwerk } : {}),
+        ...(herstel ? { verbindingsfouten: m.mislukt, netwerk: m.netwerk, duurMs: m.duurMs } : {}),
         agenda: agenda.get(b.id), pogingen: pogingen.get(b.id) || 1, blokkade };
     });
     console.log("Voorronde:", lijsten.length, "lijsten, herstel nodig:", lijsten.filter(x => x.herstel).map(x => x.id));
     await fs.writeFile(env.NHANP_UITVOER, JSON.stringify({ sleutel: sleutel(env), lijsten }));
   }
   function voegSamen(bronnen, ruwe, fouten, regels, pogingen, agenda) {
+    // De lijst is al op een andere runner gelezen. Activeer dezelfde bewaarde
+    // identificatie hier voor datum- en artikelverzoeken uit de bronconfiguratie.
+    for (const bron of bronnen) {
+      if (bewaard.has(bron.id) && bron.ophaalroute === "anhp-user-agent") {
+        require("../scrapers/scraper-register").pasOphaalrouteToe(bron);
+      }
+    }
     for (const [id, r] of bewaard) {
       ruwe.push(...r.items);
       if (r.fout) fouten.set(id, r.fout);
@@ -134,6 +137,8 @@ function maakRonde(env, invoer) {
       eersteFout: invoer.get(id).herstel,
       ...(invoer.get(id).verbindingsfouten ? { verbindingsfouten: invoer.get(id).verbindingsfouten } : {}),
       hostsMetVerbindingsfout: hosts.size,
+      ...(invoer.get(id).duurMs?.length ? { voorrondeMs: invoer.get(id).duurMs } : {}),
+      ...(!tweede?.uitsluiten && tweede?.duurMs?.length ? { herstelMs: tweede.duurMs } : {}),
       ...(invoer.get(id).netwerk?.length ? { eersteNetwerk: invoer.get(id).netwerk } : {}),
       ...(!tweede?.uitsluiten && tweede?.netwerk?.length ? { tweedeNetwerk: tweede.netwerk } : {}),
       ...(!tweede?.uitsluiten && tweede?.code ? { tweedeFout: tweede.code } : {}),

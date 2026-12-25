@@ -17,6 +17,7 @@
 const cheerio = require("cheerio");
 const { haalOp, oorzaakTekst, isNetwerkFout, startResponsCache, stopResponsCache, gelukteRoute, gelukteHosts } = require("../basis/hulpmiddelen");
 const { blokkadeCode, beschrijfBlokkade } = require("../basis/blokkade");
+const { verbindingsfout, omschrijving } = require("../basis/verbinding");
 const { leesSiteNaam } = require("../basis/sitenaam");
 const { bewijsDatumUitUrl } = require("./datum-uit-url");
 const { zoekFotoRoute } = require("./foto-ladder");
@@ -86,7 +87,7 @@ function rangschikRestTypes(types, pad, hints = new Set()) {
  * controleer of de eerste 2000 tekens een feed-root bevatten. Geen Gemini
  * nodig — de feed is zijn eigen referentie.
  */
-async function isDirecteFeed(url, logBijOntdekking = null, identificeerAnhp = false) {
+async function isDirecteFeed(url, logBijOntdekking = null, identificeerAnhp = false, bijUitval) {
   try {
     const tekst = await haalOp(url, 1, { stil: true, identificeerAnhp });
     return /<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000));
@@ -97,8 +98,10 @@ async function isDirecteFeed(url, logBijOntdekking = null, identificeerAnhp = fa
     if (logBijOntdekking && ms > 0 && ms <= 65000) {
       logBijOntdekking.log("Retry-After: wacht " + Math.ceil(ms / 1000) + " seconden voor de hercontrole.");
       await new Promise((klaar) => setTimeout(klaar, ms + 20));
-      return isDirecteFeed(url, null, fout.status === 520);
+      return isDirecteFeed(url, null, fout.status === 520, bijUitval);
     }
+    const verbinding = verbindingsfout(fout);
+    if (verbinding && bijUitval) bijUitval(verbinding);
     return false;
   }
 }
@@ -710,6 +713,16 @@ async function ontdekBronIntern(opties) {
     // De dagelijkse scraper gebruikt alleen een route die eerder expliciet is bewezen en opgeslagen.
     html = await haalOp(url, 3, { firefoxFallback: true, browser: opties.browser || undefined });
   } catch (fout) {
+    // Bij een bevestigde verbindingsfout helpt het niet om een reeks paden
+    // op dezelfde host te raden. Zonder antwoord is ook het brontype onbekend.
+    const verbinding = verbindingsfout(fout);
+    if (verbinding) {
+      const reden = omschrijving(verbinding) + " Broncontrole uitgesteld. Er is geen ophaalmethode vastgesteld.";
+      log.log(reden);
+      verslag.push({ stap: "pagina-ophalen", kandidaat: url, uitkomst: "onbewezen", redenen: [reden],
+        waarschuwingen: [], aantal: 0, codes: ["verbinding-voor-http", verbinding.code] });
+      return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: reden, uitgesteld: true, verbinding };
+    }
     // Een blokkade (403, 429), serverfout (5xx) of echte netwerkfout (zoals ETIMEDOUT):
     // de site laat zich nu niet lezen, maar dat zegt niets over de bron zelf. Probeer daarom eerst een feed
     // op een alternatieve URL. Lukt dat niet, dan wordt de bron onbevestigd bewaard en kan een latere run

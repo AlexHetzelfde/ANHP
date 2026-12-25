@@ -936,7 +936,7 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
       // De eerste tekst was alleen een inleiding. Een aangevulde tekst onder
       // dezelfde kop is geen redactionele update en behoudt id en publicatietijd.
       vorige = { ...vorige };
-      delete vorige.detailHerstel;
+      if (!b.detailUitgesteld) delete vorige.detailHerstel;
       if (b.tekstBron === "artikel" && b.bronId === vorige.bronId &&
           opschonen(b.titel) === opschonen(vorige.bronTitel) && tekst.length > vorige.bronLengte) {
         const record = maakBerichtRecord(b, profiel, vorige.versie, tekst, nu);
@@ -972,7 +972,7 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
     }
 
     const record = maakBerichtRecord(b, profiel, versie, tekst, nu);
-    if (!vorige && b.detailVerbindingMislukt) record.detailHerstel = true;
+    if (!vorige && (b.detailVerbindingMislukt || b.detailUitgesteld)) record.detailHerstel = true;
     nieuwe.push({ record, invoer: maakInvoer(record, b, profiel, tekst), agenda: maakAgendaInvoer(record, b, volledig) });
   }
 
@@ -1244,7 +1244,7 @@ function voegBerichtenSamen(bestaand, nieuwe, nu = new Date()) {
     // Behoud een eerdere goede bewerking als de AI tijdens artikelherstel uitvalt.
     if (oud?.detailHerstel && (oud.ai || oud.analyse) && !r.ai && !r.analyse) {
       const bewaard = { ...oud, gecontroleerdOp: r.gecontroleerdOp, bronLengte: r.bronLengte, woorden: r.woorden, afgekapt: r.afgekapt };
-      delete bewaard.detailHerstel;
+      if (!r.detailHerstel) delete bewaard.detailHerstel;
       perId.set(r.id, bewaard);
     } else perId.set(r.id, r);
   }

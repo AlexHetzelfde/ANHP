@@ -392,7 +392,7 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     return { id: bron.id, uitkomst: "ongewijzigd", detail: melding };
   }
 
-  if (bestaandeTest?.codes?.includes("artikelcontrole-onvolledig") && bestaandeTest.infra) {
+  if (bestaandeTest?.verbinding || (bestaandeTest?.codes?.includes("artikelcontrole-onvolledig") && bestaandeTest.infra)) {
     const detail = bestaandeTest.redenen.join(" ") + " De opgeslagen methode blijft behouden.";
     console.log("  " + detail);
     return { id: bron.id, uitkomst: "overgeslagen", detail };
@@ -416,6 +416,10 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     uit.bron.ontdekUrl = bron.ontdekUrl;
   }
 
+  if (uit.uitgesteld && uit.verbinding) {
+    console.log("  " + uit.fout);
+    return { id: bron.id, uitkomst: "overgeslagen", detail: uit.fout };
+  }
   if (!uit.bron) {
     console.log(`  Niets haalde de poort: ${uit.fout}`);
     return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, uit, gezondheid, undefined, aanleiding) };

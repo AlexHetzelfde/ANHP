@@ -882,6 +882,9 @@ function bronDiagnostiekHtml(bron) {
     const v = d.verbinding;
     if (v?.eersteFout) feiten.push(["Verbinding in de voorronde", Array.isArray(v.eersteNetwerk) ? v.eersteNetwerk.join(", ") : v.eersteFout]);
     if (v?.verbindingsfouten) feiten.push(["Mislukte verbindingen in de voorronde", String(v.verbindingsfouten)]);
+    if (v?.hostsMetVerbindingsfout) feiten.push(["Hosts met verbindingsuitval in deze voorronde", String(v.hostsMetVerbindingsfout)]);
+    if (Array.isArray(v?.voorrondeMs)) feiten.push(["Duur per mislukt verzoek", v.voorrondeMs.join(" / ") + " ms"]);
+    if (Array.isArray(v?.herstelMs)) feiten.push(["Duur mislukte herstelpoging", v.herstelMs.join(" / ") + " ms"]);
     if (v?.tweedeFout) feiten.push(["Verbinding bij herstel", Array.isArray(v.tweedeNetwerk) ? v.tweedeNetwerk.join(", ") : v.tweedeFout]);
   }
   if (d.kwaliteit?.links) {
@@ -903,7 +906,8 @@ function bronDiagnostiekHtml(bron) {
     return "<p><strong>" + escapeHtml(naam) + "</strong> " + n("totaal") + " berichten, " +
       n("opgehaald") + " met langere artikeltekst, " + n("fouten") + " fouten" +
       (redenen ? " (" + redenen + ")" : "") + ", " +
-      n("geenTekst") + " zonder extra tekst, " + n("overgeslagen") + " overgeslagen.</p>";
+      n("geenTekst") + " zonder extra tekst, " + n("overgeslagen") + " overgeslagen" +
+      (n("naVerbindingsstop") ? " (waarvan " + n("naVerbindingsstop") + " na verbindingsuitval)" : "") + ".</p>";
   };
   const lf = d.laatsteFout;
   const laatsteFout = lf && lf.bericht

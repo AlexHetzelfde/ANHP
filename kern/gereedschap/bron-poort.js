@@ -16,6 +16,7 @@
 //    officielebekendmakingen stil worden toegevoegd terwijl de AI alleen
 //    een nietszeggende code te zien krijgt.
 
+const { verbindingsfout, omschrijving } = require("../basis/verbinding");
 const { foutLabel, beschrijfFouten } = require("../basis/ophaalfout");
 const { scraperVoorType } = require("../scrapers/scraper-register");
 const {
@@ -533,16 +534,19 @@ async function voerBrontestUit(bron, opties) {
     berichten = await draaiScraper(bron);
   } catch (fout) {
     const label = foutLabel(fout);
-    const infra = isNetwerkFout(fout) || fout.onverwachteHtml === true || fout.controleSignaal === true ||
+    const verbinding = verbindingsfout(fout);
+    const infra = !!verbinding || isNetwerkFout(fout) || fout.onverwachteHtml === true || fout.controleSignaal === true ||
       /^(?:HTTP (?:401|403|408|429|5\d\d)|time-out|ETIMEDOUT|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|UND_ERR_CONNECT_TIMEOUT)$/.test(label);
     return {
       geslaagd: false,
       infra,
+      ...(verbinding ? { verbinding } : {}),
       twijfel: false,
       rustig: false,
       aantal: 0,
       codes: [infra ? "site-onbereikbaar" : "scraper-fout", ...(label !== "onbekend" ? [(fout.fase || "lijst") + "-" + label.toLowerCase().replace(/ /g, "-")] : [])],
       redenen: [
+        verbinding ? omschrijving(verbinding) + " De ophaalmethode kon niet worden beoordeeld." :
         fout.onverwachteHtml || fout.controleSignaal
           ? `De lijst gaf HTML in plaats van gegevens. ${fout.message}`
           : infra
