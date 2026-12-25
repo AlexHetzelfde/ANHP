@@ -156,3 +156,22 @@ test("herstel meet verschillende hosts en onderscheidt twee time-outs van een on
   assert.deepEqual(ronde.diagnose('1'),{eersteFout:'ETIMEDOUT',hostsMetVerbindingsfout:2});
   assert.equal(ronde.diagnose('ander'),null);
 });
+
+test("officiële documentlink komt ook op de tweede runner bij het juiste bericht", async t => {
+  const overheid = require("../basis/overheid");
+  const url = "https://zoek.officielebekendmakingen.nl/gmb-2026-321.html";
+  const doc = "https://repository.overheid.nl/frbr/officielepublicaties/gmb/2026/gmb-2026-321/1/html/gmb-2026-321.html";
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(),"runner-overheid-"));
+  t.after(() => fs.rm(dir,{recursive:true,force:true}));
+  const pad = path.join(dir,"lijst.json");
+  const env = {GITHUB_RUN_ID:"9", GITHUB_SHA:"abc", NHANP_GEMEENTE:"test"};
+  const eerste = maakRonde({...env,NHANP_UITVOER:pad},new Map());
+  overheid.onthoud(url,doc);
+  await eerste.schrijf([bron],[{bronId:bron.id,url}],new Map(),new Map(),new Map(),new Map(),()=>null);
+  overheid.onthoud(url,doc.replace("/1/html/","/2/html/"));
+  const tweede = maakRonde(env,await lees({...env,NHANP_INVOER:pad}));
+  assert.deepEqual(tweede.selecteer([bron]),[]);
+  const items = [];
+  tweede.voegSamen([bron],items,new Map(),new Map(),new Map(),new Map());
+  assert.equal(overheid.documentUrl(items[0].url),doc);
+});

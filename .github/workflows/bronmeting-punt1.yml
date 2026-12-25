@@ -32,31 +32,15 @@ jobs:
           const overheid=require('./basis/overheid')
           const assert=require('node:assert/strict')
           ;(async()=>{
-          for(const id of ['bekendmakingen','zaanstad-camera']){
-           const b={id,...require('../gemeenten/zaanstad/bronnen/'+id+'.json').scraper}
-           const camera=b.type==='camera'
-           if(!camera) global.fetch=new Proxy(global.fetch,{apply(target,self,args){
-            if(String(args[0]?.url||args[0]).startsWith('https://zoek.officielebekendmakingen.nl/'))throw Error("HTTP 403")
-            return Reflect.apply(target,self,args)
-           }})
-           const list=camera?leesFeed(await overheid.lees(b.url,async u=>(await fetch(u)).text())).filter(i=>/cameratoezicht/i.test(i.beschrijving)):await scrapeRss(b)
-           console.log('PROEF',id,list.length,list[0]?.titel,list[0]?.gepubliceerdOp)
-           assert.ok(list.length)
-           for(const item of list.slice(0,camera?1:6)){
-            const url=item.link||item.url
-            const doc=overheid.documentUrl(url)
-            assert.ok(doc)
-            if(camera){
-             const html=await haalOp(url)
-             const besluit=leesBesluitHtml(html,url)
-             console.log('PROEF',besluit?.start,besluit?.eind)
-             assert.ok(besluit)
-            }else{
-             const uit=await haalArtikelTekst(url,{titel:item.titel})
-             console.log('PROEF',url,uit?.tekst?.length)
-             assert.ok(uit?.tekst?.length>=100)
-            }
-           }
-          }
+          const {ontdekBron}=require('./gereedschap/bron-ontdekking')
+          const url=require('../gemeenten/zaanstad/bronnen/bekendmakingen.json').scraper.url.replace('Zaanstad','Alkmaar')
+          assert.ok(url.includes('Alkmaar'))
+          const echt=global.fetch
+          global.fetch=async (u,o)=>String(u?.url||u).startsWith('https://zoek.officielebekendmakingen.nl/')?new Response('Forbidden',{status:403}):echt(u,o)
+          const uit=await ontdekBron({url,id:"proef-alkmaar",naam:"Proef Alkmaar",soort:"nieuws"})
+          console.log("PROEF",uit.bron?.type,uit.oordeel?.aantal,uit.oordeel?.geslaagd,uit.fout)
+          assert.equal(uit.bron?.url,url)
+          assert.equal(uit.bron?.type,"rss")
+          assert.ok(uit.oordeel?.geslaagd)
           })().catch(err=>{console.error(err);process.exitCode=1})
           NODE
