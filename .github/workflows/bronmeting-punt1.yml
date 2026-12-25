@@ -48,7 +48,7 @@ jobs:
             return new Response('<meta name="DC.identifier" content="'+id+'"><form><div id="broodtekst"><div class="officiele-publicatie"><p>'+('De gemeente Testdam heeft een vergunning verleend voor werkzaamheden op de Markt. Publicatienummer '+id+'. ').repeat(4)+'</p></div></div></form>',{headers:{'content-type':'text/html'}})
           }
           const uit=await ontdekBron({url,id:"proef-testdam",naam:"Testdam",soort:"nieuws"})
-          console.log("PROEF",uit.bron?.type,uit.oordeel?.aantal,uit.oordeel?.geslaagd,uit.fout)
+          console.log("PROEF",uit.oordeel?.waarschuwingen,uit.bron?.type,uit.oordeel?.aantal,uit.oordeel?.geslaagd,uit.fout)
           assert.equal(uit.bron?.url,url)
           assert.equal(uit.bron?.type,"rss")
           assert.ok(uit.oordeel?.geslaagd)

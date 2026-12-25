@@ -4,6 +4,7 @@ const cheerio = require("cheerio");
 const zoek = "https://zoek.officielebekendmakingen.nl";
 const repository = "https://repository.overheid.nl";
 const documenten = new Map();
+const publicatiedagen = new Map();
 
 function zoekvraag(url) {
   if (typeof url !== "string" || !url.startsWith(zoek + "/rss?")) return null;
@@ -54,13 +55,17 @@ function alsRss(xml) {
     const titel = veld("dcterms:title");
     const doc = veld('[manifestation="html"]');
     if (!titel || link !== zoek + "/" + id + ".html" || gevonden.has(link) || !geldig(link,doc)) throw Error("afwijkende publicatie of documentlink");
-    gevonden.set(link, doc);
+    const dag = veld("dcterms:available");
+    gevonden.set(link, {doc, dag});
     const item = rss("<item/>");
-    const velden = {title:id, description:titel, link, pubDate:publicatietijd(veld("dcterms:available"))};
+    const velden = {title:id, description:titel, link, pubDate:publicatietijd(dag)};
     for (const [naam, waarde] of Object.entries(velden)) item.append(rss("<" + naam + "/>").text(waarde));
     rss("channel").append(item);
   });
-  for (const [link, doc] of gevonden) onthoud(link, doc);
+  for (const [link, {doc, dag}] of gevonden) {
+    onthoud(link, doc);
+    publicatiedagen.set(link, dag);
+  }
   console.log("[overheid] SRU gelezen, officiële documenten gekoppeld:", gevonden.size);
   return rss.xml();
 }
@@ -81,10 +86,14 @@ async function lees(url, ophalen) {
       const params = new URLSearchParams({query:q + " sortBy dt.available/sort.descending", maximumRecords:150});
       return alsRss(await ophalen(repository + "/sru?" + params));
     } catch (e) {
-      console.warn("[overheid]", doc ? "Document" : "SRU", "mislukt, oorspronkelijke URL geprobeerd:", e.name === "AbortError" ? "time-out" : e.status || e.code || e.name || "onbekende fout");
+      console.warn("[overheid]", doc ? "Document" : "SRU", "mislukt, oorspronkelijke URL geprobeerd:", e.status || e.code || e.name || "onbekende fout");
     }
   }
   return ophalen(url);
 }
 
-module.exports = { zoekvraag, lees, alsRss, documentUrl, onthoud };
+function bevestigdeDag(link, dag) {
+  return Boolean(dag && publicatiedagen.get(link) === dag);
+}
+
+module.exports = { bevestigdeDag, zoekvraag, lees, alsRss, documentUrl, onthoud };

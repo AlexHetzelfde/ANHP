@@ -225,9 +225,14 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
   } else if (metDatum.length < gemeten.length) {
     waarschuwingen.push(`${gemeten.length - metDatum.length} van ${gemeten.length} berichten hebben geen leesbare datum; die worden 's nachts als "te oud" geweerd.`);
   }
-  const uniekeDagen = new Set(metDatum.map((b) => dagSleutel(b.gepubliceerdOp)));
+  const overheid = require("../basis/overheid");
+  const perPublicatie = overheid.zoekvraag(bron.url) && metDatum.length > 0 &&
+    metDatum.every(b => overheid.bevestigdeDag(b.url, kalenderdagAmsterdam(b.gepubliceerdOp)));
+  const uniekeDagen = new Set(metDatum.map(b => perPublicatie ? kalenderdagAmsterdam(b.gepubliceerdOp) : dagSleutel(b.gepubliceerdOp)));
   if (zonderDatums) {
     // geen eisen aan datums
+  } else if (perPublicatie && uniekeDagen.size === 1 && metDatum.length >= 2) {
+    waarschuwingen.push("Gelijke publicatiedag per afzonderlijk document bevestigd via SRU.");
   } else if (metDatum.length >= 5 && uniekeDagen.size === 1) {
     statistieken.datumGelijk = true;
     codes.push("datum-gelijk");
