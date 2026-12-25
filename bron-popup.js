@@ -261,19 +261,9 @@
     }
   };
 
-  // Een regel in het formaat van het formulier: url | gemeenten | onderwerp | herkomst | soort | id | voorbeeld | naam | opties
-  function regelVan(rij) {
-    const v = rij._velden;
-    const gekozen = [...v.chips.querySelectorAll("input:checked")].map((c) => c.value);
-    const delen = [v.url.value.trim(), gekozen.join(","), v.onderwerp.value, v.herkomst.value === "behouden" ? "" : v.herkomst.value, v.soort.value === "auto" ? "" : v.soort.value, v.id.value.trim(), v.voorbeeld.value.trim(), v.naam.value.replace(/\|/g, " ").trim(), [...v.extra.querySelectorAll("input:checked")].map((c) => c.value).join(",")];
-    while (delen.length > 1 && delen[delen.length - 1] === "") delen.pop();
-    return delen.join(" | ");
-  }
-
   async function verstuur() {
     const alle = rijen();
     const gezien = new Set();
-    const urls = [];
     const gegevens = [];
 
     for (const rij of alle) {
@@ -302,7 +292,6 @@
         }
       }
 
-      urls.push(tekst);
       gegevens.push({
         url: tekst,
         municipalities: [...v.chips.querySelectorAll("input:checked")].map((c) => c.value),
@@ -377,6 +366,7 @@
     modal.querySelector(".bron-verstuur").disabled = false;
     modal.querySelector(".bron-verstuur").textContent = "Indienen";
     modal.querySelector(".bron-honeypot").value = "";
+    turnstileToken = "";
     modal.querySelector(".bron-fout").classList.remove("bron-succes");
     modal.hidden = false;
     document.body.classList.add("bron-open");
