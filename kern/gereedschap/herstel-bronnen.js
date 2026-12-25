@@ -423,7 +423,7 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     uit.bron.ontdekUrl = bron.ontdekUrl;
   }
 
-  if (uit.uitgesteld && uit.verbinding) {
+  if (uit.uitgesteld && (uit.verbinding || uit.officieleFeed)) {
     console.log("  " + uit.fout);
     return { id: bron.id, uitkomst: "overgeslagen", detail: uit.fout };
   }

@@ -81,7 +81,7 @@ async function lees(url, ophalen) {
       const params = new URLSearchParams({query:q + " sortBy dt.available/sort.descending", maximumRecords:150});
       return alsRss(await ophalen(repository + "/sru?" + params));
     } catch (e) {
-      console.warn("[overheid]", doc ? "Document" : "SRU", "mislukt, oorspronkelijke URL geprobeerd:", e.status || e.code || e.name || "onbekende fout");
+      console.warn("[overheid]", doc ? "Document" : "SRU", "mislukt, oorspronkelijke URL geprobeerd:", e.name === "AbortError" ? "time-out" : e.status || e.code || e.name || "onbekende fout");
     }
   }
   return ophalen(url);

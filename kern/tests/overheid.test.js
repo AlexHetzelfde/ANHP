@@ -66,3 +66,12 @@ test("artikeltekst binnen het overheidformulier blijft behouden zonder navigatie
   const html = '<form><p>Menu</p><div id="broodtekst"><div class="officiele-publicatie"><p>' + tekst + '</p></div></div></form>';
   assert.equal(haalTekstUitHtml(html, {baseUrl:link}).tekst, tekst);
 });
+
+test("bij dubbele uitval wordt een officiële feed niet als gewone website herontdekt", async t => {
+  const {ontdekBron} = require("../gereedschap/bron-ontdekking");
+  t.mock.method(global,"fetch",async () => new Response("Forbidden",{status:403}));
+  const uit = await ontdekBron({url:feed,id:"testdam",soort:"nieuws"});
+  assert.equal(uit.uitgesteld,true);
+  assert.equal(uit.bron,null);
+  assert.match(uit.fout,/zoekdienst/);
+});

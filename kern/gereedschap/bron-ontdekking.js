@@ -691,6 +691,11 @@ async function ontdekBronIntern(opties) {
       fout: `De URL is een geldige RSS/Atom-feed, maar bevat geen bruikbare berichten (${oordeel.redenen.join("; ") || "geen titel, link of datum"}).`,
     };
   }
+  if (require("../basis/overheid").zoekvraag(url)) {
+    const fout = "De officiële zoekdienst en de oorspronkelijke feed leverden geen leesbare lijst. Broncontrole uitgesteld.";
+    log.log(fout);
+    return { bron:null, oordeel:null, verslag, platform:platformInfo, fout, uitgesteld:true, officieleFeed:true };
+  }
   log.log(`  Nee — geen feed, doorgaan met de gewone analyse.`);
 
   if (soortKeuze !== "agenda" && /sitemap/i.test(new URL(url).pathname)) {
