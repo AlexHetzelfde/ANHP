@@ -9,7 +9,7 @@ const vm = require("node:vm");
 const WORKER_PAD = path.join(__dirname, "..", "..", "relay", "cloudflare-worker.js");
 const WORKFLOW_PAD = path.join(__dirname, "..", "..", ".github", "workflows", "bron-toevoegen.yml");
 const FRONTEND_PAD = path.join(__dirname, "..", "..", "bron-popup.js");
-const CONFIG_PAD = path.join(__dirname, "..", "..", "..", "config", "bron-aanvraag.json");
+const CONFIG_PAD = path.join(__dirname, "..", "..", "config", "bron-aanvraag.json");
 
 const SITE_ORIGIN = "https://alexhetzelfde.github.io";
 const env = {
