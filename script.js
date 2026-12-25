@@ -873,7 +873,13 @@ function bronDiagnostiekHtml(bron) {
     feiten.push(["Reservelijst gebruikt", d.reserveLijst.type]);
     feiten.push(["Reden voor overschakelen", d.reserveLijst.reden]);
   }
-  if (d.runnerHerstel) feiten.push(["Herstelpoging", "Op een tweede GitHub-runner"]);
+  if (d.runnerHerstel) {
+    feiten.push(["Herstelpoging", "Op een tweede GitHub-runner"]);
+    const v = d.verbinding;
+    if (v?.eersteFout) feiten.push(["Verbinding in de voorronde", v.eersteFout]);
+    if (v?.verbindingsfouten) feiten.push(["Mislukte verbindingen in de voorronde", String(v.verbindingsfouten)]);
+    if (v?.tweedeFout) feiten.push(["Verbinding bij herstel", v.tweedeFout]);
+  }
   if (d.kwaliteit?.links) {
     feiten.push(["Unieke links zonder datum", d.kwaliteit.zonderDatum + " van " + d.kwaliteit.links]);
     if (d.kwaliteit.nieuwste) feiten.push(["Nieuwste datum op de lijst", formatteerDatum(d.kwaliteit.nieuwste)]);
@@ -888,9 +894,12 @@ function bronDiagnostiekHtml(bron) {
   const detailRegel = (naam, s) => {
     if (!s || typeof s !== "object") return "";
     const n = (sleutel) => Number(s[sleutel]) || 0;
-    return "<p><strong>" + escapeHtml(naam) + ":</strong> " + n("totaal") + " pagina's gecontroleerd; " +
-      n("opgehaald") + " met langere artikeltekst, " + n("fouten") + " fouten, " +
-      n("geenTekst") + " zonder bruikbare tekst, " + n("overgeslagen") + " overgeslagen.</p>";
+    const redenen = Object.entries(s.foutredenen || {}).map(([reden, aantal]) =>
+      (Number(aantal) || 0) + "× " + escapeHtml(reden)).join(", ");
+    return "<p><strong>" + escapeHtml(naam) + "</strong> " + n("totaal") + " berichten, " +
+      n("opgehaald") + " met langere artikeltekst, " + n("fouten") + " fouten" +
+      (redenen ? " (" + redenen + ")" : "") + ", " +
+      n("geenTekst") + " zonder extra tekst, " + n("overgeslagen") + " overgeslagen.</p>";
   };
   const lf = d.laatsteFout;
   const laatsteFout = lf && lf.bericht

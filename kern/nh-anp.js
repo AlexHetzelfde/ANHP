@@ -560,6 +560,7 @@ async function draaiBinnenRun(deps) {
       detailDiagnostiekPerBron[id][fase] = {
         totaal: getal("totaal"), opgehaald: getal("opgehaald"), metTekst: getal("metTekst"),
         geenTekst: getal("geenTekst"), fouten: getal("fouten"), overgeslagen: getal("overgeslagen"), metFoto: getal("metFoto"),
+        ...(statistiek.foutredenen ? { foutredenen: { ...statistiek.foutredenen } } : {}),
       };
     }
   };
@@ -598,6 +599,10 @@ async function draaiBinnenRun(deps) {
   const herprobeer = teScrapenEffectief
     .filter((b) => {
       if (ronde.herstel.has(b.id)) return false;
+      if (!aantalPerBron[b.id] && foutTekstVan(b.id) && ronde.directOverdragen(b, blokkadeVoor)) {
+        console.log("[" + b.id + "] Herhaalde verbindingsfout. Herkansing op de tweede runner.");
+        return false;
+      }
       const tekst = foutTekstVan(b.id);
       return tekst && classificeer(tekst).tijdelijk;
     })

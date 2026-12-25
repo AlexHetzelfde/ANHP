@@ -18,7 +18,10 @@ function observeer(url, opties, fout) {
   if (!c || url !== c.url || opties.method || opties.body !== undefined) return;
   const oorzaak = fout?.cause;
   const codes = oorzaak?.errors?.length ? oorzaak.errors.map(e => e.code) : [oorzaak?.code];
-  if (codes.every(code => netwerk.has(code))) c.code = codes[0];
+  if (codes.every(code => netwerk.has(code))) {
+    c.code = codes[0];
+    c.mislukt = (c.mislukt || 0) + 1;
+  }
   else c.uitsluiten = true;
 }
 
@@ -73,6 +76,12 @@ function maakRonde(env, invoer) {
     }
     return context.run(metingen.get(b.id), werk);
   }
+  // Na drie bewezen verbindingsfouten op dezelfde GET heeft de voorronde
+  // al drie keer gewacht. Laat dan de tweede runner de herkansing doen.
+  function directOverdragen(bron, blokkadeVoor) {
+    const m = metingen.get(bron.id);
+    return Boolean(env.NHANP_UITVOER && m?.mislukt >= 3 && !m.uitsluiten && !blokkadeVoor(bron.url, true));
+  }
   async function schrijf(bronnen, ruwe, fouten, regels, pogingen, agenda, blokkadeVoor) {
     const lijsten = bronnen.map(b => {
       const m = metingen.get(b.id);
@@ -83,6 +92,7 @@ function maakRonde(env, invoer) {
       const herstel = !items.length && !blokkade && !m?.uitsluiten && m?.code &&
         (fout || meldingen.length) ? m.code : null;
       return { id: b.id, url: b.url, tijd: m?.tijd, items, fout, regels: meldingen, herstel,
+        ...(herstel ? { verbindingsfouten: m.mislukt } : {}),
         agenda: agenda.get(b.id), pogingen: pogingen.get(b.id) || 1, blokkade };
     });
     console.log("Voorronde:", lijsten.length, "lijsten, herstel nodig:", lijsten.filter(x => x.herstel).map(x => x.id));
@@ -113,11 +123,12 @@ function maakRonde(env, invoer) {
     const tweede = metingen.get(id);
     return {
       eersteFout: invoer.get(id).herstel,
+      ...(invoer.get(id).verbindingsfouten ? { verbindingsfouten: invoer.get(id).verbindingsfouten } : {}),
       hostsMetVerbindingsfout: hosts.size,
       ...(!tweede?.uitsluiten && tweede?.code ? { tweedeFout: tweede.code } : {}),
     };
   }
-  return { selecteer, meet, schrijf, voegSamen, herstel, bewaard, diagnose };
+  return { selecteer, meet, directOverdragen, schrijf, voegSamen, herstel, bewaard, diagnose };
 }
 
 module.exports = { geschikt, lees, maakRonde, observeer, tweedePoging: () => !!context.getStore()?.tweede };

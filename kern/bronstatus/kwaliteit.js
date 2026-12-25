@@ -14,7 +14,7 @@ function meetKwaliteit({ berichten, verwerking, detail, apart, vorige }) {
   let categorie;
   if (links.size >= 3 && zonderDatum >= Math.ceil(links.size / 2)) categorie = "datum-ontbreekt";
   else if (links.size >= 3 && verwerking.uniekNaSamenvoegen === 0) categorie = "volledige-overlap";
-  else if (!apart && detail?.totaal > 0 && !detail.metTekst && detail.fouten === detail.totaal) categorie = "detail-mislukt";
+  else if (!apart && detail?.totaal > 0 && !detail.metTekst && detail.fouten > 0 && detail.fouten + (detail.overgeslagen || 0) === detail.totaal) categorie = "detail-mislukt";
   if (categorie) {
     meting.categorie = categorie;
     meting.aantal = vorige?.categorie === categorie ? (vorige.aantal || 0) + 1 : 1;

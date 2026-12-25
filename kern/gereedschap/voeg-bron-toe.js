@@ -195,6 +195,11 @@ async function verwerk(regel, basisCtx, uit) {
     // Een onbevestigde bron (toegevoegd toen de site zich niet liet lezen) is nooit bewezen: die wordt bij elke nieuwe
     // aanvraag opnieuw uitgezocht, ook zonder "vervangen".
     const vervang = instellingen.vervang === true || bestaand.onbevestigd === true;
+    if (!vervang && oordeel.infra && oordeel.codes?.includes("artikelcontrole-onvolledig")) {
+      uit.status = "uitgesteld";
+      uit.reden = "Bestaande bron behouden. " + oordeel.redenen.join(" ");
+      return;
+    }
     if (oordeel.geslaagd && !vervang && voorbeeld) {
       await werkDetailSelectorBij({ regel, voorbeeld, id, bestaand, oordeel, ctx, uit });
       return;

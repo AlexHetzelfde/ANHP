@@ -154,6 +154,7 @@ function oorzaakTekst(fout) {
 // ---------------------------------------------------------------------------
 
 const runnerHerstel = require("./runner-herstel");
+const { foutLabel, beschrijfFouten } = require("./ophaalfout");
 const dispatcherCache = new Map();
 
 async function haalDispatcherVoorHost(hostname, url) {
@@ -1599,6 +1600,9 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         }
       } catch (fout) {
         s.fouten++;
+        const label = foutLabel(fout);
+        s.foutredenen ||= {};
+        s.foutredenen[label] = (s.foutredenen[label] || 0) + 1;
         // Alleen een aantoonbare verbindingsfout. HTTP-antwoorden (ook 403 en 429)
         // vallen buiten dit herstel, net als een ontbrekende selector.
         const codes = fout.cause?.errors?.length ? fout.cause.errors.map(e => e.code) : [fout.cause?.code || fout.code];
@@ -1645,7 +1649,7 @@ function tekstStatistiekRegel(s) {
   const delen = [`${s.opgehaald} van de berichtpagina`];
   if (uitLijst > 0) delen.push(`${uitLijst} uit de lijst`);
   if (s.geenTekst) delen.push(`${s.geenTekst} pagina('s) zonder bruikbare tekst`);
-  if (s.fouten) delen.push(`${s.fouten} mislukt`);
+  if (s.fouten) delen.push(`${s.fouten} mislukt` + (s.foutredenen ? " (" + beschrijfFouten(s.foutredenen) + ")" : ""));
   if (s.overgeslagen) delen.push(`${s.overgeslagen} overgeslagen`);
   if (s.metFoto) delen.push(`${s.metFoto} met foto`);
   return `${s.metTekst} van ${s.totaal} met artikeltekst (${delen.join(", ")})`;

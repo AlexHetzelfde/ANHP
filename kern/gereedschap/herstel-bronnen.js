@@ -338,6 +338,7 @@ function isBewezenHerstelResultaat(uit) {
       !uit.twijfelachtig &&
       uit.oordeel &&
       uit.oordeel.geslaagd === true &&
+      !uit.oordeel.infra &&
       !uit.oordeel.onbewezen &&
       !uit.oordeel.twijfel
   );
@@ -389,6 +390,12 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     console.log(`  ${melding}`);
     voorbeelden.forEach((regel) => console.log(regel));
     return { id: bron.id, uitkomst: "ongewijzigd", detail: melding };
+  }
+
+  if (bestaandeTest?.codes?.includes("artikelcontrole-onvolledig") && bestaandeTest.infra) {
+    const detail = bestaandeTest.redenen.join(" ") + " De opgeslagen methode blijft behouden.";
+    console.log("  " + detail);
+    return { id: bron.id, uitkomst: "overgeslagen", detail };
   }
 
   const uit = await ontdekBron({

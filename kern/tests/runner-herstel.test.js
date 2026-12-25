@@ -107,6 +107,8 @@ test('de tweede run haalt alleen de uitgevallen lijst op en verwerkt dubbele URL
   assert.equal(status.verbinding.diagnostiek.runnerHerstel,true);
   assert.equal(status.verbinding.gevonden,2);
   assert.equal(status.wp.gevonden,1);
+  assert.equal(status.wp.diagnostiek.verbinding.verbindingsfouten,3);
+  assert.equal(status.wp.diagnostiek.pogingen,2);
   assert.equal(status.weigering.diagnostiek.uitkomst,'scrape-fout');
   assert.equal(status.leeg.gevonden,0);
 });

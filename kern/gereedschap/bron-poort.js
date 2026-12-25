@@ -16,6 +16,7 @@
 //    officielebekendmakingen stil worden toegevoegd terwijl de AI alleen
 //    een nietszeggende code te zien krijgt.
 
+const { foutLabel, beschrijfFouten } = require("../basis/ophaalfout");
 const { scraperVoorType } = require("../scrapers/scraper-register");
 const {
   isNetwerkFout,
@@ -398,10 +399,6 @@ function kiesSteekproef(lijst, aantal) {
   return [...indexen];
 }
 
-function isVerbindingsFout(fout) {
-  return isNetwerkFout(fout) && !/HTTP \d{3}/.test(String(fout && fout.message));
-}
-
 // Types waarvan de scraper de tekst zelf levert (zelfde lijst als GEEN_TEKSTOPHAAL_TYPES in basis/gedeeld.js).
 const TYPES_MET_EIGEN_TEKST_STANDAARD = new Set(["ibabs", "ibabs-dashboard", "moties", "schriftelijke-vragen", "camera", "ted", "tenderned", "stroomstoringen"]);
 function typeMetEigenTekst(type) {
@@ -420,21 +417,13 @@ async function controleerTekst(oordeel, bron, opties = {}) {
     ...(bron.detailSelector ? { detailSelector: bron.detailSelector } : {}),
     ...(bron.foto && bron.foto.route ? { fotoRoute: bron.foto.route } : {}),
   }));
-  let verbindingsFouten = 0;
   const haalTekst = opties.haalTekst || haalArtikelTekst;
   // Bronnen met een eigen tekstmethode (iBabs leest de pdf zelf, moties, camera, ...) of zonder tekstophalen
   // krijgen de tekst die hun scraper al meegeeft; er wordt dan niets bijgehaald dat die tekst overschrijft.
   const eigenTekst = typeMetEigenTekst(bron.type) || bron.geenTekstOphalen === true;
   const { perBron } = await vulBerichtenAanMetTekst(monsters, {
     nietOphalen: () => eigenTekst,
-    haalTekst: async (url, tekstOpties) => {
-      try {
-        return await haalTekst(url, tekstOpties);
-      } catch (fout) {
-        if (isVerbindingsFout(fout)) verbindingsFouten++;
-        throw fout;
-      }
-    },
+    haalTekst,
     log: { warn: () => {} },
     parallel: 1,
     pauzeMs: opties.tekstPauzeMs ?? 300,
@@ -488,16 +477,23 @@ async function controleerTekst(oordeel, bron, opties = {}) {
     }
   }
 
-  if (dekking >= MIN_TEKST_DEKKING) return oordeel;
-
-  if (steekproef > 0 && verbindingsFouten > 0 && verbindingsFouten + s.overgeslagen >= steekproef) {
-    oordeel.infra = true;
-    oordeel.geslaagd = false;
-    oordeel.twijfel = false;
-    oordeel.rustig = false;
-    oordeel.redenen.push(`De berichtpagina's waren tijdens het testen niet bereikbaar (${verbindingsFouten} verbindingsfout(en), ${s.overgeslagen} overgeslagen, van ${steekproef} in de steekproef), dus de tekst kon niet worden beoordeeld. Dit zegt niets over de bron zelf.`);
-    return oordeel;
+  // Een mislukte aanvraag bewijst niet dat de site geen artikeltekst aanbiedt.
+  // Houd de bewezen tekstdekking aan wanneer de overige pagina's wél volstaan.
+  const onvolledig = s.fouten > 0 || s.overgeslagen > 0;
+  if (onvolledig) {
+    const redenen = beschrijfFouten(s.foutredenen);
+    if (redenen) oordeel.statistieken.tekst.foutredenen = s.foutredenen;
+    const melding = `Artikelcontrole onvolledig. Van ${steekproef} pagina's mislukten er ${s.fouten}${redenen ? " (" + redenen + ")" : ""}, ${s.overgeslagen} overgeslagen.`;
+    oordeel.codes = [...(oordeel.codes || []), "artikelcontrole-onvolledig"];
+    if (dekking < MIN_TEKST_DEKKING) {
+      oordeel.infra = true;
+      oordeel.geslaagd = oordeel.twijfel = oordeel.rustig = oordeel.alleenTekstFout = false;
+      oordeel.redenen.push(melding + " De berichtpagina's waren niet allemaal bereikbaar. De tekstdekking is niet bewezen.");
+      return oordeel;
+    }
+    oordeel.waarschuwingen.push(melding);
   }
+  if (dekking >= MIN_TEKST_DEKKING) return oordeel;
 
   const details = [];
   if (s.geenTekst) details.push(`${s.geenTekst} pagina('s) zonder bruikbare tekst (bijvoorbeeld met JavaScript opgebouwd of een pdf)`);
@@ -528,16 +524,19 @@ async function voerBrontestUit(bron, opties) {
   try {
     berichten = await draaiScraper(bron);
   } catch (fout) {
-    const infra = isNetwerkFout(fout);
+    const label = foutLabel(fout);
+    const infra = isNetwerkFout(fout) || fout.onverwachteHtml === true;
     return {
       geslaagd: false,
       infra,
       twijfel: false,
       rustig: false,
       aantal: 0,
-      codes: [infra ? "site-onbereikbaar" : "scraper-fout"],
+      codes: [infra ? "site-onbereikbaar" : "scraper-fout", ...(label !== "onbekend" ? [(fout.fase || "lijst") + "-" + label.toLowerCase().replace(/ /g, "-")] : [])],
       redenen: [
-        infra
+        fout.onverwachteHtml
+          ? `De lijst gaf HTML in plaats van gegevens. ${fout.message}`
+          : infra
           ? `De pagina was tijdens het testen niet bereikbaar (${fout.message}${oorzaakTekst(fout)}). Dit zegt niets over het recept zelf.`
           : `De scraper zelf gaf een fout: ${fout.message}`,
       ],
@@ -559,7 +558,10 @@ async function voerBrontestUit(bron, opties) {
     try {
       await controleerTekst(oordeel, bron, opties);
     } catch (fout) {
-      oordeel.waarschuwingen.push(`De tekstcontrole kon niet worden uitgevoerd (${fout.message}); de tekstdekking is niet bewezen.`);
+      oordeel.geslaagd = false;
+      oordeel.infra = true;
+      oordeel.codes = [...(oordeel.codes || []), "artikelcontrole-onvolledig"];
+      oordeel.redenen.push(`De tekstcontrole kon niet worden uitgevoerd (${foutLabel(fout)}). De tekstdekking is niet bewezen.`);
     }
   }
   return oordeel;
