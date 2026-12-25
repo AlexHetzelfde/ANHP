@@ -139,11 +139,14 @@ function maakRegel(bron) {
   if (id && !/^[a-z0-9][a-z0-9-]*$/i.test(id)) throw new Error("Het bron-id mag alleen letters, cijfers en streepjes bevatten.");
 
   const naam = veiligeTekst(bron.name, 80);
-  const opties = Array.isArray(bron.options)
-    ? Array.from(new Set(bron.options.filter(function (x) {
-      return ["twijfel", "vervang", "alles"].includes(x);
-    })))
+  const aangevraagdeOpties = Array.isArray(bron.options)
+    ? Array.from(new Set(bron.options))
     : [];
+  // Deze opties mogen alleen door een medewerker/eigenaar via het interne formulier worden gebruikt.
+  if (aangevraagdeOpties.some(function (x) { return x !== "alles"; })) {
+    throw new Error("Een openbare aanvraag kan de broncontrole niet versoepelen of een bestaande bron vervangen.");
+  }
+  const opties = aangevraagdeOpties;
 
   const delen = [
     url,
