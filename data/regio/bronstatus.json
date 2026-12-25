@@ -1,10 +1,10 @@
 {
-  "gegenereerdOp": "2026-12-25T14:00:51.096Z",
+  "gegenereerdOp": "2026-12-25T15:01:02.937Z",
   "samenvatting": {
     "totaal": 15,
     "gezond": 13,
-    "letOp": 1,
-    "stuk": 1,
+    "letOp": 2,
+    "stuk": 0,
     "onbekend": 0
   },
   "bronnen": {
@@ -17,18 +17,18 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
-      "laatsteSucces": "2026-12-25T14:00:51.096Z",
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
       "gevonden": 15,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 15,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
           "opgehaald": 15,
           "uniekNaSamenvoegen": 15,
@@ -48,7 +48,7 @@
       },
       "ritme": {
         "niveau": "actief",
-        "snelheidPerDag": 0.48,
+        "snelheidPerDag": 0.474,
         "nieuwLaatste2Dagen": 0,
         "laatsteNieuw": "2026-12-22T13:00:55.140Z",
         "sindsNiveau": "2026-12-21T08:00:58.109Z"
@@ -61,33 +61,23 @@
       "type": "generieke-lijst",
       "soort": "nieuws",
       "url": "https://www.noord-holland.nl/Onderwerpen/Cultuur_en_Erfgoed",
-      "status": "letop",
-      "sinds": "2026-12-25T14:00:51.096Z",
-      "reden": {
-        "categorie": "time-out",
-        "tekst": "De site antwoordde niet op tijd (of de verbinding werd afgebroken).",
-        "tijdelijk": true,
-        "nu": "time-out na 45.0s bij nh-cultuur",
-        "aantal": 1,
-        "oorzaak": "De site is traag of overbelast.",
-        "actie": "Nog niets: wacht de volgende runs af."
-      },
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
-      "laatsteSucces": "2026-12-25T13:00:54.251Z",
-      "gevonden": 0,
-      "opeenvolgendLeeg": 1,
-      "opeenvolgendFout": 1,
+      "status": "gezond",
+      "sinds": "2026-12-25T15:01:02.937Z",
+      "reden": null,
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
+      "gevonden": 15,
+      "opeenvolgendLeeg": 0,
+      "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
-        "uitkomst": "scrape-fout",
-        "ruweBerichten": 0,
-        "pogingen": 2,
-        "meldingen": [
-          "Scrapen mislukt na 45.0s: time-out na 45.0s bij nh-cultuur"
-        ],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
+        "uitkomst": "berichten-gevonden",
+        "ruweBerichten": 15,
+        "pogingen": 1,
+        "meldingen": [],
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
-          "opgehaald": 0,
+          "opgehaald": 15,
           "uniekNaSamenvoegen": 0,
           "naAgendaFilter": 0,
           "binnenPublicatievenster": 0,
@@ -102,7 +92,7 @@
           "bericht": "time-out na 45.0s bij nh-cultuur",
           "categorie": "time-out",
           "duurSec": 45,
-          "actueel": true
+          "actueel": false
         }
       },
       "laatsteBericht": {
@@ -112,15 +102,12 @@
       },
       "ritme": {
         "niveau": "actief",
-        "snelheidPerDag": 0.487,
+        "snelheidPerDag": 0.474,
         "nieuwLaatste2Dagen": 0,
         "laatsteNieuw": "2026-12-22T16:00:53.642Z",
         "sindsNiveau": "2026-12-21T08:00:58.109Z"
       },
-      "kan": {
-        "herstellen": true,
-        "verwijderen": true
-      }
+      "kan": null
     },
     "omgevingsdienstnoordzeekanaal": {
       "id": "omgevingsdienstnoordzeekanaal",
@@ -128,38 +115,48 @@
       "type": "wordpress-html",
       "soort": "nieuws",
       "url": "https://odnzkg.nl/nieuws/",
-      "status": "gezond",
-      "sinds": "2026-12-25T11:00:57.184Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
+      "status": "letop",
+      "sinds": "2026-12-25T15:01:02.937Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "Kon de pagina niet ophalen: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
       "laatsteSucces": "2026-12-25T14:00:51.096Z",
-      "gevonden": 10,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
-        "uitkomst": "berichten-gevonden",
-        "ruweBerichten": 10,
-        "pogingen": 1,
-        "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
+        "uitkomst": "scrape-fout",
+        "ruweBerichten": 0,
+        "pogingen": 2,
+        "meldingen": [
+          "Kon de pagina niet ophalen: fetch failed — oorzaak: AggregateError [ETIMEDOUT]"
+        ],
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
-          "opgehaald": 10,
-          "uniekNaSamenvoegen": 10,
-          "naAgendaFilter": 10,
-          "binnenPublicatievenster": 1,
-          "naToekomstfilter": 1,
+          "opgehaald": 0,
+          "uniekNaSamenvoegen": 0,
+          "naAgendaFilter": 0,
+          "binnenPublicatievenster": 0,
+          "naToekomstfilter": 0,
           "detailNodig": 0,
           "detailBinnenLimiet": 0,
           "inBerichtplanning": 0,
           "ongewijzigd": 0
         },
         "laatsteFout": {
-          "tijd": "2026-12-25T10:01:19.543Z",
+          "tijd": "2026-12-25T15:01:02.937Z",
           "bericht": "Kon de pagina niet ophalen: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
           "categorie": "verbinding",
           "duurSec": null,
-          "actueel": false
+          "actueel": true
         }
       },
       "laatsteBericht": {
@@ -174,7 +171,10 @@
         "laatsteNieuw": "2026-12-24T09:01:01.736Z",
         "sindsNiveau": "2026-12-21T09:00:54.346Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": true
+      }
     },
     "rechtspraak-noord-holland": {
       "id": "rechtspraak-noord-holland",
@@ -185,18 +185,18 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
-      "laatsteSucces": "2026-12-25T14:00:51.096Z",
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
       "gevonden": 4,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 4,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
           "opgehaald": 4,
           "uniekNaSamenvoegen": 4,
@@ -229,25 +229,35 @@
       "type": "gemini-recept",
       "soort": "nieuws",
       "url": "https://www.veiligheidsregiozaanstreekwaterland.nl/nieuws",
-      "status": "gezond",
-      "sinds": "2026-12-25T03:00:50.883Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
+      "status": "letop",
+      "sinds": "2026-12-25T15:01:02.937Z",
+      "reden": {
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 1,
+        "oorzaak": "De site ligt plat of de verbinding viel weg.",
+        "actie": "Nog niets: wacht de volgende runs af."
+      },
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
       "laatsteSucces": "2026-12-25T14:00:51.096Z",
-      "gevonden": 10,
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "gevonden": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
-        "uitkomst": "berichten-gevonden",
-        "ruweBerichten": 10,
-        "pogingen": 1,
-        "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
+        "uitkomst": "scrape-fout",
+        "ruweBerichten": 0,
+        "pogingen": 2,
+        "meldingen": [
+          "Scrapen mislukt na 3.8s: fetch failed — oorzaak: AggregateError [ETIMEDOUT]"
+        ],
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
-          "opgehaald": 10,
-          "uniekNaSamenvoegen": 10,
-          "naAgendaFilter": 10,
+          "opgehaald": 0,
+          "uniekNaSamenvoegen": 0,
+          "naAgendaFilter": 0,
           "binnenPublicatievenster": 0,
           "naToekomstfilter": 0,
           "detailNodig": 0,
@@ -256,11 +266,11 @@
           "ongewijzigd": 0
         },
         "laatsteFout": {
-          "tijd": "2026-12-25T02:01:16.353Z",
+          "tijd": "2026-12-25T15:01:02.937Z",
           "bericht": "fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
           "categorie": "verbinding",
           "duurSec": 3.8,
-          "actueel": false
+          "actueel": true
         }
       },
       "laatsteBericht": {
@@ -275,7 +285,11 @@
         "laatsteNieuw": null,
         "sindsNiveau": "2026-12-21T09:00:54.346Z"
       },
-      "kan": null
+      "kan": {
+        "herstellen": true,
+        "verwijderen": false,
+        "uitleg": "NH-ANP gebruikt de bron \"veiligheidsregio-nieuws\" voor de rol \"hulpdienst\" (zie het veld rollen in bronnen/veiligheidsregio-nieuws.json). Haal eerst de rol weg als je het zeker weet, anders breekt er iets af."
+      }
     },
     "rekenkamer-amsterdam-zaanstad": {
       "id": "rekenkamer-amsterdam-zaanstad",
@@ -286,18 +300,18 @@
       "status": "gezond",
       "sinds": "2026-12-25T01:00:54.472Z",
       "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
-      "laatsteSucces": "2026-12-25T14:00:51.096Z",
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
       "gevonden": 100,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 100,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
           "opgehaald": 100,
           "uniekNaSamenvoegen": 100,
@@ -340,43 +354,34 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
-      "laatsteSucces": "2026-12-25T14:00:51.096Z",
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
       "gevonden": 1,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 1,
         "lijstRijen": 10,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
           "opgehaald": 1,
           "uniekNaSamenvoegen": 1,
           "naAgendaFilter": 1,
           "binnenPublicatievenster": 1,
           "naToekomstfilter": 1,
-          "detailNodig": 1,
-          "detailBinnenLimiet": 1,
+          "detailNodig": 0,
+          "detailBinnenLimiet": 0,
           "inBerichtplanning": 0,
-          "ongewijzigd": 1
-        },
-        "nieuwsDetail": {
-          "totaal": 1,
-          "opgehaald": 0,
-          "metTekst": 1,
-          "geenTekst": 0,
-          "fouten": 0,
-          "overgeslagen": 0,
-          "metFoto": 0
+          "ongewijzigd": 0
         }
       },
       "meldtLijst": true,
       "gezien": 10,
-      "laatsteLijstGelezen": "2026-12-25T14:00:51.096Z",
+      "laatsteLijstGelezen": "2026-12-25T15:01:02.937Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteBericht": {
         "kop": "Inzicht in rituitval EBS en de verdeling daarvan over buslijnen",
@@ -398,37 +403,28 @@
       "status": "gezond",
       "sinds": "2026-12-25T14:00:51.096Z",
       "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
-      "laatsteSucces": "2026-12-25T14:00:51.096Z",
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
       "gevonden": 1,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 1,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
           "opgehaald": 1,
           "uniekNaSamenvoegen": 1,
           "naAgendaFilter": 1,
           "binnenPublicatievenster": 1,
           "naToekomstfilter": 1,
-          "detailNodig": 1,
-          "detailBinnenLimiet": 1,
-          "inBerichtplanning": 1,
+          "detailNodig": 0,
+          "detailBinnenLimiet": 0,
+          "inBerichtplanning": 0,
           "ongewijzigd": 0
-        },
-        "nieuwsDetail": {
-          "totaal": 1,
-          "opgehaald": 0,
-          "metTekst": 0,
-          "geenTekst": 0,
-          "fouten": 0,
-          "overgeslagen": 0,
-          "metFoto": 0
         }
       },
       "laatsteBericht": {
@@ -451,19 +447,19 @@
       "status": "gezond",
       "sinds": "2026-12-18T03:00:48.698Z",
       "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
-      "laatsteSucces": "2026-12-25T14:00:51.096Z",
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
       "gevonden": 1,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 1,
         "lijstRijen": 100,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
           "opgehaald": 1,
           "uniekNaSamenvoegen": 1,
@@ -485,7 +481,7 @@
       },
       "meldtLijst": true,
       "gezien": 100,
-      "laatsteLijstGelezen": "2026-12-25T14:00:51.096Z",
+      "laatsteLijstGelezen": "2026-12-25T15:01:02.937Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteBericht": {
         "kop": "Damhertenafschot in de duinen",
@@ -510,18 +506,18 @@
       "status": "gezond",
       "sinds": "2026-12-11T23:01:03.617Z",
       "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
-      "laatsteSucces": "2026-12-25T14:00:51.096Z",
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
       "gevonden": 8,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 8,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
           "opgehaald": 8,
           "uniekNaSamenvoegen": 8,
@@ -541,7 +537,7 @@
       },
       "ritme": {
         "niveau": "actief",
-        "snelheidPerDag": 0.48,
+        "snelheidPerDag": 0.474,
         "nieuwLaatste2Dagen": 0,
         "laatsteNieuw": "2026-12-22T16:00:53.642Z",
         "sindsNiveau": "2026-12-21T08:00:58.109Z"
@@ -554,48 +550,47 @@
       "type": "generieke-lijst",
       "soort": "nieuws",
       "url": "https://www.hhnk.nl/nieuws",
-      "status": "stuk",
-      "sinds": "2026-12-24T20:00:56.580Z",
-      "reden": {
-        "categorie": "cloudfront-geweigerd",
-        "tekst": "CloudFront heeft het verzoek geweigerd (HTTP 403).",
-        "tijdelijk": false,
-        "nu": "Generieke lijst-scraper mislukt: HTTP 403 voor https://www.hhnk.nl/nieuws — oorzaak: CloudFront weigert het verzoek (HTTP 403). De precieze reden is onbekend. Controleer later opnieuw. Vraag bij aanh…",
-        "aantal": 7,
-        "oorzaak": "De weigering is bevestigd. Uit het antwoord blijkt niet waarom het verzoek is geblokkeerd.",
-        "actie": "Behoud de configuratie en controleer de volgende run. Vraag bij aanhoudende weigeringen de beheerder om toegang of een openbare feed."
-      },
-      "laatsteScrape": "2026-12-25T09:00:55.769Z",
-      "laatsteSucces": "2026-12-24T17:01:16.774Z",
-      "gevonden": 0,
-      "opeenvolgendLeeg": 7,
-      "opeenvolgendFout": 7,
+      "status": "gezond",
+      "sinds": "2026-12-25T15:01:02.937Z",
+      "reden": null,
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
+      "gevonden": 17,
+      "opeenvolgendLeeg": 0,
+      "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T09:00:55.769Z",
-        "uitkomst": "scrape-fout",
-        "ruweBerichten": 0,
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
+        "uitkomst": "berichten-gevonden",
+        "ruweBerichten": 17,
         "pogingen": 1,
-        "meldingen": [
-          "Generieke lijst-scraper mislukt: HTTP 403 voor https://www.hhnk.nl/nieuws — oorzaak: CloudFront weigert het verzoek (HTTP 403). De precieze reden is onbekend. Controleer later opnieuw. Vraag bij aanh…"
-        ],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51759393853",
+        "meldingen": [],
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
-          "opgehaald": 0,
-          "uniekNaSamenvoegen": 0,
-          "naAgendaFilter": 0,
-          "binnenPublicatievenster": 0,
-          "naToekomstfilter": 0,
-          "detailNodig": 0,
-          "detailBinnenLimiet": 0,
+          "opgehaald": 17,
+          "uniekNaSamenvoegen": 17,
+          "naAgendaFilter": 17,
+          "binnenPublicatievenster": 1,
+          "naToekomstfilter": 1,
+          "detailNodig": 1,
+          "detailBinnenLimiet": 1,
           "inBerichtplanning": 0,
-          "ongewijzigd": 0
+          "ongewijzigd": 1
+        },
+        "nieuwsDetail": {
+          "totaal": 1,
+          "opgehaald": 1,
+          "metTekst": 1,
+          "geenTekst": 0,
+          "fouten": 0,
+          "overgeslagen": 0,
+          "metFoto": 1
         },
         "laatsteFout": {
           "tijd": "2026-12-25T09:00:55.769Z",
           "bericht": "Generieke lijst-scraper mislukt: HTTP 403 voor https://www.hhnk.nl/nieuws — oorzaak: CloudFront weigert het verzoek (HTTP 403). De precieze reden is onbekend. Controleer later opnieuw. Vraag bij aanh…",
           "categorie": "cloudfront-geweigerd",
           "duurSec": null,
-          "actueel": true
+          "actueel": false
         }
       },
       "laatsteBericht": {
@@ -605,15 +600,12 @@
       },
       "ritme": {
         "niveau": "actief",
-        "snelheidPerDag": 0.735,
+        "snelheidPerDag": 0.526,
         "nieuwLaatste2Dagen": 1,
         "laatsteNieuw": "2026-12-24T17:01:16.774Z",
         "sindsNiveau": "2026-12-21T08:00:58.109Z"
       },
-      "kan": {
-        "herstellen": true,
-        "verwijderen": true
-      }
+      "kan": null
     },
     "evean-nieuws": {
       "id": "evean-nieuws",
@@ -624,19 +616,19 @@
       "status": "gezond",
       "sinds": "2026-12-16T08:00:46.003Z",
       "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
       "laatsteSucces": null,
       "gevonden": 0,
-      "opeenvolgendLeeg": 136,
+      "opeenvolgendLeeg": 137,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
         "uitkomst": "geen-resultaten",
         "ruweBerichten": 0,
         "lijstRijen": 12,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
           "opgehaald": 0,
           "uniekNaSamenvoegen": 0,
@@ -651,7 +643,7 @@
       },
       "meldtLijst": true,
       "gezien": 12,
-      "laatsteLijstGelezen": "2026-12-25T14:00:51.096Z",
+      "laatsteLijstGelezen": "2026-12-25T15:01:02.937Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteBericht": null,
       "ritme": {
@@ -672,18 +664,18 @@
       "status": "gezond",
       "sinds": "2026-12-22T16:00:53.642Z",
       "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
-      "laatsteSucces": "2026-12-25T14:00:51.096Z",
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
       "gevonden": 20,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 20,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
           "opgehaald": 20,
           "uniekNaSamenvoegen": 20,
@@ -719,18 +711,18 @@
       "status": "gezond",
       "sinds": "2026-12-24T13:01:06.940Z",
       "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
-      "laatsteSucces": "2026-12-25T14:00:51.096Z",
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
       "gevonden": 8,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 8,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
           "opgehaald": 8,
           "uniekNaSamenvoegen": 8,
@@ -757,7 +749,7 @@
       },
       "ritme": {
         "niveau": "actief",
-        "snelheidPerDag": 2.166,
+        "snelheidPerDag": 2.128,
         "nieuwLaatste2Dagen": 2,
         "laatsteNieuw": "2026-12-24T06:00:56.591Z",
         "sindsNiveau": "2026-12-22T16:00:53.642Z"
@@ -773,18 +765,18 @@
       "status": "gezond",
       "sinds": "2026-12-22T16:00:53.642Z",
       "reden": null,
-      "laatsteScrape": "2026-12-25T14:00:51.096Z",
-      "laatsteSucces": "2026-12-25T14:00:51.096Z",
+      "laatsteScrape": "2026-12-25T15:01:02.937Z",
+      "laatsteSucces": "2026-12-25T15:01:02.937Z",
       "gevonden": 12,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-25T14:00:51.096Z",
+        "laatstePoging": "2026-12-25T15:01:02.937Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 12,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51796239876",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/51803620295",
         "verwerking": {
           "opgehaald": 12,
           "uniekNaSamenvoegen": 12,
