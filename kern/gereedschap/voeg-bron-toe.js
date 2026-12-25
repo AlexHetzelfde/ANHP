@@ -222,6 +222,11 @@ async function verwerk(regel, basisCtx, uit) {
   let uitval = ctx.feedUitval?.get(regel.url);
   const isFeed = ctx.feedStatus.has(regel.url) ? ctx.feedStatus.get(regel.url)
     : await deps.isDirecteFeed(regel.url, null, false, v => { uitval = v; });
+  if (!isFeed && require("../basis/overheid").zoekvraag(regel.url)) {
+    uit.status = "uitgesteld";
+    uit.reden = "De officiële zoekdienst en de oorspronkelijke feed leverden geen leesbare lijst. Probeer deze zoekvraag later opnieuw.";
+    return;
+  }
   // Een iBabs-rapport of -kalender heeft een eigen ontdekking zonder Gemini (zie ibabs-ontdekking.js).
   const platformVooraf = herkenPlatform({ url: regel.url });
   const eigenOntdekking = platformVooraf.platform !== null && platformVooraf.adapter === true;

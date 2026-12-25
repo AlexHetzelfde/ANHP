@@ -33,12 +33,12 @@ jobs:
           const assert=require('node:assert/strict')
           ;(async()=>{
           const {ontdekBron}=require('./gereedschap/bron-ontdekking')
-          const url=require('../gemeenten/zaanstad/bronnen/bekendmakingen.json').scraper.url.replace('Zaanstad','Alkmaar')
+          const url='https://zoek.officielebekendmakingen.nl/rss?q='+encodeURIComponent('(c.product-area=="officielepublicaties") AND dt.creator=="Alkmaar" AND w.publicatienaam=="Gemeenteblad"')
           assert.ok(url.includes('Alkmaar'))
           const echt=global.fetch
           global.fetch=async (u,o)=>String(u?.url||u).startsWith('https://zoek.officielebekendmakingen.nl/')?new Response('Forbidden',{status:403}):echt(u,o)
           const uit=await ontdekBron({url,id:"proef-alkmaar",naam:"Proef Alkmaar",soort:"nieuws"})
-          console.log("PROEF",uit.uitgesteld,uit.bron?.type,uit.oordeel?.aantal,uit.oordeel?.geslaagd,uit.fout)
+          console.log("PROEF",uit.bron?.type,uit.oordeel?.aantal,uit.oordeel?.geslaagd,uit.fout)
           assert.equal(uit.bron?.url,url)
           assert.equal(uit.bron?.type,"rss")
           assert.ok(uit.oordeel?.geslaagd)
