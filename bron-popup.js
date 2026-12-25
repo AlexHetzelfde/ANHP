@@ -118,6 +118,7 @@
     if (turnstileWidgetId === null) {
       turnstileWidgetId = window.turnstile.render(plek, {
         sitekey: turnstileSiteKey,
+        action: "bronaanvraag",
         callback: (token) => { turnstileToken = token; },
         "expired-callback": () => { turnstileToken = ""; },
         "error-callback": () => { turnstileToken = ""; }
