@@ -1,13 +1,8 @@
 name: Bron toevoegen
 
-# Voegt een of meer bronnen (nieuws of agenda) toe. Er zijn twee manieren om dit te starten:
-#
-#  1. Het invulformulier (aanbevolen). Open een nieuw issue met het formulier "Bron toevoegen"
-#     (.github/ISSUE_TEMPLATE/bron-toevoegen.yml), of gebruik de knop "Bron toevoegen" op de website:
-#     die vult het formulier al in. Je kunt meerdere urls tegelijk invoeren; ze worden een voor een
-#     verwerkt. De uitkomst per bron komt als reactie onder het issue en het issue wordt gesloten als
-#     alles gelukt is. Alleen de eigenaar of een medewerker van de repo kan dit starten.
-#  2. Handmatig vanuit de Actions-tab, voor een enkele url (hieronder).
+# Verwerkt bronaanvragen. Publieke aanvragen blijven eerst als issue openstaan; alleen de eigenaar
+# kan ze met het label "bronaanvraag-goedgekeurd" uitvoeren of met "bronaanvraag-afgewezen" sluiten.
+# De oude, interne issue-formulieren en handmatige workflow_dispatch blijven werken.
 #
 # Bij een gewone pagina (geen feed) kun je een voorbeeldartikel meegeven: een los artikel of kalenderitem van
 # dezelfde site. Daaruit leidt kern/gereedschap/detail-selector.js af waar de tekst van een bericht staat,
@@ -40,7 +35,7 @@ name: Bron toevoegen
 # met de hand bijhouden; een test (kern/tests/bron-toevoegen.test.js) wordt rood als hij afwijkt.
 on:
   issues:
-    types: [opened]
+    types: [opened, labeled]
   workflow_dispatch:
     inputs:
       url:
@@ -130,13 +125,31 @@ concurrency:
 jobs:
   voeg-bron-toe:
     runs-on: ubuntu-latest
-    # Een issue telt alleen mee als het met het formulier is gemaakt (de titel begint met "Bron toevoegen")
-    # en van de eigenaar of een medewerker komt. In een openbare repo kan iedereen een issue openen.
+    # Oude interne formulier: alleen eigenaar/medewerkers. Nieuwe publieke aanvraag:
+    # alleen de repo-eigenaar kan via het goedkeuringslabel de workflow starten.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (startsWith(github.event.issue.title, 'Bron toevoegen') &&
-       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
+      (github.event_name == 'issues' &&
+       github.event.action == 'opened' &&
+       startsWith(github.event.issue.title, 'Bron toevoegen') &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)) ||
+      (github.event_name == 'issues' &&
+       github.event.action == 'labeled' &&
+       startsWith(github.event.issue.title, 'Bronaanvraag:') &&
+       github.event.label.name == 'bronaanvraag-goedgekeurd' &&
+       github.event.sender.login == github.repository_owner &&
+       !contains(github.event.issue.labels.*.name, 'bronaanvraag-afgewezen'))
     steps:
+      - name: Markeer aanvraag als in behandeling
+        if: github.event_name == 'issues' && github.event.action == 'labeled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMMER: ${{ github.event.issue.number }}
+        run: |
+          gh issue edit "$ISSUE_NUMMER" --remove-label "bronaanvraag-wacht-op-beoordeling" --remove-label "bronaanvraag-goedgekeurd" --add-label "bronaanvraag-in-behandeling"
+          gh issue comment "$ISSUE_NUMMER" --body "Goedgekeurd door de repo-eigenaar. NH-ANP controleert nu de bron; er wordt pas iets opgeslagen als de technische controles slagen."
+
       - name: Checkout repo
         uses: actions/checkout@v4
 
@@ -243,3 +256,26 @@ jobs:
           if [ "$ALLES_GELUKT" = "true" ] && [ "$OPSLAAN" = "success" ]; then
             gh issue close "$ISSUE_NUMMER" --reason completed
           fi
+
+  wijs-aanvraag-af:
+    # Afwijzen werkt alleen wanneer de repo-eigenaar het label toevoegt aan een publieke bronaanvraag.
+    if: >-
+      github.event_name == 'issues' &&
+      github.event.action == 'labeled' &&
+      startsWith(github.event.issue.title, 'Bronaanvraag:') &&
+      github.event.label.name == 'bronaanvraag-afgewezen' &&
+      github.event.sender.login == github.repository_owner &&
+      !contains(github.event.issue.labels.*.name, 'bronaanvraag-goedgekeurd')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Sluit de aanvraag als afgewezen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMMER: ${{ github.event.issue.number }}
+        run: |
+          gh issue edit "$ISSUE_NUMMER" --remove-label "bronaanvraag-wacht-op-beoordeling"
+          gh issue comment "$ISSUE_NUMMER" --body "Deze bronaanvraag is door de repo-eigenaar afgewezen. Er zijn geen bronbestanden gewijzigd."
+          gh issue close "$ISSUE_NUMMER" --reason "not planned"
