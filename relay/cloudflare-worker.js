@@ -250,8 +250,12 @@ async function maakModeratieLabels(repo, token) {
 }
 
 async function controleerTurnstile(token, request, env) {
-  if (!env.TURNSTILE_SECRET_KEY || !env.TURNSTILE_SITE_KEY) return false;
-  if (typeof token !== "string" || token.length < 10 || token.length > 2048) return false;
+  if (!env.TURNSTILE_SECRET_KEY || !env.TURNSTILE_SITE_KEY) {
+    return { ok: false, reden: "configuratie" };
+  }
+  if (typeof token !== "string" || token.length < 10 || token.length > 2048) {
+    return { ok: false, reden: "token-ontbreekt" };
+  }
 
   const gegevens = new URLSearchParams({
     secret: env.TURNSTILE_SECRET_KEY,
@@ -260,21 +264,45 @@ async function controleerTurnstile(token, request, env) {
   const ip = request.headers.get("CF-Connecting-IP");
   if (ip) gegevens.set("remoteip", ip);
 
-  const antwoord = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: gegevens.toString()
-  });
-  if (!antwoord.ok) return false;
+  let antwoord;
+  try {
+    antwoord = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: gegevens.toString()
+    });
+  } catch {
+    return { ok: false, reden: "verbinding" };
+  }
+  if (!antwoord.ok) return { ok: false, reden: "verbinding" };
 
-  const resultaat = await antwoord.json();
+  let resultaat;
+  try {
+    resultaat = await antwoord.json();
+  } catch {
+    return { ok: false, reden: "antwoord" };
+  }
+
   const origin = verwachteOrigin(env);
-  if (!origin) return false;
-  return Boolean(
-    resultaat.success &&
-    resultaat.hostname === new URL(origin).hostname &&
-    resultaat.action === TURNSTILE_ACTION
-  );
+  if (!origin) return { ok: false, reden: "configuratie" };
+
+  if (!resultaat.success) {
+    const codes = Array.isArray(resultaat["error-codes"]) ? resultaat["error-codes"] : [];
+    if (codes.includes("invalid-input-secret")) return { ok: false, reden: "secret-ongeldig" };
+    if (codes.includes("missing-input-secret")) return { ok: false, reden: "secret-ontbreekt" };
+    if (codes.includes("timeout-or-duplicate")) return { ok: false, reden: "token-verlopen-of-hergebruikt" };
+    if (codes.includes("missing-input-response")) return { ok: false, reden: "token-ontbreekt" };
+    if (codes.includes("invalid-input-response")) return { ok: false, reden: "token-ongeldig" };
+    return { ok: false, reden: "token-afgekeurd" };
+  }
+
+  if (resultaat.hostname !== new URL(origin).hostname) {
+    return { ok: false, reden: "hostname" };
+  }
+  if (resultaat.action !== TURNSTILE_ACTION) {
+    return { ok: false, reden: "action" };
+  }
+  return { ok: true };
 }
 
 async function ontvangBronaanvraag(request, env, cors) {
@@ -345,14 +373,34 @@ async function ontvangBronaanvraag(request, env, cors) {
     return json(400, { ok: false, error: fout.message || "Controleer de ingevulde gegevens." }, cors);
   }
 
-  let captchaGoed = false;
+  let captcha;
   try {
-    captchaGoed = await controleerTurnstile(invoer.turnstileToken, request, env);
+    captcha = await controleerTurnstile(invoer.turnstileToken, request, env);
   } catch {
-    captchaGoed = false;
+    captcha = { ok: false, reden: "verbinding" };
   }
-  if (!captchaGoed) {
-    return json(403, { ok: false, error: "De beveiligingscontrole is verlopen of niet geslaagd. Probeer het opnieuw." }, cors);
+  if (!captcha.ok) {
+    const meldingen = {
+      configuratie: "De Turnstile-instellingen in Cloudflare zijn niet volledig ingevuld.",
+      "secret-ongeldig": "De Turnstile Secret Key in Cloudflare is ongeldig. Controleer of TURNSTILE_SECRET_KEY bij dezelfde widget hoort als de Site Key.",
+      "secret-ontbreekt": "De Turnstile Secret Key ontbreekt in de Worker-instellingen.",
+      "token-verlopen-of-hergebruikt": "De beveiligingscontrole is verlopen of al gebruikt. Ververs de controle en dien direct daarna in.",
+      "token-ontbreekt": "Het beveiligingstoken ontbreekt. Ververs de beveiligingscontrole en probeer opnieuw.",
+      "token-ongeldig": "Cloudflare heeft het beveiligingstoken afgewezen. Ververs de beveiligingscontrole en probeer opnieuw.",
+      "token-afgekeurd": "Cloudflare heeft de beveiligingscontrole afgewezen. Probeer de controle opnieuw.",
+      hostname: "De Turnstile-widget staat niet ingesteld voor deze website. Controleer de hostname en SITE_ORIGIN.",
+      action: "De Turnstile-actie komt niet overeen. De widget en Worker moeten allebei de actie bronaanvraag gebruiken.",
+      verbinding: "De Worker kon Cloudflare Siteverify niet bereiken. Probeer het later opnieuw.",
+      antwoord: "Cloudflare gaf een ongeldig antwoord op de beveiligingscontrole."
+    };
+    const status = ["configuratie", "secret-ongeldig", "secret-ontbreekt"].includes(captcha.reden)
+      ? 503
+      : captcha.reden === "verbinding" || captcha.reden === "antwoord" ? 502 : 403;
+    return json(status, {
+      ok: false,
+      error: meldingen[captcha.reden] || "De beveiligingscontrole is niet geslaagd. Probeer het opnieuw.",
+      code: captcha.reden || "onbekend"
+    }, cors);
   }
 
   const repo = veiligeTekst(env.GITHUB_REPOSITORY || STANDAARD_REPO, 100);
