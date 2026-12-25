@@ -85,6 +85,7 @@ test("hoststop bewaart de eerste echte tekstkans en later hetzelfde bericht-ID",
   const lijst=items();
   const {perBron}=await fouten(lijst);
   assert.equal(perBron[b.id].naVerbindingsstop,2);
+  assert.deepEqual(perBron[b.id].verbindingssignalen,["IPv4 ETIMEDOUT","IPv6 ENETUNREACH"]);
   const oud=planBerichten({vensterBerichten:lijst,nu}).nieuwe.map(x=>x.record);
   assert.equal(oud.filter(r=>r.detailHerstel).length,5);
   const tweede=items();
@@ -104,7 +105,12 @@ test("hoststop bewaart de eerste echte tekstkans en later hetzelfde bericht-ID",
 test("een hoststop na HTTP of certificaatproblemen plant geen extra ophaalronde",async()=>{
   for (const fout of [new Error("HTTP 403"),new Error("HTTP 429"),new TypeError("fetch failed",{cause:{code:"CERT_HAS_EXPIRED"}})]) {
     const lijst=items();
-    await h.vulBerichtenAanMetTekst(lijst,{haalTekst:async()=>{throw fout},log,pauzeMs:0});
+    const regels=[];
+    await h.vulBerichtenAanMetTekst(lijst,{haalTekst:async()=>{throw fout},log:{warn:s=>regels.push(s)},pauzeMs:0});
+    if (fout.message.startsWith("HTTP")) {
+      assert.ok(regels.at(-1).includes(fout.message));
+      assert.doesNotMatch(regels.at(-1),/netwerkfout/);
+    }
     assert.ok(lijst.every(x=>!x.detailUitgesteld && !x.detailVerbindingMislukt));
   }
 });

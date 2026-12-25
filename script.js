@@ -905,7 +905,8 @@ function bronDiagnostiekHtml(bron) {
       (Number(aantal) || 0) + "× " + escapeHtml(reden)).join(", ");
     return "<p><strong>" + escapeHtml(naam) + "</strong> " + n("totaal") + " berichten, " +
       n("opgehaald") + " met langere artikeltekst, " + n("fouten") + " fouten" +
-      (redenen ? " (" + redenen + ")" : "") + ", " +
+      (redenen ? " (" + redenen + ")" : "") +
+      (Array.isArray(s.verbindingssignalen) ? " [" + escapeHtml(s.verbindingssignalen.join(", ")) + "]" : "") + ", " +
       n("geenTekst") + " zonder extra tekst, " + n("overgeslagen") + " overgeslagen" +
       (n("naVerbindingsstop") ? " (waarvan " + n("naVerbindingsstop") + " na verbindingsuitval)" : "") + ".</p>";
   };

@@ -1566,6 +1566,7 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
     let netwerkFoutenAchtereen = 0;
     let hostGestopt = false;
     let alleenVerbinding = true;
+    const oorzakenReeks = new Set();
     for (let i = 0; i < lijst.length; i++) {
       const b = lijst[i];
       const s = stat(b.bronId);
@@ -1595,6 +1596,7 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         const uit = await leesTekst(b.url, { titel: b.titel, detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
         netwerkFoutenAchtereen = 0;
         alleenVerbinding = true;
+        oorzakenReeks.clear();
         if (uit && uit.foto && !b.foto) {
           b.foto = uit.foto;
         }
@@ -1609,6 +1611,10 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
       } catch (fout) {
         s.fouten++;
         const label = foutLabel(fout);
+        const meting = require("./verbinding").verbindingsfout(fout);
+        if (meting?.netwerk.length) {
+          s.verbindingssignalen = [...new Set([...(s.verbindingssignalen || []), ...meting.netwerk])];
+        }
         s.foutredenen ||= {};
         s.foutredenen[label] = (s.foutredenen[label] || 0) + 1;
         // Alleen een aantoonbare verbindingsfout. HTTP-antwoorden (ook 403 en 429)
@@ -1623,14 +1629,16 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         // URL's in aanmerking komen. Geen extra poging bij HTTP of TLS.
         if (isNetwerkFout(fout) || b.detailVerbindingMislukt) {
           netwerkFoutenAchtereen++;
+          oorzakenReeks.add(label);
           alleenVerbinding = alleenVerbinding && !!b.detailVerbindingMislukt;
         } else {
           netwerkFoutenAchtereen = 0;
+          oorzakenReeks.clear();
           alleenVerbinding = true;
         }
         if (netwerkFoutenAchtereen >= MAX_NETWERKFOUTEN_ACHTEREEN) {
           hostGestopt = true;
-          log.warn(`[${b.bronId}] ${host} gaf ${MAX_NETWERKFOUTEN_ACHTEREEN} keer achter elkaar een netwerkfout; de overige berichten van deze site houden hun lijstgegevens.`);
+          log.warn(`[${b.bronId}] ${MAX_NETWERKFOUTEN_ACHTEREEN} mislukte artikelverzoeken achter elkaar bij ${host} (${[...oorzakenReeks].join(", ")}). De overige berichten houden hun lijstgegevens.`);
         }
       }
       if (i < lijst.length - 1 && !hostGestopt) await nieuweWacht(pauzeMs);
