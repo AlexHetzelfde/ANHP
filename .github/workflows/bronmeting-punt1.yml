@@ -1,4 +1,4 @@
-name: 1M · Controle van 21 bronnen met overdracht en artikelproef
+name: 1M · Nacontrole van verbindingstijden per adres
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -13,26 +13,16 @@ defaults:
   run:
     working-directory: kern
 jobs:
-  regressie:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-audit --no-fund
-      - run: node --test tests/{bereikbaarheid,ontdekking-blokkade,broncontrole-1l,nieuws-sitemap,reservelijst,camera-herstel,detail-herstel,antwoord,runner-herstel,bronstatus-duiding}.test.js
-  voorronde:
+  meting:
+    timeout-minutes: 7
     strategy:
       fail-fast: false
       matrix:
-        gemeente: [regio, zaanstad]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+        ronde: [1,2,3]
     env:
-      NHANP_GEMEENTE: ${{ matrix.gemeente }}
+      RONDE: ${{ matrix.ronde }}
+
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,122 +31,54 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - name: Eerste ronde
-        env:
-          NHANP_UITVOER: ${{ runner.temp }}/lijsten.json
-        run: |
+      - run: |
           node <<'NODE'
-          const fs=require('node:fs');
-          const assert=require('node:assert/strict');
-          const ids=new Set(["bekendmakingen","zaanstad-camera","archief-zaanstad-nieuws","vng-nieuws","zvh-nieuws","omgevingsdienstnoordzeekanaal","veiligheidsregio-nieuws","sportbedrijf-zaanstad-nieuws","zaanstad-gemeente-actueel","zaanstad-gemeente-pers","ggdzw-category","zaanserfgoed-nieuws","pactzaandamoost-nieuws","rekenkamer-amsterdam-zaanstad","protestantse-gemeente-zaandam-nieuws","zaansetijd-archief","zaanprimair-actueel","zaanstad-christenunie-nieuws","zaanstreek-sp-nieuws","rosa-zaanstad","nh-cultuur"]);
-          const orig=global.fetch;
-          global.fetch=async (url,...args)=>{
-            const begin=Date.now();
-            try {
-              const r=await orig(url,...args);
-              if(args[0]?.headers?.["User-Agent"]==="ANHP/1.0")console.log("IDENTIFICATIE",new URL(url).hostname,r.status);
-              return r;
-            } catch(e){
-              const d=e.cause?.errors??[e.cause||e];
-              console.log('NET',new URL(url).hostname,Date.now()-begin,d.map(x=>[x?.code,x?.syscall,x?.address?.includes(':')?'v6':x?.address?'v4':'-'].join('/')).join(','));
-              throw e;
-            }
+          const net=require('node:net');
+          const h=require('./basis/hulpmiddelen');
+          const bs=require('./basis/gemeenten').alleBronnen().map(x=>x.bron);
+          const ids=['zaanstad-gemeente-pers','ggdzw-category','omgevingsdienstnoordzeekanaal','veiligheidsregio-nieuws','pactzaandamoost-nieuws','vng-nieuws','rekenkamer-amsterdam-zaanstad','zvh-nieuws','zaanprimair-actueel','zaanserfgoed-nieuws'];
+          const basis=net.getDefaultAutoSelectFamilyAttemptTimeout();
+          console.log('INSTELLING',process.version,net.getDefaultAutoSelectFamily(),basis);
+          const fetchOrig=global.fetch;
+          global.fetch=async (url,opt)=>{
+            const r=await fetchOrig(url,opt);
+            console.log('HTTP',new URL(url).hostname,r.status,opt?.headers?.['User-Agent']==='ANHP/1.0'?'ANHP':'standaard');
+            return r;
           };
-          const gemeenten=require('./basis/gemeenten');
-          const geselecteerd=gemeenten.bronnenVoor().filter(b=>ids.has(b.id));
-          gemeenten.bronnenVoor=()=>geselecteerd;
-          console.log('KEUZE',geselecteerd.map(b=>b.id).join(','));
-          const {draai}=require('./nh-anp');
-          (async()=>{
-            await draai({apiKey:''});
-          })().catch(e=>{console.error(e);process.exitCode=1});
-          NODE
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lijsten-${{ matrix.gemeente }}
-          path: ${{ runner.temp }}/lijsten.json
-          retention-days: 1
-  controle:
-    needs: voorronde
-    runs-on: ubuntu-latest
-    timeout-minutes: 14
-    strategy:
-      fail-fast: false
-      matrix:
-        gemeente: [regio, zaanstad]
-    env:
-      NHANP_GEMEENTE: ${{ matrix.gemeente }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-audit --no-fund
-      - uses: actions/download-artifact@v4
-        with:
-          name: lijsten-${{ matrix.gemeente }}
-          path: ${{ runner.temp }}
-      - name: Verwerking zonder publicatie
-        env:
-          NHANP_INVOER: ${{ runner.temp }}/lijsten.json
-        run: |
-          node <<'NODE'
-          const fs=require('node:fs');
-          const assert=require('node:assert/strict');
-          const ids=new Set(["bekendmakingen","zaanstad-camera","archief-zaanstad-nieuws","vng-nieuws","zvh-nieuws","omgevingsdienstnoordzeekanaal","veiligheidsregio-nieuws","sportbedrijf-zaanstad-nieuws","zaanstad-gemeente-actueel","zaanstad-gemeente-pers","ggdzw-category","zaanserfgoed-nieuws","pactzaandamoost-nieuws","rekenkamer-amsterdam-zaanstad","protestantse-gemeente-zaandam-nieuws","zaansetijd-archief","zaanprimair-actueel","zaanstad-christenunie-nieuws","zaanstreek-sp-nieuws","rosa-zaanstad","nh-cultuur"]);
-          const orig=global.fetch;
-          global.fetch=async (url,...args)=>{
-            const begin=Date.now();
-            try {
-              const r=await orig(url,...args);
-              if(args[0]?.headers?.["User-Agent"]==="ANHP/1.0")console.log("IDENTIFICATIE",new URL(url).hostname,r.status);
-              return r;
-            } catch(e){
-              const d=e.cause?.errors??[e.cause||e];
-              console.log('NET',new URL(url).hostname,Date.now()-begin,d.map(x=>[x?.code,x?.syscall,x?.address?.includes(':')?'v6':x?.address?'v4':'-'].join('/')).join(','));
-              throw e;
-            }
+          const old=net.Socket.prototype.connect;
+          let tijden=[];
+          net.Socket.prototype.connect=function(...args){
+            let t=Date.now();
+            this.on('connectionAttempt',()=>{t=Date.now()});
+            this.on('connectionAttemptTimeout',(_a,_p,f)=>tijden.push([f,'time-out',Date.now()-t]));
+            this.on('connectionAttemptFailed',(_a,_p,f,e)=>tijden.push([f,e.code,Date.now()-t]));
+            return old.apply(this,args);
           };
-          const gemeenten=require('./basis/gemeenten');
-          const geselecteerd=gemeenten.bronnenVoor().filter(b=>ids.has(b.id));
-          gemeenten.bronnenVoor=()=>geselecteerd;
-          console.log('KEUZE',geselecteerd.map(b=>b.id).join(','));
-          const {draai}=require('./nh-anp');
+          async function lees(id,ms) {
+            const b=bs.find(x=>x.id===id);
+            if(!b)throw Error(id);
+            net.setDefaultAutoSelectFamilyAttemptTimeout(ms);
+            const url=b.type==='wp-rest'?require('./scrapers/wp-rest').metEmbed(b.url):b.url;
+            if(b.ophaalroute)h.zetHostRoute(new URL(url).hostname,b.ophaalroute);
+            tijden=[];
+            const start=Date.now();
+            let uit,opnieuw=false;
+            try{
+              const s=await h.haalOp(url,1,{stil:true});
+              uit=require('./basis/antwoord').beschrijf(s);
+            } catch(e) {
+              uit=require('./basis/ophaalfout').foutLabel(e);
+              const fouten=e.cause?.errors||[];
+              opnieuw=fouten.some(x=>x.code==='ETIMEDOUT')&&fouten.every(x=>['ETIMEDOUT','ENETUNREACH'].includes(x.code))&&!e.status&&!e.blokkade;
+            }
+            console.log('PROEF',JSON.stringify({id,ms,duur:Date.now()-start,uit,tijden}));
+            return opnieuw;
+          }
           (async()=>{
-            const over=JSON.parse(fs.readFileSync(process.env.NHANP_INVOER)).lijsten;
-            const alle=over.flatMap(x=>x.items);
-            const gedeeld=require('./basis/gedeeld');
-            const hulp=require('./basis/hulpmiddelen');
-            await draai({apiKey:'', scrape:async(bs,opt)=>{
-              const items=await gedeeld.scrapeAlleBronnen(bs,opt);
-              alle.push(...items);
-              return items;
-            }});
-            const lees=naam=>JSON.parse(fs.readFileSync('../data/'+process.env.NHANP_GEMEENTE+'/'+naam+'.json'));
-            const berichten=lees('berichten').berichten;
-            assert.equal(new Set(berichten.map(x=>x.id)).size,berichten.length);
-            const status=lees('status').bronnen;
-            for(const b of geselecteerd){
-              const r=status[b.id];
-              assert.ok(r?.diagnostiek?.actionsRunUrl?.endsWith('/'+process.env.GITHUB_RUN_ID),b.id);
-              console.log('METING',JSON.stringify({id:b.id,type:b.type,n:r.gevonden,d:r.diagnostiek,f:r.opeenvolgendFout?r.laatsteFout.bericht.slice(0,240):null}));
-              console.log('BRON',b.id,r.gevonden,r.diagnostiek.uitkomst,r.diagnostiek.pogingen,JSON.stringify(r.diagnostiek.verbinding||{}),r.diagnostiek.uitOpslag??'-',r.opeenvolgendFout?r.laatsteFout.bericht.slice(0,136):'');
-            }
-            console.log('UNIEK',berichten.length);
-            for (const b of geselecteerd){
-              const d=status[b.id].diagnostiek;
-              if (d.nieuwsDetail || d.uitkomst!=='berichten-gevonden' || d.kwaliteit?.apart || b.geenTekstOphalen || b.browser) continue;
-              const lijst=alle.filter(x=>x.bronId===b.id && x.url).sort((a,b)=>Date.parse(b.gepubliceerdOp)-Date.parse(a.gepubliceerdOp));
-              const x=lijst[0];
-              if(!x) continue;
-              const uit={id:b.id,lijst:(x.samenvatting||'').length,bron:x.tekstBron,datum:x.gepubliceerdOp};
-              try {
-                const r=await hulp.haalArtikelTekst(x.url,{titel:x.titel,detailSelector:x.detailSelector||b.detailSelector});
-                uit.tekst=r?.tekst?.length||0;
-              } catch(e) {uit.fout=require('./basis/ophaalfout').foutLabel(e)}
-              console.log('PROEF',JSON.stringify(uit));
-            }
+            const n=Number(process.env.RONDE)*3;
+            const volgorde=ids.slice(n).concat(ids.slice(0,n));
+            const tweede=[];
+            for(const id of volgorde) if(await lees(id,basis)) tweede.push(id);
+            for(const id of tweede) await lees(id,1500);
           })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
