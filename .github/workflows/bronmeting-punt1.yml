@@ -36,7 +36,7 @@ jobs:
            return r
           }
           ;(async()=>{
-          for(const [g,id] of [['zaanstad','archief-zaanstad-nieuws'],['_regio','vng-nieuws']]){
+          for(const [g,id] of [['zaanstad','archief-zaanstad-nieuws']]){
            const b={id,...require('../gemeenten/'+g+'/bronnen/'+id+'.json').scraper}
            try{
            pasOphaalrouteToe(b)
