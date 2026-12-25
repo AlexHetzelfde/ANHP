@@ -231,6 +231,13 @@ test("voorkant: indienen verloopt via de Worker en bevat geen GitHub-token of ou
   assert.doesNotMatch(frontend, /GITHUB_TOKEN|ghp_[A-Za-z0-9]/);
 });
 
+test("voorkant: een lege endpoint wordt niet behandeld als de website zelf", () => {
+  const frontend = fs.readFileSync(FRONTEND_PAD, "utf8");
+  assert.match(frontend, /const endpoint = String\\(aanvraag\\.endpoint \\|\\| ""\\)\\.trim\\(\\);/);
+  assert.match(frontend, /if \\(endpoint\\) \\{/);
+  assert.match(frontend, /adres\\.protocol === "https:"/);
+});
+
 test("configuratie: de publieke endpoint-url staat apart en bevat geen geheim", () => {
   const config = JSON.parse(fs.readFileSync(CONFIG_PAD, "utf8"));
   assert.equal(config.endpoint, "");
