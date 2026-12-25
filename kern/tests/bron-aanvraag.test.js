@@ -238,8 +238,8 @@ test("voorkant: een lege endpoint wordt niet behandeld als de website zelf", () 
   assert.match(frontend, /adres\.protocol === "https:"/);
 });
 
-test("configuratie: de publieke endpoint-url staat apart en bevat geen geheim", () => {
+test("configuratie: de publieke Worker-endpoint staat apart en bevat geen geheim", () => {
   const config = JSON.parse(fs.readFileSync(CONFIG_PAD, "utf8"));
-  assert.equal(config.endpoint, "");
+  assert.match(config.endpoint, /^https:\/\/[a-z0-9-]+\\.workers\\.dev$/);
   assert.equal(Object.keys(config).length, 1);
 });
