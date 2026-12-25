@@ -923,7 +923,9 @@ async function haalOp(url, pogingen = 3, opties = {}) {
   if (vorig) geweigerdeGets.delete(url);
   let tekst;
   try {
-    tekst = await haalOpEcht(url, pogingen, opties);
+    tekst = get
+      ? await require("./overheid").lees(url, adres => haalOpEcht(adres, adres === url ? pogingen : 1, opties))
+      : await haalOpEcht(url, pogingen, opties);
   } catch (fout) {
     if (get && fout.blokkade?.stopHerhaling) geweigerdeGets.set(url, { tot: Date.now() + 60000, fout });
     throw fout;

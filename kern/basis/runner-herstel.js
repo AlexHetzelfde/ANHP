@@ -96,7 +96,8 @@ function maakRonde(env, invoer) {
       const blokkade = blokkadeVoor(b.url, true);
       const herstel = !items.length && !blokkade && !m?.uitsluiten && m?.code &&
         (fout || meldingen.length) ? m.code : null;
-      return { id: b.id, url: b.url, tijd: m?.tijd, items, fout, regels: meldingen, herstel,
+      const documenten = items.map(i => [i.url, require("./overheid").documentUrl(i.url)]).filter(([,doc]) => doc);
+      return { id: b.id, url: b.url, ...(documenten.length ? {documenten} : {}), tijd: m?.tijd, items, fout, regels: meldingen, herstel,
         ...(herstel ? { verbindingsfouten: m.mislukt, netwerk: m.netwerk, duurMs: m.duurMs } : {}),
         agenda: agenda.get(b.id), pogingen: pogingen.get(b.id) || 1, blokkade };
     });
@@ -112,6 +113,11 @@ function maakRonde(env, invoer) {
       }
     }
     for (const [id, r] of bewaard) {
+      if (Array.isArray(r.documenten)) {
+        for (const paar of r.documenten) {
+          if (Array.isArray(paar)) require("./overheid").onthoud(paar[0], paar[1]);
+        }
+      }
       ruwe.push(...r.items);
       if (r.fout) fouten.set(id, r.fout);
       if (r.regels.length) regels.set(id, r.regels);

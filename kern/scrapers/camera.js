@@ -178,6 +178,10 @@ function bouwSamenvatting(b) {
 // ---------------------------------------------------------------------------
 
 async function haalTekst(url) {
+  return require("../basis/overheid").lees(url, haalOrigineel);
+}
+
+async function haalOrigineel(url) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {

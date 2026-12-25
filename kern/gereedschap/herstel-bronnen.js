@@ -195,6 +195,7 @@ function ontdekUrlVan(bron) {
 }
 
 function zoekUrlVoor(bron) {
+  if (require("../basis/overheid").zoekvraag(bron.url)) return bron.url;
   const opgeslagen = ontdekUrlVan(bron);
   if (opgeslagen) return opgeslagen;
   if (bron.type === "rss" || bron.type === "json-api" || bron.type === "wp-rest") {
