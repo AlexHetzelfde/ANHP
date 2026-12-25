@@ -1,0 +1,60 @@
+name: 1O en 1P · Bronmeting
+on:
+  push:
+    branches: [diagnose/terugkerende-timeouts]
+    paths: ['.github/workflows/bronmeting-punt1.yml']
+permissions:
+  contents: read
+env:
+  TZ: Europe/Amsterdam
+  NHANP_APART: '1'
+  NHANP_ALLES: '1'
+defaults:
+  run:
+    working-directory: kern
+jobs:
+  meting:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: |
+          node <<'NODE'
+          const h=require('./basis/hulpmiddelen')
+          const a=require('./basis/antwoord')
+          const cheerio=require('cheerio')
+          const {pasOphaalrouteToe}=require('./scrapers/scraper-register')
+          const echt=global.fetch
+          global.fetch=async (u,o)=>{
+           const r=await echt(u,o)
+           console.log('PROEF HTTP',new URL(u.url||u).hostname,r.status,r.headers.get('content-type'),r.redirected)
+           return r
+          }
+          ;(async()=>{
+          for(const [g,id] of [['zaanstad','archief-zaanstad-nieuws'],['_regio','vng-nieuws']]){
+           const b={id,...require('../gemeenten/'+g+'/bronnen/'+id+'.json').scraper}
+           try{
+           pasOphaalrouteToe(b)
+           const xml=await h.haalOp(b.url,1)
+           const items=await h.parseerRssTekst(xml,b)
+           const $=cheerio.load(xml,{xml:true})
+           console.log('PROEF',id,items.length,$('item').first().children().map((i,n)=>n.name).get().join(','))
+           console.log('PROEF feed',JSON.stringify(items.map(i=>[i.samenvatting.length,!!i.foto,/…$|\.{3}$|lees meer/i.test(i.samenvatting),i.gepubliceerdOp?.slice(0,10)])))
+           for(const i of items.slice(0,3)){
+            try{
+             const html=await h.haalOp(i.url,1,{stil:true})
+             const d=cheerio.load(html)
+             const uit=h.haalTekstUitHtml(html,{baseUrl:i.url,detailSelector:b.detailSelector,titel:i.titel})
+             console.log('PROEF detail',id,a.beschrijf(html),d('article').length,d('p').length,d('title').text().trim().slice(0,65),i.samenvatting.length,uit?.tekst?.length,uit?.tekst?.includes(i.samenvatting.slice(0,60)),/captcha|anubis|access denied/i.exec(html)?.[0])
+             a.controleerArtikel(html,uit)
+            }catch(e){console.log('PROEF fout',id,e.message.slice(0,180),e.cause?.code);break}
+           }
+           }catch(e){console.log('PROEF lijstfout',id,e.message)}
+          }
+          })().catch(e=>{console.error(e);process.exitCode=1})
+          NODE
