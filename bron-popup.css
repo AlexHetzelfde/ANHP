@@ -283,3 +283,30 @@ body.bron-open {
   flex: none;
   margin-top: 0.25rem;
 }
+
+
+.bron-turnstile {
+  display: flex;
+  justify-content: flex-start;
+  min-height: 4.5rem;
+  margin-top: 0.75rem;
+}
+
+.bron-honeypot {
+  position: absolute !important;
+  left: -10000px !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+}
+
+.bron-fout a {
+  display: inline-block;
+  margin-left: 0.25rem;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.bron-fout.bron-succes {
+  color: #176b36;
+}
