@@ -28,6 +28,7 @@ function maakWorker(opties = {}) {
     if (String(url).includes("challenges.cloudflare.com/turnstile/v0/siteverify")) {
       return new Response(JSON.stringify({
         success: opties.turnstileGoed !== false,
+        "error-codes": opties.turnstileErrorCodes || [],
         hostname: opties.turnstileHost || "alexhetzelfde.github.io",
         action: opties.turnstileAction || "bronaanvraag",
       }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -169,15 +170,42 @@ test("Worker: zonder geldige Turnstile-token komt er geen GitHub-issue", async (
 });
 
 test("Worker: hostname en action van de Turnstile-token moeten exact kloppen", async () => {
-  for (const opties of [
-    { turnstileHost: "anderedomein.example" },
-    { turnstileAction: "ander-formulier" },
+  for (const [opties, code] of [
+    [{ turnstileHost: "anderedomein.example" }, "hostname"],
+    [{ turnstileAction: "ander-formulier" }, "action"],
   ]) {
     const { worker, verzoeken } = maakWorker(opties);
     const response = await worker.fetch(verzoek(aanvraag([goedeRij])), env);
     assert.equal(response.status, 403);
+    assert.equal((await response.json()).code, code);
     assert.equal(verzoeken.filter((r) => r.url.endsWith("/issues")).length, 0);
   }
+});
+
+test("Worker: een ongeldige Turnstile Secret Key krijgt een gerichte foutmelding", async () => {
+  const { worker, verzoeken } = maakWorker({
+    turnstileGoed: false,
+    turnstileErrorCodes: ["invalid-input-secret"],
+  });
+  const response = await worker.fetch(verzoek(aanvraag([goedeRij])), env);
+  const resultaat = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(resultaat.code, "secret-ongeldig");
+  assert.match(resultaat.error, /TURNSTILE_SECRET_KEY/);
+  assert.equal(verzoeken.filter((r) => r.url.endsWith("/issues")).length, 0);
+});
+
+test("Worker: verlopen of eerder gebruikt Turnstile-token krijgt een gerichte foutmelding", async () => {
+  const { worker, verzoeken } = maakWorker({
+    turnstileGoed: false,
+    turnstileErrorCodes: ["timeout-or-duplicate"],
+  });
+  const response = await worker.fetch(verzoek(aanvraag([goedeRij])), env);
+  const resultaat = await response.json();
+  assert.equal(response.status, 403);
+  assert.equal(resultaat.code, "token-verlopen-of-hergebruikt");
+  assert.match(resultaat.error, /direct daarna/);
+  assert.equal(verzoeken.filter((r) => r.url.endsWith("/issues")).length, 0);
 });
 
 test("Worker: een body groter dan 64 KiB wordt geweigerd voordat GitHub wordt aangeroepen", async () => {
