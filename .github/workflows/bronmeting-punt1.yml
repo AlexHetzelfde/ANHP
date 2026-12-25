@@ -1,4 +1,4 @@
-name: 1M · Meet met de opgeslagen broninstellingen
+name: 1M · Reproduceer een onbereikbare onbekende bron en overgeslagen artikelen
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -13,15 +13,7 @@ defaults:
   run:
     working-directory: kern
 jobs:
-  meting:
-    timeout-minutes: 7
-    strategy:
-      fail-fast: false
-      matrix:
-        ronde: [1,2,3]
-    env:
-      RONDE: ${{ matrix.ronde }}
-
+  regressie:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,52 +24,44 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: |
+
           node <<'NODE'
-          const net=require('node:net');
-          const h=require('./basis/hulpmiddelen');
-          const bs=require('./basis/gemeenten').alleBronnen().map(x=>x.bron);
-          const ids=['zaanstad-gemeente-pers','ggdzw-category','omgevingsdienstnoordzeekanaal','veiligheidsregio-nieuws','pactzaandamoost-nieuws','vng-nieuws','rekenkamer-amsterdam-zaanstad','zvh-nieuws','zaanprimair-actueel','zaanserfgoed-nieuws'];
-          const basis=net.getDefaultAutoSelectFamilyAttemptTimeout();
-          console.log('INSTELLING',process.version,net.getDefaultAutoSelectFamily(),basis);
-          const fetchOrig=global.fetch;
-          global.fetch=async (url,opt)=>{
-            const r=await fetchOrig(url,opt);
-            console.log('HTTP',new URL(url).hostname,r.status,opt?.headers?.['User-Agent']==='ANHP/1.0'?'ANHP':'standaard');
-            return r;
-          };
-          const old=net.Socket.prototype.connect;
-          let tijden=[];
-          net.Socket.prototype.connect=function(...args){
-            let t=Date.now();
-            this.on('connectionAttempt',()=>{t=Date.now()});
-            this.on('connectionAttemptTimeout',(_a,_p,f)=>tijden.push([f,'time-out',Date.now()-t]));
-            this.on('connectionAttemptFailed',(_a,_p,f,e)=>tijden.push([f,e.code,Date.now()-t]));
-            return old.apply(this,args);
-          };
-          async function lees(id,ms) {
-            const b=bs.find(x=>x.id===id);
-            if(!b)throw Error(id);
-            net.setDefaultAutoSelectFamilyAttemptTimeout(ms);
-            const url=b.type==='wp-rest'?require('./scrapers/wp-rest').metEmbed(b.url):b.url;
-            if(b.ophaalroute)h.zetHostRoute(new URL(url).hostname,b.ophaalroute);
-            tijden=[];
-            const start=Date.now();
-            let uit,opnieuw=false;
-            try{
-              const s=await h.haalOp(url,1,{stil:true});
-              uit=require('./basis/antwoord').beschrijf(s);
-            } catch(e) {
-              uit=require('./basis/ophaalfout').foutLabel(e);
-              const fouten=e.cause?.errors||[];
-              opnieuw=fouten.some(x=>x.code==='ETIMEDOUT')&&fouten.every(x=>['ETIMEDOUT','ENETUNREACH'].includes(x.code))&&!e.status&&!e.blokkade;
-            }
-            console.log('PROEF',JSON.stringify({id,ms,duur:Date.now()-start,uit,tijden}));
-            return opnieuw;
-          }
+          process.env.NHANP_HERHAAL_PAUZE_MS='0';
+          process.env.NHANP_ROUTES='uit';
+          process.env.HERSTEL_DROOG='true';
+          const {ontdekBron}=require('./gereedschap/bron-ontdekking');
+          const {herstelEen}=require('./gereedschap/herstel-bronnen');
+          const {vulBerichtenAanMetTekst}=require('./basis/hulpmiddelen');
+          const {planBerichten}=require('./ai/wire');
+          const route={id:'overdracht',type:'rss',url:'https://voorbeeld.invalid/feed',ophaalroute:'anhp-user-agent'};
+          const url='https://onbekend.invalid/nieuws/';
+          const bron={id:'nieuwe-site',type:'rss',naam:'Proef',url};
+          let paden=[];
+          const mis=async u=>{ paden.push(u);throw new TypeError('fetch failed',{cause:{code:'ETIMEDOUT',errors:[{code:'ETIMEDOUT',syscall:'connect',address:'192.0.2.1'},{code:'ENETUNREACH',syscall:'connect',address:'2001:db8::1'}]}}) };
+          global.fetch=mis;
           (async()=>{
-            const volgorde=process.env.RONDE==='2'?ids.reverse():ids;
-            const tweede=[];
-            for(const id of volgorde) if(await lees(id,basis)) tweede.push(id);
-            for(const id of tweede) await lees(id,1500);
+            delete process.env.NHANP_ROUTES;
+            const hulp=require('./basis/hulpmiddelen');
+            const ronde=require('./basis/runner-herstel').maakRonde({},new Map([[route.id,{url:route.url,items:[],regels:[]}]]));
+            hulp.wisHostRoutes();
+            ronde.selecteer([route]);
+            ronde.voegSamen([route],[],new Map(),new Map(),new Map(),new Map());
+            global.fetch=async (u,o)=>{
+              console.log('METING identificatie',o.headers['User-Agent']==='ANHP/1.0');
+              return new Response('<article><p>'+('Inhoud '.repeat(60))+'</p></article>');
+            };
+            await vulBerichtenAanMetTekst([{bronId:route.id,url:'https://voorbeeld.invalid/artikel'}],{bronVoor:()=>route});
+            global.fetch=mis;
+            process.env.NHANP_ROUTES='uit';
+            const o=await ontdekBron({...bron,soort:'nieuws',vraagGemini:async()=>{throw Error('geen AI')}});
+            console.log('METING toevoegen',paden.length,new Set(paden).size,o.onbewezen,o.fout,o.bron?.type);
+            paden=[];
+            const r=await herstelEen(bron,{}, {soort:'handmatig'});
+            console.log('METING herstellen',paden.length,r.uitkomst);
+            const nu=new Date();
+            const lijst=Array.from({length:8},(_,i)=>({bronId:bron.id,titel:'Stad '+i,url:url+i,gepubliceerdOp:nu.toISOString(),samenvatting:'Kort nieuws'}));
+            const m=await vulBerichtenAanMetTekst(lijst,{haalTekst:mis,pauzeMs:0,log:{warn(){}}});
+            const plan=planBerichten({vensterBerichten:lijst,nu});
+            console.log('METING artikel',JSON.stringify(m.perBron),plan.nieuwe.filter(x=>x.record.detailHerstel).length);
           })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
