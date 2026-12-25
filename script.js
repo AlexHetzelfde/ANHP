@@ -880,9 +880,9 @@ function bronDiagnostiekHtml(bron) {
   if (d.runnerHerstel) {
     feiten.push(["Herstelpoging", "Op een tweede GitHub-runner"]);
     const v = d.verbinding;
-    if (v?.eersteFout) feiten.push(["Verbinding in de voorronde", v.eersteFout]);
+    if (v?.eersteFout) feiten.push(["Verbinding in de voorronde", Array.isArray(v.eersteNetwerk) ? v.eersteNetwerk.join(", ") : v.eersteFout]);
     if (v?.verbindingsfouten) feiten.push(["Mislukte verbindingen in de voorronde", String(v.verbindingsfouten)]);
-    if (v?.tweedeFout) feiten.push(["Verbinding bij herstel", v.tweedeFout]);
+    if (v?.tweedeFout) feiten.push(["Verbinding bij herstel", Array.isArray(v.tweedeNetwerk) ? v.tweedeNetwerk.join(", ") : v.tweedeFout]);
   }
   if (d.kwaliteit?.links) {
     feiten.push(["Unieke links zonder datum", d.kwaliteit.zonderDatum + " van " + d.kwaliteit.links]);

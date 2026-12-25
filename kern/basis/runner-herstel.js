@@ -19,7 +19,16 @@ function observeer(url, opties, fout) {
   const oorzaak = fout?.cause;
   const codes = oorzaak?.errors?.length ? oorzaak.errors.map(e => e.code) : [oorzaak?.code];
   if (codes.every(code => netwerk.has(code))) {
-    c.code = codes[0];
+    c.code ||= codes[0];
+    // Node kan meerdere fouten per aanvraag teruggeven. Bewaar alleen
+    // de adresfamilie en bekende foutcodes, nooit het adres zelf.
+    for (const e of oorzaak.errors?.length ? oorzaak.errors : [oorzaak]) {
+      const familie = require("node:net").isIP(e.address || "");
+      if (!familie || e.syscall !== "connect") continue;
+      c.netwerk ||= [];
+      const regel = "IPv" + familie + " " + e.code;
+      if (!c.netwerk.includes(regel)) c.netwerk.push(regel);
+    }
     c.mislukt = (c.mislukt || 0) + 1;
   }
   else c.uitsluiten = true;
@@ -92,7 +101,7 @@ function maakRonde(env, invoer) {
       const herstel = !items.length && !blokkade && !m?.uitsluiten && m?.code &&
         (fout || meldingen.length) ? m.code : null;
       return { id: b.id, url: b.url, tijd: m?.tijd, items, fout, regels: meldingen, herstel,
-        ...(herstel ? { verbindingsfouten: m.mislukt } : {}),
+        ...(herstel ? { verbindingsfouten: m.mislukt, netwerk: m.netwerk } : {}),
         agenda: agenda.get(b.id), pogingen: pogingen.get(b.id) || 1, blokkade };
     });
     console.log("Voorronde:", lijsten.length, "lijsten, herstel nodig:", lijsten.filter(x => x.herstel).map(x => x.id));
@@ -125,6 +134,8 @@ function maakRonde(env, invoer) {
       eersteFout: invoer.get(id).herstel,
       ...(invoer.get(id).verbindingsfouten ? { verbindingsfouten: invoer.get(id).verbindingsfouten } : {}),
       hostsMetVerbindingsfout: hosts.size,
+      ...(invoer.get(id).netwerk?.length ? { eersteNetwerk: invoer.get(id).netwerk } : {}),
+      ...(!tweede?.uitsluiten && tweede?.netwerk?.length ? { tweedeNetwerk: tweede.netwerk } : {}),
       ...(!tweede?.uitsluiten && tweede?.code ? { tweedeFout: tweede.code } : {}),
     };
   }

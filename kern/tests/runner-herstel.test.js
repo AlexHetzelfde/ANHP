@@ -24,7 +24,11 @@ test('alleen een mislukte lijstverbinding krijgt herstel, ook bij parallel ophal
   const env = { GITHUB_RUN_ID:'8', GITHUB_SHA:'abc', NHANP_GEMEENTE:'test' };
   const eerste = maakRonde({ ...env, NHANP_UITVOER:pad },new Map());
   const acties = [
-    url => observeer(url, {}, {cause:{errors:[{code:'ETIMEDOUT'},{code:'ENETUNREACH'}]}}),
+    url => observeer(url, {}, {cause:{errors:[
+      {syscall:'connect',address:'192.0.2.1',code:'ETIMEDOUT'},
+      {syscall:'connect',address:'2001:db8::1',code:'ENETUNREACH'},
+      {syscall:'connect',address:'192.0.2.2',code:'ETIMEDOUT'}
+    ]}}),
     url => observeer(url, {}, fout('UND_ERR_CONNECT_TIMEOUT')),
     url => observeer(url, {}, fout('EAI_AGAIN')),
     url => observeer(url, {}, fout('CERT_HAS_EXPIRED')),
@@ -49,6 +53,8 @@ test('alleen een mislukte lijstverbinding krijgt herstel, ook bij parallel ophal
   const tweede = maakRonde(env,invoer);
   assert.deepEqual(tweede.selecteer(bs),[...bs.slice(0,3),bs[10]]);
   assert.equal(tweede.meet(bs[0],tweedePoging),true);
+  assert.deepEqual(tweede.diagnose('b0').eersteNetwerk,['IPv4 ETIMEDOUT','IPv6 ENETUNREACH']);
+  assert.doesNotMatch(JSON.stringify(invoer.get('b0')), /192\.0\.2|2001:db8/);
   assert.equal(tweedePoging(),false);
   assert.equal((await lees({...env,NHANP_INVOER:pad,GITHUB_RUN_ID:'9'})).size,0);
   await fs.writeFile(pad, '{');
