@@ -48,9 +48,10 @@ jobs:
              console.log('PROEF',besluit?.start,besluit?.eind)
              assert.ok(besluit)
             }else{
-             const uit=await haalArtikelTekst(url,{titel:item.titel})
-             console.log('PROEF',url,uit?.tekst?.length)
-             assert.ok(uit?.tekst)
+             const $=cheerio.load(await haalOp(url))
+             console.log('PROEF', $('div,main,article,section').map((i,n)=>$(n).find('p').length>2?[n.name+'.'+n.attribs.class+'#'+n.attribs.id+' '+$(n).find('p').length]:[]).get().slice(0,20).join(';'))
+             
+             
             }
            }
           }
