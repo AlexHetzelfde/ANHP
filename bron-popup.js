@@ -1,26 +1,17 @@
 // bron-popup.js
 //
-// De knop "Bron toevoegen" bovenin de site en de popup die erbij hoort. Je voert een of meer urls in
-// ("+ Nog een bron toevoegen" geeft een volgend veld), kiest per bron eventueel gemeente(n), onderwerp,
-// herkomst en soort, en gaat dan door naar GitHub. Daar staat het formulier "Bron toevoegen" al
-// ingevuld; één tik op "Submit new issue" start de workflow, die de bronnen een voor een toevoegt.
-// De uitkomst komt als reactie onder dat issue.
+// Publiek formulier "Bron toevoegen". Een bezoeker dient een aanvraag in via de Cloudflare Worker;
+// de Worker maakt een GitHub-issue met status "wacht op beoordeling". Alleen de repo-eigenaar kan
+// dat issue met één label goedkeuren of afwijzen. Een goedgekeurde aanvraag doorloopt daarna de
+// bestaande bronontdekking en kwaliteitscontrole; er wordt niets toegevoegd alleen omdat iemand indient.
 //
-// Waarom via GitHub en niet rechtstreeks? Deze site is statisch. Een workflow starten vanuit de
-// pagina kan alleen met een geheim token, en dat mag niet in een openbare pagina staan. Het formulier
-// op GitHub controleert wie je bent: alleen de eigenaar en medewerkers van de repo mogen bronnen laten
-// toevoegen.
+// Het GitHub-token staat nooit in deze openbare JavaScript-code. Zie relay/LEESMIJ.md voor instellingen.
 //
-// De lijsten (gemeenten en onderwerpen) komen uit gemeenten.json en config/rubrieken.json,
-// dezelfde bestanden waar het formulier op GitHub uit gemaakt wordt. Het formaat van de regels is
-// hetzelfde als dat van kern/gereedschap/bronnen-invoer.js:
-//   url | gemeenten | onderwerp | herkomst | soort | id | voorbeeldartikel | naam | opties
-// Het voorbeeldartikel is één los artikel of kalenderitem van dezelfde site. ANHP leest daaruit af waar de tekst
-// van een bericht staat, zodat bij een gewone pagina niet alleen de kop maar ook de tekst meekomt. De opties
-// (kolom 9) staan in de regel omdat GitHub vinkjes niet vooraf kan invullen.
+// De lijsten (gemeenten en onderwerpen) komen uit gemeenten.json en config/rubrieken.json.
+// Per bron wordt dezelfde regelstructuur opgeslagen als kern/gereedschap/bronnen-invoer.js:
+//   url | gemeenten | onderwerp | herkomst | soort | id | voorbeeldartikel | naam | opties.
 //
-// Onderaan staat een link naar het formulier "Bron verwijderen" op GitHub (een bron weghalen gaat direct
-// door na het versturen van het formulier; zie .github/workflows/bron-verwijderen.yml).
+// Onderaan staat een aparte link naar het bestaande formulier "Bron verwijderen".
 
 (function () {
   "use strict";
@@ -28,10 +19,8 @@
   // Waar staat de repo? Op GitHub Pages (<eigenaar>.github.io/<repo>/) lezen we dat uit het adres;
   // anders geldt deze vaste waarde.
   const STANDAARD_REPO = "AlexHetzelfde/ANHP";
-  const FORMULIER = "bron-toevoegen.yml";
   const FORMULIER_VERWIJDEREN = "bron-verwijderen.yml";
   const MAX_BRONNEN = 10; // gelijk aan MAX_BRONNEN_PER_RUN in de workflow
-  const MAX_URL_LENGTE = 7000; // GitHub weigert te lange adressen
 
   const HERKOMSTEN = [
     ["behouden", "Nog niet bepaald (kop en link)"],
@@ -58,6 +47,11 @@
   let teller = 0;
   let knop;
   let modal;
+  let aanvraagEndpoint = "";
+  let turnstileSiteKey = "";
+  let turnstileWidgetId = null;
+  let turnstileToken = "";
+  let turnstileScriptPromise = null;
 
   function repoSlug() {
     const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
@@ -78,11 +72,60 @@
       gemeenten = (menu.gemeenten || []).map((g) => ({ id: g.id, naam: g.naam }));
       if (Array.isArray(rub.rubrieken) && rub.rubrieken.length) rubrieken = rub.rubrieken.map((r) => ({ code: r.code, naam: r.naam }));
       lijstenFout = false;
+      try {
+        const aanvraag = await laad("config/bron-aanvraag.json");
+        const adres = new URL(String(aanvraag.endpoint || ""));
+        if (adres.protocol === "https:") aanvraagEndpoint = adres.origin;
+      } catch (fout) {
+        console.warn("Bron toevoegen: de aanvraagdienst is nog niet ingesteld.", fout);
+      }
     } catch (fout) {
       console.warn("Bron toevoegen: de lijsten konden niet geladen worden.", fout);
       lijstenFout = true;
     }
     lijstenGeladen = true;
+  }
+
+  function laadTurnstileScript() {
+    if (window.turnstile) return Promise.resolve();
+    if (!turnstileScriptPromise) {
+      turnstileScriptPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("De beveiligingscontrole kon niet worden geladen."));
+        document.head.append(script);
+      });
+    }
+    return turnstileScriptPromise;
+  }
+
+  async function laadBeveiliging() {
+    if (!aanvraagEndpoint) {
+      throw new Error("Het indienen van bronaanvragen is nog niet geconfigureerd. De beheerder moet de aanvraagdienst instellen.");
+    }
+    const antwoord = await fetch(aanvraagEndpoint + "/bron-config", { method: "GET", mode: "cors", cache: "no-store" });
+    if (!antwoord.ok) throw new Error("De aanvraagdienst is niet bereikbaar of nog niet ingesteld.");
+    const gegevens = await antwoord.json();
+    if (!gegevens.siteKey) throw new Error("De beveiligingscontrole is nog niet ingesteld.");
+    turnstileSiteKey = gegevens.siteKey;
+    await laadTurnstileScript();
+
+    const plek = modal.querySelector(".bron-turnstile");
+    if (!plek) throw new Error("De beveiligingscontrole ontbreekt in het formulier.");
+    if (turnstileWidgetId === null) {
+      turnstileWidgetId = window.turnstile.render(plek, {
+        sitekey: turnstileSiteKey,
+        callback: (token) => { turnstileToken = token; },
+        "expired-callback": () => { turnstileToken = ""; },
+        "error-callback": () => { turnstileToken = ""; }
+      });
+    } else {
+      window.turnstile.reset(turnstileWidgetId);
+      turnstileToken = "";
+    }
   }
 
   function maak(tag, eigenschappen = {}, ...kinderen) {
@@ -199,6 +242,7 @@
 
   function toonFout(tekst, invoer) {
     const plek = modal.querySelector(".bron-fout");
+    plek.classList.remove("bron-succes");
     plek.textContent = tekst || "";
     for (const el of modal.querySelectorAll("[aria-invalid]")) el.removeAttribute("aria-invalid");
     if (invoer) {
@@ -226,43 +270,101 @@
     return delen.join(" | ");
   }
 
-  function bouwAdres(regels, urls) {
-    const hosts = [...new Set(urls.map((u) => new URL(u).hostname.replace(/^www\./, "")))];
-    const titel = `Bron toevoegen: ${hosts.join(", ")}`.slice(0, 80);
-    const query = new URLSearchParams({ template: FORMULIER, title: titel, bronnen: regels.join("\n") });
-    return `https://github.com/${repoSlug()}/issues/new?${query.toString()}`;
-  }
-
-  function verstuur() {
+  async function verstuur() {
     const alle = rijen();
     const gezien = new Set();
     const urls = [];
+    const gegevens = [];
+
     for (const rij of alle) {
       const v = rij._velden;
       const tekst = v.url.value.trim();
-      if (!tekst) return toonFout(`Vul de url in van ${rij.querySelector(".bron-legend").textContent.toLowerCase()}, of verwijder die bron.`, v.url);
-      if (!geldigeUrl(tekst)) return toonFout(`"${tekst.slice(0, 60)}" is geen geldige url. Een url begint met https://`, v.url);
+      if (!tekst) return toonFout("Vul de url in van " + rij.querySelector(".bron-legend").textContent.toLowerCase() + ", of verwijder die bron.", v.url);
+      if (!geldigeUrl(tekst)) return toonFout('"' + tekst.slice(0, 60) + '" is geen geldige url. Een url begint met https://', v.url);
+
       const sleutel = tekst.replace(/\/+$/, "").toLowerCase();
       if (gezien.has(sleutel)) return toonFout("Deze url staat er al een keer in.", v.url);
       gezien.add(sleutel);
-      if (!v.onderwerp.value) return toonFout(`Kies een onderwerp voor ${rij.querySelector(".bron-legend").textContent.toLowerCase()}.`, v.onderwerp);
+
+      if (!v.onderwerp.value || v.onderwerp.value === "behouden") {
+        return toonFout("Kies een onderwerp voor " + rij.querySelector(".bron-legend").textContent.toLowerCase() + ".", v.onderwerp);
+      }
       const eigenId = v.id.value.trim();
-      if (eigenId && !/^[a-z0-9][a-z0-9-]*$/i.test(eigenId)) return toonFout("Het id mag alleen letters, cijfers en streepjes bevatten.", v.id);
+      if (eigenId && !/^[a-z0-9][a-z0-9-]*$/i.test(eigenId)) {
+        return toonFout("Het id mag alleen letters, cijfers en streepjes bevatten.", v.id);
+      }
+
       const voorbeeld = v.voorbeeld.value.trim();
       if (voorbeeld) {
-        if (!geldigeUrl(voorbeeld)) return toonFout(`Het voorbeeldartikel "${voorbeeld.slice(0, 60)}" is geen geldige url. Een url begint met https://`, v.voorbeeld);
-        if (voorbeeld.replace(/\/+$/, "").toLowerCase() === sleutel) return toonFout("Het voorbeeldartikel moet een los artikel zijn, niet dezelfde pagina als de bron.", v.voorbeeld);
+        if (!geldigeUrl(voorbeeld)) return toonFout('Het voorbeeldartikel "' + voorbeeld.slice(0, 60) + '" is geen geldige url. Een url begint met https://', v.voorbeeld);
+        if (voorbeeld.replace(/\/+$/, "").toLowerCase() === sleutel) {
+          return toonFout("Het voorbeeldartikel moet een los artikel zijn, niet dezelfde pagina als de bron.", v.voorbeeld);
+        }
       }
+
       urls.push(tekst);
+      gegevens.push({
+        url: tekst,
+        municipalities: [...v.chips.querySelectorAll("input:checked")].map((c) => c.value),
+        category: v.onderwerp.value,
+        source: v.herkomst.value,
+        type: v.soort.value,
+        example: voorbeeld,
+        name: v.naam.value.trim(),
+        id: eigenId,
+        options: [...v.extra.querySelectorAll("input:checked")].map((c) => c.value)
+      });
     }
-    const adres = bouwAdres(alle.map(regelVan), urls);
-    if (adres.length > MAX_URL_LENGTE) return toonFout("Dit zijn te veel gegevens voor één keer. Voeg minder bronnen tegelijk toe.");
+
+    if (!aanvraagEndpoint) return toonFout("Het indienen van bronaanvragen is nog niet geconfigureerd. De beheerder moet de aanvraagdienst instellen.");
+    if (!turnstileToken) return toonFout("Rond eerst de beveiligingscontrole af.");
+
+    const knopVerstuur = modal.querySelector(".bron-verstuur");
+    knopVerstuur.disabled = true;
+    knopVerstuur.textContent = "Indienen…";
     toonFout("");
-    // Een gewone link in een nieuw tabblad: werkt ook op de telefoon, en je blijft op de site.
-    const link = maak("a", { href: adres, target: "_blank", rel: "noopener noreferrer" });
-    document.body.append(link);
-    link.click();
-    link.remove();
+
+    try {
+      const website = modal.querySelector(".bron-honeypot").value;
+      const antwoord = await fetch(aanvraagEndpoint + "/bron-aanvraag", {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rows: gegevens,
+          turnstileToken: turnstileToken,
+          website: website
+        })
+      });
+      const resultaat = await antwoord.json().catch(() => ({}));
+      if (!antwoord.ok || !resultaat.ok) {
+        throw new Error(resultaat.error || "De aanvraag kon niet worden ingediend. Probeer het opnieuw.");
+      }
+
+      const plek = modal.querySelector(".bron-fout");
+      plek.classList.remove("bron-succes");
+      plek.classList.add("bron-succes");
+      plek.textContent = "Aanvraag #" + resultaat.number + " is ingediend en wacht op beoordeling. De bron wordt pas toegevoegd na goedkeuring en een geslaagde technische controle. ";
+      if (resultaat.url) {
+        const link = maak("a", {
+          href: resultaat.url,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          tekst: "Bekijk aanvraag"
+        });
+        plek.append(link);
+      }
+      knopVerstuur.textContent = "Ingediend";
+      knopVerstuur.disabled = true;
+      modal.querySelector(".bron-meer").disabled = true;
+      turnstileToken = "";
+    } catch (fout) {
+      toonFout(fout.message || "De aanvraag kon niet worden ingediend. Probeer het opnieuw.");
+      knopVerstuur.disabled = false;
+      knopVerstuur.textContent = "Indienen";
+      if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId);
+      turnstileToken = "";
+    }
   }
 
   async function open() {
@@ -271,9 +373,15 @@
     teller = 0;
     toonFout("");
     voegRijToe();
+    modal.querySelector(".bron-meer").disabled = false;
+    modal.querySelector(".bron-verstuur").disabled = false;
+    modal.querySelector(".bron-verstuur").textContent = "Indienen";
+    modal.querySelector(".bron-honeypot").value = "";
+    modal.querySelector(".bron-fout").classList.remove("bron-succes");
     modal.hidden = false;
     document.body.classList.add("bron-open");
     modal.querySelector(".bron-url").focus();
+    laadBeveiliging().catch((fout) => toonFout(fout.message));
   }
 
   function sluit() {
@@ -295,20 +403,27 @@
       nieuw._velden.url.focus();
     });
     const verwijderen = maak("a", { class: "bron-ander-link", href: `https://github.com/${repoSlug()}/issues/new?template=${FORMULIER_VERWIJDEREN}`, target: "_blank", rel: "noopener noreferrer", tekst: "Een bron verwijderen?" });
-    const verder = maak("button", { type: "button", class: "bron-verstuur", tekst: "Verder naar GitHub" });
+    const verder = maak("button", { type: "button", class: "bron-verstuur", tekst: "Indienen" });
     verder.addEventListener("click", verstuur);
     kaart.append(
       maak("div", { class: "bron-kop" }, maak("h2", { id: "bron-titel", tekst: "Bron toevoegen" }), sluitKnop),
       maak("p", { class: "bron-uitleg", tekst: "Voer de url van een nieuws- of agendapagina in. ANHP controleert eerst of de bron echt werkt voordat hij wordt toegevoegd." }),
       maak("div", { class: "bron-rijen" }),
       meer,
-      maak("p", { class: "bron-fout", role: "alert" }),
-      maak("div", { class: "bron-voet" }, maak("p", { class: "bron-stap", tekst: 'Je komt op GitHub terecht met alles al ingevuld. Tik daar op "Submit new issue". De uitkomst per bron komt als reactie onder het issue.' }), verder),
+      maak("div", { class: "bron-turnstile", id: "bron-turnstile" }),
+      maak("input", { type: "text", class: "bron-honeypot", autocomplete: "off", tabindex: "-1", "aria-hidden": "true" }),
+      maak("p", { class: "bron-fout", role: "status", "aria-live": "polite" }),
+      maak("div", { class: "bron-voet" },
+        maak("p", { class: "bron-stap", tekst: "Je aanvraag gaat eerst naar de redactie. De bron wordt pas toegevoegd nadat de eigenaar haar heeft goedgekeurd en de technische controle is geslaagd." }),
+        verder
+      ),
       maak("p", { class: "bron-ander" }, verwijderen)
     );
     modal.append(kaart);
     // Een melding verdwijnt zodra je iets aanpast.
-    kaart.addEventListener("input", () => toonFout(""));
+    kaart.addEventListener("input", (e) => {
+      if (!e.target.classList.contains("bron-honeypot")) toonFout("");
+    });
     kaart.addEventListener("change", () => toonFout(""));
     // Klikken naast de kaart sluit de popup.
     modal.addEventListener("mousedown", (e) => {
