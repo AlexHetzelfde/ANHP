@@ -143,3 +143,29 @@ test("bronherstel bewaart een bestaande werkende lijst als alle artikelpagina's 
   assert.equal(r.uitkomst,"overgeslagen",r.detail);
   assert.match(r.detail,/HTTP 403/);
 });
+
+test("een controlepagina telt als artikeluitval en de RSS-inhoud blijft behouden",async t=>{
+  const { vulBerichtenAanMetTekst }=require("../basis/hulpmiddelen");
+  const { controleerArtikel }=require("../basis/antwoord");
+  const inhoud="Dit is een uitgebreide tekst uit de RSS-feed. ".repeat(20);
+  const b={bronId:"onbekend",url:"https://andere.invalid/nieuws",tekstBron:"rss",samenvatting:inhoud};
+  t.mock.method(global,"fetch",async()=>new Response('<html><body><script src="/captcha.js"></script>Even geduld</body></html>'));
+  const {perBron}=await vulBerichtenAanMetTekst([b],{log:{warn(){}}});
+  assert.deepEqual(perBron.onbekend.foutredenen,{"controle-signaal":1});
+  assert.equal(b.samenvatting,inhoud);
+  assert.equal(b.tekstBron,"rss");
+  assert.equal(b.detailVerbindingMislukt,undefined);
+  assert.doesNotThrow(()=>controleerArtikel('<html><article><p>Artikel over captcha</p></article></html>',{tekst:inhoud}));
+  assert.doesNotThrow(()=>controleerArtikel('<html><p>Kort</p><script src="/captcha.js"></script></html>',null));
+  assert.throws(()=>controleerArtikel('<html><meta http-equiv="refresh"></html>',null),/HTML-doorverwijzing/);
+  assert.throws(()=>controleerArtikel('<html><title>Bad gateway</title></html>',null),/Storingspagina/);
+});
+
+test("een directe feed meldt de tekstlengte zonder de detailcontrole te claimen", async t=>{
+  const xml='<rss version="2.0"><channel><title>Nieuws</title>'+[1,2,3].map(i=>
+    '<item><title>Plan voor het park in wijk '+i+'</title><link>https://site.invalid/'+i+'</link><description>'+("nieuws ".repeat(i===1?150:2))+'</description><pubDate>'+new Date().toUTCString()+'</pubDate></item>').join("")+'</channel></rss>';
+  t.mock.method(global,"fetch",async()=>new Response(xml));
+  const o=await testBron(bron,{feedModus:true});
+  assert.deepEqual(o.statistieken.feedTekst,{totaal:3,metInhoud:1,detailGetest:false});
+  assert.ok(o.waarschuwingen.some(w=>w.includes("1 van 3")));
+});

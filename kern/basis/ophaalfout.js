@@ -5,6 +5,8 @@ function foutLabel(fout) {
   const bericht = String(fout?.message || "");
   const status = Number(fout?.status || bericht.match(/\bHTTP\s+(\d{3})\b/i)?.[1]);
   if (Number.isInteger(status) && status >= 400 && status <= 599) return "HTTP " + status;
+  if (bericht === "HTML-doorverwijzing zonder artikeltekst.") return "HTML-doorverwijzing";
+  if (bericht === "Storingspagina in plaats van artikeltekst.") return "storingspagina";
   if (fout?.onverwachteHtml) return "html-in-plaats-van-feed";
   if (fout?.name === "AbortError" || fout?.name === "TimeoutError") return "time-out";
   const code = fout?.cause?.code || fout?.code || fout?.cause?.errors?.[0]?.code;

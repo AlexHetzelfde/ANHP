@@ -1498,6 +1498,7 @@ async function haalArtikelTekst(url, opties = {}) {
       `timeout na ${ARTIKEL_TOTAAL_TIMEOUT_MS / 1000}s bij het ophalen van ${url}`
     );
     const resultaat = haalTekstUitHtml(html, { baseUrl: url, ...opties });
+    require("./antwoord").controleerArtikel(html, resultaat);
     if (!resultaat) {
       console.log(`[tekst] Geen bruikbare tekst of foto op ${url} (HTML: ${html.length} tekens).`);
     }

@@ -19,6 +19,7 @@
 const { foutLabel, beschrijfFouten } = require("../basis/ophaalfout");
 const { scraperVoorType } = require("../scrapers/scraper-register");
 const {
+  LIJSTTEKST_GENOEG_TEKENS,
   isNetwerkFout,
   oorzaakTekst,
   vulBerichtenAanMetTekst,
@@ -241,6 +242,11 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
   if (opties.feedModus) {
     const geslaagd = redenen.length === 0;
     const rustig = geslaagd && aantal < WEINIG_BERICHTEN;
+    if (bron.type === "rss" && geldig.length) {
+      const metInhoud = geldig.filter(b => b.tekstBron === "rss").length;
+      statistieken.feedTekst = { totaal: geldig.length, metInhoud, detailGetest: false };
+      waarschuwingen.push(`RSS bevat bij ${metInhoud} van ${geldig.length} berichten minstens ${LIJSTTEKST_GENOEG_TEKENS} tekens. Artikelpagina's zijn bij deze feedcontrole niet getest.`);
+    }
     if (rustig) waarschuwingen.push(`Slechts ${aantal} bericht(en) in de feed; de bron krijgt rustig: true zodat de dagelijkse run dit niet als fout meldt.`);
     return { geslaagd, twijfel: false, rustig, aantal, redenen, waarschuwingen, codes, dekking: 1.0, ontbrekend: [], geldig, statistieken, feedModus: true };
   }

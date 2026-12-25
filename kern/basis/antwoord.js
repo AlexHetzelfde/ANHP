@@ -28,6 +28,26 @@ function beschrijf(tekst, info = {}) {
   return [info.status && "HTTP " + info.status, info.type, vorm, Buffer.byteLength(tekst) + " bytes", signaal].filter(Boolean).join(", ");
 }
 
+function heeftControleSignaal(tekst) {
+  return /captcha|cf-chl-|anubis|checking your browser|bot verification|verifying you are human|access denied|enable javascript and cookies/i.test(tekst);
+}
+
+// Een gewoon nieuwsartikel kan een captcha bij een reactieformulier hebben.
+// Zwakke signalen tellen pas mee als er geen tekst en geen alinea is gevonden.
+function controleerArtikel(html, resultaat) {
+  if (!html || antwoordvorm(html) !== "HTML") return;
+  if (resultaat?.tekst && /<article\b/i.test(html)) return;
+  const vorm = beschrijf(html);
+  if (vorm.endsWith(", controlepagina") ||
+      (!resultaat?.tekst && !/<p(?:\s|>)/i.test(html) && heeftControleSignaal(html))) {
+    throw new Error("Mogelijke toegangscontrole in HTML op de artikelpagina (" + vorm + ").");
+  }
+  if (!resultaat?.tekst && vorm.endsWith(", HTML-doorverwijzing")) {
+    throw new Error("HTML-doorverwijzing zonder artikeltekst.");
+  }
+  if (vorm.endsWith(", storingspagina")) throw new Error("Storingspagina in plaats van artikeltekst.");
+}
+
 async function leesLijst(ophalen, verwerken, naam) {
   const info = {};
   const tekst = await meting.run(info, ophalen);
@@ -40,7 +60,7 @@ async function leesLijst(ophalen, verwerken, naam) {
     // Alleen een onverwacht HTML-document bij een geslaagde HTTP-aanvraag.
     // Geen opdrachten uit de pagina uitvoeren of een refresh-link volgen.
     if ([200, 202].includes(info.status) && antwoordvorm(tekst) === "HTML") {
-      if (/captcha|cf-chl-|anubis|checking your browser|bot verification|verifying you are human|access denied|enable javascript and cookies/i.test(tekst)) {
+      if (heeftControleSignaal(tekst)) {
         fout.controleSignaal = true;
         fout.message += ". Mogelijke toegangscontrole in HTML. Geen reserve geprobeerd.";
       } else {
@@ -51,4 +71,4 @@ async function leesLijst(ophalen, verwerken, naam) {
   }
 }
 
-module.exports = { beschrijf, leesLijst, noteerAntwoord };
+module.exports = { beschrijf, leesLijst, noteerAntwoord, controleerArtikel };
