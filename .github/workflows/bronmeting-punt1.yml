@@ -1,0 +1,77 @@
+name: 1M · Meet de verbindingstijd per adres op drie runners
+on:
+  push:
+    branches: [diagnose/terugkerende-timeouts]
+    paths: ['.github/workflows/bronmeting-punt1.yml']
+permissions:
+  contents: read
+env:
+  TZ: Europe/Amsterdam
+  NHANP_APART: '1'
+  NHANP_ALLES: '1'
+defaults:
+  run:
+    working-directory: kern
+jobs:
+  meting:
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        ronde: [1,2,3]
+    env:
+      RONDE: ${{ matrix.ronde }}
+      NHANP_ROUTES: uit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: |
+          node <<'NODE'
+          const net=require('node:net');
+          const h=require('./basis/hulpmiddelen');
+          const bs=require('./basis/gemeenten').alleBronnen().map(x=>x.bron);
+          const ids=['zaanstad-gemeente-pers','ggdzw-category','omgevingsdienstnoordzeekanaal','veiligheidsregio-nieuws','pactzaandamoost-nieuws','vng-nieuws','rekenkamer-amsterdam-zaanstad','zvh-nieuws','zaanprimair-actueel','zaanserfgoed-nieuws'];
+          const basis=net.getDefaultAutoSelectFamilyAttemptTimeout();
+          console.log('INSTELLING',process.version,net.getDefaultAutoSelectFamily(),basis);
+          const old=net.Socket.prototype.connect;
+          let tijden=[];
+          net.Socket.prototype.connect=function(...args){
+            let t=Date.now();
+            this.on('connectionAttempt',()=>{t=Date.now()});
+            this.on('connectionAttemptTimeout',(_a,_p,f)=>tijden.push([f,'time-out',Date.now()-t]));
+            this.on('connectionAttemptFailed',(_a,_p,f,e)=>tijden.push([f,e.code,Date.now()-t]));
+            return old.apply(this,args);
+          };
+          async function lees(id,ms) {
+            const b=bs.find(x=>x.id===id);
+            if(!b)throw Error(id);
+            net.setDefaultAutoSelectFamilyAttemptTimeout(ms);
+            const url=b.type==='wp-rest'?require('./scrapers/wp-rest').metEmbed(b.url):b.url;
+            if(b.ophaalroute)h.zetHostRoute(new URL(url).hostname,b.ophaalroute);
+            tijden=[];
+            const start=Date.now();
+            let uit,opnieuw=false;
+            try{
+              const s=await h.haalOp(url,1,{stil:true,alternatieven:false});
+              uit=require('./basis/antwoord').beschrijf(s);
+            } catch(e) {
+              uit=require('./basis/ophaalfout').foutLabel(e);
+              const fouten=e.cause?.errors||[];
+              opnieuw=fouten.some(x=>x.code==='ETIMEDOUT')&&fouten.every(x=>['ETIMEDOUT','ENETUNREACH'].includes(x.code))&&!e.status&&!e.blokkade;
+            }
+            console.log('PROEF',JSON.stringify({id,ms,duur:Date.now()-start,uit,tijden}));
+            return opnieuw;
+          }
+          (async()=>{
+            const volgorde=process.env.RONDE==='2'?ids.reverse():ids;
+            const tweede=[];
+            for(const id of volgorde) if(await lees(id,basis)) tweede.push(id);
+            for(const id of tweede) await lees(id,1500);
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
