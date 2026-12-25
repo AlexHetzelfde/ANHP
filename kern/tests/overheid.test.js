@@ -38,7 +38,7 @@ test("alleen bijpassende documenten worden gebruikt, ook na overdracht", async (
   overheid.onthoud(link,doc.replaceAll("123","124"));
   assert.equal(overheid.documentUrl(link),doc);
   const html = `<meta name="DC.identifier" content="${id}"><meta name="DC.title" content="Cameratoezicht">
-    <meta name="OVERHEIDop.startdatum" content="2026-12-01"><meta name="OVERHEIDop.einddatum" content="2027-01-01"><p>Camera: Markt</p>`;
+    <meta name="OVERHEIDop.startdatum" content="2026-12-01"><meta name="OVERHEIDop.einddatum" content="2027-01-01"><div id="broodtekst"><div class="officiele-publicatie"><p>Camera: Markt</p></div></div>`;
   const besluit = leesBesluitHtml(await overheid.lees(link, async url => url === doc ? html : ""),link);
   assert.equal(besluit.eind,"2027-01-01");
   assert.equal(besluit.camera,"Markt");
@@ -58,4 +58,11 @@ test("alleen eenduidige zoekvragen gebruiken SRU en herstel bewaart de volledige
   for (const url of [feed+"&extra=a",feed+"&q=b",feed.replace(".nl/",".nl.invalid/"),feed+"%20sortBy%20dt.date"]) {
     assert.equal(overheid.zoekvraag(url),null);
   }
+});
+
+test("artikeltekst binnen het overheidformulier blijft behouden zonder navigatie", () => {
+  const {haalTekstUitHtml} = require("../basis/hulpmiddelen");
+  const tekst = "In dit besluit is de looptijd geregeld. ".repeat(6).trim();
+  const html = '<form><p>Menu</p><div id="broodtekst"><div class="officiele-publicatie"><p>' + tekst + '</p></div></div></form>';
+  assert.equal(haalTekstUitHtml(html, {baseUrl:link}).tekst, tekst);
 });

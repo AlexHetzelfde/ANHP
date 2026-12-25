@@ -399,6 +399,12 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     return { id: bron.id, uitkomst: "overgeslagen", detail };
   }
 
+  // Een generieke feed zou de besluitdatums en reeksen verliezen.
+  if (bron.type === "camera") {
+    const reden = "De cameramethode kon niet worden bevestigd. Behoud de besluitverwerking en controleer de feed en de looptijden.";
+    return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, null, gezondheid, reden, aanleiding) };
+  }
+
   const uit = await ontdekBron({
     url: zoekUrlVoor(bron),
     id: bron.id,

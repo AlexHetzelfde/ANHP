@@ -1363,6 +1363,7 @@ const ARTIKEL_WEG =
   ".breadcrumb, .breadcrumbs, .share, .social, .cookie, .cookies, #cookie, .related, .comments, .news-related-wrap";
 
 const ARTIKEL_INHOUD_SELECTORS = [
+  "body > .officiele-publicatie",
   ".text-content-section",
   ".aandachtstekst__tekst",
   ".entry-content",
@@ -1413,6 +1414,12 @@ function haalTekstUitHtml(html, opties = {}) {
     .map(maakSchoneTekst)
     .sort((a, b) => b.length - a.length);
 
+  // De publicatie staat binnen een paginabreed formulier. Bewaar alleen
+  // het document voordat navigatie en formulieren worden verwijderd.
+  const publicatie = $("#broodtekst .officiele-publicatie").first();
+  if (publicatie.length && /^https:\/\/zoek\.officielebekendmakingen\.nl\//.test(opties.baseUrl || "")) {
+    $("body").empty().append(publicatie);
+  }
   $(ARTIKEL_WEG).remove();
   // Eerst de witruimte uit de HTML-bron gelijkmaken, daarna alleen bij blokken een regeleinde.
   $("body").find("*").addBack().contents().each((_, n) => {

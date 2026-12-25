@@ -74,14 +74,14 @@ async function lees(url, ophalen) {
         const html = await ophalen(doc);
         const $ = cheerio.load(html);
         const id = $('meta[name="DC.identifier"],meta[property="DC.identifier"]').attr("content");
-        if (!id || url !== zoek + "/" + id + ".html" || !$("p").length) throw Error("documentidentiteit of tekst ontbreekt");
+        if (!id || url !== zoek + "/" + id + ".html" || !$("#broodtekst .officiele-publicatie p").length) throw Error("documentidentiteit of tekst ontbreekt");
         console.log("[overheid] Document gelezen via repository", id);
         return html;
       }
       const params = new URLSearchParams({query:q + " sortBy dt.available/sort.descending", maximumRecords:150});
       return alsRss(await ophalen(repository + "/sru?" + params));
     } catch (e) {
-      console.warn("[overheid]", doc ? "Document" : "SRU", "mislukt, oorspronkelijke URL geprobeerd:", e.status || e.code || e.message.slice(0,100));
+      console.warn("[overheid]", doc ? "Document" : "SRU", "mislukt, oorspronkelijke URL geprobeerd:", e.status || e.code || e.name || "onbekende fout");
     }
   }
   return ophalen(url);
