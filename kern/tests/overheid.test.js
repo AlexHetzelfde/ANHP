@@ -83,3 +83,18 @@ test("eerste feedcontrole zonder AI-sleutel stelt een onbereikbare officiële br
   assert.equal(uit.status, "uitgesteld", uit.reden);
   assert.match(uit.reden,/zoekdienst/);
 });
+
+test("alleen afzonderlijk bevestigde SRU-datums mogen dezelfde dag hebben", async () => {
+  const {beoordeelResultaat} = require("../gereedschap/bron-poort");
+  const bron = {id:"testdam",type:"rss",url:feed};
+  const records = xml.match(/<sru:record>.*?<\/sru:record>/s)[0];
+  const reeks = Array.from({length:6}, (_, i) => records.replaceAll(id, "gmb-2026-" + (401+i))
+    .replace("Markt", "Markt " + i)).join("");
+  const rss = overheid.alsRss(xml.replace(">1<",">6<").replace(records,reeks));
+  const items = await parseerRssTekst(rss,bron);
+  const oordeel = () => beoordeelResultaat(bron,items,{feedModus:true});
+  assert.equal(oordeel().codes.includes("datum-gelijk"),false);
+  assert.ok(oordeel().waarschuwingen.some(w => w.includes("SRU")));
+  items[0].url = link.replace(id, "gmb-2026-501");
+  assert.equal(oordeel().codes.includes("datum-gelijk"),true);
+});
