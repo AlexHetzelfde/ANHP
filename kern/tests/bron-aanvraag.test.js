@@ -233,9 +233,9 @@ test("voorkant: indienen verloopt via de Worker en bevat geen GitHub-token of ou
 
 test("voorkant: een lege endpoint wordt niet behandeld als de website zelf", () => {
   const frontend = fs.readFileSync(FRONTEND_PAD, "utf8");
-  assert.match(frontend, /const endpoint = String\\(aanvraag\\.endpoint \\|\\| ""\\)\\.trim\\(\\);/);
-  assert.match(frontend, /if \\(endpoint\\) \\{/);
-  assert.match(frontend, /adres\\.protocol === "https:"/);
+  assert.match(frontend, /const endpoint = String\(aanvraag\.endpoint \|\| ""\)\.trim\(\);/);
+  assert.match(frontend, /if \(endpoint\) \{/);
+  assert.match(frontend, /adres\.protocol === "https:"/);
 });
 
 test("configuratie: de publieke endpoint-url staat apart en bevat geen geheim", () => {
