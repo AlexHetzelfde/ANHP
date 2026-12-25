@@ -1,4 +1,4 @@
-name: Broncontrole 1L · test foutmeldingen tot in de nieuwsdienst
+name: Broncontrole 1L · inhoud van feed en artikel vergelijken
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -23,4 +23,32 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: node --test tests/{broncontrole-1l,nieuws-sitemap,reservelijst,camera-herstel,detail-herstel,antwoord,runner-herstel,bronstatus-duiding}.test.js
+      - run: |
+          node <<'NODE'
+          const h=require('./basis/hulpmiddelen');
+          const cheerio=require('cheerio');
+          const {scraperVoorType}=require('./scrapers/scraper-register');
+          (async()=>{
+            for(const path of ['_regio/bronnen/vng-nieuws','zaanstad/bronnen/zaanprimair-actueel','zaanstad/bronnen/zaanserfgoed-nieuws']){
+              const {id,scraper}=require('../gemeenten/'+path+'.json');
+              const b={id,...scraper};
+              try{
+                const items=await scraperVoorType(b.type)(b);
+                console.log('LIJST',id,items.length,items.slice(0,8).map(x=>(x.samenvatting||'').length).join(','));
+                for (const x of items.slice(0,2)){
+                  const html=await h.haalOp(x.url,1,{stil:true});
+                  const $=cheerio.load(html);
+                  const inhoud=h.haalTekstUitHtml(html,{titel:x.titel,detailSelector:b.detailSelector});
+                  const omschrijving=require('./basis/antwoord').beschrijf(html);
+                  const signaal=/captcha|cf-chl-|anubis|checking your browser|bot verification|verifying you are human|access denied|enable javascript and cookies/i.test(html);
+                  const gericht=b.detailSelector?$(b.detailSelector).length:0;
+                  $('script,style,noscript,svg,header,footer,nav,form,aside').remove();
+                  const tekst=$('body').text().replace(/\s+/g,' ').trim();
+                  const kop=$('h1').text().trim().includes(x.titel.slice(0,25));
+                  console.log('DETAIL',id,JSON.stringify({omschrijving,signaal,kop,gericht,alinea:$('p').length,lijst:x.samenvatting?.length,artikel:inhoud?.tekst?.length||0,lichaam:tekst.length,heeftEind:tekst.includes((x.samenvatting||'').trim().slice(-60))}));
+                  if(signaal || omschrijving.includes('doorverwijzing')) break;
+                }
+              }catch(e){console.log('FOUT',id,require('./basis/ophaalfout').foutLabel(e),e.message.slice(0,155))}
+            }
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
