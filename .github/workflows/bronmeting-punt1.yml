@@ -39,15 +39,18 @@ jobs:
            const q=new URL(b.url).searchParams.get('q')
            const $=await read(id+' rss',b.url)
            console.log("PROEF rss",$('item').length,$('item link').first().text(),$('item pubDate').first().text())
-           const s=await read(id+' sru','https://repository.overheid.nl/sru?'+new URLSearchParams({query:q+' sortBy dt.available/sort.descending',maximumRecords:3}))
-           const root=s.xml().replace(/>[^<]+</g,t=>t.includes('https:')||t.includes('http:')||/^>[\d-]+/.test(t)?t:'><').replace(/\s+/g,' ')
-           console.log("PROEF",root.slice(0,1250),root.slice(-1800))
-           const links=s('*').filter((i,e)=>e.name.endsWith('itemUrl')&&s(e).attr('manifestation')==='html')
-           console.log("PROEF",links.length,links.first().text())
-           if(!doc&&/^https:\/\/repository\.(officiele-overheidspublicaties|overheid)\.nl\//.test(links.first().text())){
-             let d=await read("document",links.first().text())
-             console.log("PROEF",d.xml().replace(/>[^<]+</g,'><').slice(0,1100),d('p').length,d('p').text().length)
-             doc=true
+           const s=await read(id+' sru','https://repository.overheid.nl/sru?'+new URLSearchParams({query:q+' sortBy dt.available/sort.descending',maximumRecords:150}))
+           const records=s('sru\\:record')
+           const v=(e,n)=>s(e).find(n.replace(':','\\:')).first().text().trim()
+           const list=records.toArray().map(e=>({link:v(e,'gzd:preferredUrl'),title:v(e,'dcterms:title'),date:v(e,'dcterms:available'),id:v(e,'dcterms:identifier'),doc:s(e).find('[manifestation="html"]').first().text()}))
+           const rss=$('item').toArray().map(e=>({link:$(e).find('link').text(),title:$(e).find('title').text(),desc:$(e).find('description').text(),date:new Date(Date.parse($(e).find('pubDate').text())+7200000).toISOString().slice(0,10)}))
+           const pair=list.map(e=>({...e,r:rss.find(r=>r.link===e.link)}))
+           console.log("PROEF",JSON.stringify({n:list.length,date:list[0]?.date,id:list[0]?.id,withDate:list.filter(e=>e.date).length,equal:pair.filter(e=>e.r).length,samedate:pair.filter(e=>e.r?.date===e.date).length,sametitle:pair.filter(e=>e.r?.title===e.title).length,samedesc:pair.filter(e=>e.r?.desc===e.title).length,cam:rss.filter(r=>r.date>="2026-07-01"&&/cameratoezicht/i.test(r.desc)).length,cam2:list.filter(r=>r.date>="2026-07-01"&&/cameratoezicht/i.test(r.title)).length,docs:list.filter(e=>e.doc).length,first: [...new Set(list.map(e=>e.id.split('-')[0]))]}))
+           console.log('PROEF',s.xml(records.first()).match(/<[^<>]+(?:datum|available|issued|date)[^<>]*>[^<]*/ig))
+           for(const e of list.slice(id==='bekendmakingen'?3:0,id==='bekendmakingen'?4:1)){
+           if(!/^https:\/\/repository\.overheid\.nl\/frbr\//.test(e.doc))continue
+           const d=await read('html',e.doc)
+           console.log('PROEF',d('p').length,d('p').text().length,d('meta').map((i,n)=>d(n).attr('name')||d(n).attr('property')).get().filter(x=>/date|start|eind|title|identifier/i.test(x)).join(','),d('div').slice(0,10).map((i,n)=>d(n).attr('class')).get().join(','))
            }
           }
           })().catch(err=>{console.error(err);process.exitCode=1})
