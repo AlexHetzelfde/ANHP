@@ -29,6 +29,7 @@ function maakWorker(opties = {}) {
       return new Response(JSON.stringify({
         success: opties.turnstileGoed !== false,
         hostname: opties.turnstileHost || "alexhetzelfde.github.io",
+        action: opties.turnstileAction || "bronaanvraag",
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     if (String(url).includes("api.github.com/repos/AlexHetzelfde/ANHP/labels")) {
@@ -48,6 +49,7 @@ function maakWorker(opties = {}) {
     URL,
     URLSearchParams,
     TextEncoder,
+    TextDecoder,
     fetch: nepFetch,
   };
   vm.runInNewContext(
@@ -164,6 +166,36 @@ test("Worker: zonder geldige Turnstile-token komt er geen GitHub-issue", async (
   const response = await worker.fetch(verzoek(aanvraag([goedeRij])), env);
   assert.equal(response.status, 403);
   assert.equal(verzoeken.filter((r) => r.url.endsWith("/issues")).length, 0);
+});
+
+test("Worker: hostname en action van de Turnstile-token moeten exact kloppen", async () => {
+  for (const opties of [
+    { turnstileHost: "anderedomein.example" },
+    { turnstileAction: "ander-formulier" },
+  ]) {
+    const { worker, verzoeken } = maakWorker(opties);
+    const response = await worker.fetch(verzoek(aanvraag([goedeRij])), env);
+    assert.equal(response.status, 403);
+    assert.equal(verzoeken.filter((r) => r.url.endsWith("/issues")).length, 0);
+  }
+});
+
+test("Worker: een body groter dan 64 KiB wordt geweigerd voordat GitHub wordt aangeroepen", async () => {
+  const { worker, verzoeken } = maakWorker();
+  const groteBody = JSON.stringify(aanvraag([{
+    ...goedeRij,
+    name: "x".repeat(70 * 1024),
+  }]));
+  const response = await worker.fetch(new Request("https://worker.example/bron-aanvraag", {
+    method: "POST",
+    headers: {
+      Origin: SITE_ORIGIN,
+      "Content-Type": "application/json",
+    },
+    body: groteBody,
+  }), env);
+  assert.equal(response.status, 413);
+  assert.equal(verzoeken.length, 0);
 });
 
 test("Worker: honeypot wordt stil afgehandeld zonder een GitHub-issue te maken", async () => {
