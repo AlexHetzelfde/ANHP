@@ -34,9 +34,9 @@
     ["agenda", "Agenda of kalender"],
     ["signalering", "Signalering (agenda en dossiers, niet in het nieuws)"],
   ];
+  // Publieke aanvragers mogen de broncontrole niet versoepelen of een bestaande bron vervangen.
+  // Het agenda-filter is een inhoudelijke voorkeur; de eigenaar beoordeelt het verzoek alsnog.
   const OPTIES = [
-    ["twijfel", "Ook een twijfelgeval toevoegen (alleen nadat ik de voorbeelden heb gezien)"],
-    ["vervang", "Een bestaande bron met dezelfde url of hetzelfde id vervangen"],
     ["alles", "Alleen voor agendabronnen: jubileum- en debuutfilter overslaan"],
   ];
 
