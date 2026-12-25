@@ -91,7 +91,10 @@ test('de tweede run haalt alleen de uitgevallen lijst op en verwerkt dubbele URL
   const gedeeld = require('../basis/gedeeld');
   const { draai } = require('../nh-anp');
   const run = env => draai({env:{NHANP_ALLES:'1',NHANP_GEMEENTE:'zaanstad',...env},
-    apiKey:'', pauze:async()=>{}, haalTekst:async()=>({}), scrape:gedeeld.scrapeAlleBronnen});
+    apiKey:'', pauze:async()=>{}, scrape:gedeeld.scrapeAlleBronnen,
+    haalTekst:(items,opties)=>require('../basis/hulpmiddelen').vulBerichtenAanMetTekst(items,{
+      ...opties,pauzeMs:0,haalTekst:async()=>{throw new Error('HTTP 503')}
+    })});
   await run({NHANP_UITVOER:pad});
   const data = JSON.parse(await fs.readFile(pad));
   assert.deepEqual(data.lijsten.filter(r=>r.herstel).map(r=>r.id),['verbinding','wp']);
@@ -111,6 +114,8 @@ test('de tweede run haalt alleen de uitgevallen lijst op en verwerkt dubbele URL
   assert.equal(status.wp.diagnostiek.pogingen,2);
   assert.equal(status.weigering.diagnostiek.uitkomst,'scrape-fout');
   assert.equal(status.leeg.gevonden,0);
+  assert.deepEqual(status.verbinding.diagnostiek.nieuwsDetail.foutredenen,{'HTTP 503':1});
+  assert.equal(status.verbinding.diagnostiek.kwaliteit.categorie,'detail-mislukt');
 });
 
 test('herstel van een gewone GET behoudt de ANHP-identificatie', async t => {
