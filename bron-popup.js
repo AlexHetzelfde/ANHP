@@ -74,8 +74,20 @@
       lijstenFout = false;
       try {
         const aanvraag = await laad("config/bron-aanvraag.json");
-        const adres = new URL(String(aanvraag.endpoint || ""));
-        if (adres.protocol === "https:") aanvraagEndpoint = adres.origin;
+        const endpoint = String(aanvraag.endpoint || "").trim();
+        if (endpoint) {
+          const adres = new URL(endpoint);
+          if (
+            adres.protocol === "https:" &&
+            !adres.username &&
+            !adres.password &&
+            !adres.search &&
+            !adres.hash &&
+            (adres.pathname === "/" || adres.pathname === "")
+          ) {
+            aanvraagEndpoint = adres.origin;
+          }
+        }
       } catch (fout) {
         console.warn("Bron toevoegen: de aanvraagdienst is nog niet ingesteld.", fout);
       }
