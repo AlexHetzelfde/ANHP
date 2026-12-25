@@ -1,0 +1,54 @@
+name: 1N · Controle officiële publicaties
+on:
+  push:
+    branches: [diagnose/terugkerende-timeouts]
+    paths: ['.github/workflows/bronmeting-punt1.yml']
+permissions:
+  contents: read
+env:
+  TZ: Europe/Amsterdam
+  NHANP_APART: '1'
+  NHANP_ALLES: '1'
+defaults:
+  run:
+    working-directory: kern
+jobs:
+  regressie:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: |
+          node <<'NODE'
+          const cheerio=require('cheerio')
+          async function read(tag,url){
+           const res=await fetch(url,{signal:AbortSignal.timeout(20000)})
+           const body=await res.text()
+           console.log("PROEF",tag,res.status,body.length,res.headers.get('content-type'),res.headers.get('server'))
+           return cheerio.load(res.ok?body:"",{xml:true})
+          }
+          ;(async()=>{
+          let doc=false
+          for(const id of ['bekendmakingen','zaanstad-camera']){
+           const b=require('../gemeenten/zaanstad/bronnen/'+id+'.json').scraper
+           const q=new URL(b.url).searchParams.get('q')
+           const $=await read(id+' rss',b.url)
+           console.log("PROEF rss",$('item').length,$('item link').first().text(),$('item pubDate').first().text())
+           const s=await read(id+' sru','https://repository.overheid.nl/sru?'+new URLSearchParams({query:q+' sortBy dt.available/sort.descending',maximumRecords:3}))
+           const root=s.xml().replace(/>[^<]+</g,t=>t.includes('https:')||t.includes('http:')||/^>[\d-]+/.test(t)?t:'><').replace(/\s+/g,' ')
+           console.log("PROEF",root.slice(0,1250),root.slice(-1800))
+           const links=s('*').filter((i,e)=>e.name.endsWith('itemUrl')&&s(e).attr('manifestation')==='html')
+           console.log("PROEF",links.length,links.first().text())
+           if(!doc&&/^https:\/\/repository\.(officiele-overheidspublicaties|overheid)\.nl\//.test(links.first().text())){
+             let d=await read("document",links.first().text())
+             console.log("PROEF",d.xml().replace(/>[^<]+</g,'><').slice(0,1100),d('p').length,d('p').text().length)
+             doc=true
+           }
+          }
+          })().catch(err=>{console.error(err);process.exitCode=1})
+          NODE
