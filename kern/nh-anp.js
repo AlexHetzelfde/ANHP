@@ -566,6 +566,8 @@ async function draaiBinnenRun(deps) {
       detailDiagnostiekPerBron[id][fase] = {
         totaal: getal("totaal"), opgehaald: getal("opgehaald"), metTekst: getal("metTekst"),
         geenTekst: getal("geenTekst"), fouten: getal("fouten"), overgeslagen: getal("overgeslagen"), metFoto: getal("metFoto"),
+        ...(getal("rssZonderVerzoek") ? { rssZonderVerzoek: getal("rssZonderVerzoek") } : {}),
+        ...(getal("rssNaFout") ? { rssNaFout: getal("rssNaFout") } : {}),
         ...(statistiek.foutredenen ? { foutredenen: { ...statistiek.foutredenen } } : {}),
         ...(getal("naVerbindingsstop") ? { naVerbindingsstop: getal("naVerbindingsstop") } : {}),
         ...(statistiek.verbindingssignalen?.length ? { verbindingssignalen: statistiek.verbindingssignalen } : {}),

@@ -23,6 +23,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - run: node --test tests/rss-keuze.test.js tests/broncontrole-1l.test.js tests/broncontrole.test.js
       - run: |
           node <<'NODE'
           const h=require('./basis/hulpmiddelen')
@@ -36,7 +37,7 @@ jobs:
            return r
           }
           ;(async()=>{
-          for(const [g,id] of [['zaanstad','archief-zaanstad-nieuws']]){
+          for(const [g,id] of [['zaanstad','archief-zaanstad-nieuws'],['_regio','vng-nieuws']]){
            const b={id,...require('../gemeenten/'+g+'/bronnen/'+id+'.json').scraper}
            try{
            pasOphaalrouteToe(b)

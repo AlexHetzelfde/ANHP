@@ -21,7 +21,7 @@ function beschrijf(tekst, info = {}) {
   const vorm = antwoordvorm(tekst);
   // Alleen vaste signalen opslaan. Een script of een 202 op zich bewijst geen blokkade.
   const signaal = vorm !== "HTML" ? null
-    : /<title[^>]*>[^<]*(?:captcha|checking your browser|verifying you are human|bot verification)/i.test(begin) ? "controlepagina"
+    : /<title[^>]*>[^<]*(?:captcha|security verifications?\s*<\/title>|checking your browser|verifying you are human|bot verification)/i.test(begin) ? "controlepagina"
     : /<title[^>]*>[^<]*(?:service unavailable|gateway timeout|bad gateway)/i.test(begin) ? "storingspagina"
     : /<meta[^>]*http-equiv=["']?refresh/i.test(begin) ? "HTML-doorverwijzing"
     : null;
@@ -29,7 +29,7 @@ function beschrijf(tekst, info = {}) {
 }
 
 function heeftControleSignaal(tekst) {
-  return /captcha|cf-chl-|anubis|checking your browser|bot verification|verifying you are human|access denied|enable javascript and cookies/i.test(tekst);
+  return /<title[^>]*>\s*security verifications?\s*<\/title>|captcha|cf-chl-|anubis|checking your browser|bot verification|verifying you are human|access denied|enable javascript and cookies/i.test(tekst);
 }
 
 // Een gewoon nieuwsartikel kan een captcha bij een reactieformulier hebben.

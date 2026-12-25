@@ -1527,6 +1527,13 @@ function hostVan(url) {
   }
 }
 
+// Dezelfde keuze bij ontdekking en in de dagelijkse tekststap.
+function rssVolstaat(b, selector, grens = LIJSTTEKST_GENOEG_TEKENS) {
+  return b.tekstBron === "rss" && !!b.foto && !b.detailSelector && !selector &&
+    (b.samenvatting || "").length >= grens &&
+    !/(?:…|\.{3}|lees (?:meer|verder)|read more|continue reading)[\s»›→.]*$/i.test(b.samenvatting);
+}
+
 async function vulBerichtenAanMetTekst(berichten, opties = {}) {
   const {
     nietOphalen = () => false,
@@ -1551,11 +1558,12 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
   for (const b of berichten) {
     const tekstGenoeg = (b.samenvatting || "").length >= lijsttekstGenoeg;
     const heeftFoto = Boolean(b.foto);
-    const teaser = b.tekstBron === "rss" && /(?:…|\.{3}|lees (?:meer|verder)\s*»?)\s*$/i.test(b.samenvatting);
-    // Ook een lange RSS-beschrijving met foto kan een inleiding zijn.
-    // Een vastgelegde artikeluitsnede geeft aan waar de volledige tekst staat.
-    const leesArtikel = b.tekstBron === "rss" && (b.detailSelector || detailSelectorVoor?.(b));
-    if (tekstGenoeg && heeftFoto && !teaser && !leesArtikel) {
+    const rss = b.tekstBron === "rss";
+    if (rss ? rssVolstaat(b, detailSelectorVoor?.(b), lijsttekstGenoeg) : tekstGenoeg && heeftFoto) {
+      if (rss) {
+        const s = stat(b.bronId);
+        s.rssZonderVerzoek = (s.rssZonderVerzoek || 0) + 1;
+      }
       if (!b.tekstBron) b.tekstBron = "lijst";
       continue;
     }
@@ -1619,6 +1627,7 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         }
       } catch (fout) {
         s.fouten++;
+        if (b.tekstBron === "rss" && b.samenvatting) s.rssNaFout = (s.rssNaFout || 0) + 1;
         const label = foutLabel(fout);
         const meting = require("./verbinding").verbindingsfout(fout);
         if (meting?.netwerk.length) {
@@ -1684,6 +1693,8 @@ function tekstStatistiekRegel(s) {
   if (s.geenTekst) delen.push(`${s.geenTekst} pagina('s) zonder bruikbare tekst`);
   if (s.fouten) delen.push(`${s.fouten} mislukt` + (s.foutredenen ? " (" + beschrijfFouten(s.foutredenen) + ")" : ""));
   if (s.overgeslagen) delen.push(`${s.overgeslagen} overgeslagen`);
+  if (s.rssZonderVerzoek) delen.push(s.rssZonderVerzoek + " met RSS-tekst en foto zonder artikelverzoek");
+  if (s.rssNaFout) delen.push(s.rssNaFout + " met RSS-tekst na artikeluitval");
   if (s.naVerbindingsstop) delen.push(`${s.naVerbindingsstop} na verbindingsuitval`);
   if (s.metFoto) delen.push(`${s.metFoto} met foto`);
   return `${s.metTekst} van ${s.totaal} met artikeltekst (${delen.join(", ")})`;
@@ -1702,6 +1713,7 @@ module.exports = {
   stopResponsCache,
   isNetwerkFout,
   parseerRssTekst,
+  rssVolstaat,
   oorzaakTekst,
   probeerKetenTeRepareren,
   haalOpMetCookies,

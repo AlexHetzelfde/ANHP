@@ -20,7 +20,7 @@ const { verbindingsfout, omschrijving } = require("../basis/verbinding");
 const { foutLabel, beschrijfFouten } = require("../basis/ophaalfout");
 const { scraperVoorType } = require("../scrapers/scraper-register");
 const {
-  LIJSTTEKST_GENOEG_TEKENS,
+  LIJSTTEKST_GENOEG_TEKENS, rssVolstaat,
   isNetwerkFout,
   oorzaakTekst,
   vulBerichtenAanMetTekst,
@@ -250,6 +250,9 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
     const rustig = geslaagd && aantal < WEINIG_BERICHTEN;
     if (bron.type === "rss" && geldig.length) {
       const metInhoud = geldig.filter(b => b.tekstBron === "rss").length;
+      const zelfstandig = geldig.filter(b => rssVolstaat(b, bron.detailSelector)).length;
+      statistieken.rssZonderVerzoek = zelfstandig;
+      waarschuwingen.push(`Bij ${zelfstandig} van ${geldig.length} berichten volstaan RSS-tekst en foto volgens de dagelijkse selectie. Dit bewijst niet dat alle tekst is overgenomen.`);
       statistieken.feedTekst = { totaal: geldig.length, metInhoud, detailGetest: false };
       waarschuwingen.push(`RSS bevat bij ${metInhoud} van ${geldig.length} berichten minstens ${LIJSTTEKST_GENOEG_TEKENS} tekens. Artikelpagina's zijn bij deze feedcontrole niet getest.`);
     }
@@ -497,6 +500,7 @@ async function controleerTekst(oordeel, bron, opties = {}) {
   if (onvolledig) {
     const redenen = beschrijfFouten(s.foutredenen);
     if (redenen) oordeel.statistieken.tekst.foutredenen = s.foutredenen;
+    if (s.rssNaFout) oordeel.waarschuwingen.push(s.rssNaFout + " berichten behouden RSS-tekst na artikeluitval. De volledige inhoud is niet bevestigd.");
     const melding = `Artikelcontrole onvolledig. Van ${steekproef} pagina's mislukten er ${s.fouten}${redenen ? " (" + redenen + ")" : ""}, ${s.overgeslagen} overgeslagen.`;
     oordeel.codes = [...(oordeel.codes || []), "artikelcontrole-onvolledig"];
     if (dekking < MIN_TEKST_DEKKING) {

@@ -660,11 +660,11 @@ async function ontdekBronIntern(opties) {
   log.log(`Controleren of ${url} een feed is...`);
   if (await isDirecteFeed(url, log)) {
     log.log(`  Ja — de URL is een RSS/Atom-feed. Direct testen als rss-bron (geen Gemini nodig).`);
-    const testBronConfig = { ...basis, type: "rss", url };
+    const testBronConfig = { ...basis, type: "rss", url, ...(behoud.detailSelector ? behoud : {}) };
     const oordeel = await testBron(testBronConfig, { feedModus: true, siteUrl: url });
     if (oordeel.geslaagd) {
       noteer(verslag, log, "directe-feed", { type: "rss", url }, oordeel);
-      const bron = { ...basis, type: "rss", url };
+      const bron = { ...testBronConfig };
       if (soortKeuze === "agenda") bron.soort = "agenda";
       if (oordeel.rustig) bron.rustig = true;
       if (bron.soort !== "agenda" && oordeel.geldig?.length >= 3) {
@@ -742,7 +742,7 @@ async function ontdekBronIntern(opties) {
       verslag.push({ stap: "pagina-ophalen", kandidaat: `pagina ophalen: ${url}`, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0, ...(code ? { codes: [code] } : {}) });
 
       // De pagina is dicht, maar een feed staat soms wel open (sites sluiten de HTML af, niet de RSS). Eerst dat proberen.
-      const viaFeed = blokkade?.stopHerhaling || fout.wachtTot > Date.now() ? null : await probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag });
+      const viaFeed = blokkade?.stopHerhaling || fout.wachtTot > Date.now() ? null : await probeerFeedZonderPagina({ url, basis: behoud.detailSelector ? { ...basis, ...behoud } : basis, soortKeuze, log, verslag });
       if (viaFeed) {
         return {
           bron: viaFeed.bron,
