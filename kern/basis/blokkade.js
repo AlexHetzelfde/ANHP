@@ -223,7 +223,7 @@ function classificeerBlokkade(signalen) {
       leverancier: "Cloudflare",
       zekerheid: "waarschijnlijk", // wel Cloudflare, maar zonder uitdaging: de reden van de weigering zien we niet
       bewijs: bewijsUit(signalen),
-      tekst: `Cloudflare weigert dit verzoek (HTTP ${status}), waarschijnlijk een regel voor bots of datacenter-adressen`,
+      tekst: `Cloudflare weigert dit verzoek (HTTP ${status}). De precieze reden is onbekend`,
       advies: "Probeer de feed of sitemap van de site, of een andere ophaalroute; de beheerder van de site kan GitHub-verkeer toestaan.",
     };
   }

@@ -94,6 +94,8 @@ async function draaiScraper(bron) {
   if (!scraper) throw new Error(`Onbekend brontype "${bron.type}"`);
   // Alleen bij de brontest mogen oudere voorbeelden worden opgehaald.
   if (bron.type === "nieuws-sitemap") return scraper(bron, require("../scrapers/nieuws-sitemap").PROEF);
+  // De dagrun vangt logregels op. De brontest heeft de oorspronkelijke fout nodig.
+  if (["generieke-lijst", "wordpress-html"].includes(bron.type)) return scraper(bron, { meldOphaalfout: true });
   return scraper(bron, new Set());
 }
 
@@ -525,7 +527,8 @@ async function voerBrontestUit(bron, opties) {
     berichten = await draaiScraper(bron);
   } catch (fout) {
     const label = foutLabel(fout);
-    const infra = isNetwerkFout(fout) || fout.onverwachteHtml === true;
+    const infra = isNetwerkFout(fout) || fout.onverwachteHtml === true || fout.controleSignaal === true ||
+      /^(?:HTTP (?:401|403|408|429|5\d\d)|time-out|ETIMEDOUT|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|UND_ERR_CONNECT_TIMEOUT)$/.test(label);
     return {
       geslaagd: false,
       infra,
@@ -534,7 +537,7 @@ async function voerBrontestUit(bron, opties) {
       aantal: 0,
       codes: [infra ? "site-onbereikbaar" : "scraper-fout", ...(label !== "onbekend" ? [(fout.fase || "lijst") + "-" + label.toLowerCase().replace(/ /g, "-")] : [])],
       redenen: [
-        fout.onverwachteHtml
+        fout.onverwachteHtml || fout.controleSignaal
           ? `De lijst gaf HTML in plaats van gegevens. ${fout.message}`
           : infra
           ? `De pagina was tijdens het testen niet bereikbaar (${fout.message}${oorzaakTekst(fout)}). Dit zegt niets over het recept zelf.`

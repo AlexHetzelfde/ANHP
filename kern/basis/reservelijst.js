@@ -75,13 +75,17 @@ async function metReserve(bron, scraper, scraperVoorType) {
     const alternatief = { id:bron.id, naam:bron.naam, categorie:bron.categorie, ...reserve,
       paginering:{soort:"geen"} };
     try {
-      const items = await scraperVoorType(reserve.type)(alternatief);
+      const lees = scraperVoorType(reserve.type);
+      const items = reserve.type === "generieke-lijst" ? await lees(alternatief, { meldOphaalfout: true }) : await lees(alternatief);
       const links = sleutels(items, bron.url);
       if (!links?.length || links.length !== items.length) throw new Error("geen betrouwbare lijst met unieke links en datums");
       console.log("[" + bron.id + "] " + fout.message + ". Reservelijst " + reserve.type + " gebruikt (" + items.length + " berichten).");
       return items.map(item => ({...item, viaReserve: {type:reserve.type, reden:fout.message}}));
     } catch (tweede) {
-      throw new Error("Reservelijst " + reserve.type + " mislukt: " + tweede.message + ". Hoofdmethode: " + fout.message);
+      const reden = require("./ophaalfout").foutLabel(tweede);
+      const mis = new Error("Reservelijst " + reserve.type + " mislukt: " + tweede.message + ". Hoofdmethode: " + fout.message);
+      mis.reserveMislukt = { type: reserve.type, reden, hoofd: require("./ophaalfout").foutLabel(fout) };
+      throw mis;
     }
   }
 }

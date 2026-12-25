@@ -869,6 +869,10 @@ function bronDiagnostiekHtml(bron) {
     "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
   };
   const feiten = [];
+  if (d.reserveMislukt?.type) {
+    feiten.push(["Hoofdmethode mislukt", d.reserveMislukt.hoofd]);
+    feiten.push(["Reserve ook mislukt", d.reserveMislukt.type + " (" + d.reserveMislukt.reden + ")"]);
+  }
   if (d.reserveLijst?.type) {
     feiten.push(["Reservelijst gebruikt", d.reserveLijst.type]);
     feiten.push(["Reden voor overschakelen", d.reserveLijst.reden]);

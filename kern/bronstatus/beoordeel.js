@@ -55,7 +55,9 @@ function blokkadeReden({ tellers, laatsteFout, nu, fouten = 0 }) {
   const wie = afgeleid.leverancier || "een bot-beveiliging";
   const wat = afgeleid.soort === "cloudflare-uitdaging" ? "een bot-controle (JavaScript-uitdaging)" : afgeleid.soort === "cloudflare-regel" ? "een regel voor bots of datacenter-adressen" : "een weigering";
   let tekst;
-  if (aanhoudend) {
+  if (afgeleid.zekerheid === "waarschijnlijk") {
+    tekst = `Verzoek geweigerd. Aanwijzingen voor ${wie}, oorzaak onbekend. ${opeenvolgend} run(s) achter elkaar sinds ${kortTijdstip(sinds)}.`;
+  } else if (aanhoudend) {
     tekst = `${wie} blokkeert ons met ${wat}, al ${opeenvolgend} runs achter elkaar sinds ${sinds.slice(0, 10)}. Dit gaat niet vanzelf over.`;
   } else {
     const delen = [

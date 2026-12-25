@@ -1,4 +1,4 @@
-name: Bronmeting 1L hercontrole van 21 bronnen
+name: Bronmeting 1L controle met foutdiagnose van 21 bronnen
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -49,6 +49,15 @@ jobs:
           const fs=require('node:fs');
           const assert=require('node:assert/strict');
           const ids=new Set(["bekendmakingen","zaanstad-camera","archief-zaanstad-nieuws","vng-nieuws","zvh-nieuws","omgevingsdienstnoordzeekanaal","veiligheidsregio-nieuws","sportbedrijf-zaanstad-nieuws","zaanstad-gemeente-actueel","zaanstad-gemeente-pers","ggdzw-category","zaanserfgoed-nieuws","pactzaandamoost-nieuws","rekenkamer-amsterdam-zaanstad","protestantse-gemeente-zaandam-nieuws","zaansetijd-archief","zaanprimair-actueel","zaanstad-christenunie-nieuws","zaanstreek-sp-nieuws","rosa-zaanstad","nh-cultuur"]);
+          const orig=global.fetch;
+          global.fetch=async (url,...args)=>{
+            const begin=Date.now();
+            try {return await orig(url,...args)} catch(e){
+              const d=e.cause?.errors??[e.cause||e];
+              console.log('NET',new URL(url).hostname,Date.now()-begin,d.map(x=>[x?.code,x?.syscall,x?.address?.includes(':')?'v6':x?.address?'v4':'-'].join('/')).join(','));
+              throw e;
+            }
+          };
           const gemeenten=require('./basis/gemeenten');
           const geselecteerd=gemeenten.bronnenVoor().filter(b=>ids.has(b.id));
           gemeenten.bronnenVoor=()=>geselecteerd;
@@ -93,6 +102,15 @@ jobs:
           const fs=require('node:fs');
           const assert=require('node:assert/strict');
           const ids=new Set(["bekendmakingen","zaanstad-camera","archief-zaanstad-nieuws","vng-nieuws","zvh-nieuws","omgevingsdienstnoordzeekanaal","veiligheidsregio-nieuws","sportbedrijf-zaanstad-nieuws","zaanstad-gemeente-actueel","zaanstad-gemeente-pers","ggdzw-category","zaanserfgoed-nieuws","pactzaandamoost-nieuws","rekenkamer-amsterdam-zaanstad","protestantse-gemeente-zaandam-nieuws","zaansetijd-archief","zaanprimair-actueel","zaanstad-christenunie-nieuws","zaanstreek-sp-nieuws","rosa-zaanstad","nh-cultuur"]);
+          const orig=global.fetch;
+          global.fetch=async (url,...args)=>{
+            const begin=Date.now();
+            try {return await orig(url,...args)} catch(e){
+              const d=e.cause?.errors??[e.cause||e];
+              console.log('NET',new URL(url).hostname,Date.now()-begin,d.map(x=>[x?.code,x?.syscall,x?.address?.includes(':')?'v6':x?.address?'v4':'-'].join('/')).join(','));
+              throw e;
+            }
+          };
           const gemeenten=require('./basis/gemeenten');
           const geselecteerd=gemeenten.bronnenVoor().filter(b=>ids.has(b.id));
           gemeenten.bronnenVoor=()=>geselecteerd;
@@ -125,7 +143,7 @@ jobs:
               const lijst=alle.filter(x=>x.bronId===b.id && x.url).sort((a,b)=>Date.parse(b.gepubliceerdOp)-Date.parse(a.gepubliceerdOp));
               const x=lijst[0];
               if(!x) continue;
-              const uit={id:b.id,lijst:(x.samenvatting||'').length};
+              const uit={id:b.id,lijst:(x.samenvatting||'').length,bron:x.tekstBron,datum:x.gepubliceerdOp};
               try {
                 const r=await hulp.haalArtikelTekst(x.url,{titel:x.titel,detailSelector:x.detailSelector||b.detailSelector});
                 uit.tekst=r?.tekst?.length||0;

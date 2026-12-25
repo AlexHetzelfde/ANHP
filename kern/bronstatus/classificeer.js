@@ -16,10 +16,10 @@ const CATEGORIEEN = {
   "datum-ontbreekt": { tekst: "Bij minstens de helft van de unieke links ontbreekt de datum.", tijdelijk: false, soort: "controle", oorzaak: "De lijst of de detailcontrole levert onvoldoende datums op." },
   "volledige-overlap": { tekst: "Alle links vervallen bij het samenvoegen.", tijdelijk: false, soort: "controle", oorzaak: "Andere bronnen leveren dezelfde links. Mogelijk verwijst een themafeed naar algemeen nieuws." },
   "detail-mislukt": { tekst: "Alle gecontroleerde artikelpagina’s gaven een fout.", tijdelijk: true, soort: "controle", oorzaak: "De lijst werkt, maar de inhoud kon niet worden gecontroleerd." },
-  "time-out": { tekst: "De site antwoordde niet op tijd (of de verbinding werd afgebroken).", tijdelijk: true, soort: "wachten", oorzaak: "De site is traag of overbelast." },
+  "time-out": { tekst: "De site antwoordde niet op tijd (of de verbinding werd afgebroken).", tijdelijk: true, soort: "wachten", oorzaak: "De verbinding of het antwoord liet te lang op zich wachten. De oorzaak kan ook in het netwerk liggen." },
   serverfout: { tekst: "De site meldt een storing aan haar kant (HTTP 5xx).", tijdelijk: true, soort: "wachten", oorzaak: "Storing of onderhoud bij de site zelf." },
   "te-druk": { tekst: "De site vraagt om rustiger aan te doen (HTTP 429).", tijdelijk: true, soort: "wachten", oorzaak: "We halen te vaak op, of de site is erg streng." },
-  verbinding: { tekst: "Er kwam geen verbinding tot stand met de site.", tijdelijk: true, soort: "wachten", oorzaak: "De site ligt plat of de verbinding viel weg." },
+  verbinding: { tekst: "Er kwam geen verbinding tot stand met de site.", tijdelijk: true, soort: "wachten", oorzaak: "De verbinding is geweigerd of afgebroken. Er is geen HTTP-antwoord vastgesteld." },
   "vaste-blokkade": { tekst: "De site laat ons bewust niet binnen: een botbeveiliging (zoals Anubis of Cloudflare) weigert onze scraper.", tijdelijk: false, soort: "vaste-blokkade", oorzaak: OORZAAK_BLOKKADE_ONZEKER },
   "webcontrole": { tekst: "De site vraagt een extra controle.", tijdelijk: false, soort: "webcontrole", oorzaak: "De server leverde een controlepagina in plaats van de gevraagde inhoud." },
   "cloudfront-geweigerd": { tekst: "CloudFront heeft het verzoek geweigerd (HTTP 403).", tijdelijk: false, soort: "cloudfront", oorzaak: "De weigering is bevestigd. Uit het antwoord blijkt niet waarom het verzoek is geblokkeerd." },
@@ -30,6 +30,7 @@ const CATEGORIEEN = {
   leeg: { tekst: "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd." },
   "lijst-leeg": { tekst: "De site antwoordde, maar de scraper zag geen enkele rij in de lijst. De opbouw van de pagina of het rapport is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De lijst of het rapport is anders opgebouwd." },
   "patroon-kwijt": { tekst: "De site antwoordde, maar het onthouden patroon vindt geen berichten meer. De opbouw van de pagina is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De pagina is anders opgebouwd: het patroon dat bij het toevoegen is onthouden past niet meer." },
+  "controle-signaal": { tekst: "HTML met een mogelijk controlesignaal ontvangen.", tijdelijk: false, soort: "antwoordtype", oorzaak: "De inhoud bevat een aanwijzing voor een toegangscontrole. De reden is onbekend. ANHP stopt zonder de reserve te proberen." },
   "html-in-plaats-van-feed": { tekst: "De bron gaf een webpagina terug terwijl de koppeling gegevens verwacht.", tijdelijk: false, soort: "antwoordtype", oorzaak: "De ontvangen HTML kan geen berichtenlijst leveren aan deze JSON- of XML-lezer. De reden voor dit antwoord is nog onbekend." },
   opbouw: { tekst: "De site antwoordde, maar de gegevens zien er anders uit dan verwacht.", tijdelijk: false, soort: "opbouw", oorzaak: "De site of de koppeling is vernieuwd." },
   "verzoek-geweigerd": { tekst: "De site keurt ons verzoek af (HTTP 4xx).", tijdelijk: false, soort: "opbouw", oorzaak: "De site verwacht het verzoek nu in een andere vorm." },
@@ -49,7 +50,8 @@ function httpCode(tekst) {
 function classificeer(bericht, { blokkade } = {}) {
   const tekst = String(bericht == null ? "" : bericht);
   let categorie;
-  if (["aws-waf-controle", "cloudflare-controle"].includes(blokkade?.soort) || /(?:AWS WAF|Cloudflare) vraagt een controle \(HTTP /i.test(tekst)) categorie = "webcontrole";
+  if (/Mogelijke toegangscontrole in HTML/i.test(tekst)) categorie = "controle-signaal";
+  else if (["aws-waf-controle", "cloudflare-controle"].includes(blokkade?.soort) || /(?:AWS WAF|Cloudflare) vraagt een controle \(HTTP /i.test(tekst)) categorie = "webcontrole";
   else if (!tekst.trim()) categorie = "leeg";
   else {
     const code = httpCode(tekst);
@@ -79,6 +81,7 @@ function classificeer(bericht, { blokkade } = {}) {
 // nooit van de naam van een bron of gemeente. Zo werkt het ook voor bronnen die er later bij komen.
 function advies(categorie, { kan, status, aanhoudend } = {}) {
   const soort = (CATEGORIEEN[categorie] || CATEGORIEEN.onbekend).soort;
+  if (categorie === "controle-signaal") return "Controleer het officiële feedadres en vraag de beheerder om uitleg bij herhaling.";
   if (categorie === "datum-ontbreekt") return "Controleer titel- en datumlinks met enkele recente artikelen.";
   if (categorie === "volledige-overlap") return "Vergelijk de links met de themapagina voordat je de feed wijzigt.";
   if (categorie === "detail-mislukt") return "Controleer de detailpagina en de foutmeldingen van deze run.";
@@ -106,6 +109,12 @@ function advies(categorie, { kan, status, aanhoudend } = {}) {
 function duiding(reden, opties) {
   const hint = reden.categorie === "leeg" && reden.hint && reden.hint.categorie !== "onbekend" ? reden.hint.categorie : null;
   const aanhoudend = reden.categorie === "vaste-blokkade" && Boolean(reden.blokkade && reden.blokkade.aanhoudend);
+  if (reden.categorie === "vaste-blokkade" && reden.blokkade?.zekerheid === "waarschijnlijk") {
+    return {
+      oorzaak: "De server weigerde het verzoek. De precieze toegangsregel is onbekend.",
+      actie: "Vergelijk volgende runs. Vraag bij terugkerende weigeringen de beheerder om uitleg of een officiële feed.",
+    };
+  }
   const oorzaak = reden.categorie === "vaste-blokkade" ? (aanhoudend ? OORZAAK_BLOKKADE_AANHOUDEND : OORZAAK_BLOKKADE_ONZEKER) : (CATEGORIEEN[hint || reden.categorie] || CATEGORIEEN.onbekend).oorzaak;
   return { oorzaak, actie: advies(reden.categorie, { ...opties, aanhoudend }) };
 }

@@ -39,7 +39,7 @@ const ITEM_SELECTORS = [
   "li",
 ];
 
-async function scrapeGeneriekeLijst(bron) {
+async function scrapeGeneriekeLijst(bron, opties) {
   try {
     const html = await haalOp(bron.url);
     const $ = cheerio.load(html);
@@ -77,6 +77,7 @@ async function scrapeGeneriekeLijst(bron) {
     if (kandidaten.length > 0) console.log(`[${bron.id}] Geen bruikbare feed in ${kandidaten.length} varianten, generieke HTML-scrape gebruikt.`);
     return await scrapeHtml($, bron, html);
   } catch (fout) {
+    if (opties?.meldOphaalfout) throw fout;
     console.error(`[${bron.id}] Generieke lijst-scraper mislukt: ${fout.message}${oorzaakTekst(fout)}`);
     return [];
   }

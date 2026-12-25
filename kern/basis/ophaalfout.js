@@ -7,7 +7,7 @@ function foutLabel(fout) {
   if (Number.isInteger(status) && status >= 400 && status <= 599) return "HTTP " + status;
   if (fout?.onverwachteHtml) return "html-in-plaats-van-feed";
   if (fout?.name === "AbortError" || fout?.name === "TimeoutError") return "time-out";
-  const code = fout?.cause?.code || fout?.code;
+  const code = fout?.cause?.code || fout?.code || fout?.cause?.errors?.[0]?.code;
   if (/^(?:ECONNREFUSED|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|EPIPE|UND_ERR_(?:CONNECT_TIMEOUT|HEADERS_TIMEOUT|SOCKET))$/.test(code)) return code;
   return classificeer(bericht || "onbekend", { blokkade: fout?.blokkade }).categorie;
 }

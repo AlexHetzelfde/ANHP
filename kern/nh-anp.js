@@ -537,6 +537,12 @@ async function draaiBinnenRun(deps) {
   // Twee bronnen van informatie: opFout (scrapen gooide een fout of liep op de tijdslimiet)
   // en de console.error-regels van de scrapers zelf (die vangen hun eigen fout vaak op).
   const scrapeFouten = new Map(); // bron-id -> { bericht, duurSec }
+  const registreerScrapeFout = (bron, fout, duurSec) => {
+    scrapeFouten.set(bron.id, {
+      bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec,
+      ...(fout.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
+    });
+  };
   const detailDiagnostiekPerBron = {}; // bestaande statistieken van artikelpagina's, per fase
   const verwerkingsDiagnostiekPerBron = {}; // aantallen per stap in de nieuwsverwerking
   for (const bron of teScrapen) verwerkingsDiagnostiekPerBron[bron.id] = {};
@@ -578,8 +584,7 @@ async function draaiBinnenRun(deps) {
           timeoutMs: SCRAPE_TIMEOUT_MS,
           eersteGezien: gezienStaat,
           nu,
-          opFout: (bron, fout, duurSec) =>
-            scrapeFouten.set(bron.id, { bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec }),
+          opFout: registreerScrapeFout,
         })
       )
     : { resultaat: [], regelsPerBron: new Map() };
@@ -625,8 +630,7 @@ async function draaiBinnenRun(deps) {
         timeoutMs: SCRAPE_TIMEOUT_MS,
         eersteGezien: gezienStaat,
         nu,
-        opFout: (bron, fout, duurSec) =>
-          scrapeFouten.set(bron.id, { bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec }),
+        opFout: registreerScrapeFout,
       })
     );
     // De tweede poging bouwt de resultaten opnieuw op, inclusief eerder bewaarde besluiten.
@@ -795,6 +799,7 @@ async function draaiBinnenRun(deps) {
         uitkomst,
         ruweBerichten: gevonden,
         ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
+        ...(fout?.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
         ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
         ...(meldtLijst ? { lijstRijen: gezien } : {}),
         pogingen: pogingenPerBron.get(bron.id) || 1,

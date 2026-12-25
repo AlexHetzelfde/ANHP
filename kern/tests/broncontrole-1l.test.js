@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 process.env.NHANP_HERHAAL_PAUZE_MS = "0";
 process.env.NHANP_ROUTES = "uit";
+process.env.HERSTEL_DROOG = "true";
 const { controleerTekst, testBron } = require("../gereedschap/bron-poort");
 const { isBewezenHerstelResultaat } = require("../gereedschap/herstel-bronnen");
 const { verwerkUrl } = require("../gereedschap/voeg-bron-toe");
@@ -81,4 +82,64 @@ test("de brontest onderscheidt weigering op index en deelsitemap",async t=>{
     assert.ok(o.codes.includes(fase+"-http-403"),JSON.stringify(o));
     assert.equal(o.geslaagd,false);
   }
+});
+
+test("HTML met een controlesignaal leidt tot een herkenbare stop zonder reserve",async t=>{
+  const { classificeer } = require("../bronstatus/classificeer");
+  const { metReserve } = require("../basis/reservelijst");
+  const { scrapeRss } = require("../scrapers/rss");
+  t.mock.method(global,"fetch",async()=>new Response('<html><meta http-equiv="refresh"><p>captcha</p></html>',{status:202}));
+  const proef = {...bron,reserveLijst:{type:"wp-rest",url:"https://site.invalid/api"}};
+  let pogingen=0;
+  await assert.rejects(metReserve(proef,scrapeRss,()=>{pogingen++}),fout=>{
+    assert.equal(classificeer(fout.message).categorie,"controle-signaal");
+    return fout.controleSignaal && !fout.onverwachteHtml;
+  });
+  assert.equal(pogingen,0);
+  const o=await testBron(proef);
+  assert.equal(o.infra,true);
+  assert.ok(o.codes.includes("lijst-controle-signaal"));
+});
+
+test("een mislukte reserve houdt twee afzonderlijke oorzaken vast",async()=>{
+  const { metReserve }=require("../basis/reservelijst");
+  const proef={...bron,reserveLijst:{type:"generieke-lijst",berichtSelector:"article",url:"https://site.invalid/nieuws"}};
+  const hoofd=async()=>{throw Object.assign(new Error("HTML"),{onverwachteHtml:true})};
+  await assert.rejects(metReserve(proef,hoofd,()=>async (_,opties)=>{
+    assert.equal(opties.meldOphaalfout,true);
+    throw new Error("HTTP 503");
+  }),fout=>{
+    assert.deepEqual(fout.reserveMislukt,{type:"generieke-lijst",hoofd:"html-in-plaats-van-feed",reden:"HTTP 503"});
+    return true;
+  });
+});
+
+test("bij HTML-lijsten krijgen toevoegen en herstellen de echte verbindingsfout",async t=>{
+  t.mock.method(global,"fetch",async()=>{throw new TypeError("fetch failed",{cause:{code:"ECONNREFUSED"}})});
+  for(const type of ["generieke-lijst","wordpress-html"]){
+    const o=await testBron({...bron,type});
+    assert.equal(o.infra,true);
+    assert.ok(o.codes.includes("lijst-econnrefused"));
+  }
+});
+
+test("een vermoede regel bij HTTP 403 blijft een vermoeden",()=>{
+  const { beoordeelBron }=require("../bronstatus/beoordeel");
+  const { duiding }=require("../bronstatus/classificeer");
+  const { reden }=beoordeelBron({bron,tellers:{laatsteScrape:"2026-12-24",opeenvolgendFout:4,
+    laatsteFout:{tijd:"2026-12-24",bericht:"HTTP 403. Cloudflare weigert dit verzoek"}}});
+  assert.equal(reden.blokkade.zekerheid,"waarschijnlijk");
+  assert.match(reden.tekst,/oorzaak onbekend/);
+  assert.match(duiding(reden,{}).oorzaak,/onbekend/);
+});
+
+test("bronherstel bewaart een bestaande werkende lijst als alle artikelpagina's falen",async t=>{
+  const { herstelEen }=require("../gereedschap/herstel-bronnen");
+  const url="https://voorbeeld.invalid/feed";
+  const xml='<rss version="2.0"><channel><title>Nieuws</title>'+[1,2,3].map(i=>
+    '<item><title>Stadspark in wijk '+i+' krijgt meer bomen</title><link>https://voorbeeld.invalid/nieuws/'+i+'</link><pubDate>'+new Date().toUTCString()+'</pubDate></item>').join("")+'</channel></rss>';
+  t.mock.method(global,"fetch",async pad=>pad===url?new Response(xml):new Response("Forbidden",{status:403}));
+  const r=await herstelEen({...bron,url}, {}, {soort:"handmatig"});
+  assert.equal(r.uitkomst,"overgeslagen",r.detail);
+  assert.match(r.detail,/HTTP 403/);
 });
