@@ -46,3 +46,114 @@ De workflows geven deze twee waarden al door aan de scripts. Ontbreekt een van b
 - Lukt dat niet, dan volgt de relay. Lukt dat wel, dan wordt `ophaalroute: "relay"` vastgelegd en gaat de run voortaan
   meteen via de relay.
 - Mislukt alles, dan wordt de bron `onbevestigd` toegevoegd, met in het logboek wat voor soort blokkade het was.
+
+
+---
+
+## Openbare bronaanvragen vanaf de website
+
+De knop **Bron toevoegen** laat bezoekers zonder GitHub-account een verzoek indienen. De Worker maakt daarvan een GitHub-issue met het label `bronaanvraag-wacht-op-beoordeling`. Er worden bij het indienen **geen bronbestanden gewijzigd**.
+
+Jij beoordeelt het issue in GitHub met één label:
+
+- `bronaanvraag-goedgekeurd`: start de bestaande ontdekking en broncontrole. Alleen bij geslaagde controles wordt de bron opgeslagen.
+- `bronaanvraag-afgewezen`: de aanvraag wordt gesloten. Er worden geen bronbestanden gewijzigd.
+
+Alleen het GitHub-account dat eigenaar is van deze repository kan de goedkeurings- of afwijzingsactie starten.
+
+### Stap 1 — Maak de Worker aan (of gebruik de bestaande relay-Worker)
+
+Je hebt geen eigen server nodig. De Worker draait bij Cloudflare.
+
+1. Maak een account op [Cloudflare](https://dash.cloudflare.com/sign-up) of log in.
+2. Open **Workers & Pages**.
+3. Heb je al een Worker voor de optionele relay? Gebruik diezelfde Worker. Maak niet nog een tweede aan.
+4. Heb je nog geen Worker? Kies **Create application** → **Create Worker**. Geef hem bijvoorbeeld de naam `nhanp-bronaanvragen` en kies **Deploy**.
+5. Open de Worker en kies **Edit code**.
+6. Open in deze repository het bestand [`relay/cloudflare-worker.js`](https://github.com/AlexHetzelfde/ANHP/blob/main/relay/cloudflare-worker.js). Kopieer de volledige inhoud, vervang daarmee alle voorbeeldcode in de Cloudflare-editor en kies **Deploy**.
+
+De Worker bevat zowel de openbare aanvraagroutes als, indien gebruikt, de bestaande relay-route. Het bestand is gewone JavaScript-code; er hoeven geen extra pakketten geïnstalleerd te worden.
+
+### Stap 2 — Maak de Turnstile-beveiliging aan
+
+Turnstile helpt geautomatiseerde spam tegen te houden.
+
+1. Open in Cloudflare **Turnstile** en kies **Add widget**.
+2. Geef de widget een herkenbare naam, bijvoorbeeld `NH-ANP bronaanvragen`.
+3. Kies **Managed** als widgettype.
+4. Voeg als toegestane hostname exact `alexhetzelfde.github.io` toe. Voeg geen `https://`, `/ANHP` of `#nieuwsdienst` toe.
+5. Maak de widget aan.
+6. Bewaar de getoonde **Site key** en **Secret key** apart. De Site key mag openbaar zijn; de Secret key is geheim.
+
+De voorkant vraagt een Turnstile-token aan met de actie `bronaanvraag`. De Worker controleert de token server-side en weigert een verkeerde hostname of actie. De browsercontrole alleen is dus niet voldoende.
+
+### Stap 3 — Maak een beperkte GitHub-sleutel
+
+Deze sleutel geeft de Worker alleen toestemming om aanvraagissues en de benodigde labels aan te maken.
+
+1. Open GitHub → je profielfoto → **Settings**.
+2. Ga naar **Developer settings** → **Personal access tokens** → **Fine-grained tokens**.
+3. Kies **Generate new token**.
+4. Geef de sleutel een naam, bijvoorbeeld `NH-ANP Cloudflare bronaanvragen`, en kies een verloopdatum (bijvoorbeeld 90 dagen).
+5. Kies bij **Repository access** alleen **Only select repositories** → `ANHP`.
+6. Open **Repository permissions** en zet alleen **Issues** op **Read and write**. Laat de overige rechten op **No access** staan. GitHub kan Metadata-leestoegang automatisch toevoegen.
+7. Maak de sleutel aan en kopieer hem meteen. GitHub toont de volledige sleutel maar één keer.
+
+**Deel deze sleutel nooit in een chat, issue, websitebestand of screenshot.** Je plakt hem alleen als Cloudflare Secret in stap 4. De Worker heeft geen schrijf-rechten op je bronbestanden nodig; die wijzigingen blijven bij de bestaande GitHub Actions-workflow na jouw goedkeuring.
+
+### Stap 4 — Stel de Worker in
+
+1. Ga terug naar Cloudflare → **Workers & Pages** → jouw Worker.
+2. Open **Settings** → **Variables and Secrets** → **Add**.
+3. Voeg de volgende gewone **Text**-variabelen toe:
+
+| Naam | Waarde |
+|---|---|
+| `SITE_ORIGIN` | `https://alexhetzelfde.github.io` |
+| `GITHUB_REPOSITORY` | `AlexHetzelfde/ANHP` |
+| `TURNSTILE_SITE_KEY` | De Site key uit stap 2 |
+
+4. Voeg deze twee waarden toe als **Secret** (niet als Text):
+
+| Naam | Waarde |
+|---|---|
+| `GITHUB_TOKEN` | De fine-grained GitHub-sleutel uit stap 3 |
+| `TURNSTILE_SECRET_KEY` | De Secret key uit stap 2 |
+
+5. Kies **Deploy** om de instellingen actief te maken.
+
+Gebruik exact de namen hierboven. Let op: `SITE_ORIGIN` is alleen de oorsprong van de website, zonder `/ANHP`. De volledige Worker-url is een andere waarde.
+
+Heb je de relay al in gebruik? Laat de bestaande `RELAY_TOKEN` (Secret) en `TOEGESTANE_HOSTEN` (Text) staan. Gebruik je de relay niet, dan hoef je die twee waarden niet aan te maken.
+
+### Stap 5 — Noteer de Worker-url
+
+Open het overzicht van de Worker en kopieer de publieke `workers.dev`-url. Die ziet er ongeveer zo uit:
+
+```text
+https://nhanp-bronaanvragen.jouw-subdomein.workers.dev
+```
+
+Dit is geen wachtwoord; de url mag bekend zijn. De url moet straks in `config/bron-aanvraag.json` worden gezet. **Laat mij alleen deze publieke Worker-url weten**; stuur geen GitHub-token of Turnstile Secret key.
+
+De huidige config heeft bewust nog een lege endpoint. Daardoor wordt het formulier niet per ongeluk actief voordat de Worker is ingesteld en getest.
+
+### Stap 6 — Controleer de GitHub Actions-instellingen
+
+De bestaande workflow voert de bronontdekking pas uit nadat jij een aanvraag goedkeurt. Controleer in GitHub:
+
+- **Settings → Actions → General → Workflow permissions**: kies **Read and write permissions** als de repository die instelling toont.
+- Onder **Settings → Secrets and variables → Actions** moet de bestaande secret `GEMINI_API_KEY` aanwezig zijn. Die wordt gebruikt door de bronontdekking, niet door de Cloudflare Worker.
+
+Als deze repository deze rechten al toestaat en de bestaande bronworkflow al kan committen, hoef je hier niets te veranderen.
+
+### Stap 7 — Samen veilig testen vóór livegang
+
+Nadat de Worker en Turnstile in Cloudflare zijn ingesteld, zetten we de publieke Worker-url in `config/bron-aanvraag.json`. Daarna testen we eerst een onschuldige testaanvraag en controleren we dat:
+
+1. de aanvraag als issue binnenkomt met `bronaanvraag-wacht-op-beoordeling`;
+2. er vóór jouw goedkeuring geen bronbestand verandert;
+3. alleen jouw goedkeuringslabel de workflow start;
+4. afwijzen het issue sluit zonder bronbestanden te wijzigen.
+
+De Worker beperkt elke aanvraag tot maximaal 10 bronnen en 64 KiB, controleert de invoer en de Turnstile-hostname/actie, en houdt GitHub-geheimen uitsluitend server-side. Geen enkel openbaar formulier is 100% spam- of misbruikvrij; Turnstile is daarom een belangrijke extra beveiligingslaag. Zet de functie pas live nadat de echte test is geslaagd.
