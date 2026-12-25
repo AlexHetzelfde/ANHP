@@ -70,7 +70,7 @@ Je hebt geen eigen server nodig. De Worker draait bij Cloudflare.
 3. Heb je al een Worker voor de optionele relay? Gebruik diezelfde Worker. Maak niet nog een tweede aan.
 4. Heb je nog geen Worker? Kies **Create application** → **Create Worker**. Geef hem bijvoorbeeld de naam `nhanp-bronaanvragen` en kies **Deploy**.
 5. Open de Worker en kies **Edit code**.
-6. Open in deze repository het bestand [`relay/cloudflare-worker.js`](https://github.com/AlexHetzelfde/ANHP/blob/feature/bronaanvraag-goedkeuren/relay/cloudflare-worker.js). Kopieer de volledige inhoud, vervang daarmee alle voorbeeldcode in de Cloudflare-editor en kies **Deploy**.
+6. Open in deze repository het bestand [`relay/cloudflare-worker.js`](https://github.com/AlexHetzelfde/ANHP/blob/main/relay/cloudflare-worker.js). Kopieer de volledige inhoud, vervang daarmee alle voorbeeldcode in de Cloudflare-editor en kies **Deploy**.
 
 De Worker bevat zowel de openbare aanvraagroutes als, indien gebruikt, de bestaande relay-route. Het bestand is gewone JavaScript-code; er hoeven geen extra pakketten geïnstalleerd te worden.
 
@@ -149,7 +149,7 @@ Als deze repository deze rechten al toestaat en de bestaande bronworkflow al kan
 
 ### Stap 7 — Samen veilig testen vóór livegang
 
-Na het instellen van Cloudflare zijn er nog twee stappen: de publieke Worker-url in `config/bron-aanvraag.json` zetten en de aangepaste code via de openstaande feature-PR laten publiceren. Daarna testen we eerst een onschuldige testaanvraag en controleren we dat:
+Nadat de Worker en Turnstile in Cloudflare zijn ingesteld, zetten we de publieke Worker-url in `config/bron-aanvraag.json`. Daarna testen we eerst een onschuldige testaanvraag en controleren we dat:
 
 1. de aanvraag als issue binnenkomt met `bronaanvraag-wacht-op-beoordeling`;
 2. er vóór jouw goedkeuring geen bronbestand verandert;
