@@ -176,7 +176,7 @@ function classificeerBlokkade(signalen) {
       zekerheid: "sterk",
       bewijs: bewijsUit(signalen),
       tekst: "Anubis vraagt een menselijke controle voordat de pagina wordt getoond",
-      advies: "De gewone aanvraag krijgt een botcontrole. Probeer een andere User-Agent en controleer of een RSS-feed of API wel bereikbaar is.",
+      advies: "Deze aanvraag kreeg een botcontrole. Controleer of de beheerder een toegankelijke feed of API aanbiedt.",
     };
   }
 

@@ -436,16 +436,25 @@ async function draaiVerslag(o) {
     v.laatsteCheck = nu.toISOString();
     try {
       const bijlage = bl.leesBijlagen(await haalHtml(v.url)).find((b) => /verslag/i.test(b.naam) && !/besluitenlijst/i.test(b.naam));
-      if (!bijlage) continue; // nog niet gepubliceerd
+      if (!bijlage) {
+        // De pagina is weer bereikbaar. Houd de pogingenteller voor de PDF intact.
+        if (!v.docUrl && /^HTTP (?:4|5)\d\d\b/.test(v.fout || '')) {
+          v.fout = null;
+          delete v.foutOp;
+        }
+        continue;
+      }
       v.docNaam = bijlage.naam;
       v.docUrl = bijlage.url;
       v.status = "pdf";
       v.gevondenOp = nu.toISOString();
       v.fout = null;
+      delete v.foutOp;
       stats.verslagGevonden++;
     } catch (fout) {
       v.pogingenPdf = (v.pogingenPdf || 0) + 1;
       v.fout = String(fout && fout.message).slice(0, 300);
+      v.foutOp = nu.toISOString();
       stats.fouten++;
       if (v.pogingenPdf >= MAX_POGINGEN_PDF) v.status = "mislukt";
     }
@@ -487,6 +496,7 @@ async function draaiVerslag(o) {
     } catch (fout) {
       v.pogingenPdf = (v.pogingenPdf || 0) + 1;
       v.fout = String(fout && fout.message).slice(0, 300);
+      v.foutOp = nu.toISOString();
       stats.fouten++;
       if (v.pogingenPdf >= MAX_POGINGEN_PDF) v.status = "mislukt";
       continue;
@@ -494,6 +504,7 @@ async function draaiVerslag(o) {
     if (verslag.beurten.length < 5) {
       v.pogingenPdf = (v.pogingenPdf || 0) + 1;
       v.fout = "geen beurten gevonden in het verslag (de opmaak is waarschijnlijk veranderd)";
+      v.foutOp = nu.toISOString();
       stats.fouten++;
       if (v.pogingenPdf >= MAX_POGINGEN_PDF) v.status = "mislukt";
       continue;
@@ -526,6 +537,7 @@ async function draaiVerslag(o) {
         if (v.selectiePogingen >= MAX_POGINGEN_SELECTIE) {
           v.status = "mislukt";
           v.fout = `selectie mislukt: ${c.reden}`;
+          v.foutOp = nu.toISOString();
         }
         continue;
       }

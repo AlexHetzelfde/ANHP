@@ -1,4 +1,4 @@
-name: Punt 1 · Alle bronnen behalve HHNK · B
+name: Punt 1 · Alle bronnen behalve HHNK · C
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -28,6 +28,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - run: node --test tests/vergaderpagina.test.js tests/rss-keuze.test.js
       - id: plan
         run: node gereedschap/plan-run.js
   lijsten:

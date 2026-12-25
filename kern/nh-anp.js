@@ -1534,6 +1534,8 @@ async function draaiBinnenRun(deps) {
   // (niet Zaanstad Beraad) komt de besluitenlijst online (PDF). De code deelt hem in blokken, een
   // sterk model schrijft per blok een alinea, de code controleert die, en het geheel wordt één bericht.
   // Modus: NHANP_BESLUITENLIJST_MODUS (uit, schaduw = standaard, aan). Een fout stopt de run niet.
+  // Besluitenlijst en verslag lezen dezelfde vergadering binnen deze run.
+  const haalVergaderpagina = besluitenlijstModule.deelVergaderpagina();
   const besluitModus = besluitenlijstModule.leesModus(env);
   let besluitRecords = [];
   const schrijfBesluitStaat = async (staat, extra = {}) => schrijfJson("besluitenlijsten.json", { ...staat, modus: besluitModus, ...extra });
@@ -1576,7 +1578,7 @@ async function draaiBinnenRun(deps) {
         staat: bestaandeStaat,
         nu,
         vraagAI: vraagAI || undefined,
-        haalHtml: testDeps.haalHtml,
+        haalHtml: testDeps.haalHtml || haalVergaderpagina,
         haalPdfTekst: testDeps.haalPdfTekst,
         maxAI: Math.min(besluitenlijstModule.leesMaxAI(env), testDeps.vraagAI ? 99 : aiRuimte),
       });
@@ -1586,7 +1588,7 @@ async function draaiBinnenRun(deps) {
       runLog.zet("besluitenlijst", "modus", besluitModus);
       runLog.zet("besluitenlijst", "stats", uit.stats);
       for (const v of Object.values(uit.staat.vergaderingen)) {
-        if (v.fout && v.status !== "klaar") runLog.zet("besluitenlijst", `fout-${v.id.slice(0, 8)}`, v.fout);
+        if (v.fout && v.status !== "klaar") runLog.zet("besluitenlijst", `${v.foutOp === nu.toISOString() ? "fout" : "bewaarde-melding"}-${v.id.slice(0, 8)}`, v.fout);
       }
       if (besluitModus === "aan") besluitRecords = besluitenlijstModule.maakRecords(uit.staat, { nu });
     } catch (fout) {
@@ -1648,7 +1650,7 @@ async function draaiBinnenRun(deps) {
         besluitStaat,
         nu,
         vraagAI: vraagAI || undefined,
-        haalHtml: testDeps.haalHtml,
+        haalHtml: testDeps.haalHtml || haalVergaderpagina,
         haalPdfTekst: testDeps.haalPdfTekst,
         maxAI: Math.min(verslagModule.leesMaxAI(env), testDeps.vraagAI ? 99 : aiRuimte),
       });
@@ -1658,7 +1660,7 @@ async function draaiBinnenRun(deps) {
       runLog.zet("verslag", "modus", verslagModus);
       runLog.zet("verslag", "stats", uit.stats);
       for (const v of Object.values(uit.staat.vergaderingen)) {
-        if (v.fout && v.status !== "klaar") runLog.zet("verslag", `fout-${v.id.slice(0, 8)}`, v.fout);
+        if (v.fout && v.status !== "klaar") runLog.zet("verslag", `${v.foutOp === nu.toISOString() ? "fout" : "bewaarde-melding"}-${v.id.slice(0, 8)}`, v.fout);
       }
       if (verslagModus === "aan") verslagRecords = verslagModule.maakRecords(uit.staat, { nu });
     } catch (fout) {
