@@ -115,6 +115,15 @@ test("Worker: ongeldige of interne urls worden geweigerd voordat er een issue wo
   }
 });
 
+test("Worker: een openbare aanvraag kan kwaliteitscontrole of vervanging niet uitschakelen", async () => {
+  for (const optie of ["twijfel", "vervang"]) {
+    const { worker, verzoeken } = maakWorker();
+    const response = await worker.fetch(verzoek(aanvraag([{ ...goedeRij, options: [optie] }])), env);
+    assert.equal(response.status, 400, optie);
+    assert.equal(verzoeken.filter((r) => r.url.endsWith("/issues")).length, 0, optie);
+  }
+});
+
 test("Worker: een geldige aanvraag maakt een issue met wachtlabel, zonder de bron direct toe te voegen", async () => {
   const { worker, verzoeken } = maakWorker();
   const response = await worker.fetch(verzoek(aanvraag([goedeRij])), env);
