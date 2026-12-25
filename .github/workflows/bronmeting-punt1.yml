@@ -1,4 +1,4 @@
-name: 1O en 1P · Bronmeting
+name: Punt 1 · Alle bronnen behalve HHNK · A
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -13,8 +13,10 @@ defaults:
   run:
     working-directory: kern
 jobs:
-  meting:
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,44 +25,77 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: node --test tests/rss-keuze.test.js tests/broncontrole-1l.test.js tests/broncontrole.test.js
+      - id: plan
+        run: node gereedschap/plan-run.js
+  lijsten:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      NHANP_GEMEENTE: ${{ matrix.gemeente }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: |
+          mkdir -p "$RUNNER_TEMP/uit"
+          mv ../gemeenten/_regio/bronnen/hhnk-*.json "$RUNNER_TEMP/uit/"
+          NHANP_UITVOER="$RUNNER_TEMP/lijsten.json" node nh-anp.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lijsten-${{ matrix.gemeente }}
+          path: ${{ runner.temp }}/lijsten.json
+          retention-days: 1
+  verwerking:
+    needs: [plan, lijsten]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      NHANP_GEMEENTE: ${{ matrix.gemeente }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: lijsten-${{ matrix.gemeente }}
+          path: ${{ runner.temp }}/in
+      - run: |
+          mkdir -p "$RUNNER_TEMP/uit"
+          mv ../gemeenten/_regio/bronnen/hhnk-*.json "$RUNNER_TEMP/uit/"
+          for browser in firefox chromium; do
+            if grep -R --include='*.json' "\"ophaalroute\": \"$browser\"" ../gemeenten/ >/dev/null; then npx playwright install --with-deps "$browser"; fi
+          done
+          NHANP_INVOER="$RUNNER_TEMP/in/lijsten.json" node nh-anp.js
       - run: |
           node <<'NODE'
-          const h=require('./basis/hulpmiddelen')
-          const a=require('./basis/antwoord')
-          const cheerio=require('cheerio')
-          const {pasOphaalrouteToe}=require('./scrapers/scraper-register')
-          const echt=global.fetch
-          global.fetch=async (u,o)=>{
-           const r=await echt(u,o)
-           console.log('PROEF HTTP',new URL(u.url||u).hostname,r.status,r.headers.get('content-type'),r.redirected)
-           return r
+          const g=process.env.NHANP_GEMEENTE
+          const dir='../data/'+g+'/'
+          const {bronnen,samenvatting}=require(dir+'bronstatus.json')
+          const ids=require('./basis/gemeenten').bronnenVoor().map(b=>b.id)
+          console.log('BEWIJS',require('./basis/gemeenten').bewijsBronnen().map(b=>b.id).join(','))
+          const berichten=require(dir+'berichten.json').berichten
+          const assert=require('node:assert/strict')
+          console.log('PROEF',g,ids.length,JSON.stringify(samenvatting),berichten.length)
+          for(const id of ids){
+           const b=bronnen[id]
+           const d=b?.diagnostiek||{}
+           console.log('BRON',JSON.stringify([id,b?.status,d.uitkomst,d.lijstRijen,d.ruweBerichten,d.verwerking?.binnenPublicatievenster,d.nieuwsDetail||d.agendaDetail,b?.reden?.categorie,d.meldingen?.[0]?.slice?.(0,100)]))
+           if(b?.status!=='gezond'||/archief-zaanstad|vng-nieuws/.test(id))console.log('INFO',id,JSON.stringify(d).slice(0,1050))
           }
-          ;(async()=>{
-          for(const [g,id] of [['zaanstad','archief-zaanstad-nieuws'],['_regio','vng-nieuws']]){
-           const b={id,...require('../gemeenten/'+g+'/bronnen/'+id+'.json').scraper}
-           try{
-           pasOphaalrouteToe(b)
-           const xml=await h.haalOp(b.url,3)
-           const items=await h.parseerRssTekst(xml,b)
-           const $=cheerio.load(xml,{xml:true})
-           console.log('PROEF',id,items.length,$('item').first().children().map((i,n)=>n.name).get().join(','))
-           console.log('PROEF feed',JSON.stringify(items.map(i=>[i.samenvatting.length,!!i.foto,/…$|\.{3}$|lees meer/i.test(i.samenvatting),i.gepubliceerdOp?.slice(0,10)])))
-           console.log('PROEF kenmerk',JSON.stringify($('item').toArray().map(n=>{const el=cheerio.load($(n).children('description').text());return [el('p').length,el('a').length,el('a').last().text().slice(0,24),el('body').text().trim().slice(-15)]})))
-           const copy=structuredClone(items)
-           let aanvragen=0
-           const {perBron}=await h.vulBerichtenAanMetTekst(copy,{detailSelectorVoor:()=>b.detailSelector,pauzeMs:0,haalTekst:async()=>{aanvragen++;throw Error('HTTP 403')}})
-           console.log('PROEF simulatie',id,aanvragen,JSON.stringify(perBron[id]))
-           for(const i of items.slice(0,2)){
-            try{
-             const html=await h.haalOp(i.url,1,{stil:true})
-             const d=cheerio.load(html)
-             const uit=h.haalTekstUitHtml(html,{baseUrl:i.url,detailSelector:b.detailSelector,titel:i.titel})
-             console.log('PROEF detail',id,a.beschrijf(html),d('article').length,d('p').length,d('title').text().trim().slice(0,65),i.samenvatting.length,uit?.tekst?.length,uit?.tekst?.includes(i.samenvatting.slice(0,60)),/captcha|anubis|access denied/i.exec(html)?.[0])
-             a.controleerArtikel(html,uit)
-            }catch(e){console.log('PROEF fout',id,e.message.slice(0,180),e.cause?.code);break}
-           }
-           }catch(e){console.log('PROEF lijstfout',id,e.message,e.cause?.code)}
-          }
-          })().catch(e=>{console.error(e);process.exitCode=1})
+          assert.ok(!ids.some(id=>id.startsWith('hhnk-')))
+          assert.ok(ids.every(id=>bronnen[id]))
+          assert.equal(new Set(berichten.map(b=>b.id)).size,berichten.length)
           NODE
