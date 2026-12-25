@@ -1,4 +1,4 @@
-name: Bronmeting 1L eerste controle van 21 bronnen
+name: Bronmeting 1L foutreproductie bij de tekstcontrole
 on:
   push:
     branches: [diagnose/terugkerende-timeouts]
@@ -23,93 +23,15 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: node --test tests/{reservelijst,camera-herstel,detail-herstel,antwoord,runner-herstel,bronstatus-duiding}.test.js
-  voorronde:
-    strategy:
-      fail-fast: false
-      matrix:
-        gemeente: [regio, zaanstad]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      NHANP_GEMEENTE: ${{ matrix.gemeente }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-audit --no-fund
-      - name: Eerste ronde
-        env:
-          NHANP_UITVOER: ${{ runner.temp }}/lijsten.json
-        run: |
+      - run: |
+          git grep -lE 'ontdekBron\(|testBron\(' -- '*.js' ':!tests/*'
           node <<'NODE'
-          const fs=require('node:fs');
-          const assert=require('node:assert/strict');
-          const ids=new Set(["bekendmakingen","zaanstad-camera","archief-zaanstad-nieuws","vng-nieuws","zvh-nieuws","omgevingsdienstnoordzeekanaal","veiligheidsregio-nieuws","sportbedrijf-zaanstad-nieuws","zaanstad-gemeente-actueel","zaanstad-gemeente-pers","ggdzw-category","zaanserfgoed-nieuws","pactzaandamoost-nieuws","rekenkamer-amsterdam-zaanstad","protestantse-gemeente-zaandam-nieuws","zaansetijd-archief","zaanprimair-actueel","zaanstad-christenunie-nieuws","zaanstreek-sp-nieuws","rosa-zaanstad","nh-cultuur"]);
-          const gemeenten=require('./basis/gemeenten');
-          const geselecteerd=gemeenten.bronnenVoor().filter(b=>ids.has(b.id));
-          gemeenten.bronnenVoor=()=>geselecteerd;
-          console.log('KEUZE',geselecteerd.map(b=>b.id).join(','));
-          const {draai}=require('./nh-anp');
+          const {controleerTekst}=require('./gereedschap/bron-poort');
           (async()=>{
-            await draai({apiKey:''});
-          })().catch(e=>{console.error(e);process.exitCode=1});
-          NODE
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lijsten-${{ matrix.gemeente }}
-          path: ${{ runner.temp }}/lijsten.json
-          retention-days: 1
-  controle:
-    needs: voorronde
-    runs-on: ubuntu-latest
-    timeout-minutes: 14
-    strategy:
-      fail-fast: false
-      matrix:
-        gemeente: [regio, zaanstad]
-    env:
-      NHANP_GEMEENTE: ${{ matrix.gemeente }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-audit --no-fund
-      - uses: actions/download-artifact@v4
-        with:
-          name: lijsten-${{ matrix.gemeente }}
-          path: ${{ runner.temp }}
-      - name: Verwerking zonder publicatie
-        env:
-          NHANP_INVOER: ${{ runner.temp }}/lijsten.json
-        run: |
-          node <<'NODE'
-          const fs=require('node:fs');
-          const assert=require('node:assert/strict');
-          const ids=new Set(["bekendmakingen","zaanstad-camera","archief-zaanstad-nieuws","vng-nieuws","zvh-nieuws","omgevingsdienstnoordzeekanaal","veiligheidsregio-nieuws","sportbedrijf-zaanstad-nieuws","zaanstad-gemeente-actueel","zaanstad-gemeente-pers","ggdzw-category","zaanserfgoed-nieuws","pactzaandamoost-nieuws","rekenkamer-amsterdam-zaanstad","protestantse-gemeente-zaandam-nieuws","zaansetijd-archief","zaanprimair-actueel","zaanstad-christenunie-nieuws","zaanstreek-sp-nieuws","rosa-zaanstad","nh-cultuur"]);
-          const gemeenten=require('./basis/gemeenten');
-          const geselecteerd=gemeenten.bronnenVoor().filter(b=>ids.has(b.id));
-          gemeenten.bronnenVoor=()=>geselecteerd;
-          console.log('KEUZE',geselecteerd.map(b=>b.id).join(','));
-          const {draai}=require('./nh-anp');
-          (async()=>{
-            await draai({apiKey:''});
-            const lees=naam=>JSON.parse(fs.readFileSync('../data/'+process.env.NHANP_GEMEENTE+'/'+naam+'.json'));
-            const berichten=lees('berichten').berichten;
-            assert.equal(new Set(berichten.map(x=>x.id)).size,berichten.length);
-            const status=lees('status').bronnen;
-            for(const b of geselecteerd){
-              const r=status[b.id];
-              assert.ok(r?.diagnostiek?.actionsRunUrl?.endsWith('/'+process.env.GITHUB_RUN_ID),b.id);
-              console.log('METING',JSON.stringify({id:b.id,type:b.type,n:r.gevonden,d:r.diagnostiek,f:r.opeenvolgendFout?r.laatsteFout.bericht.slice(0,240):null}));
-              console.log('BRON',b.id,r.gevonden,r.diagnostiek.uitkomst,r.diagnostiek.pogingen,JSON.stringify(r.diagnostiek.verbinding||{}),r.diagnostiek.uitOpslag??'-',r.opeenvolgendFout?r.laatsteFout.bericht.slice(0,136):'');
+            for(const status of [403,429,503,404,0]){
+              const o={geslaagd:true,geldig:[1,2,3].map(n=>({url:'https://test.invalid/'+n})),statistieken:{},waarschuwingen:[],redenen:[]};
+              await controleerTekst(o,{id:'proef',type:'generieke-lijst'},{tekstPauzeMs:0,haalTekst:async()=>{if(!status) return null; throw Object.assign(new Error('HTTP '+status),{status})}});
+              console.log('BEWIJS',status,o.infra,o.alleenTekstFout,o.codes,o.redenen[0]);
             }
-            console.log('UNIEK',berichten.length);
           })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
