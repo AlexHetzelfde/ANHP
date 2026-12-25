@@ -40,12 +40,17 @@ jobs:
            const b={id,...require('../gemeenten/'+g+'/bronnen/'+id+'.json').scraper}
            try{
            pasOphaalrouteToe(b)
-           const xml=await h.haalOp(b.url,1)
+           const xml=await h.haalOp(b.url,3)
            const items=await h.parseerRssTekst(xml,b)
            const $=cheerio.load(xml,{xml:true})
            console.log('PROEF',id,items.length,$('item').first().children().map((i,n)=>n.name).get().join(','))
            console.log('PROEF feed',JSON.stringify(items.map(i=>[i.samenvatting.length,!!i.foto,/…$|\.{3}$|lees meer/i.test(i.samenvatting),i.gepubliceerdOp?.slice(0,10)])))
-           for(const i of items.slice(0,3)){
+           console.log('PROEF kenmerk',JSON.stringify($('item').toArray().map(n=>{const el=cheerio.load($(n).children('description').text());return [el('p').length,el('a').length,el('a').last().text().slice(0,24),el('body').text().trim().slice(-15)]})))
+           const copy=structuredClone(items)
+           let aanvragen=0
+           const {perBron}=await h.vulBerichtenAanMetTekst(copy,{detailSelectorVoor:()=>b.detailSelector,pauzeMs:0,haalTekst:async()=>{aanvragen++;throw Error('HTTP 403')}})
+           console.log('PROEF simulatie',id,aanvragen,JSON.stringify(perBron[id]))
+           for(const i of items.slice(0,2)){
             try{
              const html=await h.haalOp(i.url,1,{stil:true})
              const d=cheerio.load(html)
@@ -54,7 +59,7 @@ jobs:
              a.controleerArtikel(html,uit)
             }catch(e){console.log('PROEF fout',id,e.message.slice(0,180),e.cause?.code);break}
            }
-           }catch(e){console.log('PROEF lijstfout',id,e.message)}
+           }catch(e){console.log('PROEF lijstfout',id,e.message,e.cause?.code)}
           }
           })().catch(e=>{console.error(e);process.exitCode=1})
           NODE
