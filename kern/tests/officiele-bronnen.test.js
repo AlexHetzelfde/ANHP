@@ -51,13 +51,14 @@ test("Rechtspraak-document vult metadata aan en herkent de Raad van State", () =
   assert.match(uitspraak.tekst, /Purmerend/);
 });
 
-test("provinciale plaatsfilter vindt plaatsen en vermijdt bekende misleidende treffers", () => {
+test("provinciale plaatsfilter gebruikt de gemeentenconfiguratie en vermijdt misleidende treffers", () => {
   const gevonden = bronnen.vindProvinciePlaatsen("De uitspraak gaat over Zaanstad en Alkmaar.");
   assert.deepEqual(gevonden, ["Alkmaar", "Zaanstad"]);
   assert.equal(bronnen.vindProvinciePlaatsen("Een bericht over Zaanstreek-Waterland.").includes("Waterland"), false);
   assert.equal(bronnen.vindProvinciePlaatsen("Een zaak in Bergen op Zoom.").includes("Bergen"), false);
   assert.equal(bronnen.vindProvinciePlaatsen("De gemeente Huizen neemt een besluit.").includes("Huizen"), true);
   assert.equal(bronnen.vindProvinciePlaatsen("De huizen aan de straat zijn oud.").includes("Huizen"), false);
+  assert.ok(bronnen.vindProvinciePlaatsen("Een procedure in Hoorn.").includes("Hoorn"));
 });
 
 test("gemeentefilter koppelt bekende kernen aan het juiste ANHP-id", () => {

@@ -12,7 +12,7 @@ De landelijke nieuwsrecords krijgen expliciete gemeente-ID's. De website gebruik
 
 ## Techniek en grenzen
 
-- Rechtspraak gebruikt de openbare Open Data-webservice: eerst ECLI-metadata ophalen, daarna het uitspraakdocument. De eerste versie bevraagt Rechtbank Noord-Holland, Rechtbank Amsterdam, Gerechtshof Amsterdam en Raad van State. De geografische selectie gebeurt op genoemde plaatsen en gemeenten; niet iedere gepubliceerde uitspraak bevat daarvoor voldoende tekst. De instantielijst staat bovenaan de module en kan worden uitgebreid.
+- Rechtspraak gebruikt de openbare Open Data-webservice: eerst ECLI-metadata ophalen, daarna het uitspraakdocument. De eerste versie bevraagt Rechtbank Noord-Holland, Rechtbank Amsterdam, Gerechtshof Amsterdam en Raad van State. Gemeentenamen voor de provinciale selectie staan apart in `config/noord-holland-plaatsen.json`; de gemeenten en kernen die ANHP volgt, worden automatisch uit `gemeenten/*/gemeente.json` toegevoegd. De lijst van 44 gemeenten is gebaseerd op het overzicht van de provincie Noord-Holland. Niet iedere gepubliceerde uitspraak bevat voldoende geografische tekst.
 - De Rechtspraak-index is gemaximeerd op 1.000 resultaten per instantie en de module verwerkt maximaal 24 nieuwe uitspraken per regionale run. Het is dus een oplopende eerste vulling, geen gegarandeerde complete historische databank.
 - De Tweede Kamer gebruikt de officiële OData API v5. De module vraagt maximaal vier pagina's van 250 documenten op en verwerkt maximaal twaalf nieuwe documenten per regionale run.
 - De inhoud van Tweede Kamer-documenten is niet via OData-velden doorzoekbaar; de scraper haalt daarom het documentbestand op en leest PDF-tekst met de reeds aanwezige `pdf-parse`-dependency. Documenten die geen leesbare PDF of HTML opleveren worden overgeslagen en als fout gelogd.
@@ -21,4 +21,4 @@ De landelijke nieuwsrecords krijgen expliciete gemeente-ID's. De website gebruik
 
 ## Uitbreiden
 
-De bronselectie, documentsoorten, geografische plaatsnamen en maximumaantallen staan bovenaan `kern/signalering/officiele-bronnen.js`. Aanpassingen blijven daarmee op één plek.
+De bronselectie, documentsoorten en maximumaantallen staan bovenaan `kern/signalering/officiele-bronnen.js`. De provinciale gemeentelijst staat apart in `config/noord-holland-plaatsen.json`.

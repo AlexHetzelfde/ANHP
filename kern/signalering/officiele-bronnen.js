@@ -5,6 +5,7 @@
 // worden daarnaast als normaal nieuwsrecord teruggegeven.
 
 const cheerio = require("cheerio");
+const gemeentenModule = require("../basis/gemeenten");
 
 const RECHTSPRAAK_ZOEK = "https://data.rechtspraak.nl/uitspraken/zoeken";
 const RECHTSPRAAK_CONTENT = "https://data.rechtspraak.nl/uitspraken/content";
@@ -39,20 +40,6 @@ const KAMER_SOORTEN = [
   "Brief derden (particulieren)",
 ];
 
-// Gemeenten in Noord-Holland. Veelvoorkomende gewone woorden (zoals Bergen en Huizen)
-// zijn bewust niet als zelfstandige zoekterm opgenomen om toevallige treffers te beperken.
-const NOORD_HOLLAND_PLAATSEN = [
-  "Aalsmeer", "Alkmaar", "Amstelveen", "Amsterdam", "Beemster", "Bennebroek",
-  "Bergen", "Beverwijk", "Blaricum", "Bloemendaal", "Castricum", "Den Helder", "Diemen",
-  "Dijk en Waard", "Drechterland", "Edam-Volendam", "Enkhuizen", "Gooise Meren",
-  "Haarlem", "Haarlemmermeer", "Heemskerk", "Heemstede", "Heiloo", "Hilversum", "Huizen",
-  "Hollands Kroon", "IJmuiden", "Koggenland", "Koog aan de Zaan", "Krommenie",
-  "Landsmeer", "Medemblik", "Monnickendam", "Noord-Holland", "Oostzaan", "Opmeer", "Ouder-Amstel",
-  "Purmerend", "Schagen", "Spaarndam", "Stede Broec", "Texel", "Uitgeest",
-  "Uithoorn", "Velsen", "Volendam", "Waterland", "Wijdemeren", "Wormer",
-  "Wormerland", "Zaandam", "Zaanstad", "Zandvoort",
-];
-
 const slaap = (ms) => new Promise((klaar) => setTimeout(klaar, ms));
 
 function normaliseer(tekst) {
@@ -65,20 +52,36 @@ function normaliseer(tekst) {
     .trim();
 }
 
-function bevatTerm(tekst, term) {
-  const bron = normaliseer(tekst).replace(/zaanstreek[- ]waterland/g, " ");
-  const zoek = normaliseer(term);
-  if (!zoek) return false;
-  const veilig = zoek.replace(/[.*+?^$()|[\]{}]/g, "\\$&").replace(/\s+/g, "\\s+");
-  return new RegExp("(^|[^\\p{L}\\p{N}])" + veilig + "([^\\p{L}\\p{N}]|$)", "u").test(bron);
+function tekstZonderNegeer(tekst) {
+  let bron = normaliseer(tekst);
+  for (const term of gemeentenModule.menuNegeer()) bron = bron.replaceAll(normaliseer(term), " ");
+  return bron;
 }
 
-function vindProvinciePlaatsen(tekst) {
-  const bron = String(tekst || "");
-  return NOORD_HOLLAND_PLAATSEN.filter((plaats) => {
-    if (plaats === "Bergen" && bevatTerm(bron, "Bergen op Zoom")) return false;
-    if (plaats === "Huizen") return /(?:gemeente|plaats|in|te|van)\s+Huizen\b/i.test(bron);
-    return bevatTerm(bron, plaats);
+function termSleutel(tekst) {
+  return " " + normaliseer(tekst).replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+}
+
+function bevatTerm(tekst, term) {
+  const bron = termSleutel(tekstZonderNegeer(tekst));
+  const zoek = termSleutel(term);
+  return zoek.trim().length > 0 && bron.includes(zoek);
+}
+
+function vindProvinciePlaatsen(tekst, gemeenten = gemeentenModule.gemeentenMenu()) {
+  const config = gemeentenModule.leesConfig("noord-holland-plaatsen.json") || {};
+  const uitConfig = Array.isArray(config.plaatsen) ? config.plaatsen : [];
+  const uitGemeenten = gemeenten.flatMap((g) => [g.naam, ...(Array.isArray(g.plaatsen) ? g.plaatsen : [])]);
+  const plaatsnamen = [...new Set([...uitConfig, ...uitGemeenten].filter((x) => typeof x === "string" && x.trim()))];
+  const bron = termSleutel(tekstZonderNegeer(tekst));
+  const contextNodig = config.contextNodig && typeof config.contextNodig === "object" ? config.contextNodig : {};
+  return plaatsnamen.filter((plaats) => {
+    const voorwaarden = contextNodig[plaats];
+    const zoek = termSleutel(plaats);
+    if (Array.isArray(voorwaarden) && voorwaarden.length) {
+      return voorwaarden.some((voorwaarde) => bron.includes(termSleutel(voorwaarde) + zoek.trim() + " "));
+    }
+    return bron.includes(zoek);
   });
 }
 
@@ -331,7 +334,7 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
       const xml = await haalTekst(RECHTSPRAAK_CONTENT + "?id=" + encodeURIComponent(basis.ecli), fetchFn);
       const uitspraak = parseUitspraak(xml, basis);
       const zoektekst = [uitspraak.titel, uitspraak.samenvatting, uitspraak.tekst].join(" ");
-      const plaatsen = vindProvinciePlaatsen(zoektekst);
+      const plaatsen = vindProvinciePlaatsen(zoektekst, gemeenten);
       const gekoppeldeGemeenten = vindANHPGemeenten(zoektekst, gemeenten);
       const rechtbankNoordHolland = basis.instantie === "Rechtbank Noord-Holland";
       if (plaatsen.length || rechtbankNoordHolland) {
