@@ -1,0 +1,81 @@
+name: Live test officiële bronnen
+
+on:
+  push:
+    branches:
+      - feature/officiele-bronnen-recht-tweede-kamer
+    paths:
+      - "kern/signalering/officiele-bronnen.js"
+      - "kern/tests/officiele-bronnen.test.js"
+      - ".github/workflows/officiele-bronnen-live-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  live-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Dependencies installeren
+        working-directory: kern
+        run: npm install --no-audit --no-fund
+
+      - name: Test officiële API's zonder productiedata te wijzigen
+        working-directory: kern
+        run: |
+          node <<'NODE'
+          const bronnen = require("./signalering/officiele-bronnen");
+          const gemeenten = require("./basis/gemeenten");
+
+          (async () => {
+            const nu = new Date();
+            const resultaat = await bronnen.verzamelOfficieleBronnen({
+              nu,
+              staat: {},
+              recht: { items: [] },
+              gemeenten: gemeenten.gemeentenMenu(),
+              fetchFn: fetch,
+            });
+
+            const rechtspraakFouten = resultaat.statistiek.rechtspraakFouten;
+            const kamerFouten = resultaat.statistiek.tweedeKamerFouten;
+            const kritiekeRechtspraakFout = rechtspraakFouten.some((fout) =>
+              /^(Rechtbank Noord-Holland|Raad van State):/.test(fout)
+            );
+
+            console.log("LIVE TEST OFFICIËLE BRONNEN");
+            console.log(JSON.stringify({
+              gestartOp: nu.toISOString(),
+              startgrensOpgeslagen: resultaat.staat.startVanaf,
+              rechtspraak: {
+                instanties: bronnen.RECHTSPRAAK_INSTANTIES.map((x) => x.naam),
+                indexHitsSindsStart: resultaat.statistiek.rechtspraakIndex,
+                fouten: rechtspraakFouten,
+              },
+              tweedeKamer: {
+                indexHitsSindsStart: resultaat.statistiek.tweedeKamerIndex,
+                fouten: kamerFouten,
+              },
+              geschrevenNaarProductiedata: false,
+              gevondenRechtitems: resultaat.recht.items.length,
+              gevondenNieuwsitems: resultaat.nieuwsrecords.length,
+            }, null, 2));
+
+            if (kritiekeRechtspraakFout || kamerFouten.length > 0) {
+              console.error("Een of meer verplichte officiële API-controles zijn mislukt.");
+              process.exitCode = 1;
+            }
+          })().catch((fout) => {
+            console.error(fout.stack || fout.message);
+            process.exitCode = 1;
+          });
+          NODE
