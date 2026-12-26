@@ -619,13 +619,96 @@ function alternatieveRoutesAan(opties) {
 
 // Eén verzoek, met tijdslimiet. Bij een mislukt antwoord komt er een fout met de blokkade-signalen erop; de MELDING
 // blijft "HTTP <status> voor <url>", omdat andere code die tekst herkent.
+function httpDiagnoseDoel(fetchUrl, meldUrl) {
+  if (process.env.NHANP_DEBUG_HTTP !== "1") return false;
+  const doel = String(process.env.NHANP_DEBUG_HTTP_HOST || "").trim().toLowerCase();
+  if (!doel) return false;
+  for (const waarde of [fetchUrl, meldUrl]) {
+    try {
+      const host = new URL(waarde).hostname.toLowerCase();
+      if (host === doel || host.endsWith("." + doel)) return true;
+    } catch {
+      // Een ongeldige of ontbrekende URL is geen diagnostiekdoel.
+    }
+  }
+  return false;
+}
+
+function httpDiagnoseUrl(waarde) {
+  try {
+    const u = new URL(waarde);
+    // Zoek- en fragmentdelen kunnen tijdelijke tokens bevatten; die loggen we nooit.
+    return u.origin + u.pathname;
+  } catch {
+    return "(ongeldige url)";
+  }
+}
+
+async function logHttpDiagnose(response, fetchUrl, fetchOpties, meldUrl, gestart) {
+  if (!httpDiagnoseDoel(fetchUrl, meldUrl)) return;
+  let tekst = "";
+  let leesFout = null;
+  try {
+    tekst = await response.clone().text();
+  } catch (fout) {
+    leesFout = String(fout && fout.message || fout);
+  }
+  const headerNamen = [
+    "content-type", "content-length", "server", "date", "location",
+    "cf-ray", "cf-cache-status", "cache-control", "retry-after", "age",
+    "via", "x-cache", "x-powered-by", "x-request-id", "vary",
+  ];
+  const headers = {};
+  for (const naam of headerNamen) {
+    const waarde = response.headers.get(naam);
+    if (!waarde) continue;
+    headers[naam] = naam === "location" ? httpDiagnoseUrl(new URL(waarde, response.url || fetchUrl).toString()) : waarde;
+  }
+  const requestHeaders = fetchOpties && fetchOpties.headers;
+  const userAgent = requestHeaders && (requestHeaders["User-Agent"] || requestHeaders["user-agent"]);
+  const preview = tekst.slice(0, 900).replace(/[\\r\\n\\t]+/g, " ").replace(/\\s{2,}/g, " ").trim();
+  const meting = {
+    requestUrl: httpDiagnoseUrl(fetchUrl),
+    bronUrl: httpDiagnoseUrl(meldUrl),
+    finalUrl: httpDiagnoseUrl(response.url || fetchUrl),
+    method: String(fetchOpties && fetchOpties.method || "GET").toUpperCase(),
+    userAgent: userAgent || null,
+    status: response.status,
+    ok: response.ok,
+    redirected: response.redirected,
+    elapsedMs: Date.now() - gestart,
+    headers,
+    bodyChars: tekst.length,
+    bodyBytes: Buffer.byteLength(tekst, "utf8"),
+    bodySha256: crypto.createHash("sha256").update(tekst).digest("hex"),
+    bodyPreview: preview,
+    bodyReadError: leesFout,
+  };
+  console.log("[NHANP_HTTP_DIAG] " + JSON.stringify(meting));
+}
+
 async function eenVerzoek(fetchUrl, fetchOpties, timeoutMs, meldUrl = fetchUrl) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const gestart = Date.now();
+  let response = null;
   try {
-    const response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
+    response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
+    await logHttpDiagnose(response, fetchUrl, fetchOpties, meldUrl, gestart);
     if (!response.ok || controleAanbieder(response.status, response.headers)) throw await maakHttpFout(response, meldUrl);
     return await response.text();
+  } catch (fout) {
+    if (!response && httpDiagnoseDoel(fetchUrl, meldUrl)) {
+      console.log("[NHANP_HTTP_DIAG] " + JSON.stringify({
+        requestUrl: httpDiagnoseUrl(fetchUrl),
+        bronUrl: httpDiagnoseUrl(meldUrl),
+        method: String(fetchOpties && fetchOpties.method || "GET").toUpperCase(),
+        elapsedMs: Date.now() - gestart,
+        networkError: String(fout && fout.message || fout),
+        causeCode: fout && fout.cause && fout.cause.code || null,
+      }));
+    }
+    throw fout;
   } finally {
     clearTimeout(timeoutId);
   }
