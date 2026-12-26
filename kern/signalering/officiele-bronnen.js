@@ -220,24 +220,50 @@ function bouwKamerQuery(vanaf, top = KAMER_INDEX_MAX, skip = 0) {
   params.set("$top", String(top));
   if (Number(skip) > 0) params.set("$skip", String(Number(skip)));
   params.set("$select", "Id,Soort,Titel,Onderwerp,Datum,Nummer,ApiGewijzigdOp,ContentType,Kamer,Verwijderd");
+  // Publicaties zijn soms PDF, HTML of XML. De ruwe Document-resource is niet altijd een PDF.
+  params.set("$expand", "HuidigeDocumentVersie($expand=DocumentPublicatie)");
   return TK_API + "/Document?" + params.toString();
+}
+
+function publicatiesVanKamerDocument(doc) {
+  const versie = doc && doc.HuidigeDocumentVersie;
+  const ruwe = versie && versie.DocumentPublicatie;
+  const lijst = Array.isArray(ruwe) ? ruwe : ruwe && Array.isArray(ruwe.value) ? ruwe.value : [];
+  const volgorde = { pdf: 0, html: 1, xml: 2 };
+  return lijst
+    .filter((item) => item && item.Id && !item.Verwijderd && Object.hasOwn(volgorde, String(item.DocumentType || "").toLowerCase()))
+    .map((item) => ({
+      id: String(item.Id),
+      documentType: String(item.DocumentType || ""),
+      contentType: String(item.ContentType || "").toLowerCase(),
+      bestandsnaam: String(item.FileName || ""),
+      url: String(item.Url || "").trim(),
+      publicatieDatum: isoDatum(item.PublicatieDatum, null),
+    }))
+    .sort((a, b) => volgorde[a.documentType.toLowerCase()] - volgorde[b.documentType.toLowerCase()]);
 }
 
 function parseKamerDocument(doc) {
   if (!doc || !doc.Id || !doc.Soort) return null;
+  const publicaties = publicatiesVanKamerDocument(doc);
   return {
     id: String(doc.Id),
     soort: String(doc.Soort),
     titel: String(doc.Titel || doc.Onderwerp || doc.DocumentNummer || doc.Soort).trim(),
     onderwerp: String(doc.Onderwerp || "").trim(),
     documentNummer: String(doc.Nummer || doc.DocumentNummer || "").trim(),
-    datum: isoDatum(doc.Datum, isoDatum(doc.ApiGewijzigdOp, null)),
+    datum: isoDatum(doc.Datum, isoDatum(publicaties[0] && publicaties[0].publicatieDatum, isoDatum(doc.ApiGewijzigdOp, null))),
     gewijzigdOp: isoDatum(doc.ApiGewijzigdOp, null),
-    contentType: String(doc.ContentType || "").toLowerCase(),
+    contentType: String((publicaties[0] && publicaties[0].contentType) || doc.ContentType || "").toLowerCase(),
+    publicaties,
   };
 }
 
-function kamerResourceUrl(id) {
+function kamerResourceUrl(document, publicatie = null) {
+  const id = typeof document === "string" ? document : document && document.id;
+  if (publicatie && publicatie.id) {
+    return TK_API + "/DocumentPublicatie/" + encodeURIComponent(publicatie.id) + "/resource";
+  }
   return TK_API + "/Document/" + encodeURIComponent(id) + "/resource";
 }
 
@@ -305,25 +331,38 @@ async function haalJson(url, fetchFn = fetch) {
   return JSON.parse(tekst);
 }
 
-async function haalPdf(url, fetchFn = fetch) {
+async function haalDocumentTekst(url, fetchFn = fetch, publicatie = null) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), VERZOEK_TIMEOUT_MS);
   try {
     const response = await fetchFn(url, {
-      headers: { Accept: "application/pdf, application/octet-stream", "User-Agent": "NH-ANP/1.0" },
+      headers: { Accept: "application/pdf, text/html, application/xml, text/xml, application/octet-stream", "User-Agent": "NH-ANP/1.0" },
       signal: controller.signal,
     });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const buffer = Buffer.from(await response.arrayBuffer());
     if (!buffer.length || buffer.length > MAX_PDF_BYTES) throw new Error("documentbestand is leeg of groter dan 12 MB");
-    if (buffer.subarray(0, 5).toString() !== "%PDF-") {
-      const tekst = buffer.toString("utf8");
-      if (tekst.trim().startsWith("<") || tekst.trim().startsWith("{")) return tekst.slice(0, MAX_TEKST);
-      throw new Error("document is geen leesbare PDF");
+    if (buffer.subarray(0, 5).toString() === "%PDF-") {
+      const pdfParse = require("pdf-parse");
+      const pdf = await pdfParse(buffer);
+      const tekst = String(pdf.text || "").slice(0, MAX_TEKST);
+      if (!tekst.trim()) throw new Error("PDF bevat geen uitleesbare tekst");
+      return tekst;
     }
-    const pdfParse = require("pdf-parse");
-    const pdf = await pdfParse(buffer);
-    return String(pdf.text || "").slice(0, MAX_TEKST);
+
+    const tekst = buffer.toString("utf8").replace(/^\\uFEFF/, "");
+    const schoon = tekst.trim();
+    const contentType = String(response.headers && response.headers.get && response.headers.get("content-type") || "").toLowerCase();
+    const documentType = String(publicatie && publicatie.documentType || "").toLowerCase();
+    if (/^</.test(schoon) || contentType.includes("html") || contentType.includes("xml") || /^text\\//.test(contentType)) {
+      const $ = cheerio.load(tekst, { xmlMode: documentType === "xml" || contentType.includes("xml") });
+      const inhoud = $.root().text().replace(/\\s+/g, " ").trim().slice(0, MAX_TEKST);
+      if (!inhoud) throw new Error("publicatie bevat geen leesbare tekst");
+      return inhoud;
+    }
+    if (schoon.startsWith("{") || schoon.startsWith("[")) return schoon.slice(0, MAX_TEKST);
+    const formaat = documentType || contentType || "onbekend formaat";
+    throw new Error("documentformaat niet ondersteund (" + formaat + ")");
   } finally {
     clearTimeout(timer);
   }
@@ -448,12 +487,29 @@ async function verzamelTweedeKamer({ nu, staat, gemeenten, fetchFn, statistiek }
 
   for (const doc of nieuw) {
     try {
-      const tekst = await haalPdf(kamerResourceUrl(doc.id), fetchFn);
+      // Probeer eerst de officiële PDF-publicatie, daarna HTML en XML. De kale Document-resource
+      // is alleen de terugval voor stukken zonder KOOP-publicatie.
+      const pogingen = doc.publicaties.length
+        ? [...doc.publicaties.map((publicatie) => ({ publicatie, url: kamerResourceUrl(doc, publicatie) })), { publicatie: null, url: kamerResourceUrl(doc) }]
+        : [{ publicatie: null, url: kamerResourceUrl(doc) }];
+      let tekst = "";
+      let resourceUrl = "";
+      let publicatieFout = null;
+      for (const poging of pogingen) {
+        try {
+          tekst = await haalDocumentTekst(poging.url, fetchFn, poging.publicatie);
+          resourceUrl = poging.publicatie && poging.publicatie.url ? poging.publicatie.url : poging.url;
+          break;
+        } catch (fout) {
+          publicatieFout = fout;
+        }
+      }
+      if (!tekst.trim()) throw publicatieFout || new Error("geen leesbare publicatie gevonden");
       const gekoppeldeGemeenten = vindANHPGemeenten([doc.titel, doc.onderwerp, tekst].join(" "), gemeenten);
       if (gekoppeldeGemeenten.length) {
         const datum = doc.datum || doc.gewijzigdOp || nu.toISOString();
         statistiek.nieuwsrecords.push(maakNieuwsRecord({
-          url: kamerResourceUrl(doc.id),
+          url: resourceUrl,
           titel: doc.titel,
           tekst,
           gepubliceerdOp: datum,
@@ -540,6 +596,8 @@ module.exports = {
   parseIndexFeed,
   parseUitspraak,
   parseKamerDocument,
+  publicatiesVanKamerDocument,
+  kamerResourceUrl,
   isRaadVanState,
   maakRechtItem,
   verzamelOfficieleBronnen,

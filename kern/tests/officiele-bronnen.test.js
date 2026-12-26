@@ -168,6 +168,7 @@ test("Tweede Kamer-query gebruikt OData v5 en alleen de afgesproken documentsoor
   assert.equal(url.searchParams.get("$top"), "50");
   assert.equal(url.searchParams.get("$skip"), "100");
   assert.ok(url.searchParams.get("$select").includes("Nummer"));
+  assert.equal(url.searchParams.get("$expand"), "HuidigeDocumentVersie($expand=DocumentPublicatie)");
 });
 
 test("Tweede Kamer-document leest v5-veld Nummer en documentmetadata", () => {
@@ -180,6 +181,13 @@ test("Tweede Kamer-document leest v5-veld Nummer en documentmetadata", () => {
     Nummer: "2026D12345",
     ApiGewijzigdOp: "2026-12-20T12:00:00Z",
     ContentType: "application/pdf",
+    HuidigeDocumentVersie: {
+      DocumentPublicatie: [
+        { Id: "odt-id", DocumentType: "Odt", ContentType: "application/vnd.oasis.opendocument.text" },
+        { Id: "html-id", DocumentType: "Html", ContentType: "text/html" },
+        { Id: "pdf-id", DocumentType: "Pdf", ContentType: "application/pdf" },
+      ],
+    },
   });
   assert.equal(doc.id, "1234-5678");
   assert.equal(doc.soort, "Brief derden (organisatie)");
@@ -187,6 +195,8 @@ test("Tweede Kamer-document leest v5-veld Nummer en documentmetadata", () => {
   assert.equal(doc.documentNummer, "2026D12345");
   assert.equal(doc.datum, "2026-12-19T00:00:00.000Z");
   assert.equal(doc.gewijzigdOp, "2026-12-20T12:00:00.000Z");
+  assert.deepEqual(doc.publicaties.map((p) => p.documentType), ["Pdf", "Html"]);
+  assert.equal(doc.publicaties[0].id, "pdf-id");
 });
 
 
@@ -244,6 +254,61 @@ test("Tweede Kamer slaat oude stukken over bij een recente API-wijziging en houd
   assert.equal(uit.statistiek.tweedeKamerRelevant, 1);
   assert.equal(uit.statistiek.tweedeKamerOudGenegeerd, 1);
   assert.equal(uit.staat.kamerVerwerkt[oudId], "2026-12-26T12:30:00.000Z");
+});
+
+
+test("Tweede Kamer gebruikt de gekozen DocumentPublicatie-resource en kan HTML uitlezen", async () => {
+  const pubId = "33333333-1234-1234-1234-123456789abc";
+  const docId = "44444444-1234-1234-1234-123456789abc";
+  const urls = [];
+  const fetchFn = async (url) => {
+    const u = new URL(url);
+    urls.push(u.toString());
+    if (u.pathname.endsWith("/uitspraken/zoeken")) return response("<feed></feed>");
+    if (u.pathname.endsWith("/Document")) {
+      return response(JSON.stringify({ value: [{
+        Id: docId,
+        Soort: "Brief derden (organisatie)",
+        Titel: "Ingekomen brief over Zaandam",
+        Onderwerp: "Woningbouw",
+        Datum: "2026-12-19T00:00:00Z",
+        ApiGewijzigdOp: "2026-12-20T12:00:00Z",
+        ContentType: "application/octet-stream",
+        Kamer: "Tweede Kamer",
+        Verwijderd: false,
+        HuidigeDocumentVersie: {
+          DocumentPublicatie: [{
+            Id: pubId,
+            DocumentType: "Html",
+            ContentType: "text/html",
+            FileName: "brief.html",
+            Url: "",
+            Verwijderd: false,
+          }],
+        },
+      }] }));
+    }
+    if (u.pathname === "/OData/v5/DocumentPublicatie/" + pubId + "/resource") {
+      return response("<html><body>Deze ingekomen brief gaat over Zaandam en woningbouw.</body></html>");
+    }
+    if (u.pathname === "/OData/v5/Document/" + docId + "/resource") {
+      throw new Error("Kale Document-resource had niet nodig mogen zijn");
+    }
+    throw new Error("Onverwachte test-URL: " + url);
+  };
+
+  const uit = await bronnen.verzamelOfficieleBronnen({
+    nu: new Date("2026-12-26T12:00:00.000Z"),
+    gemeenten: [{ id: "zaanstad", naam: "Zaanstad", plaatsen: ["Zaandam"] }],
+    staat: { startVanaf: "2026-12-01T00:00:00.000Z" },
+    recht: { items: [] },
+    fetchFn,
+  });
+
+  assert.equal(uit.nieuwsrecords.length, 1);
+  assert.equal(uit.nieuwsrecords[0].bronId, "tweede-kamer");
+  assert.ok(urls.some((url) => url.endsWith("/DocumentPublicatie/" + pubId + "/resource")));
+  assert.ok(!urls.some((url) => url.endsWith("/Document/" + docId + "/resource")));
 });
 
 test("regionale verzamelaar bewaart Rechtspraak apart en geeft alleen RvS en Tweede Kamer door als nieuws", async () => {
