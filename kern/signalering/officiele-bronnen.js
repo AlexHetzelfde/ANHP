@@ -353,6 +353,14 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
     try {
       const xml = await haalTekst(RECHTSPRAAK_CONTENT + "?id=" + encodeURIComponent(basis.ecli), fetchFn);
       const uitspraak = parseUitspraak(xml, basis);
+      // Een oud dossier dat na het startpunt opnieuw is aangepast, is geen nieuwe uitspraak.
+      // Gebruik de publicatiedatum (met wijzigingsdatum als fallback) als extra controle.
+      const publicatieMoment = uitspraak.datumPublicatie || uitspraak.datumUitspraak || basis.gewijzigdOp;
+      if (!valtNaStart(publicatieMoment, staat.startVanaf)) {
+        staat.rechtspraakVerwerkt[basis.ecli] = basis.gewijzigdOp || "onbekend";
+        statistiek.rechtspraakVerwerkt++;
+        continue;
+      }
       const zoektekst = [uitspraak.titel, uitspraak.samenvatting, uitspraak.tekst].join(" ");
       const plaatsen = vindProvinciePlaatsen(zoektekst, gemeenten);
       const gekoppeldeGemeenten = vindANHPGemeenten(zoektekst, gemeenten);
