@@ -662,11 +662,19 @@ async function logHttpDiagnose(response, fetchUrl, fetchOpties, meldUrl, gestart
   for (const naam of headerNamen) {
     const waarde = response.headers.get(naam);
     if (!waarde) continue;
-    headers[naam] = naam === "location" ? httpDiagnoseUrl(new URL(waarde, response.url || fetchUrl).toString()) : waarde;
+    if (naam === "location") {
+      try {
+        headers[naam] = httpDiagnoseUrl(new URL(waarde, response.url || fetchUrl).toString());
+      } catch {
+        headers[naam] = "(location aanwezig, niet parseerbaar)";
+      }
+    } else {
+      headers[naam] = waarde;
+    }
   }
   const requestHeaders = fetchOpties && fetchOpties.headers;
   const userAgent = requestHeaders && (requestHeaders["User-Agent"] || requestHeaders["user-agent"]);
-  const preview = tekst.slice(0, 900).replace(/[\\r\\n\\t]+/g, " ").replace(/\\s{2,}/g, " ").trim();
+  const preview = tekst.slice(0, 900).replace(/[\r\n\t]+/g, " ").replace(/\s{2,}/g, " ").trim();
   const meting = {
     requestUrl: httpDiagnoseUrl(fetchUrl),
     bronUrl: httpDiagnoseUrl(meldUrl),
