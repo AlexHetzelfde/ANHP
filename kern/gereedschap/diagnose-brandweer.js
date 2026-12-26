@@ -5,7 +5,8 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const cheerio = require("cheerio");
 const helpers = require("../basis/hulpmiddelen");
-const { leidSelectorAf } = require("./detail-selector");
+const { leidSelectorAf, leidAfUitVoorbeeld } = require("./detail-selector");
+const { probeerGeneriekePatronen } = require("../scrapers/generieke-lijst");
 
 const LIST_URL = "https://www.brandweer.nl/zaanstreek-waterland/nieuws/";
 const ARTICLE_URL = "https://www.brandweer.nl/nieuws/van-brandweerboot-tot-spuitspelletjes-beleef-de-open-dag-in-kwadijk/";
@@ -133,6 +134,26 @@ function analyseHtml(html, url, method, responseInfo = {}) {
 
   const textResult = helpers.haalTekstUitHtml(html, { baseUrl: url });
   const selectorResult = url === ARTICLE_URL ? leidSelectorAf(html) : null;
+  let genericListParser = null;
+  if (url === LIST_URL) {
+    const gevonden = probeerGeneriekePatronen($, {
+      id: "brandweer-zaanstreek-waterland",
+      naam: "Brandweer Zaanstreek-Waterland",
+      categorie: "lokaal",
+      url,
+    });
+    genericListParser = gevonden ? {
+      selector: gevonden.selector,
+      count: gevonden.berichten.length,
+      items: gevonden.berichten.map((b) => ({
+        title: b.titel,
+        url: b.url,
+        publishedAt: b.gepubliceerdOp || null,
+        summaryChars: (b.samenvatting || "").length,
+        hasPhoto: Boolean(b.foto),
+      })),
+    } : { selector: null, count: 0, items: [] };
+  }
   const markers = {
     cloudflareChallenge: /cf-chl-|challenge-platform|just a moment|attention required|cloudflare ray id/i.test(html),
     accessDenied: /access denied|request blocked|forbidden|not authorized/i.test(bodyText),
@@ -167,6 +188,7 @@ function analyseHtml(html, url, method, responseInfo = {}) {
       ? { methode: textResult.methode, tekstTekens: textResult.tekst.length, tekstPreview: safeExcerpt(textResult.tekst, 1200), hasPhoto: Boolean(textResult.foto) }
       : null,
     detailSelectorInference: selectorResult,
+    genericListParser,
     jsonLd: ld,
     markers,
     apiHints: $("link").toArray()
@@ -201,6 +223,21 @@ async function directFetch(url, variant) {
       signal: AbortSignal.timeout(25000),
     });
     const html = await response.text();
+    let apiRouteSummary = null;
+    if (url === WP_API && response.ok) {
+      try {
+        const payload = JSON.parse(html);
+        const routes = payload && payload.routes && typeof payload.routes === "object" ? Object.keys(payload.routes) : [];
+        apiRouteSummary = {
+          namespaces: Array.isArray(payload.namespaces) ? payload.namespaces : [],
+          routesOfInterest: routes.filter((route) => route.includes("/wp/v2/news") || route.includes("/wp/v2/types") || route.includes("/wp/v2/posts")).slice(0, 40),
+          hasNewsCollectionRoute: routes.some((route) => route === "/wp/v2/news" || route === "/wp/v2/news/"),
+          hasNewsItemRoute: routes.some((route) => route.includes("/wp/v2/news/(")),
+        };
+      } catch {
+        apiRouteSummary = { parseError: "WordPress root antwoord was geen JSON-object." };
+      }
+    }
     const info = {
       status: response.status,
       ok: response.ok,
@@ -209,7 +246,9 @@ async function directFetch(url, variant) {
       elapsedMs: Date.now() - started,
       headers: selectedHeaders(response),
     };
-    return analyseHtml(html, url, "direct:" + variant.name, info);
+    const analysed = analyseHtml(html, url, "direct:" + variant.name, info);
+    if (apiRouteSummary) analysed.apiRouteSummary = apiRouteSummary;
+    return analysed;
   } catch (error) {
     return {
       url,
@@ -335,6 +374,7 @@ async function main() {
     targets: {},
     api: [],
     feeds: [],
+    fullDiscovery: null,
   };
 
   for (const target of targets) {
@@ -367,6 +407,95 @@ async function main() {
     report.feeds.push(item);
     console.log(JSON.stringify({ name: "feed", ...brief(item) }));
     await pause(PAUSE_MS);
+  }
+
+  // Reproduceer de huidige ontdekkingscode eenmalig, zonder de schrijver aan te roepen.
+  // Een bron kan dus niet worden opgeslagen of aan gemeenten.json worden toegevoegd.
+  if (process.env.GEMINI_API_KEY) {
+    console.log("\\n=== Volledige bronontdekking (alleen diagnose, niets opslaan) ===");
+    let voorbeeld;
+    try {
+      voorbeeld = await leidAfUitVoorbeeld(ARTICLE_URL, {
+        haalHtml: (url) => helpers.haalOp(url, 1, { stil: true, timeoutMs: 25000 }),
+      });
+    } catch (error) {
+      voorbeeld = { fout: String(error && error.message || error) };
+    }
+    const discoveryLogs = [];
+    const diagLog = {
+      log: (...args) => {
+        const line = args.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ");
+        discoveryLogs.push(line.slice(0, 2200));
+        console.log(...args);
+      },
+      warn: (...args) => {
+        const line = args.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ");
+        discoveryLogs.push("WAARSCHUWING: " + line.slice(0, 2200));
+        console.warn(...args);
+      },
+      error: (...args) => {
+        const line = args.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ");
+        discoveryLogs.push("FOUT: " + line.slice(0, 2200));
+        console.error(...args);
+      },
+    };
+    try {
+      const { ontdekBron, maakRapport } = require("./bron-ontdekking");
+      const gevonden = await ontdekBron({
+        url: LIST_URL,
+        id: "brandweer-zaanstreek-waterland",
+        naam: "Brandweer Zaanstreek-Waterland",
+        categorie: "lokaal",
+        soort: "nieuws",
+        apiKey: process.env.GEMINI_API_KEY,
+        detailSelector: voorbeeld && voorbeeld.selector ? voorbeeld.selector : undefined,
+        log: diagLog,
+        referentiePogingen: 1,
+        referentiePauzeMs: 0,
+      });
+      report.fullDiscovery = {
+        status: gevonden && gevonden.bron ? "candidate-found" : "no-candidate",
+        example: voorbeeld,
+        candidate: gevonden && gevonden.bron ? gevonden.bron : null,
+        result: gevonden && gevonden.oordeel ? {
+          success: gevonden.oordeel.geslaagd,
+          doubt: gevonden.oordeel.twijfel,
+          count: gevonden.oordeel.aantal,
+          reasons: gevonden.oordeel.redenen,
+          warnings: gevonden.oordeel.waarschuwingen,
+          codes: gevonden.oordeel.codes,
+          statistics: gevonden.oordeel.statistieken,
+          validExamples: (gevonden.oordeel.geldig || []).slice(0, 8).map((b) => ({
+            title: b.titel,
+            url: b.url,
+            publishedAt: b.gepubliceerdOp || null,
+            textChars: b.tekstTekens || null,
+            photo: Boolean(b.foto),
+          })),
+        } : null,
+        report: maakRapport ? maakRapport({
+          url: LIST_URL,
+          id: "brandweer-zaanstreek-waterland",
+          verslag: gevonden && gevonden.verslag || [],
+          fout: gevonden && gevonden.fout || null,
+          keuze: gevonden && gevonden.keuze || null,
+          platform: gevonden && gevonden.platform || null,
+        }) : null,
+        logs: discoveryLogs.slice(-160),
+      };
+      console.log("Volledige ontdekking klaar: " + report.fullDiscovery.status);
+    } catch (error) {
+      report.fullDiscovery = {
+        status: "diagnostic-error",
+        example: voorbeeld,
+        error: String(error && error.message || error),
+        stack: String(error && error.stack || "").slice(0, 6000),
+        logs: discoveryLogs.slice(-160),
+      };
+      console.error("Volledige ontdekking gaf een fout: " + String(error && error.message || error));
+    }
+  } else {
+    report.fullDiscovery = { status: "skipped", reason: "GEMINI_API_KEY ontbreekt in Actions secrets." };
   }
 
   for (const [targetName, results] of Object.entries(report.targets)) {
