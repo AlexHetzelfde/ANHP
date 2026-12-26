@@ -1,0 +1,47 @@
+name: Diagnose Brandweer bot-HTML
+
+on:
+  push:
+    branches:
+      - diagnose/brandweer-bot-html-2026-12-26
+    paths:
+      - "kern/gereedschap/diagnose-brandweer.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout diagnosebranch
+        uses: actions/checkout@v4
+
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: kern/package-lock.json
+
+      - name: Dependencies installeren
+        working-directory: kern
+        run: npm ci
+
+      - name: HTTP-respons en HTML analyseren
+        working-directory: kern
+        env:
+          NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
+          NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
+        run: node gereedschap/diagnose-brandweer.js
+
+      - name: Diagnoserapport en HTML-fragmenten bewaren
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnose-brandweer-html
+          path: kern/diagnose-uitvoer/
+          if-no-files-found: warn
+          retention-days: 7
