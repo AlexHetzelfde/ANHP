@@ -676,9 +676,9 @@ test("zonder AI maakt het script een dossier bij vier verhalen uit minstens drie
 });
 
 test("zonder AI geen dossier bij een onderwerp uit maar twee bronnen, en niet als het is uitgezet", async () => {
-  const tweeBronnen = pactRecords().slice(0, 3).map((r, i) => ({ ...r, bronId: i === 0 ? "bron-a" : "bron-b" }));
+  const tweeBronnen = pactRecords().slice(0, 4).map((r, i) => ({ ...r, bronId: i === 0 ? "bron-a" : "bron-b" }));
   const r = await d.draaiDossiers({ records: tweeBronnen, nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: null, tags: [], maxControles: 0, log: maakLog() });
-  assert.equal(r.stats.kandidaten, 0); // drie unieke verhalen zijn niet genoeg voor een dossierkandidaat
+  assert.equal(r.stats.kandidaten, 1); // vier verhalen maken een kandidaat, maar twee bronnen zijn zonder AI niet genoeg
   assert.equal(r.stats.nieuweDossiers, 0);
   const uit = await d.draaiDossiers({ records: pactRecords(), nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: null, tags: [], maxControles: 0, inst: { ...d.INST, zonderAI: { ...d.INST.zonderAI, aan: false } }, log: maakLog() });
   assert.equal(uit.stats.nieuweDossiers, 0);
