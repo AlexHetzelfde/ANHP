@@ -471,7 +471,6 @@ async function verzamelOfficieleBronnen(opties = {}) {
 
 module.exports = {
   KAMER_SOORTEN,
-  NOORD_HOLLAND_PLAATSEN,
   RECHTSPRAAK_INSTANTIES,
   bouwKamerQuery,
   bevatTerm,
