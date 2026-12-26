@@ -42,7 +42,7 @@
 //  - escapeHtml escapet ook aanhalingstekens; links zijn alleen http(s).
 
 const TIJDZONE = "Europe/Amsterdam";
-const TABS = ["nieuwsdienst", "agenda", "dossiers", "bronstatus"];
+const TABS = ["nieuwsdienst", "recht", "agenda", "dossiers", "bronstatus"];
 const VERVERS_MS = 5 * 60 * 1000;
 const VEROUDERD_MINUTEN = 90;
 
@@ -120,6 +120,7 @@ const state = {
   weggeklikt: new Set(leesOpslag("nhanp-alerts-weg", [])),
   bezoekStart: leesOpslag("nhanp-laatst-bezocht", null),
   actieveTab: "nieuwsdienst",
+  recht: [], // uitspraken uit data/regio/recht.json
   dossiers: null, // inhoud van data/<map>/dossiers.json
   dossierOpen: null, // id van het dossier dat in de tab open staat
   popup: null, // { id, kolom } zolang de pop-up open staat
@@ -350,6 +351,7 @@ function koppelTabs() {
     toonTab(tab, { schrijfHash: false });
     if (tab === "nieuwsdienst") renderWire();
     if (tab === "agenda") renderAgenda();
+    if (tab === "recht") renderRecht();
   });
   const { tab, params } = parseHash();
   pasParamsToe(tab, params);
@@ -399,9 +401,14 @@ function gemeentenVan(item) {
   if (!state.gemeenten.lijst.length) return GEEN_GEMEENTEN;
   const bekend = gemeenteCache.get(item);
   if (bekend) return bekend;
+  const gevonden = new Set();
+  if (Array.isArray(item.gemeenten)) {
+    for (const id of item.gemeenten) if (state.gemeenten.lijst.some((g) => g.id === String(id))) gevonden.add(String(id));
+    gemeenteCache.set(item, gevonden);
+    return gevonden;
+  }
   let tekst = `${item.kop || ""} ${item.plaats || ""} ${item.tekst || ""}`;
   for (const n of state.gemeenten.negeer) tekst = tekst.replace(n, " ");
-  const gevonden = new Set();
   for (const g of state.gemeenten.lijst) {
     if (g.regex.test(tekst)) gevonden.add(g.id);
   }
@@ -462,6 +469,7 @@ function kiesGemeente(id) {
   renderAgenda();
   sluitOnzichtbaarDossier();
   renderDossiers();
+  renderRecht();
 }
 
 // ---------------------------------------------------------------------------
@@ -832,6 +840,34 @@ function dossierKaartHtml(d, ouder = false) {
       '<span class="dossier-meta">' + items.length + " berichten" + (laatst ? " · laatst bijgewerkt " + escapeHtml(datumKort(laatst)) : "") + "</span>" +
       (nieuwste && nieuwste.k ? '<span class="dossier-kaart-laatste"><strong>Nieuwste bericht:</strong> ' + escapeHtml(nieuwste.k) + "</span>" : "") +
     "</span></button></li>";
+}
+
+function zetRecht(data) {
+  state.recht = data && Array.isArray(data.items) ? data.items : [];
+}
+
+function renderRecht() {
+  const vak = document.getElementById("recht-inhoud");
+  if (!vak) return;
+  const items = state.recht
+    .filter((item) => state.gemeente === GEMEENTE_ALLES || (Array.isArray(item.gemeenten) && item.gemeenten.includes(state.gemeente)))
+    .slice()
+    .sort((a, b) => String(b.datumPublicatie || b.datumUitspraak || "").localeCompare(String(a.datumPublicatie || a.datumUitspraak || "")));
+  const voor = state.gemeente === GEMEENTE_ALLES ? "Noord-Holland" : gemeenteNaam();
+  if (!items.length) {
+    vak.innerHTML = '<section class="recht-overzicht-kop"><p class="recht-bovenregel">NH-ANP · JURIDISCHE UITSPRAKEN</p><h2>Recht</h2><p class="uitleg">Er zijn nog geen relevante uitspraken gevonden voor ' + escapeHtml(voor) + '. De regionale run haalt gepubliceerde uitspraken periodiek op.</p></section>';
+    return;
+  }
+  vak.innerHTML = '<section class="recht-overzicht-kop"><p class="recht-bovenregel">NH-ANP · JURIDISCHE UITSPRAKEN</p><h2>Recht</h2><p class="uitleg">Gepubliceerde uitspraken met een relatie tot ' + escapeHtml(voor) + '. De uitspraak opent bij de oorspronkelijke publicatie.</p><p class="recht-aantal">' + items.length + (items.length === 1 ? ' uitspraak' : ' uitspraken') + '</p></section>' +
+    '<ul class="recht-lijst">' + items.map((item) => {
+      const datum = item.datumPublicatie || item.datumUitspraak;
+      const meta = [item.instantie, datum ? formatteerDatum(datum) : '', item.ecli].filter(Boolean).map(escapeHtml).join(' · ');
+      const label = item.raadVanState ? 'Raad van State' : 'Rechtspraak';
+      const url = veiligeUrl(item.url || '');
+      return '<li class="recht-item"><div class="recht-item-meta"><span class="recht-label">' + escapeHtml(label) + '</span><span>' + meta + '</span></div><h3><a href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' + escapeHtml(item.titel || item.ecli || 'Uitspraak') + '</a></h3>' +
+        (item.samenvatting ? '<p>' + escapeHtml(item.samenvatting) + '</p>' : '') +
+        '<a class="recht-open" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">Lees uitspraak ↗</a></li>';
+    }).join('') + '</ul>';
 }
 
 function renderDossiers() {
@@ -2398,6 +2434,7 @@ function renderAlles() {
   renderAgenda();
   renderStatusregel();
   renderDossiers();
+  renderRecht();
   renderBronstatus();
 }
 
@@ -2410,11 +2447,12 @@ async function ververs() {
   if (verversBezig) return;
   verversBezig = true;
   try {
-    const [berichten, agenda, status, dossiersRes, bronstatusRes] = await Promise.allSettled([
+    const [berichten, agenda, status, dossiersRes, rechtRes, bronstatusRes] = await Promise.allSettled([
       laadSamen("berichten.json"),
       laadSamen("agenda.json"),
       laadSamen("status.json"),
       laadSamen("dossiers.json"),
+      laadSamen("recht.json"),
       laadSamen("bronstatus.json"),
     ]);
     if (bronstatusRes.status === "fulfilled") state.bronstatus = bronstatusRes.value;
@@ -2425,6 +2463,7 @@ async function ververs() {
       veranderd = true;
     }
     if (dossiersRes.status === "fulfilled") zetDossiers(dossiersRes.value);
+    if (rechtRes.status === "fulfilled") { zetRecht(rechtRes.value); veranderd = true; }
     if (agenda.status === "fulfilled") {
       zetAgenda(agenda.value && agenda.value.items);
       veranderd = true;
@@ -2467,11 +2506,12 @@ async function initialiseer() {
   koppelPopup();
 
   // Alles tegelijk ophalen; één ontbrekend bestand mag de rest niet blokkeren.
-  const [berichten, agenda, status, dossiersRes, gemeentenRes, bronstatusRes] = await Promise.allSettled([
+  const [berichten, agenda, status, dossiersRes, rechtRes, gemeentenRes, bronstatusRes] = await Promise.allSettled([
     laadSamen("berichten.json"),
     laadSamen("agenda.json"),
     laadSamen("status.json"),
     laadSamen("dossiers.json"), // bestaat pas na de eerste run met dossiers; een fout hier is geen probleem
+    laadSamen("recht.json"), // wordt door de regionale run gevuld; ontbreekt in een nieuwe installatie
     laadJson("gemeenten.json"), // zonder dit bestand is er geen gemeentemenu; de rest werkt gewoon
     laadSamen("bronstatus.json"), // bestaat pas na de eerste run met de bronstatus
   ]);
@@ -2482,6 +2522,7 @@ async function initialiseer() {
 
   if (berichten.status === "fulfilled") zetBerichten(berichten.value);
   if (dossiersRes.status === "fulfilled") zetDossiers(dossiersRes.value);
+  if (rechtRes.status === "fulfilled") zetRecht(rechtRes.value);
   if (agenda.status === "fulfilled") zetAgenda(agenda.value && agenda.value.items);
   if (status.status === "fulfilled") state.status = status.value;
 
@@ -2504,6 +2545,7 @@ async function initialiseer() {
     renderAgenda();
   }
   renderStatusregel();
+  renderRecht();
   renderBronstatus();
 
   koppelVerversen();

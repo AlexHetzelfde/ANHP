@@ -2267,3 +2267,106 @@ body.modal-open {
     font-size: 0.7rem;
   }
 }
+
+
+/* --- Juridische uitspraken --- */
+
+.recht-overzicht-kop {
+  max-width: 62rem;
+  margin: 0 auto 1rem;
+}
+
+.recht-overzicht-kop h2 {
+  margin: 0.1rem 0 0.35rem;
+  color: var(--nhanp-primair);
+  font-size: 1.5rem;
+}
+
+.recht-bovenregel {
+  margin: 0;
+  color: #647082;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.recht-aantal {
+  margin: 0.6rem 0 0;
+  color: #5d6570;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.recht-lijst {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.recht-item {
+  padding: 1rem 1.1rem;
+  background: white;
+  border-radius: var(--nhanp-radius);
+  box-shadow: var(--nhanp-schaduw);
+  min-width: 0;
+}
+
+.recht-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  align-items: center;
+  color: #687180;
+  font-size: 0.72rem;
+}
+
+.recht-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--nhanp-primair-licht);
+  color: var(--nhanp-primair);
+  font-weight: 700;
+}
+
+.recht-item h3 {
+  margin: 0.6rem 0 0.4rem;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.recht-item h3 a {
+  color: var(--nhanp-primair);
+  text-decoration: none;
+}
+
+.recht-item h3 a:hover,
+.recht-open:hover {
+  text-decoration: underline;
+}
+
+.recht-item p {
+  margin: 0.35rem 0 0.7rem;
+  color: #39414d;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.recht-open {
+  color: var(--nhanp-primair);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (min-width: 900px) {
+  .recht-lijst {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
