@@ -1,0 +1,483 @@
+"use strict";
+
+// Bijzondere landelijke bronnen. Deze module wordt alleen vanuit de regionale run aangeroepen.
+// Rechtspraak wordt apart opgeslagen; alleen Raad-van-State-uitspraken over ANHP-gemeenten
+// worden daarnaast als normaal nieuwsrecord teruggegeven.
+
+const cheerio = require("cheerio");
+
+const RECHTSPRAAK_ZOEK = "https://data.rechtspraak.nl/uitspraken/zoeken";
+const RECHTSPRAAK_CONTENT = "https://data.rechtspraak.nl/uitspraken/content";
+const TK_API = "https://gegevensmagazijn.tweedekamer.nl/OData/v5";
+const VERZOEK_TIMEOUT_MS = 20000;
+const RECHTSPRAAK_TERMIJN_DAGEN = 60;
+const KAMER_TERMIJN_DAGEN = 90;
+const RECHTSPRAAK_MAX_PER_RUN = 24;
+const KAMER_MAX_PER_RUN = 12;
+const RECHTSPRAAK_INDEX_MAX = 1000;
+const KAMER_INDEX_MAX = 250;
+const KAMER_MAX_PAGINAS = 4;
+const MAX_TEKST = 18000;
+const MAX_PDF_BYTES = 12 * 1024 * 1024;
+const BEWAAR_RECHT = 1200;
+const BEWAAR_VERWERKT = 12000;
+
+const RECHTSPRAAK_INSTANTIES = [
+  { uri: "http://standaarden.overheid.nl/owms/terms/Rechtbank_Noord-Holland", naam: "Rechtbank Noord-Holland" },
+  { uri: "http://standaarden.overheid.nl/owms/terms/Rechtbank_Amsterdam", naam: "Rechtbank Amsterdam" },
+  { uri: "http://standaarden.overheid.nl/owms/terms/Raad_van_State", naam: "Raad van State" },
+  { uri: "http://standaarden.overheid.nl/owms/terms/Gerechtshof_Amsterdam", naam: "Gerechtshof Amsterdam" },
+];
+
+const KAMER_SOORTEN = [
+  "Brief regering",
+  "Aanbiedingsbrief",
+  "Schriftelijke vragen",
+  "Antwoord schriftelijke vragen",
+  "Antwoord schriftelijke vragen (nader)",
+  "Brief derden (organisatie)",
+  "Brief derden (particulieren)",
+];
+
+// Gemeenten in Noord-Holland. Veelvoorkomende gewone woorden (zoals Bergen en Huizen)
+// zijn bewust niet als zelfstandige zoekterm opgenomen om toevallige treffers te beperken.
+const NOORD_HOLLAND_PLAATSEN = [
+  "Aalsmeer", "Alkmaar", "Amstelveen", "Amsterdam", "Beemster", "Bennebroek",
+  "Bergen", "Beverwijk", "Blaricum", "Bloemendaal", "Castricum", "Den Helder", "Diemen",
+  "Dijk en Waard", "Drechterland", "Edam-Volendam", "Enkhuizen", "Gooise Meren",
+  "Haarlem", "Haarlemmermeer", "Heemskerk", "Heemstede", "Heiloo", "Hilversum", "Huizen",
+  "Hollands Kroon", "IJmuiden", "Koggenland", "Koog aan de Zaan", "Krommenie",
+  "Landsmeer", "Medemblik", "Monnickendam", "Noord-Holland", "Oostzaan", "Opmeer", "Ouder-Amstel",
+  "Purmerend", "Schagen", "Spaarndam", "Stede Broec", "Texel", "Uitgeest",
+  "Uithoorn", "Velsen", "Volendam", "Waterland", "Wijdemeren", "Wormer",
+  "Wormerland", "Zaandam", "Zaanstad", "Zandvoort",
+];
+
+const slaap = (ms) => new Promise((klaar) => setTimeout(klaar, ms));
+
+function normaliseer(tekst) {
+  return String(tekst || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/\s+/g, " ")
+    .toLowerCase()
+    .trim();
+}
+
+function bevatTerm(tekst, term) {
+  const bron = normaliseer(tekst).replace(/zaanstreek[- ]waterland/g, " ");
+  const zoek = normaliseer(term);
+  if (!zoek) return false;
+  const veilig = zoek.replace(/[.*+?^$()|[\]{}]/g, "\\$&").replace(/\s+/g, "\\s+");
+  return new RegExp("(^|[^\\p{L}\\p{N}])" + veilig + "([^\\p{L}\\p{N}]|$)", "u").test(bron);
+}
+
+function vindProvinciePlaatsen(tekst) {
+  const bron = String(tekst || "");
+  return NOORD_HOLLAND_PLAATSEN.filter((plaats) => {
+    if (plaats === "Bergen" && bevatTerm(bron, "Bergen op Zoom")) return false;
+    if (plaats === "Huizen") return /(?:gemeente|plaats|in|te|van)\s+Huizen\b/i.test(bron);
+    return bevatTerm(bron, plaats);
+  });
+}
+
+function vindANHPGemeenten(tekst, gemeenten = []) {
+  const gevonden = [];
+  for (const gemeente of gemeenten) {
+    if (!gemeente || !gemeente.id) continue;
+    const termen = [gemeente.naam, ...(Array.isArray(gemeente.plaatsen) ? gemeente.plaatsen : [])].filter(Boolean);
+    if (termen.some((term) => bevatTerm(tekst, term))) gevonden.push(String(gemeente.id));
+  }
+  return [...new Set(gevonden)];
+}
+
+function isoDatum(waarde, fallback = null) {
+  const tekst = String(waarde || "").trim();
+  if (!tekst) return fallback;
+  if (/^\d{4}-\d{2}-\d{2}/.test(tekst)) {
+    const datum = new Date(tekst);
+    return Number.isNaN(datum.getTime()) ? fallback : datum.toISOString();
+  }
+  const m = tekst.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (m) {
+    const datum = new Date(m[3] + "-" + m[2] + "-" + m[1] + "T12:00:00Z");
+    return Number.isNaN(datum.getTime()) ? fallback : datum.toISOString();
+  }
+  const datum = new Date(tekst);
+  return Number.isNaN(datum.getTime()) ? fallback : datum.toISOString();
+}
+
+function xmlElementen($, namen) {
+  const gezocht = new Set(namen.map((naam) => naam.toLowerCase()));
+  const uit = [];
+  $.root().find("*").each((_, el) => {
+    const naam = String(el.tagName || el.name || "").split(":").pop().toLowerCase();
+    if (!gezocht.has(naam)) return;
+    const tekst = $(el).text().replace(/\s+/g, " ").trim();
+    if (tekst) uit.push(tekst);
+  });
+  return uit;
+}
+
+function eersteNietLeeg(lijst, fallback = "") {
+  return lijst.find((x) => String(x || "").trim()) || fallback;
+}
+
+function parseIndexFeed(xml, instantie = "") {
+  const $ = cheerio.load(String(xml || ""), { xmlMode: true });
+  const uit = [];
+  $("entry").each((_, entry) => {
+    const node = $(entry);
+    const id = node.children("id").first().text().trim() || node.find("id").first().text().trim();
+    const inhoud = node.text();
+    const ecliMatch = (id + " " + inhoud).match(/ECLI:NL:[A-Z0-9]+:\d{4}:\d+/i);
+    if (!ecliMatch) return;
+    uit.push({
+      ecli: ecliMatch[0].toUpperCase(),
+      titel: node.children("title").first().text().trim() || node.find("title").first().text().trim(),
+      samenvatting: node.children("summary").first().text().trim() || node.find("summary").first().text().trim(),
+      gewijzigdOp: isoDatum(node.children("updated").first().text(), null),
+      instantie,
+    });
+  });
+  return uit;
+}
+
+function parseUitspraak(xml, basis = {}) {
+  const $ = cheerio.load(String(xml || ""), { xmlMode: true });
+  const titels = xmlElementen($, ["title"]);
+  const makers = xmlElementen($, ["creator", "author"]);
+  const samenvattingen = xmlElementen($, ["abstract", "samenvatting", "inhoudsindicatie", "description"]);
+  const datumsUitspraak = xmlElementen($, ["issued", "datumuitspraak", "date"]);
+  const datumsPublicatie = xmlElementen($, ["dateavailable", "datumpublicatie", "published"]);
+  const alles = $.root().text().replace(/\s+/g, " ").trim();
+  return {
+    ecli: basis.ecli || ((alles.match(/ECLI:NL:[A-Z0-9]+:\d{4}:\d+/i) || [])[0] || ""),
+    titel: eersteNietLeeg(titels, basis.titel || ""),
+    instantie: eersteNietLeeg(makers, basis.instantie || ""),
+    samenvatting: eersteNietLeeg(samenvattingen, basis.samenvatting || ""),
+    datumUitspraak: isoDatum(eersteNietLeeg(datumsUitspraak), null),
+    datumPublicatie: isoDatum(eersteNietLeeg(datumsPublicatie), basis.gewijzigdOp || null),
+    tekst: alles,
+  };
+}
+
+function isRaadVanState(uitspraak) {
+  return /^ECLI:NL:RVS:/i.test(String(uitspraak && uitspraak.ecli || "")) ||
+    /raad[ _]van[ _]state/i.test(String(uitspraak && uitspraak.instantie || ""));
+}
+
+function maakNieuwsRecord({ url, titel, tekst, gepubliceerdOp, bronId, bronNaam, gemeenten, ecli, soort, rubriek = "PRV" }, nu) {
+  const wire = require("../ai/wire");
+  const profiel = { rubriek, herkomst: "officieel", prio: 3, herschrijf: false };
+  const invoer = {
+    url,
+    titel,
+    gepubliceerdOp: isoDatum(gepubliceerdOp, nu.toISOString()),
+    bronId,
+    bronNaam,
+    geenAi: true,
+    vasteRubriek: rubriek,
+  };
+  const record = wire.maakBerichtRecord(invoer, profiel, 1, String(tekst || titel), nu);
+  record.tekst = String(tekst || "").replace(/\s+/g, " ").trim().slice(0, 1600);
+  record.gemeenten = [...new Set(gemeenten || [])];
+  if (ecli) record.ecli = ecli;
+  if (soort) record.documentSoort = soort;
+  return record;
+}
+
+function rechtspraakUrl(ecli) {
+  return "https://uitspraken.rechtspraak.nl/details?id=" + encodeURIComponent(ecli);
+}
+
+function maakRechtItem(uitspraak, plaatsen, gemeenten) {
+  return {
+    id: uitspraak.ecli,
+    ecli: uitspraak.ecli,
+    titel: uitspraak.titel || uitspraak.ecli,
+    instantie: uitspraak.instantie || (isRaadVanState(uitspraak) ? "Raad van State" : "Rechtspraak"),
+    datumUitspraak: uitspraak.datumUitspraak || uitspraak.datumPublicatie || null,
+    datumPublicatie: uitspraak.datumPublicatie || uitspraak.gewijzigdOp || null,
+    samenvatting: String(uitspraak.samenvatting || "").slice(0, 1400),
+    url: rechtspraakUrl(uitspraak.ecli),
+    plaatsen: [...new Set(plaatsen || [])],
+    gemeenten: [...new Set(gemeenten || [])],
+    raadVanState: isRaadVanState(uitspraak),
+  };
+}
+
+function bouwKamerQuery(vanaf, top = KAMER_INDEX_MAX, skip = 0) {
+  const soorten = KAMER_SOORTEN.map((soort) => "Soort eq '" + soort.replace(/'/g, "''") + "'").join(" or ");
+  const filter = "Verwijderd eq false and Kamer eq 'Tweede Kamer' and ApiGewijzigdOp ge " + vanaf + " and (" + soorten + ")";
+  const params = new URLSearchParams();
+  params.set("$filter", filter);
+  params.set("$orderby", "ApiGewijzigdOp desc");
+  params.set("$top", String(top));
+  if (Number(skip) > 0) params.set("$skip", String(Number(skip)));
+  params.set("$select", "Id,Soort,Titel,Onderwerp,Datum,Nummer,ApiGewijzigdOp,ContentType,Kamer,Verwijderd");
+  return TK_API + "/Document?" + params.toString();
+}
+
+function parseKamerDocument(doc) {
+  if (!doc || !doc.Id || !doc.Soort) return null;
+  return {
+    id: String(doc.Id),
+    soort: String(doc.Soort),
+    titel: String(doc.Titel || doc.Onderwerp || doc.DocumentNummer || doc.Soort).trim(),
+    onderwerp: String(doc.Onderwerp || "").trim(),
+    documentNummer: String(doc.Nummer || doc.DocumentNummer || "").trim(),
+    datum: isoDatum(doc.Datum, isoDatum(doc.ApiGewijzigdOp, null)),
+    gewijzigdOp: isoDatum(doc.ApiGewijzigdOp, null),
+    contentType: String(doc.ContentType || "").toLowerCase(),
+  };
+}
+
+function kamerResourceUrl(id) {
+  return TK_API + "/Document/" + encodeURIComponent(id) + "/resource";
+}
+
+function initialiseerStaat(staat) {
+  const basis = staat && typeof staat === "object" ? staat : {};
+  return {
+    rechtspraakVerwerkt: basis.rechtspraakVerwerkt && typeof basis.rechtspraakVerwerkt === "object" ? { ...basis.rechtspraakVerwerkt } : {},
+    kamerVerwerkt: basis.kamerVerwerkt && typeof basis.kamerVerwerkt === "object" ? { ...basis.kamerVerwerkt } : {},
+  };
+}
+
+function beperkStaat(staat) {
+  const beperk = (object) => Object.fromEntries(Object.entries(object || {}).sort((a, b) => String(b[1]).localeCompare(String(a[1]))).slice(0, BEWAAR_VERWERKT));
+  return {
+    rechtspraakVerwerkt: beperk(staat.rechtspraakVerwerkt),
+    kamerVerwerkt: beperk(staat.kamerVerwerkt),
+  };
+}
+
+async function haalTekst(url, fetchFn = fetch) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), VERZOEK_TIMEOUT_MS);
+  try {
+    const response = await fetchFn(url, {
+      headers: { Accept: "application/atom+xml, application/xml, text/xml, application/json", "User-Agent": "NH-ANP/1.0" },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return await response.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function haalJson(url, fetchFn = fetch) {
+  const tekst = await haalTekst(url, fetchFn);
+  return JSON.parse(tekst);
+}
+
+async function haalPdf(url, fetchFn = fetch) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), VERZOEK_TIMEOUT_MS);
+  try {
+    const response = await fetchFn(url, {
+      headers: { Accept: "application/pdf, application/octet-stream", "User-Agent": "NH-ANP/1.0" },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (!buffer.length || buffer.length > MAX_PDF_BYTES) throw new Error("documentbestand is leeg of groter dan 12 MB");
+    if (buffer.subarray(0, 5).toString() !== "%PDF-") {
+      const tekst = buffer.toString("utf8");
+      if (tekst.trim().startsWith("<") || tekst.trim().startsWith("{")) return tekst.slice(0, MAX_TEKST);
+      throw new Error("document is geen leesbare PDF");
+    }
+    const pdfParse = require("pdf-parse");
+    const pdf = await pdfParse(buffer);
+    return String(pdf.text || "").slice(0, MAX_TEKST);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, statistiek }) {
+  const vanaf = new Date(nu.getTime() - RECHTSPRAAK_TERMIJN_DAGEN * 86400000).toISOString().slice(0, 19);
+  const kandidaten = new Map();
+  for (const instantie of RECHTSPRAAK_INSTANTIES) {
+    try {
+      const params = new URLSearchParams({
+        modified: vanaf,
+        max: String(RECHTSPRAAK_INDEX_MAX),
+        sort: "DESC",
+        return: "DOC",
+        type: "Uitspraak",
+        creator: instantie.uri,
+      });
+      const xml = await haalTekst(RECHTSPRAAK_ZOEK + "?" + params.toString(), fetchFn);
+      for (const item of parseIndexFeed(xml, instantie.naam)) {
+        const eerder = kandidaten.get(item.ecli);
+        if (!eerder || String(item.gewijzigdOp) > String(eerder.gewijzigdOp)) kandidaten.set(item.ecli, item);
+      }
+    } catch (fout) {
+      statistiek.rechtspraakFouten.push(instantie.naam + ": " + fout.message);
+    }
+  }
+
+  const nieuw = [...kandidaten.values()]
+    .filter((item) => (staat.rechtspraakVerwerkt[item.ecli] || "") !== (item.gewijzigdOp || "onbekend"))
+    .sort((a, b) => String(b.gewijzigdOp).localeCompare(String(a.gewijzigdOp)))
+    .slice(0, RECHTSPRAAK_MAX_PER_RUN);
+
+  for (const basis of nieuw) {
+    try {
+      const xml = await haalTekst(RECHTSPRAAK_CONTENT + "?id=" + encodeURIComponent(basis.ecli), fetchFn);
+      const uitspraak = parseUitspraak(xml, basis);
+      const zoektekst = [uitspraak.titel, uitspraak.samenvatting, uitspraak.tekst].join(" ");
+      const plaatsen = vindProvinciePlaatsen(zoektekst);
+      const gekoppeldeGemeenten = vindANHPGemeenten(zoektekst, gemeenten);
+      const rechtbankNoordHolland = basis.instantie === "Rechtbank Noord-Holland";
+      if (plaatsen.length || rechtbankNoordHolland) {
+        const item = maakRechtItem(uitspraak, plaatsen.length ? plaatsen : ["Noord-Holland"], gekoppeldeGemeenten);
+        recht.set(item.ecli, item);
+        if (item.raadVanState && gekoppeldeGemeenten.length) {
+          const datum = item.datumPublicatie || item.datumUitspraak || nu.toISOString();
+          statistiek.raadVanStateNieuws++;
+          statistiek.nieuwsrecords.push(maakNieuwsRecord({
+            url: item.url,
+            titel: item.titel,
+            tekst: item.samenvatting || uitspraak.tekst,
+            gepubliceerdOp: datum,
+            bronId: "raad-van-state",
+            bronNaam: "Raad van State",
+            gemeenten: gekoppeldeGemeenten,
+            ecli: item.ecli,
+            soort: "Uitspraak",
+            rubriek: "REC",
+          }, nu));
+        }
+      }
+      staat.rechtspraakVerwerkt[basis.ecli] = basis.gewijzigdOp || "onbekend";
+      statistiek.rechtspraakVerwerkt++;
+    } catch (fout) {
+      statistiek.rechtspraakFouten.push(basis.ecli + ": " + fout.message);
+    }
+    await slaap(120);
+  }
+  statistiek.rechtspraakIndex = kandidaten.size;
+  statistiek.rechtspraakNieuw = nieuw.length;
+}
+
+async function verzamelTweedeKamer({ nu, staat, gemeenten, fetchFn, statistiek }) {
+  const vanaf = new Date(nu.getTime() - KAMER_TERMIJN_DAGEN * 86400000).toISOString();
+  const documenten = new Map();
+  try {
+    for (let pagina = 0; pagina < KAMER_MAX_PAGINAS; pagina++) {
+      const data = await haalJson(bouwKamerQuery(vanaf, KAMER_INDEX_MAX, pagina * KAMER_INDEX_MAX), fetchFn);
+      const lijst = data && Array.isArray(data.value) ? data.value : [];
+      for (const ruw of lijst) {
+        const doc = parseKamerDocument(ruw);
+        if (!doc) continue;
+        const vorige = documenten.get(doc.id);
+        if (!vorige || String(doc.gewijzigdOp) > String(vorige.gewijzigdOp)) documenten.set(doc.id, doc);
+      }
+      if (lijst.length < KAMER_INDEX_MAX) break;
+    }
+  } catch (fout) {
+    statistiek.tweedeKamerFouten.push("Documentenlijst: " + fout.message);
+    return;
+  }
+
+  const nieuw = [...documenten.values()]
+    .filter((doc) => (staat.kamerVerwerkt[doc.id] || "") !== (doc.gewijzigdOp || "onbekend"))
+    .sort((a, b) => String(b.gewijzigdOp).localeCompare(String(a.gewijzigdOp)))
+    .slice(0, KAMER_MAX_PER_RUN);
+
+  for (const doc of nieuw) {
+    try {
+      const tekst = await haalPdf(kamerResourceUrl(doc.id), fetchFn);
+      const gekoppeldeGemeenten = vindANHPGemeenten([doc.titel, doc.onderwerp, tekst].join(" "), gemeenten);
+      if (gekoppeldeGemeenten.length) {
+        const datum = doc.datum || doc.gewijzigdOp || nu.toISOString();
+        statistiek.nieuwsrecords.push(maakNieuwsRecord({
+          url: kamerResourceUrl(doc.id),
+          titel: doc.titel,
+          tekst,
+          gepubliceerdOp: datum,
+          bronId: "tweede-kamer",
+          bronNaam: "Tweede Kamer",
+          gemeenten: gekoppeldeGemeenten,
+          soort: doc.soort,
+        }, nu));
+        statistiek.tweedeKamerRelevant++;
+      }
+      staat.kamerVerwerkt[doc.id] = doc.gewijzigdOp || "onbekend";
+      statistiek.tweedeKamerVerwerkt++;
+    } catch (fout) {
+      statistiek.tweedeKamerFouten.push(doc.id + ": " + fout.message);
+    }
+    await slaap(150);
+  }
+  statistiek.tweedeKamerIndex = documenten.size;
+  statistiek.tweedeKamerNieuw = nieuw.length;
+}
+
+async function verzamelOfficieleBronnen(opties = {}) {
+  const nu = opties.nu instanceof Date ? opties.nu : new Date();
+  const fetchFn = opties.fetchFn || fetch;
+  const gemeenten = Array.isArray(opties.gemeenten) ? opties.gemeenten : [];
+  const staat = initialiseerStaat(opties.staat);
+  const rechtHuidig = opties.recht && Array.isArray(opties.recht.items) ? opties.recht.items : [];
+  const recht = new Map(rechtHuidig.filter((x) => x && x.ecli).map((x) => [x.ecli, x]));
+  const statistiek = {
+    rechtspraakIndex: 0,
+    rechtspraakNieuw: 0,
+    rechtspraakVerwerkt: 0,
+    rechtspraakFouten: [],
+    raadVanStateNieuws: 0,
+    tweedeKamerIndex: 0,
+    tweedeKamerNieuw: 0,
+    tweedeKamerVerwerkt: 0,
+    tweedeKamerRelevant: 0,
+    tweedeKamerFouten: [],
+    nieuwsrecords: [],
+  };
+
+  await verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, statistiek });
+  await verzamelTweedeKamer({ nu, staat, gemeenten, fetchFn, statistiek });
+
+  const rechtItems = [...recht.values()]
+    .sort((a, b) => String(b.datumPublicatie || b.datumUitspraak || "").localeCompare(String(a.datumPublicatie || a.datumUitspraak || "")))
+    .slice(0, BEWAAR_RECHT);
+
+  return {
+    staat: beperkStaat(staat),
+    recht: { gegenereerdOp: nu.toISOString(), items: rechtItems },
+    nieuwsrecords: statistiek.nieuwsrecords,
+    statistiek: {
+      rechtspraakIndex: statistiek.rechtspraakIndex,
+      rechtspraakNieuw: statistiek.rechtspraakNieuw,
+      rechtspraakVerwerkt: statistiek.rechtspraakVerwerkt,
+      rechtspraakFouten: statistiek.rechtspraakFouten.slice(0, 8),
+      raadVanStateNieuws: statistiek.raadVanStateNieuws,
+      tweedeKamerIndex: statistiek.tweedeKamerIndex,
+      tweedeKamerNieuw: statistiek.tweedeKamerNieuw,
+      tweedeKamerVerwerkt: statistiek.tweedeKamerVerwerkt,
+      tweedeKamerRelevant: statistiek.tweedeKamerRelevant,
+      tweedeKamerFouten: statistiek.tweedeKamerFouten.slice(0, 8),
+    },
+  };
+}
+
+module.exports = {
+  KAMER_SOORTEN,
+  NOORD_HOLLAND_PLAATSEN,
+  RECHTSPRAAK_INSTANTIES,
+  bouwKamerQuery,
+  bevatTerm,
+  vindProvinciePlaatsen,
+  vindANHPGemeenten,
+  parseIndexFeed,
+  parseUitspraak,
+  parseKamerDocument,
+  isRaadVanState,
+  maakRechtItem,
+  verzamelOfficieleBronnen,
+};

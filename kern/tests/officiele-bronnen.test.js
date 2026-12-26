@@ -1,0 +1,170 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const bronnen = require("../signalering/officiele-bronnen");
+
+function response(body) {
+  const bytes = new TextEncoder().encode(body);
+  return {
+    ok: true,
+    status: 200,
+    text: async () => body,
+    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+  };
+}
+
+function atom(ecli, title, summary) {
+  return "<feed><entry><id>urn:" + ecli + "</id><title>" + title + "</title><summary>" +
+    summary + "</summary><updated>2026-12-20T10:00:00Z</updated></entry></feed>";
+}
+
+test("Rechtspraak-index leest ECLI, titel, samenvatting en wijzigingsdatum", () => {
+  const xml = atom(
+    "ECLI:NL:RBNHO:2026:1234",
+    "ECLI:NL:RBNHO:2026:1234, Rechtbank Noord-Holland",
+    "Uitspraak over een omgevingsvergunning in Zaandam."
+  );
+  const items = bronnen.parseIndexFeed(xml, "Rechtbank Noord-Holland");
+  assert.equal(items.length, 1);
+  assert.equal(items[0].ecli, "ECLI:NL:RBNHO:2026:1234");
+  assert.equal(items[0].instantie, "Rechtbank Noord-Holland");
+  assert.match(items[0].samenvatting, /Zaandam/);
+  assert.equal(items[0].gewijzigdOp, "2026-12-20T10:00:00.000Z");
+});
+
+test("Rechtspraak-document vult metadata aan en herkent de Raad van State", () => {
+  const xml = [
+    "<uitspraak>",
+    "<dcterms:title>Bestemmingsplan Purmerend</dcterms:title>",
+    "<dcterms:creator>Raad van State</dcterms:creator>",
+    "<dcterms:abstract>Het beroep gaat over woningbouw in Purmerend.</dcterms:abstract>",
+    "<dcterms:issued>2026-12-18</dcterms:issued>",
+    "<inhoud>De Afdeling bestuursrechtspraak bespreekt het bestemmingsplan.</inhoud>",
+    "</uitspraak>",
+  ].join("");
+  const uitspraak = bronnen.parseUitspraak(xml, { ecli: "ECLI:NL:RVS:2026:1234" });
+  assert.equal(uitspraak.titel, "Bestemmingsplan Purmerend");
+  assert.equal(uitspraak.instantie, "Raad van State");
+  assert.equal(uitspraak.datumUitspraak, "2026-12-18T00:00:00.000Z");
+  assert.equal(bronnen.isRaadVanState(uitspraak), true);
+  assert.match(uitspraak.tekst, /Purmerend/);
+});
+
+test("provinciale plaatsfilter vindt plaatsen en vermijdt bekende misleidende treffers", () => {
+  const gevonden = bronnen.vindProvinciePlaatsen("De uitspraak gaat over Zaanstad en Alkmaar.");
+  assert.deepEqual(gevonden, ["Alkmaar", "Zaanstad"]);
+  assert.equal(bronnen.vindProvinciePlaatsen("Een bericht over Zaanstreek-Waterland.").includes("Waterland"), false);
+  assert.equal(bronnen.vindProvinciePlaatsen("Een zaak in Bergen op Zoom.").includes("Bergen"), false);
+  assert.equal(bronnen.vindProvinciePlaatsen("De gemeente Huizen neemt een besluit.").includes("Huizen"), true);
+  assert.equal(bronnen.vindProvinciePlaatsen("De huizen aan de straat zijn oud.").includes("Huizen"), false);
+});
+
+test("gemeentefilter koppelt bekende kernen aan het juiste ANHP-id", () => {
+  const gemeenten = [
+    { id: "zaanstad", naam: "Zaanstad", plaatsen: ["Zaandam", "Westzaan", "Wormerveer"] },
+    { id: "purmerend", naam: "Purmerend", plaatsen: ["Beemster"] },
+  ];
+  assert.deepEqual(bronnen.vindANHPGemeenten("Het project ligt in Zaandam en Westzaan.", gemeenten), ["zaanstad"]);
+  assert.deepEqual(bronnen.vindANHPGemeenten("De raad bespreekt woningbouw in Beemster.", gemeenten), ["purmerend"]);
+});
+
+test("Tweede Kamer-query gebruikt OData v5 en alleen de afgesproken documentsoorten", () => {
+  assert.deepEqual(bronnen.KAMER_SOORTEN, [
+    "Brief regering",
+    "Aanbiedingsbrief",
+    "Schriftelijke vragen",
+    "Antwoord schriftelijke vragen",
+    "Antwoord schriftelijke vragen (nader)",
+    "Brief derden (organisatie)",
+    "Brief derden (particulieren)",
+  ]);
+  const url = new URL(bronnen.bouwKamerQuery("2026-12-01T00:00:00", 50, 100));
+  const filter = url.searchParams.get("$filter");
+  assert.match(url.pathname, /\/OData\/v5\/Document$/);
+  assert.ok(filter.includes("Kamer eq 'Tweede Kamer'"));
+  assert.ok(filter.includes("Brief regering"));
+  assert.ok(filter.includes("Schriftelijke vragen"));
+  assert.ok(filter.includes("Brief derden (organisatie)"));
+  assert.equal(url.searchParams.get("$top"), "50");
+  assert.equal(url.searchParams.get("$skip"), "100");
+  assert.ok(url.searchParams.get("$select").includes("Nummer"));
+});
+
+test("Tweede Kamer-document leest v5-veld Nummer en documentmetadata", () => {
+  const doc = bronnen.parseKamerDocument({
+    Id: "1234-5678",
+    Soort: "Brief derden (organisatie)",
+    Titel: "Brief van de gemeente Zaanstad",
+    Onderwerp: "Woningbouw",
+    Datum: "2026-12-19T00:00:00Z",
+    Nummer: "2026D12345",
+    ApiGewijzigdOp: "2026-12-20T12:00:00Z",
+    ContentType: "application/pdf",
+  });
+  assert.equal(doc.id, "1234-5678");
+  assert.equal(doc.soort, "Brief derden (organisatie)");
+  assert.equal(doc.titel, "Brief van de gemeente Zaanstad");
+  assert.equal(doc.documentNummer, "2026D12345");
+  assert.equal(doc.datum, "2026-12-19T00:00:00.000Z");
+  assert.equal(doc.gewijzigdOp, "2026-12-20T12:00:00.000Z");
+});
+
+test("regionale verzamelaar bewaart Rechtspraak apart en geeft alleen RvS en Tweede Kamer door als nieuws", async () => {
+  const ecliRvs = "ECLI:NL:RVS:2026:4321";
+  const ecliRbnho = "ECLI:NL:RBNHO:2026:1234";
+  const docId = "12345678-1234-1234-1234-123456789abc";
+  const fetchFn = async (url) => {
+    const u = new URL(url);
+    if (u.pathname.endsWith("/uitspraken/zoeken")) {
+      const creator = u.searchParams.get("creator") || "";
+      if (creator.endsWith("Raad_van_State")) {
+        return response(atom(ecliRvs, "Bestemmingsplan Zaandam", "Woningbouw in Zaandam."));
+      }
+      if (creator.endsWith("Rechtbank_Noord-Holland")) {
+        return response(atom(ecliRbnho, "Vergunning Heemskerk", "Een omgevingsvergunning in Heemskerk."));
+      }
+      return response("<feed></feed>");
+    }
+    if (u.pathname.endsWith("/uitspraken/content")) {
+      const ecli = u.searchParams.get("id");
+      if (ecli === ecliRvs) {
+        return response("<uitspraak><dcterms:title>Bestemmingsplan Zaandam</dcterms:title><dcterms:creator>Raad van State</dcterms:creator><dcterms:abstract>Woningbouw in Zaandam.</dcterms:abstract></uitspraak>");
+      }
+      return response("<uitspraak><dcterms:title>Vergunning Heemskerk</dcterms:title><dcterms:creator>Rechtbank Noord-Holland</dcterms:creator><dcterms:abstract>Omgevingsvergunning in Heemskerk.</dcterms:abstract></uitspraak>");
+    }
+    if (u.pathname.endsWith("/Document")) {
+      return response(JSON.stringify({ value: [{
+        Id: docId,
+        Soort: "Brief derden (organisatie)",
+        Titel: "Brief over Zaandam",
+        Onderwerp: "Woningbouw",
+        Datum: "2026-12-19T00:00:00Z",
+        Nummer: "2026D12345",
+        ApiGewijzigdOp: "2026-12-20T12:00:00Z",
+        ContentType: "application/pdf",
+        Kamer: "Tweede Kamer",
+        Verwijderd: false,
+      }] }));
+    }
+    if (u.pathname.includes("/Document/")) {
+      return response("<html><body>Deze brief gaat over woningbouw in Zaandam.</body></html>");
+    }
+    throw new Error("Onverwachte test-URL: " + url);
+  };
+
+  const uit = await bronnen.verzamelOfficieleBronnen({
+    nu: new Date("2026-12-26T12:00:00.000Z"),
+    gemeenten: [{ id: "zaanstad", naam: "Zaanstad", plaatsen: ["Zaandam"] }],
+    staat: {},
+    recht: { items: [] },
+    fetchFn,
+  });
+
+  assert.equal(uit.recht.items.length, 2);
+  assert.ok(uit.recht.items.some((x) => x.ecli === ecliRvs));
+  assert.ok(uit.recht.items.some((x) => x.ecli === ecliRbnho));
+  assert.deepEqual(uit.nieuwsrecords.map((x) => x.bronId).sort(), ["raad-van-state", "tweede-kamer"]);
+  assert.ok(uit.nieuwsrecords.some((x) => x.rubriek === "REC" && x.ecli === ecliRvs));
+  assert.ok(uit.nieuwsrecords.some((x) => x.bronId === "tweede-kamer" && x.gemeenten.includes("zaanstad")));
+});
