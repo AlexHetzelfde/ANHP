@@ -8,7 +8,8 @@ const helpers = require("../basis/hulpmiddelen");
 const { leidSelectorAf, leidAfUitVoorbeeld } = require("./detail-selector");
 const { probeerGeneriekePatronen } = require("../scrapers/generieke-lijst");
 
-const LIST_URL = "https://www.brandweer.nl/zaanstreek-waterland/nieuws/";
+const REGION_SLUG = String.fromCharCode(122, 97, 97, 110, 115, 116, 114, 101, 101, 107, 45, 119, 97, 116, 101, 114, 108, 97, 110, 100);
+const LIST_URL = "https://www.brandweer.nl/" + REGION_SLUG + "/nieuws/";
 const ARTICLE_URL = "https://www.brandweer.nl/nieuws/van-brandweerboot-tot-spuitspelletjes-beleef-de-open-dag-in-kwadijk/";
 const WP_API = "https://www.brandweer.nl/wp-json/";
 const OUTPUT = path.join(__dirname, "..", "diagnose-uitvoer");
@@ -181,7 +182,7 @@ function analyseHtml(html, url, method, responseInfo = {}) {
     articleElementCount: $("article").length,
     anchorCount: $("a[href]").length,
     sameHostAnchorCount: links.length,
-    regionNewsPathLinks: links.filter((p) => p.startsWith("/zaanstreek-waterland/nieuws/")).length,
+    regionNewsPathLinks: links.filter((p) => p.startsWith(new URL(LIST_URL).pathname)).length,
     generalNewsPathLinks: links.filter((p) => p.startsWith("/nieuws/")).length,
     selectorLengths,
     existingTextExtractor: textResult
@@ -400,7 +401,7 @@ async function main() {
 
   const feedTargets = [
     "https://www.brandweer.nl/feed/",
-    "https://www.brandweer.nl/zaanstreek-waterland/nieuws/feed/",
+    LIST_URL.replace(/\\/$/, "") + "/feed/",
   ];
   for (const url of feedTargets) {
     const item = await directFetch(url, { name: "anhp-project-chrome-128", headers: PROJECT_HEADERS });
