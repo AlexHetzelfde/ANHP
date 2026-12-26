@@ -82,6 +82,23 @@ jobs:
       # Alle unittests (sinds de herindeling van de mappen). De syntaxiscontrole
       # hierboven ziet niet of een require() naar een verplaatst bestand nog klopt;
       # de tests laden alle modules en vangen dat wel.
+      - name: Diagnose Brandweer HTTP en HTML (alleen diagnosebranch)
+        if: github.event_name == 'pull_request' && github.head_ref == 'diagnose/brandweer-bot-html-2026-12-26'
+        working-directory: kern
+        env:
+          NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
+          NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
+        run: node gereedschap/diagnose-brandweer.js
+
+      - name: Diagnoserapport en HTML-fragmenten bewaren
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'diagnose/brandweer-bot-html-2026-12-26'
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnose-brandweer-html
+          path: kern/diagnose-uitvoer/
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Tests
         working-directory: kern
         run: npm test
