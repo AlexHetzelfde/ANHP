@@ -136,7 +136,15 @@ async function main() {
     // ontdekBron() zet hiervoor eerst de respons-cache aan; we doen hetzelfde.
     let productionHtml = null;
     helpers.startResponsCache();
+    let discoveryFeed = null;
     try {
+      // OntdekBronIntern doet zelf nog een feedcontrole. Omdat de responscache nu aanstaat,
+      // wordt juist deze respons daarna hergebruikt door de hoofdaanroep van haalOp().
+      discoveryFeed = await isDirecteFeed(LIST_URL, console, false);
+      report.sequence.push({
+        stage: "discovery-internal-feed-check",
+        result: discoveryFeed ? "feed" : "geen-feed",
+      });
       productionHtml = await helpers.haalOp(LIST_URL, 3, { firefoxFallback: true, browser: undefined });
     } finally {
       helpers.stopResponsCache();
