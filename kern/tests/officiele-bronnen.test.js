@@ -50,6 +50,7 @@ test("eerste run bewaart een startpunt en pakt geen oudere bronitems op", async 
   });
 
   assert.equal(uit.staat.startVanaf, nu.toISOString());
+  assert.equal(bronnen.initialiseerStaat(uit.staat, new Date("2026-12-27T12:00:00.000Z")).startVanaf, nu.toISOString());
   assert.equal(uit.recht.items.length, 0);
   assert.equal(uit.nieuwsrecords.length, 0);
   assert.equal(uit.statistiek.rechtspraakNieuw, 0);
