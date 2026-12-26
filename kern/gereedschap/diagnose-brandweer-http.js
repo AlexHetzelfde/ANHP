@@ -22,13 +22,13 @@ function sha256(tekst) {
 }
 
 function preview(tekst, max = 1200) {
-  return String(tekst || "").replace(/\\s+/g, " ").trim().slice(0, max);
+  return String(tekst || "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
 function analyseer(html, url) {
   const $ = cheerio.load(html);
-  const bodyText = $("body").text().replace(/\\s+/g, " ").trim();
-  const mainText = $("main").text().replace(/\\s+/g, " ").trim();
+  const bodyText = $("body").text().replace(/\s+/g, " ").trim();
+  const mainText = $("main").text().replace(/\s+/g, " ").trim();
   const extractor = helpers.haalTekstUitHtml(html, { baseUrl: url });
   const generiek = probeerGeneriekePatronen($, {
     id: ID,
