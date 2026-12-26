@@ -103,6 +103,7 @@ const jubileum = require("./signalering/jubileum");
 const bronRood = require("./signalering/bron-rood");
 const stroomErnst = require("./signalering/stroom-ernst");
 const dossiers = require("./signalering/dossiers");
+const officieleBronnen = require("./signalering/officiele-bronnen");
 const spelling = require("./ai/spelling");
 const bewijsModule = require("./signalering/bewijs");
 const samengesteldModule = require("./signalering/samengesteld");
@@ -1752,6 +1753,27 @@ async function draaiBinnenRun(deps) {
 
   // Samengestelde berichten (alleen in modus "aan") erbij; voegBerichtenSamen sorteert en kapt af.
   if (samenRecords.length || besluitRecords.length || verslagRecords.length) records = wire.voegBerichtenSamen(records, [...samenRecords, ...besluitRecords, ...verslagRecords], nu);
+
+  // De bijzondere landelijke bronnen draaien alleen in de bestaande regio-job.
+  // Rechtspraak gaat naar recht.json; Tweede Kamer en Raad van State naar de gewone nieuwsstroom.
+  if (gemeentenModule.STANDAARD_GEMEENTE === "regio" && !deps.scrape) {
+    try {
+      const uit = await officieleBronnen.verzamelOfficieleBronnen({
+        nu,
+        gemeenten: gemeentenModule.gemeentenMenu(),
+        staat: await leesJson("officiele-bronnen-staat.json", {}),
+        recht: await leesJson("recht.json", { items: [] }),
+      });
+      await schrijfJson("officiele-bronnen-staat.json", uit.staat);
+      await schrijfJson("recht.json", uit.recht);
+      if (uit.nieuwsrecords.length) records = wire.voegBerichtenSamen(records, uit.nieuwsrecords, nu);
+      samenvatting.officieleBronnen = uit.statistiek;
+      runLog.zet("officiele-bronnen", "statistiek", uit.statistiek);
+      console.log("Bijzondere landelijke bronnen: " + JSON.stringify(uit.statistiek));
+    } catch (fout) {
+      console.error("Bijzondere landelijke bronnen mislukten (de gewone nieuwsdienst gaat door): " + (fout.stack || fout.message));
+    }
+  }
 
   const gegenereerdOp = nu.toISOString();
   await schrijfJson("agenda.json", { gegenereerdOp, regelVersie: REGEL_VERSIE, items: agendaItems });
