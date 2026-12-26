@@ -1897,3 +1897,373 @@ body.modal-open {
 @media (prefers-color-scheme: dark) {
   .bronstatus-chip-blokkade { background: #2a2145; color: #d1c4e9; border-color: #5e4a99; }
 }
+
+
+/* Dossiers: overzicht, bewaarstatus en chronologische tijdlijn. */
+.dossier-overzicht-kop {
+  margin: 0 0 1.25rem;
+}
+
+.dossier-bovenregel {
+  margin: 0 0 0.35rem;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+}
+
+.dossier-statistieken {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.dossier-statistieken span {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.8rem;
+}
+
+.dossier-lijst {
+  gap: 0.9rem;
+}
+
+.dossier-kaart {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.9rem;
+  padding: 0.75rem;
+  border-color: #e2e8f0;
+  border-radius: 13px;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.dossier-kaart:hover,
+.dossier-kaart:focus-visible {
+  border-color: var(--nhanp-primair);
+  box-shadow: 0 5px 16px rgb(15 23 42 / 8%);
+}
+
+.dossier-kaart-beeld {
+  display: block;
+  min-height: 6rem;
+  overflow: hidden;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #e8eef5, #dce5ee 55%, #cbd8e5);
+}
+
+.dossier-kaart-beeld img,
+.dossier-detail-beeld img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dossier-beeld-placeholder {
+  display: flex;
+  min-height: inherit;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  color: #486078;
+}
+
+.dossier-beeld-placeholder span {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.dossier-beeld-placeholder strong {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+.dossier-kaart-tekst {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.dossier-kaart-badges,
+.dossier-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.dossier-status {
+  display: inline-block;
+  padding: 0.16rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.dossier-status-actief {
+  background: #e5f3ed;
+  color: #246548;
+}
+
+.dossier-status-oud {
+  background: #eef1f4;
+  color: #586574;
+}
+
+.dossier-kaart .dossier-naam {
+  display: block;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.dossier-kaart .dossier-meta {
+  margin-top: 0.3rem;
+}
+
+.dossier-kaart-laatste {
+  display: block;
+  margin-top: 0.45rem;
+  color: #475569;
+  font-size: 0.83rem;
+  line-height: 1.4;
+}
+
+.dossier-kaart-laatste strong {
+  color: #64748b;
+  font-weight: 650;
+}
+
+.dossier-detail-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.8rem;
+}
+
+.dossier-detail-kop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(9rem, 14rem);
+  align-items: stretch;
+  gap: 1rem;
+  padding: 1.15rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f8fafc, #eef3f8);
+}
+
+.dossier-detail-tekst h2 {
+  margin: 0.1rem 0 0.65rem;
+  font-size: clamp(1.35rem, 3vw, 1.9rem);
+  line-height: 1.18;
+}
+
+.dossier-detail-meta {
+  margin: 0.35rem 0 0;
+  color: #586574;
+  font-size: 0.85rem;
+}
+
+.dossier-detail-beeld {
+  display: block;
+  min-height: 9rem;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #e8eef5, #dce5ee 55%, #cbd8e5);
+}
+
+.dossier-detail-beeld .dossier-beeld-placeholder {
+  min-height: 9rem;
+}
+
+.dossier-foto-bron {
+  margin: 0.35rem 0 1rem;
+  color: #64748b;
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.dossier-tijdlijn-sectie {
+  margin-top: 1.35rem;
+}
+
+.dossier-tijdlijn-kop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+}
+
+.dossier-tijdlijn-kop h3 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.dossier-tijdlijn-kop span {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.dossier-tijdlijn {
+  position: relative;
+  padding: 0.25rem 0 0 4.25rem;
+}
+
+.dossier-tijdlijn::before {
+  position: absolute;
+  top: 0.55rem;
+  bottom: 0.75rem;
+  left: 4.12rem;
+  width: 2px;
+  background: #dce4ec;
+  content: "";
+}
+
+.dossier-tijdlijn .dossier-item {
+  position: relative;
+  display: block;
+  min-height: 2.2rem;
+  margin: 0;
+  padding: 0 0 1.35rem 1.25rem;
+  border: 0;
+}
+
+.dossier-tijdlijn .dossier-item::before {
+  position: absolute;
+  top: 0.18rem;
+  left: -0.43rem;
+  width: 0.68rem;
+  height: 0.68rem;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--nhanp-primair);
+  box-shadow: 0 0 0 1px #cbd5e1;
+  content: "";
+}
+
+.dossier-tijdlijn .dossier-datum {
+  position: absolute;
+  top: 0.05rem;
+  left: -4.25rem;
+  width: 3.5rem;
+  color: #64748b;
+  font-size: 0.76rem;
+  line-height: 1.25;
+  text-align: right;
+}
+
+.dossier-tijdlijn .dossier-bron {
+  display: block;
+  margin: 0 0 0.25rem;
+  color: #64748b;
+  font-size: 0.76rem;
+}
+
+.dossier-tijdlijn .dossier-kop {
+  display: block;
+  color: var(--nhanp-primair);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.dossier-tijdlijn .dossier-item .dossier-chip {
+  display: inline-block;
+  margin: 0 0.25rem 0.25rem 0;
+  font-size: 0.67rem;
+}
+
+.dossier-tijdlijn .dossier-oud {
+  display: block;
+  margin-top: 0.2rem;
+}
+
+.dossier-bewaar-uitleg {
+  margin: 1rem 0 0;
+  padding: 0.8rem 0.9rem;
+  border-left: 3px solid #cbd5e1;
+  border-radius: 0 8px 8px 0;
+  background: #f8fafc;
+  color: #586574;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.dossier-ouder {
+  margin-top: 1.4rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.dossier-ouder > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: #475569;
+  font-weight: 650;
+}
+
+.dossier-ouder-aantal {
+  min-width: 1.7rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: #eef1f4;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .dossier-kaart {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0.7rem;
+    padding: 0.65rem;
+  }
+
+  .dossier-kaart-beeld {
+    min-height: 4.5rem;
+  }
+
+  .dossier-detail-kop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dossier-detail-beeld {
+    min-height: 8rem;
+    max-height: 12rem;
+  }
+
+  .dossier-detail-beeld img {
+    min-height: 8rem;
+  }
+
+  .dossier-tijdlijn {
+    padding-left: 3.7rem;
+  }
+
+  .dossier-tijdlijn::before {
+    left: 3.57rem;
+  }
+
+  .dossier-tijdlijn .dossier-datum {
+    left: -3.72rem;
+    width: 3rem;
+    font-size: 0.7rem;
+  }
+}
