@@ -38,9 +38,13 @@ jobs:
 
           (async () => {
             const nu = new Date();
+            // Terugkijkvenster is uitsluitend voor deze geïsoleerde live test.
+            // De normale regionale run gebruikt het echte eerste startmoment uit data/regio.
+            const testDagen = 30;
+            const testStart = new Date(nu.getTime() - testDagen * 86400000).toISOString();
             const resultaat = await bronnen.verzamelOfficieleBronnen({
               nu,
-              staat: {},
+              staat: { startVanaf: testStart },
               recht: { items: [] },
               gemeenten: gemeenten.gemeentenMenu(),
               fetchFn: fetch,
@@ -48,26 +52,34 @@ jobs:
 
             const rechtspraakFouten = resultaat.statistiek.rechtspraakFouten;
             const kamerFouten = resultaat.statistiek.tweedeKamerFouten;
-            const kritiekeRechtspraakFout = rechtspraakFouten.some((fout) =>
-              /^(Rechtbank Noord-Holland|Raad van State):/.test(fout)
-            );
+            const kritiekeRechtspraakFout = rechtspraakFouten.length > 0;
 
             console.log("LIVE TEST OFFICIËLE BRONNEN");
             console.log(JSON.stringify({
               gestartOp: nu.toISOString(),
+              testvensterDagen: testDagen,
+              testStartgrens: testStart,
               startgrensOpgeslagen: resultaat.staat.startVanaf,
               rechtspraak: {
                 instanties: bronnen.RECHTSPRAAK_INSTANTIES.map((x) => x.naam),
                 indexHitsSindsStart: resultaat.statistiek.rechtspraakIndex,
+                nieuweKandidaten: resultaat.statistiek.rechtspraakNieuw,
+                volledigVerwerkt: resultaat.statistiek.rechtspraakVerwerkt,
+                ouderePublicatiesGenegeerd: resultaat.statistiek.rechtspraakOudGenegeerd,
                 fouten: rechtspraakFouten,
               },
               tweedeKamer: {
                 indexHitsSindsStart: resultaat.statistiek.tweedeKamerIndex,
+                nieuweKandidaten: resultaat.statistiek.tweedeKamerNieuw,
+                volledigVerwerkt: resultaat.statistiek.tweedeKamerVerwerkt,
+                relevantVoorANHP: resultaat.statistiek.tweedeKamerRelevant,
+                oudereDocumentenGenegeerd: resultaat.statistiek.tweedeKamerOudGenegeerd,
                 fouten: kamerFouten,
               },
               geschrevenNaarProductiedata: false,
               gevondenRechtitems: resultaat.recht.items.length,
               gevondenNieuwsitems: resultaat.nieuwsrecords.length,
+              nieuwsbronnen: [...new Set(resultaat.nieuwsrecords.map((item) => item.bronId))],
             }, null, 2));
 
             if (kritiekeRechtspraakFout || kamerFouten.length > 0) {

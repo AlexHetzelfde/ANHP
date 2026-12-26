@@ -189,6 +189,63 @@ test("Tweede Kamer-document leest v5-veld Nummer en documentmetadata", () => {
   assert.equal(doc.gewijzigdOp, "2026-12-20T12:00:00.000Z");
 });
 
+
+test("Tweede Kamer slaat oude stukken over bij een recente API-wijziging en houdt nieuwe stukken van dezelfde dag", async () => {
+  const start = "2026-12-26T12:00:00.000Z";
+  const nu = new Date("2026-12-26T13:00:00.000Z");
+  const oudId = "11111111-1234-1234-1234-123456789abc";
+  const nieuwId = "22222222-1234-1234-1234-123456789abc";
+  const opgehaald = [];
+  const fetchFn = async (url) => {
+    const u = new URL(url);
+    if (u.pathname.endsWith("/uitspraken/zoeken")) return response("<feed></feed>");
+    if (u.pathname.endsWith("/Document")) {
+      return response(JSON.stringify({ value: [
+        {
+          Id: oudId,
+          Soort: "Brief derden (organisatie)",
+          Titel: "Oude brief over Zaanstad",
+          Datum: "2026-12-20T00:00:00Z",
+          ApiGewijzigdOp: "2026-12-26T12:30:00Z",
+          ContentType: "text/html",
+        },
+        {
+          Id: nieuwId,
+          Soort: "Brief derden (organisatie)",
+          Titel: "Nieuwe brief over Zaandam",
+          Datum: "2026-12-26T00:00:00Z",
+          ApiGewijzigdOp: "2026-12-26T12:45:00Z",
+          ContentType: "text/html",
+        },
+      ] }));
+    }
+    if (u.pathname.includes("/Document/")) {
+      const id = decodeURIComponent(u.pathname.split("/").at(-2));
+      opgehaald.push(id);
+      if (id === oudId) throw new Error("Oud document had niet opgehaald mogen worden");
+      return response("<html><body>Deze nieuwe brief gaat over Zaandam.</body></html>");
+    }
+    throw new Error("Onverwachte test-URL: " + url);
+  };
+
+  const uit = await bronnen.verzamelOfficieleBronnen({
+    nu,
+    gemeenten: [{ id: "zaanstad", naam: "Zaanstad", plaatsen: ["Zaandam"] }],
+    staat: { startVanaf: start },
+    recht: { items: [] },
+    fetchFn,
+  });
+
+  assert.deepEqual(opgehaald, [nieuwId]);
+  assert.equal(uit.nieuwsrecords.length, 1);
+  assert.equal(uit.nieuwsrecords[0].kop, "Nieuwe brief over Zaandam");
+  assert.equal(uit.statistiek.tweedeKamerNieuw, 1);
+  assert.equal(uit.statistiek.tweedeKamerVerwerkt, 1);
+  assert.equal(uit.statistiek.tweedeKamerRelevant, 1);
+  assert.equal(uit.statistiek.tweedeKamerOudGenegeerd, 1);
+  assert.equal(uit.staat.kamerVerwerkt[oudId], "2026-12-26T12:30:00.000Z");
+});
+
 test("regionale verzamelaar bewaart Rechtspraak apart en geeft alleen RvS en Tweede Kamer door als nieuws", async () => {
   const ecliRvs = "ECLI:NL:RVS:2026:4321";
   const ecliRbnho = "ECLI:NL:RBNHO:2026:1234";

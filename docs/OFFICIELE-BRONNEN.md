@@ -13,13 +13,17 @@ De landelijke nieuwsrecords krijgen expliciete gemeente-ID's. De website gebruik
 ## Techniek en grenzen
 
 - Rechtspraak gebruikt de openbare Open Data-webservice: eerst ECLI-metadata ophalen, daarna het uitspraakdocument. De eerste versie bevraagt Rechtbank Noord-Holland, Rechtbank Amsterdam, Gerechtshof Amsterdam en Raad van State. Gemeentenamen voor de provinciale selectie staan apart in `config/noord-holland-plaatsen.json`; de gemeenten en kernen die ANHP volgt, worden automatisch uit `gemeenten/*/gemeente.json` toegevoegd. De lijst van 44 gemeenten is gebaseerd op het officiële overzicht van de provincie Noord-Holland: https://www.noord-holland.nl/Bestuur/Gemeenten. Niet iedere gepubliceerde uitspraak bevat voldoende geografische tekst.
-- **Geen historische startvulling:** bij de eerste regionale run bewaart de module het exacte startmoment in `data/regio/officiele-bronnen-staat.json`. Alleen uitspraken en Kamerstukken die vanaf dat moment nieuw zijn of een nieuwe wijziging/publicatie hebben, komen in aanmerking. Bestaande oudere uitspraken en Kamerstukken worden dus niet achteraf massaal ingeladen. Bij Rechtspraak wordt ook gecontroleerd op de publicatiedatum van de uitspraak, zodat een oud dossier dat later opnieuw in de index wordt bijgewerkt niet alsnog als nieuwe uitspraak verschijnt.
+- **Geen historische startvulling:** bij de eerste regionale run bewaart de module het exacte startmoment in `data/regio/officiele-bronnen-staat.json`. Alleen indexrecords die daarna nieuw zijn of gewijzigd worden onderzocht. Voor zowel uitspraken als Kamerstukken moet ook de publicatiedag op of na de startdag vallen. Zo wordt een oud dossier dat later opnieuw in de index/API wordt bijgewerkt niet alsnog als nieuw getoond. De officiële API geeft sommige publicatiedatums alleen met dagprecisie; op die datum wordt daarom de kalenderdag vergeleken, terwijl de indexwijziging zelf exact na het startmoment moet liggen.
 - De Rechtspraak-index wordt per instantie begrensd op de laatste 60 dagen (of het latere opgeslagen startmoment), maximaal 1.000 indexresultaten per instantie. Per regionale run worden maximaal 24 nieuwe uitspraken volledig verwerkt.
 - De Tweede Kamer gebruikt de officiële OData API v5. De index wordt begrensd op de laatste 90 dagen (of het latere opgeslagen startmoment), met maximaal vier pagina's van 250 documenten. Per regionale run worden maximaal twaalf nieuwe documenten volledig opgehaald en op inhoud doorzocht.
 - ECLI's en Kamerstuk-ID's met hun laatst verwerkte wijzigingsdatum worden bewaard. Een volgende run voegt daardoor alleen nieuwe of gewijzigde items toe en verwerkt dezelfde versie niet opnieuw.
 - De inhoud van Tweede Kamer-documenten is niet via OData-velden doorzoekbaar; de scraper haalt daarom het documentbestand op en leest PDF-tekst met de reeds aanwezige `pdf-parse`-dependency. Documenten die geen leesbare PDF of HTML opleveren worden overgeslagen en als fout gelogd.
-- De bronstatus en voortgang worden bewaard in `data/regio/officiele-bronnen-staat.json`. Verwerkte ECLI's en document-ID's worden onthouden om dubbel werk te beperken.
+- De bronstatus en voortgang worden bewaard in `data/regio/officiele-bronnen-staat.json`. Verwerkte ECLI's en document-ID's worden onthouden om dubbel werk te beperken. Oudere publicaties die na het startmoment opnieuw zijn bijgewerkt, worden als verwerkt gemarkeerd maar niet gepubliceerd.
 - De Recht-tab toont maximaal 1.200 bewaarde uitspraken. Het is geen volledige historische databank.
+
+## Livecontrole
+
+De aparte GitHub Actions-livecontrole gebruikt een tijdelijk terugkijkvenster van 30 dagen om echte documenten door de volledige parser te laten lopen. Deze controle bewaart niets onder `data/regio` en wijzigt de productiedata niet. De gewone regionale run gebruikt nog steeds het vaste eerste startmoment uit zijn eigen statusbestand.
 
 ## Uitbreiden
 

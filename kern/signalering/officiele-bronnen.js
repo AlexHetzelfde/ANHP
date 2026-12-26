@@ -266,6 +266,16 @@ function valtNaStart(datum, startVanaf) {
   return Number.isFinite(tijd) && Number.isFinite(start) && tijd >= start;
 }
 
+// De API-publicatiedatum van uitspraken en Kamerstukken heeft soms alleen dagprecisie.
+// De wijzigingsdatum wordt hierboven wél exact na het startmoment gefilterd. Vergelijk daarom
+// de publicatiedag met de startdag: nieuwe publicaties op dezelfde kalenderdag blijven mogelijk,
+// maar oudere dossiers die later opnieuw zijn bijgewerkt vallen af.
+function valtPublicatieDagNaStart(datum, startVanaf) {
+  const dag = String(datum || "").slice(0, 10);
+  const startDag = String(startVanaf || "").slice(0, 10);
+  return /^\\d{4}-\\d{2}-\\d{2}$/.test(dag) && /^\\d{4}-\\d{2}-\\d{2}$/.test(startDag) && dag >= startDag;
+}
+
 function beperkStaat(staat) {
   const beperk = (object) => Object.fromEntries(Object.entries(object || {}).sort((a, b) => String(b[1]).localeCompare(String(a[1]))).slice(0, BEWAAR_VERWERKT));
   return {
@@ -357,9 +367,10 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
       // Een oud dossier dat na het startpunt opnieuw is aangepast, is geen nieuwe uitspraak.
       // Gebruik de publicatiedatum (met wijzigingsdatum als fallback) als extra controle.
       const publicatieMoment = uitspraak.datumPublicatie || uitspraak.datumUitspraak || basis.gewijzigdOp;
-      if (!valtNaStart(publicatieMoment, staat.startVanaf)) {
+      if (!valtPublicatieDagNaStart(publicatieMoment, staat.startVanaf)) {
         staat.rechtspraakVerwerkt[basis.ecli] = basis.gewijzigdOp || "onbekend";
         statistiek.rechtspraakVerwerkt++;
+        statistiek.rechtspraakOudGenegeerd++;
         continue;
       }
       const zoektekst = [uitspraak.titel, uitspraak.samenvatting, uitspraak.tekst].join(" ");
@@ -420,13 +431,17 @@ async function verzamelTweedeKamer({ nu, staat, gemeenten, fetchFn, statistiek }
   // Ook documenten die al in de index staan maar vóór de startgrens zijn gewijzigd,
   // tellen niet mee als nieuwe stukken.
   for (const doc of documenten.values()) {
-    if (!valtNaStart(doc.gewijzigdOp, staat.startVanaf)) {
+    const gewijzigdSindsStart = valtNaStart(doc.gewijzigdOp, staat.startVanaf);
+    const gepubliceerdSindsStart = valtPublicatieDagNaStart(doc.datum, staat.startVanaf);
+    if (!gewijzigdSindsStart || !gepubliceerdSindsStart) {
       staat.kamerVerwerkt[doc.id] = doc.gewijzigdOp || "onbekend";
+      if (gewijzigdSindsStart && !gepubliceerdSindsStart) statistiek.tweedeKamerOudGenegeerd++;
     }
   }
 
   const nieuw = [...documenten.values()]
     .filter((doc) => valtNaStart(doc.gewijzigdOp, staat.startVanaf))
+    .filter((doc) => valtPublicatieDagNaStart(doc.datum, staat.startVanaf))
     .filter((doc) => (staat.kamerVerwerkt[doc.id] || "") !== (doc.gewijzigdOp || "onbekend"))
     .sort((a, b) => String(b.gewijzigdOp).localeCompare(String(a.gewijzigdOp)))
     .slice(0, KAMER_MAX_PER_RUN);
@@ -471,12 +486,14 @@ async function verzamelOfficieleBronnen(opties = {}) {
     rechtspraakIndex: 0,
     rechtspraakNieuw: 0,
     rechtspraakVerwerkt: 0,
+    rechtspraakOudGenegeerd: 0,
     rechtspraakFouten: [],
     raadVanStateNieuws: 0,
     tweedeKamerIndex: 0,
     tweedeKamerNieuw: 0,
     tweedeKamerVerwerkt: 0,
     tweedeKamerRelevant: 0,
+    tweedeKamerOudGenegeerd: 0,
     tweedeKamerFouten: [],
     nieuwsrecords: [],
   };
@@ -496,12 +513,14 @@ async function verzamelOfficieleBronnen(opties = {}) {
       rechtspraakIndex: statistiek.rechtspraakIndex,
       rechtspraakNieuw: statistiek.rechtspraakNieuw,
       rechtspraakVerwerkt: statistiek.rechtspraakVerwerkt,
+      rechtspraakOudGenegeerd: statistiek.rechtspraakOudGenegeerd,
       rechtspraakFouten: statistiek.rechtspraakFouten.slice(0, 8),
       raadVanStateNieuws: statistiek.raadVanStateNieuws,
       tweedeKamerIndex: statistiek.tweedeKamerIndex,
       tweedeKamerNieuw: statistiek.tweedeKamerNieuw,
       tweedeKamerVerwerkt: statistiek.tweedeKamerVerwerkt,
       tweedeKamerRelevant: statistiek.tweedeKamerRelevant,
+      tweedeKamerOudGenegeerd: statistiek.tweedeKamerOudGenegeerd,
       tweedeKamerFouten: statistiek.tweedeKamerFouten.slice(0, 8),
     },
   };
@@ -512,6 +531,7 @@ module.exports = {
   initialiseerStaat,
   vanafVoorZoekvenster,
   valtNaStart,
+  valtPublicatieDagNaStart,
   RECHTSPRAAK_INSTANTIES,
   bouwKamerQuery,
   bevatTerm,
