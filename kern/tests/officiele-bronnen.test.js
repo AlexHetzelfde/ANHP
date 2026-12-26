@@ -58,6 +58,44 @@ test("eerste run bewaart een startpunt en pakt geen oudere bronitems op", async 
   assert.equal(bronnen.valtNaStart("2026-12-26T11:59:59.999Z", uit.staat.startVanaf), false);
 });
 
+test("een oude uitspraak die na het startpunt opnieuw in de index verschijnt wordt niet als nieuw getoond", async () => {
+  const start = "2026-12-26T12:00:00.000Z";
+  const nu = new Date("2026-12-26T13:00:00.000Z");
+  const ecli = "ECLI:NL:RBNHO:2024:9876";
+  const feed = atom(ecli, "Oud vonnis Alkmaar", "Een oudere zaak over Alkmaar.")
+    .replace("2026-12-20T10:00:00Z", "2026-12-26T12:30:00Z");
+  const fetchFn = async (url) => {
+    const u = new URL(url);
+    if (u.pathname.endsWith("/uitspraken/zoeken")) {
+      return response((u.searchParams.get("creator") || "").endsWith("Rechtbank_Noord-Holland") ? feed : "<feed></feed>");
+    }
+    if (u.pathname.endsWith("/uitspraken/content")) {
+      return response([
+        "<uitspraak>",
+        "<dcterms:title>Oud vonnis Alkmaar</dcterms:title>",
+        "<dcterms:creator>Rechtbank Noord-Holland</dcterms:creator>",
+        "<dcterms:dateAvailable>2026-12-20</dcterms:dateAvailable>",
+        "<dcterms:issued>2026-12-18</dcterms:issued>",
+        "<dcterms:abstract>Een oudere zaak over Alkmaar.</dcterms:abstract>",
+        "</uitspraak>",
+      ].join(""));
+    }
+    if (u.pathname.endsWith("/Document")) return response(JSON.stringify({ value: [] }));
+    throw new Error("Onverwachte test-URL: " + url);
+  };
+
+  const uit = await bronnen.verzamelOfficieleBronnen({
+    nu,
+    gemeenten: [{ id: "alkmaar", naam: "Alkmaar", plaatsen: [] }],
+    staat: { startVanaf: start },
+    recht: { items: [] },
+    fetchFn,
+  });
+
+  assert.equal(uit.recht.items.length, 0);
+  assert.equal(uit.statistiek.rechtspraakVerwerkt, 1);
+});
+
 test("Rechtspraak-index leest ECLI, titel, samenvatting en wijzigingsdatum", () => {
   const xml = atom(
     "ECLI:NL:RBNHO:2026:1234",
