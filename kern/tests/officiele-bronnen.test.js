@@ -19,6 +19,45 @@ function atom(ecli, title, summary) {
     summary + "</summary><updated>2026-12-20T10:00:00Z</updated></entry></feed>";
 }
 
+test("eerste run bewaart een startpunt en pakt geen oudere bronitems op", async () => {
+  const nu = new Date("2026-12-26T12:00:00.000Z");
+  const oudeEcli = "ECLI:NL:RBNHO:2026:9999";
+  const oudDocumentId = "99999999-1234-1234-1234-123456789abc";
+  const fetchFn = async (url) => {
+    const u = new URL(url);
+    if (u.pathname.endsWith("/uitspraken/zoeken")) {
+      return response(atom(oudeEcli, "Oud besluit Alkmaar", "Een oudere uitspraak over Alkmaar."));
+    }
+    if (u.pathname.endsWith("/Document")) {
+      return response(JSON.stringify({ value: [{
+        Id: oudDocumentId,
+        Soort: "Brief regering",
+        Titel: "Oude brief over Alkmaar",
+        Datum: "2026-12-20T00:00:00Z",
+        ApiGewijzigdOp: "2026-12-20T12:00:00Z",
+        ContentType: "application/pdf",
+      }] }));
+    }
+    throw new Error("Oude brondata had niet opgehaald mogen worden: " + url);
+  };
+
+  const uit = await bronnen.verzamelOfficieleBronnen({
+    nu,
+    gemeenten: [{ id: "alkmaar", naam: "Alkmaar", plaatsen: [] }],
+    staat: { startVanaf: "2026-12-01T00:00:00.000Z" },
+    recht: { items: [] },
+    fetchFn,
+  });
+
+  assert.equal(uit.staat.startVanaf, nu.toISOString());
+  assert.equal(uit.recht.items.length, 0);
+  assert.equal(uit.nieuwsrecords.length, 0);
+  assert.equal(uit.statistiek.rechtspraakNieuw, 0);
+  assert.equal(uit.statistiek.tweedeKamerNieuw, 0);
+  assert.ok(bronnen.valtNaStart("2026-12-26T12:00:00.000Z", uit.staat.startVanaf));
+  assert.equal(bronnen.valtNaStart("2026-12-26T11:59:59.999Z", uit.staat.startVanaf), false);
+});
+
 test("Rechtspraak-index leest ECLI, titel, samenvatting en wijzigingsdatum", () => {
   const xml = atom(
     "ECLI:NL:RBNHO:2026:1234",
