@@ -657,7 +657,7 @@ const pactRecords = () => [
   bericht("Nieuwe editie van Pact Post verschenen met informatie over verduurzamen", 1, { bronId: "bron-d", bronNaam: "D" }),
 ];
 
-test("zonder AI maakt het script een dossier bij drie bronnen, met naam uit de koppen, en laat een nieuwsbrief erbuiten", async () => {
+test("zonder AI maakt het script een dossier bij vier verhalen uit minstens drie bronnen, en laat een nieuwsbrief erbuiten", async () => {
   const log = maakLog();
   const r = await d.draaiDossiers({ records: pactRecords(), nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: null, tags: [{ code: "GEM", naam: "Gemeente" }], maxControles: 0, log });
   assert.equal(r.stats.nieuweDossiers, 1);
@@ -678,7 +678,7 @@ test("zonder AI maakt het script een dossier bij drie bronnen, met naam uit de k
 test("zonder AI geen dossier bij een onderwerp uit maar twee bronnen, en niet als het is uitgezet", async () => {
   const tweeBronnen = pactRecords().slice(0, 3).map((r, i) => ({ ...r, bronId: i === 0 ? "bron-a" : "bron-b" }));
   const r = await d.draaiDossiers({ records: tweeBronnen, nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: null, tags: [], maxControles: 0, log: maakLog() });
-  assert.equal(r.stats.kandidaten, 1);
+  assert.equal(r.stats.kandidaten, 0); // drie unieke verhalen zijn niet genoeg voor een dossierkandidaat
   assert.equal(r.stats.nieuweDossiers, 0);
   const uit = await d.draaiDossiers({ records: pactRecords(), nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: null, tags: [], maxControles: 0, inst: { ...d.INST, zonderAI: { ...d.INST.zonderAI, aan: false } }, log: maakLog() });
   assert.equal(uit.stats.nieuweDossiers, 0);
