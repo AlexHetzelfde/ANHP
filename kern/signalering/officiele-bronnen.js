@@ -241,12 +241,29 @@ function kamerResourceUrl(id) {
   return TK_API + "/Document/" + encodeURIComponent(id) + "/resource";
 }
 
-function initialiseerStaat(staat) {
+function initialiseerStaat(staat, nu = new Date()) {
   const basis = staat && typeof staat === "object" ? staat : {};
+  const opgeslagenStart = basis.startVanaf && Number.isFinite(Date.parse(basis.startVanaf))
+    ? new Date(basis.startVanaf).toISOString()
+    : null;
   return {
+    // De allereerste regionale run is het nulpunt: geen historische startvulling.
+    startVanaf: opgeslagenStart || nu.toISOString(),
     rechtspraakVerwerkt: basis.rechtspraakVerwerkt && typeof basis.rechtspraakVerwerkt === "object" ? { ...basis.rechtspraakVerwerkt } : {},
     kamerVerwerkt: basis.kamerVerwerkt && typeof basis.kamerVerwerkt === "object" ? { ...basis.kamerVerwerkt } : {},
   };
+}
+
+function vanafVoorZoekvenster(startVanaf, nu, dagen) {
+  const grensVenster = nu.getTime() - dagen * 86400000;
+  const grensStart = Date.parse(startVanaf);
+  return new Date(Math.max(grensVenster, Number.isFinite(grensStart) ? grensStart : nu.getTime())).toISOString();
+}
+
+function valtNaStart(datum, startVanaf) {
+  const tijd = Date.parse(String(datum || ""));
+  const start = Date.parse(String(startVanaf || ""));
+  return Number.isFinite(tijd) && Number.isFinite(start) && tijd >= start;
 }
 
 function beperkStaat(staat) {
@@ -302,7 +319,7 @@ async function haalPdf(url, fetchFn = fetch) {
 }
 
 async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, statistiek }) {
-  const vanaf = new Date(nu.getTime() - RECHTSPRAAK_TERMIJN_DAGEN * 86400000).toISOString().slice(0, 19);
+  const vanaf = vanafVoorZoekvenster(staat.startVanaf, nu, RECHTSPRAAK_TERMIJN_DAGEN).slice(0, 19);
   const kandidaten = new Map();
   for (const instantie of RECHTSPRAAK_INSTANTIES) {
     try {
@@ -316,6 +333,9 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
       });
       const xml = await haalTekst(RECHTSPRAAK_ZOEK + "?" + params.toString(), fetchFn);
       for (const item of parseIndexFeed(xml, instantie.naam)) {
+        // De index kan ook oudere uitspraken tonen die later zijn aangepast.
+        // Alleen items die sinds het startpunt zijn gewijzigd, zijn nieuw voor NH-ANP.
+        if (!valtNaStart(item.gewijzigdOp, staat.startVanaf)) continue;
         const eerder = kandidaten.get(item.ecli);
         if (!eerder || String(item.gewijzigdOp) > String(eerder.gewijzigdOp)) kandidaten.set(item.ecli, item);
       }
@@ -369,7 +389,7 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
 }
 
 async function verzamelTweedeKamer({ nu, staat, gemeenten, fetchFn, statistiek }) {
-  const vanaf = new Date(nu.getTime() - KAMER_TERMIJN_DAGEN * 86400000).toISOString();
+  const vanaf = vanafVoorZoekvenster(staat.startVanaf, nu, KAMER_TERMIJN_DAGEN);
   const documenten = new Map();
   try {
     for (let pagina = 0; pagina < KAMER_MAX_PAGINAS; pagina++) {
@@ -388,7 +408,16 @@ async function verzamelTweedeKamer({ nu, staat, gemeenten, fetchFn, statistiek }
     return;
   }
 
+  // Ook documenten die al in de index staan maar vóór de startgrens zijn gewijzigd,
+  // tellen niet mee als nieuwe stukken.
+  for (const doc of documenten.values()) {
+    if (!valtNaStart(doc.gewijzigdOp, staat.startVanaf)) {
+      staat.kamerVerwerkt[doc.id] = doc.gewijzigdOp || "onbekend";
+    }
+  }
+
   const nieuw = [...documenten.values()]
+    .filter((doc) => valtNaStart(doc.gewijzigdOp, staat.startVanaf))
     .filter((doc) => (staat.kamerVerwerkt[doc.id] || "") !== (doc.gewijzigdOp || "onbekend"))
     .sort((a, b) => String(b.gewijzigdOp).localeCompare(String(a.gewijzigdOp)))
     .slice(0, KAMER_MAX_PER_RUN);
@@ -426,7 +455,7 @@ async function verzamelOfficieleBronnen(opties = {}) {
   const nu = opties.nu instanceof Date ? opties.nu : new Date();
   const fetchFn = opties.fetchFn || fetch;
   const gemeenten = Array.isArray(opties.gemeenten) ? opties.gemeenten : [];
-  const staat = initialiseerStaat(opties.staat);
+  const staat = initialiseerStaat(opties.staat, nu);
   const rechtHuidig = opties.recht && Array.isArray(opties.recht.items) ? opties.recht.items : [];
   const recht = new Map(rechtHuidig.filter((x) => x && x.ecli).map((x) => [x.ecli, x]));
   const statistiek = {
@@ -471,6 +500,9 @@ async function verzamelOfficieleBronnen(opties = {}) {
 
 module.exports = {
   KAMER_SOORTEN,
+  initialiseerStaat,
+  vanafVoorZoekvenster,
+  valtNaStart,
   RECHTSPRAAK_INSTANTIES,
   bouwKamerQuery,
   bevatTerm,
