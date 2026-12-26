@@ -44,7 +44,7 @@ test("eerste run bewaart een startpunt en pakt geen oudere bronitems op", async 
   const uit = await bronnen.verzamelOfficieleBronnen({
     nu,
     gemeenten: [{ id: "alkmaar", naam: "Alkmaar", plaatsen: [] }],
-    staat: { startVanaf: "2026-12-01T00:00:00.000Z" },
+    staat: {},
     recht: { items: [] },
     fetchFn,
   });
@@ -235,7 +235,7 @@ test("regionale verzamelaar bewaart Rechtspraak apart en geeft alleen RvS en Twe
   const uit = await bronnen.verzamelOfficieleBronnen({
     nu: new Date("2026-12-26T12:00:00.000Z"),
     gemeenten: [{ id: "zaanstad", naam: "Zaanstad", plaatsen: ["Zaandam"] }],
-    staat: {},
+    staat: { startVanaf: "2026-12-01T00:00:00.000Z" },
     recht: { items: [] },
     fetchFn,
   });
