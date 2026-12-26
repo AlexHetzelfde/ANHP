@@ -79,6 +79,27 @@ jobs:
         working-directory: kern
         run: node gereedschap/valideer-configuratie.js
 
+      - name: Diagnose exacte Brandweer HTTP-respons (alleen diagnosebranch)
+        if: github.event_name == 'pull_request' && github.head_ref == 'diagnose/brandweer-http-respons-logging-2026-12-26'
+        working-directory: kern
+        env:
+          NHANP_DEBUG_HTTP: "1"
+          NHANP_DEBUG_HTTP_HOST: "brandweer.nl"
+          BRON_DIAG_LIST_URL: "https://www.brandweer.nl/zaanstreek-waterland/nieuws/"
+          BRON_DIAG_ARTICLE_URL: "https://www.brandweer.nl/nieuws/van-brandweerboot-tot-spuitspelletjes-beleef-de-open-dag-in-kwadijk/"
+          BRON_DIAG_ID: "brandweer-zaanstreek-waterland"
+          BRON_DIAG_NAAM: "brandweer"
+        run: node gereedschap/diagnose-brandweer-http.js
+
+      - name: Diagnostiek en exacte HTML-responsen bewaren
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'diagnose/brandweer-http-respons-logging-2026-12-26'
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnose-brandweer-http-respons
+          path: kern/diagnose-http-uitvoer/
+          if-no-files-found: warn
+          retention-days: 7
+
       # Alle unittests (sinds de herindeling van de mappen). De syntaxiscontrole
       # hierboven ziet niet of een require() naar een verplaatst bestand nog klopt;
       # de tests laden alle modules en vangen dat wel.
