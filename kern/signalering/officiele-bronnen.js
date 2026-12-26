@@ -350,13 +350,13 @@ async function haalDocumentTekst(url, fetchFn = fetch, publicatie = null) {
       return tekst;
     }
 
-    const tekst = buffer.toString("utf8").replace(/^\\uFEFF/, "");
+    const tekst = buffer.toString("utf8").replace(String.fromCharCode(0xFEFF), "");
     const schoon = tekst.trim();
     const contentType = String(response.headers && response.headers.get && response.headers.get("content-type") || "").toLowerCase();
     const documentType = String(publicatie && publicatie.documentType || "").toLowerCase();
-    if (/^</.test(schoon) || contentType.includes("html") || contentType.includes("xml") || /^text\\//.test(contentType)) {
+    if (/^</.test(schoon) || contentType.includes("html") || contentType.includes("xml") || contentType.startsWith("text/")) {
       const $ = cheerio.load(tekst, { xmlMode: documentType === "xml" || contentType.includes("xml") });
-      const inhoud = $.root().text().replace(/\\s+/g, " ").trim().slice(0, MAX_TEKST);
+      const inhoud = $.root().text().replace(/\s+/g, " ").trim().slice(0, MAX_TEKST);
       if (!inhoud) throw new Error("publicatie bevat geen leesbare tekst");
       return inhoud;
     }
