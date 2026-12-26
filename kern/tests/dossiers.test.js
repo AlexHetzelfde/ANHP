@@ -530,11 +530,12 @@ test("zoekKandidaten: een algemeen woord is nooit een kandidaat, hoe vaak het oo
   assert.equal(d.zoekKandidaten({ stubs, sleutels: d.verhaalSleutels(stubs), dossiers: [] }).kandidaten.length, 0);
 });
 
-test("zoekKandidaten: een naam is een kandidaat bij drie verhalen uit meerdere bronnen, ook een korte naam", () => {
+test("zoekKandidaten: een naam is kandidaat bij vier verhalen uit meerdere bronnen, ook een korte naam", () => {
   const records = [
     bericht("Directeuren van Pact stoppen per direct", 5, { bronId: "bron-a", bronNaam: "A" }),
     bericht("Raad stelt vragen over vertrek bij Pact", 4, { bronId: "bron-b", bronNaam: "B" }),
     bericht("College beantwoordt vragen over onrust rond Pact", 2, { bronId: "bron-c", bronNaam: "C" }),
+    bericht("Pact kondigt nieuwe samenwerking in Zaandam-Oost aan", 1, { bronId: "bron-b", bronNaam: "B" }),
   ];
   const stubs = d.updateStubs({}, records, NU).items;
   const z = d.zoekKandidaten({ stubs, sleutels: d.verhaalSleutels(stubs), dossiers: [] });
@@ -544,15 +545,21 @@ test("zoekKandidaten: een naam is een kandidaat bij drie verhalen uit meerdere b
   assert.equal(z.kandidaten[0].bronnen, 3);
 });
 
-test("zoekKandidaten: één bron heeft een paar dagen nodig, twee bronnen volstaan al over twee dagen", () => {
-  const maak = (dagenLijst, bronIds) => dagenLijst.map((dag, i) => bericht(["Frankentunnel opent voor verkeer", "Proefrit door de Frankentunnel", "Frankentunnel officieel geopend"][i], dag, { bronId: bronIds[i], bronNaam: bronIds[i] }));
+test("zoekKandidaten: vier verhalen vereisen bij één bron drie dagen, bij meerdere bronnen volstaan twee dagen", () => {
+  const koppen = [
+    "Frankentunnel opent voor verkeer",
+    "Proefrit door de Frankentunnel",
+    "Frankentunnel officieel geopend",
+    "Gemeente meldt extra verkeersmaatregelen rond Frankentunnel",
+  ];
+  const maak = (dagenLijst, bronIds) => dagenLijst.map((dag, i) => bericht(koppen[i], dag, { bronId: bronIds[i], bronNaam: bronIds[i] }));
   const aantal = (records) => {
     const stubs = d.updateStubs({}, records, NU).items;
     return d.zoekKandidaten({ stubs, sleutels: d.verhaalSleutels(stubs), dossiers: [] }).kandidaten.length;
   };
-  assert.equal(aantal(maak([3, 3, 2], ["a", "a", "a"])), 0); // één bron, twee dagen
-  assert.equal(aantal(maak([4, 3, 2], ["a", "a", "a"])), 1); // één bron, drie dagen
-  assert.equal(aantal(maak([3, 3, 2], ["a", "b", "a"])), 1); // twee bronnen, twee dagen
+  assert.equal(aantal(maak([3, 3, 2], ["a", "a", "a"])), 0); // drie verhalen zijn niet genoeg
+  assert.equal(aantal(maak([4, 3, 2, 1], ["a", "a", "a", "a"])), 1); // vier verhalen, één bron, drie dagen
+  assert.equal(aantal(maak([3, 3, 2, 2], ["a", "b", "a", "b"])), 1); // vier verhalen, twee bronnen, twee dagen
 });
 
 test("pastBij met anker: alleen het anker koppelt, een algemeen zoekwoord niet", () => {
@@ -657,7 +664,7 @@ const pactRecords = () => [
   bericht("Nieuwe editie van Pact Post verschenen met informatie over verduurzamen", 1, { bronId: "bron-d", bronNaam: "D" }),
 ];
 
-test("zonder AI maakt het script een dossier bij drie bronnen, met naam uit de koppen, en laat een nieuwsbrief erbuiten", async () => {
+test("zonder AI maakt het script een dossier bij vier verhalen uit minstens drie bronnen, en laat een nieuwsbrief erbuiten", async () => {
   const log = maakLog();
   const r = await d.draaiDossiers({ records: pactRecords(), nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: null, tags: [{ code: "GEM", naam: "Gemeente" }], maxControles: 0, log });
   assert.equal(r.stats.nieuweDossiers, 1);
@@ -676,9 +683,9 @@ test("zonder AI maakt het script een dossier bij drie bronnen, met naam uit de k
 });
 
 test("zonder AI geen dossier bij een onderwerp uit maar twee bronnen, en niet als het is uitgezet", async () => {
-  const tweeBronnen = pactRecords().slice(0, 3).map((r, i) => ({ ...r, bronId: i === 0 ? "bron-a" : "bron-b" }));
+  const tweeBronnen = pactRecords().slice(0, 4).map((r, i) => ({ ...r, bronId: i === 0 ? "bron-a" : "bron-b" }));
   const r = await d.draaiDossiers({ records: tweeBronnen, nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: null, tags: [], maxControles: 0, log: maakLog() });
-  assert.equal(r.stats.kandidaten, 1);
+  assert.equal(r.stats.kandidaten, 1); // vier verhalen maken een kandidaat, maar twee bronnen zijn zonder AI niet genoeg
   assert.equal(r.stats.nieuweDossiers, 0);
   const uit = await d.draaiDossiers({ records: pactRecords(), nu: NU, stubsBestand: { items: {} }, dossiersBestand: { dossiers: [], afgewezen: {} }, vraagAI: null, tags: [], maxControles: 0, inst: { ...d.INST, zonderAI: { ...d.INST.zonderAI, aan: false } }, log: maakLog() });
   assert.equal(uit.stats.nieuweDossiers, 0);

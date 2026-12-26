@@ -80,14 +80,14 @@ const REGELVERSIE = 3;
 
 const INST = {
   stubDagen: 60,
-  minVerhalen: 3, // unieke verhalen voor een kandidaat (een naam of een zeldzaam woord)
+  minVerhalen: 4, // minimaal vier unieke verhalen voor een kandidaat (een naam of een zeldzaam woord)
   minDagen: 2,
   minBronnen: 2, // ...uit minstens zoveel verschillende bronnen,
   minDagenEenBron: 3, // ...of bij één bron verspreid over minstens zoveel dagen (een doorlopend verhaal van één krant)
   maxControlesPerRun: 3,
   ankerMinItems: 3, // een anker dat uit de items wordt afgeleid, staat in minstens zoveel items...
   ankerMinDeel: 0.4, // ...en in minstens dit deel van de nieuwsitems
-  zonderAI: { aan: true, minVerhalen: 3, minBronnen: 3, maxPerRun: 2 }, // zonder AI alleen kandidaten uit minstens 3 bronnen
+  zonderAI: { aan: true, minVerhalen: 4, minBronnen: 3, maxPerRun: 2 }, // zonder AI alleen kandidaten uit minstens 3 bronnen
   hervraagNaExtra: 3, // een afgewezen kandidaat opnieuw bekijken bij minstens +3 verhalen...
   hervraagFactor: 1.5, // ...en minstens anderhalf keer zoveel (een vaste naam komt anders steeds terug)
   minInKop: 3, // het woord moet in minstens 3 koppen staan, niet alleen in brontitels

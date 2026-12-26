@@ -788,14 +788,50 @@ function renderDossierBlok(r) {
     .join("");
 }
 
-function dossierKaartHtml(d) {
+function dossierFotoUrl(d) {
+  // Foto's zijn optioneel en moeten altijd een herkomst hebben. De huidige scraper levert nog geen beeld-URL's.
+  if (!d || !String(d.afbeeldingBron || "").trim()) return "";
+  return veiligeUrl(String(d.afbeeldingUrl || "").trim());
+}
+
+function dossierFotoHtml(d, detail = false) {
+  const url = dossierFotoUrl(d);
+  const alt = escapeHtml((d && (d.afbeeldingAlt || d.naam)) || "Dossierbeeld");
+  const inhoud = url
+    ? '<img src="' + escapeHtml(url) + '" alt="' + alt + '" loading="lazy" decoding="async">'
+    : '<span class="dossier-beeld-placeholder" aria-hidden="true"><span>NH-ANP</span><strong>DOSSIER</strong></span>';
+  return '<span class="' + (detail ? "dossier-detail-beeld" : "dossier-kaart-beeld") + '">' + inhoud + "</span>";
+}
+
+function dossierFotoBronHtml(d) {
+  const url = dossierFotoUrl(d);
+  if (!url) return "";
+  const bron = escapeHtml(String(d.afbeeldingBron || "").trim());
+  const bronUrl = veiligeUrl(String(d.afbeeldingBronUrl || "").trim());
+  return '<p class="dossier-foto-bron">Beeld: ' +
+    (bronUrl ? '<a href="' + escapeHtml(bronUrl) + '" target="_blank" rel="noopener">' + bron + "</a>" : bron) +
+    "</p>";
+}
+
+function dossierKaartHtml(d, ouder = false) {
   const tag = dossierTagNaam(d.tag);
   const gemeente = state.gemeente === GEMEENTE_ALLES ? dossierGemeenteNaam(d) : "";
   const laatst = dossierLaatst(d) ? dagVan(new Date(dossierLaatst(d)).toISOString()) : "";
-  return `<li><button type="button" class="dossier-kaart" data-actie="open-dossier" data-id="${escapeHtml(d.id)}">
-          <span class="dossier-naam">${escapeHtml(d.naam)}</span>${tag ? ` <span class="chip chip-tag">${escapeHtml(tag)}</span>` : ""}${gemeente ? ` <span class="chip dossier-chip">${escapeHtml(gemeente)}</span>` : ""}
-          <span class="dossier-meta">${(d.items || []).length} items${laatst ? ` · laatst toegevoegd ${escapeHtml(datumKort(laatst))}` : ""}</span>
-        </button></li>`;
+  const items = d.items || [];
+  const nieuwste = items[0] || null;
+  const status = ouder ? "Ouder dossier" : "Actueel gevolgd";
+  return '<li><button type="button" class="dossier-kaart" data-actie="open-dossier" data-id="' + escapeHtml(d.id) + '">' +
+    dossierFotoHtml(d) +
+    '<span class="dossier-kaart-tekst">' +
+      '<span class="dossier-kaart-badges">' +
+        '<span class="dossier-status ' + (ouder ? "dossier-status-oud" : "dossier-status-actief") + '">' + status + "</span>" +
+        (tag ? '<span class="chip chip-tag">' + escapeHtml(tag) + "</span>" : "") +
+        (gemeente ? '<span class="chip dossier-chip">' + escapeHtml(gemeente) + "</span>" : "") +
+      "</span>" +
+      '<span class="dossier-naam">' + escapeHtml(d.naam) + "</span>" +
+      '<span class="dossier-meta">' + items.length + " berichten" + (laatst ? " · laatst bijgewerkt " + escapeHtml(datumKort(laatst)) : "") + "</span>" +
+      (nieuwste && nieuwste.k ? '<span class="dossier-kaart-laatste"><strong>Nieuwste bericht:</strong> ' + escapeHtml(nieuwste.k) + "</span>" : "") +
+    "</span></button></li>";
 }
 
 function renderDossiers() {
@@ -807,30 +843,72 @@ function renderDossiers() {
   }
   const alle = zichtbareDossiers();
   const open = state.dossierOpen ? alle.find((d) => d.id === state.dossierOpen) : null;
+  const grens = Date.now() - DOSSIER_SLAPEND_DAGEN * 24 * 3600 * 1000;
+
   if (open) {
     const tag = dossierTagNaam(open.tag);
     const gemeente = dossierGemeenteNaam(open);
-    vak.innerHTML = `
-      <button type="button" class="knop knop-klein" data-actie="dossier-terug">‹ Alle dossiers</button>
-      <h2>${escapeHtml(open.naam)}</h2>
-      <p class="dossier-meta">${tag ? `<span class="chip chip-tag">${escapeHtml(tag)}</span> ` : ""}${gemeente ? `<span class="chip dossier-chip">${escapeHtml(gemeente)}</span> ` : ""}${(open.items || []).length} items · zoekt op: ${escapeHtml((open.zoektermen || []).join(", "))}</p>
-      <ul class="dossier-items">${(open.items || []).map((i) => dossierItemHtml(i, null)).join("")}</ul>
-      <p class="uitleg">Een dossier blijft altijd bestaan: van elk bericht en agendapunt blijven kop, datum en link bewaard. De tekst van een bericht verdwijnt na 14 dagen.</p>`;
+    const ouder = dossierLaatst(open) < grens;
+    // De opgeslagen items zijn al op datum gesorteerd; voor een tijdlijn tonen we de geschiedenis van oud naar nieuw.
+    const items = (open.items || []).slice().sort((a, b) => (Date.parse(a.t) || 0) - (Date.parse(b.t) || 0));
+    const oudste = items[0] || null;
+    const nieuwste = items[items.length - 1] || null;
+    const periode = oudste && nieuwste
+      ? datumKort(dagVan(oudste.t)) + " – " + datumKort(dagVan(nieuwste.t))
+      : "";
+    vak.innerHTML =
+      '<div class="dossier-detail-nav">' +
+        '<button type="button" class="knop knop-klein" data-actie="dossier-terug">‹ Alle dossiers</button>' +
+        '<span class="dossier-status ' + (ouder ? "dossier-status-oud" : "dossier-status-actief") + '">' + (ouder ? "Ouder dossier" : "Actueel gevolgd") + "</span>" +
+      "</div>" +
+      '<header class="dossier-detail-kop">' +
+        '<div class="dossier-detail-tekst">' +
+          '<p class="dossier-bovenregel">NH-ANP · DOSSIER</p>' +
+          "<h2>" + escapeHtml(open.naam) + "</h2>" +
+          '<div class="dossier-detail-badges">' +
+            (tag ? '<span class="chip chip-tag">' + escapeHtml(tag) + "</span>" : "") +
+            (gemeente ? '<span class="chip dossier-chip">' + escapeHtml(gemeente) + "</span>" : "") +
+          "</div>" +
+          '<p class="dossier-detail-meta">' + items.length + " berichten" + (periode ? " · " + escapeHtml(periode) : "") + "</p>" +
+        "</div>" +
+        dossierFotoHtml(open, true) +
+      "</header>" +
+      dossierFotoBronHtml(open) +
+      '<section class="dossier-tijdlijn-sectie">' +
+        '<div class="dossier-tijdlijn-kop"><h3>Ontwikkelingen</h3><span>' + items.length + " " + (items.length === 1 ? "vermelding" : "vermeldingen") + "</span></div>" +
+        (items.length
+          ? '<ul class="dossier-items dossier-tijdlijn">' + items.map((i) => dossierItemHtml(i, null)).join("") + "</ul>"
+          : '<p class="uitleg">Er zijn nog geen berichten aan dit dossier gekoppeld.</p>') +
+      "</section>" +
+      '<p class="dossier-bewaar-uitleg">Dit dossier blijft bewaard, ook als er een tijd geen nieuws verschijnt. Oudere berichtteksten kunnen verlopen; titel, datum, bron en link blijven beschikbaar.</p>';
     return;
   }
+
   if (!alle.length) {
-    const voor = state.gemeente !== GEMEENTE_ALLES ? ` voor ${escapeHtml(gemeenteNaam())}` : "";
-    vak.innerHTML = `<h2>Dossiers</h2><p class="uitleg">Er zijn nog geen dossiers${voor}. Een dossier ontstaat als er vijf keer over hetzelfde onderwerp is bericht.</p>`;
+    const voor = state.gemeente !== GEMEENTE_ALLES ? " voor " + escapeHtml(gemeenteNaam()) : "";
+    vak.innerHTML =
+      '<section class="dossier-overzicht-kop"><p class="dossier-bovenregel">NH-ANP · ONDERWERPEN VOLGEN</p><h2>Dossiers</h2>' +
+      '<p class="uitleg">Er zijn nog geen dossiers' + voor + ". Losse berichten blijven gewoon nieuws; een dossier ontstaat pas als een onderwerp in meerdere afzonderlijke verhalen terugkomt.</p></section>";
     return;
   }
-  const grens = Date.now() - DOSSIER_SLAPEND_DAGEN * 24 * 3600 * 1000;
+
   const actief = alle.filter((d) => dossierLaatst(d) >= grens);
   const ouder = alle.filter((d) => dossierLaatst(d) < grens);
-  vak.innerHTML = `
-    <h2>Dossiers</h2>
-    <p class="uitleg">Onderwerpen waar vaak over is bericht, het dossier dat het laatst een bericht of agendapunt kreeg bovenaan. Een dossier blijft altijd bestaan; na 14 dagen verdwijnt alleen de tekst van een bericht.</p>
-    <ul class="dossier-lijst">${actief.map(dossierKaartHtml).join("")}</ul>
-    ${ouder.length ? `<details class="dossier-ouder"><summary>Oudere dossiers (${ouder.length})</summary><ul class="dossier-lijst">${ouder.map(dossierKaartHtml).join("")}</ul></details>` : ""}`;
+  vak.innerHTML =
+    '<section class="dossier-overzicht-kop">' +
+      '<p class="dossier-bovenregel">NH-ANP · ONDERWERPEN VOLGEN</p>' +
+      "<h2>Dossiers</h2>" +
+      '<p class="uitleg">Een overzicht van onderwerpen waarover meerdere keren is bericht. Open een dossier om de ontwikkelingen in tijdvolgorde te bekijken.</p>' +
+      '<div class="dossier-statistieken"><span><strong>' + actief.length + "</strong> actueel gevolgd</span><span><strong>" + ouder.length + "</strong> oudere dossiers</span></div>" +
+    "</section>" +
+    (actief.length
+      ? '<ul class="dossier-lijst">' + actief.map((d) => dossierKaartHtml(d, false)).join("") + "</ul>"
+      : '<p class="uitleg">Er zijn momenteel geen recent bijgewerkte dossiers.</p>') +
+    (ouder.length
+      ? '<details class="dossier-ouder"><summary><span>Oudere dossiers</span><span class="dossier-ouder-aantal">' + ouder.length + '</span></summary><ul class="dossier-lijst">' +
+          ouder.map((d) => dossierKaartHtml(d, true)).join("") + "</ul></details>"
+      : "") +
+    '<p class="dossier-bewaar-uitleg">Oudere dossiers worden niet verwijderd. Ze blijven hier beschikbaar; alleen de indeling tussen actueel en ouder verandert.</p>';
 }
 
 // --- bronstatus: doen de bronnen het nog? -------------------------------------------
