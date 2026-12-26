@@ -269,6 +269,7 @@ function valtNaStart(datum, startVanaf) {
 function beperkStaat(staat) {
   const beperk = (object) => Object.fromEntries(Object.entries(object || {}).sort((a, b) => String(b[1]).localeCompare(String(a[1]))).slice(0, BEWAAR_VERWERKT));
   return {
+    startVanaf: staat.startVanaf,
     rechtspraakVerwerkt: beperk(staat.rechtspraakVerwerkt),
     kamerVerwerkt: beperk(staat.kamerVerwerkt),
   };
