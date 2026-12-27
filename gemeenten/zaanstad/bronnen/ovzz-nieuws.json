@@ -1,0 +1,24 @@
+{
+  "id": "ovzz-nieuws",
+  "lijst": "nieuws",
+  "volgorde": 660,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "BED",
+    "herkomst": "organisatie",
+    "prio": 4,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "OVZZ",
+    "categorie": "lokaal",
+    "type": "wp-rest",
+    "url": "https://ovzz.nl/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt",
+    "ontdekUrl": "https://ovzz.nl/nieuws/",
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-27; platform WordPress; gekozen uit 5 werkende methodes door Gemini: De wp-rest methode heeft de hoogste score (90/100), levert de meeste berichten (20) en gebruikt een stabiele WordPress API..",
+    "eersteRun": {
+      "issue": 105,
+      "sinds": "2026-12-27"
+    }
+  }
+}

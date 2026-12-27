@@ -1,0 +1,39 @@
+{
+  "id": "de-bieb-zaanstreek",
+  "lijst": "agenda",
+  "volgorde": 650,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "CUL",
+    "herkomst": "organisatie",
+    "prio": 4,
+    "herschrijf": true,
+    "agendaFilter": "eerste-of-jubileum"
+  },
+  "scraper": {
+    "naam": "De Bieb voor de Zaanstreek",
+    "categorie": "lokaal",
+    "type": "gemini-recept",
+    "url": "https://debieb.op-shop.nl/",
+    "soort": "agenda",
+    "selectors": {
+      "itemSelector": "article.product-row",
+      "titelSelector": "h3 a",
+      "linkSelector": "h3 a",
+      "datumSelector": null,
+      "datumAttribuut": null,
+      "samenvattingSelector": "p",
+      "fotoSelector": "img",
+      "fotoAttribuut": "src"
+    },
+    "paginering": {
+      "soort": "patroon",
+      "patroon": "https://debieb.op-shop.nl/?page={n}"
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-27; gekozen uit 2 werkende methodes door Gemini: K2 levert schonere titels zonder dubbele tekstherhaling in vergelijking met K1, en haalt net als K1 alle berichten en datums correct op..",
+    "eersteRun": {
+      "issue": 105,
+      "sinds": "2026-12-27"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "cultuurbedrijf-zaanstad",
+  "lijst": "nieuws",
+  "volgorde": 640,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "CUL",
+    "herkomst": "organisatie",
+    "prio": 4,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "Cultuurbedrijf Zaanstad (FluXus)",
+    "categorie": "lokaal",
+    "type": "wp-rest",
+    "url": "https://www.fluxus.nl/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt",
+    "ontdekUrl": "https://www.fluxus.nl/nieuws/",
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-27; platform WordPress; gekozen uit 3 werkende methodes door Gemini: De wp-rest API heeft de hoogste score, vindt 100% van de berichten op de pagina, levert meer berichten op dan de RSS-feed en heeft betere datumbedekking dan de Gemini-receptmethode..",
+    "eersteRun": {
+      "issue": 105,
+      "sinds": "2026-12-27"
+    }
+  }
+}
