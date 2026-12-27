@@ -1,0 +1,25 @@
+{
+  "id": "de-pelikaan",
+  "lijst": "nieuws",
+  "volgorde": 700,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "ALG",
+    "herkomst": "organisatie",
+    "prio": 4,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "Buurtcentrum De Pelikaan",
+    "categorie": "lokaal",
+    "type": "wp-rest",
+    "url": "https://buurtcentrumdepelikaan.nl/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt",
+    "ontdekUrl": "https://buurtcentrumdepelikaan.nl/",
+    "detailSelector": "div.elementor-widget-container",
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-27; platform WordPress; gekozen uit 4 werkende methodes door Gemini: K1 (wp-rest) heeft de hoogste score, vindt alle berichten op de pagina en biedt betrouwbare datums en voldoende tekst via de officiële WordPress API..",
+    "eersteRun": {
+      "issue": 106,
+      "sinds": "2026-12-27"
+    }
+  }
+}

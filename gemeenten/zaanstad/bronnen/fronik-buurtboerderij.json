@@ -1,0 +1,30 @@
+{
+  "id": "fronik-buurtboerderij",
+  "lijst": "nieuws",
+  "volgorde": 710,
+  "dekking": "zaanstad",
+  "profiel": {
+    "rubriek": "ALG",
+    "herkomst": "organisatie",
+    "prio": 4,
+    "herschrijf": true
+  },
+  "scraper": {
+    "naam": "Fronik Buurtboerderij",
+    "categorie": "lokaal",
+    "type": "wp-rest",
+    "url": "https://www.fronikboerderij.nl/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt",
+    "ontdekUrl": "https://www.fronikboerderij.nl/",
+    "detailSelector": "#main",
+    "foto": {
+      "route": "detail-afbeelding",
+      "dekking": 1,
+      "gemeten": "2026-12-27"
+    },
+    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-27; platform WordPress; gekozen uit 4 werkende methodes door Gemini: K1 (wp-rest) heeft de hoogste score (88/100) en levert met 20 berichten de meeste resultaten op via een stabiele WordPress API, terwijl alle datums correct worden gevonden.; foto's via route \"detail-afbeelding\" (foto.route).",
+    "eersteRun": {
+      "issue": 106,
+      "sinds": "2026-12-27"
+    }
+  }
+}
