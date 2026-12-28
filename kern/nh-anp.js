@@ -502,7 +502,7 @@ async function draaiBinnenRun(deps) {
     status.gemini = { dag: quotaDag, gebruikt: 0, wachtTot };
   }
 
-  const regionaal = bronnen.filter((b) => b.categorie !== "landelijk");
+  const regionaal = bronnen.filter((b) => b.categorie !== "landelijk" && b.type !== "rechtspraak-api");
   const teScrapen = regionaal.filter((b) => isAanDeBeurt(b, status, nu, inst.alles));
   console.log(
     `${teScrapen.length} van ${regionaal.length} regionale bronnen aan de beurt` +
@@ -536,15 +536,18 @@ async function draaiBinnenRun(deps) {
   const detailDiagnostiekPerBron = {}; // bestaande statistieken van artikelpagina's, per fase
   const verwerkingsDiagnostiekPerBron = {}; // aantallen per stap in de nieuwsverwerking
   for (const bron of teScrapen) verwerkingsDiagnostiekPerBron[bron.id] = {};
+  if (gemeentenModule.STANDAARD_GEMEENTE === "regio" && !deps.scrape) {
+    for (const id of ["rechtspraak-noord-holland", "raad-van-state"]) verwerkingsDiagnostiekPerBron[id] = {};
+  }
   const meetVerwerkingsfase = (fase, items) => {
     const aantallen = {};
     for (const item of items || []) {
       if (!item || !item.bronId) continue;
       aantallen[item.bronId] = (aantallen[item.bronId] || 0) + 1;
     }
-    for (const bron of teScrapen) {
-      const diagnose = verwerkingsDiagnostiekPerBron[bron.id] || (verwerkingsDiagnostiekPerBron[bron.id] = {});
-      diagnose[fase] = aantallen[bron.id] || 0;
+    for (const id of Object.keys(verwerkingsDiagnostiekPerBron)) {
+      const diagnose = verwerkingsDiagnostiekPerBron[id] || (verwerkingsDiagnostiekPerBron[id] = {});
+      diagnose[fase] = aantallen[id] || 0;
     }
   };
   const voegDetailDiagnostiekToe = (fase, resultaat) => {
@@ -622,6 +625,37 @@ async function draaiBinnenRun(deps) {
     runLog.tel("bronnen", "nieuwePogingGelukt", gelukt);
     runLog.regel("bronnen", `Nieuwe poging na een tijdelijke fout: ${gelukt} van ${ids.size} bron(nen) leverden nu wel iets op.`);
   }
+  // De officiële Rechtspraak-API verzamelt uitspraken vóór de nieuwsfilters en Gemini.
+  // De juridische lijst blijft apart opgeslagen; alleen lokaal relevante rechtbank- en RvS-zaken
+  // worden als ruwe nieuwsberichten aan dezelfde verwerking toegevoegd.
+  let officieleBronnenUit = null;
+  if (gemeentenModule.STANDAARD_GEMEENTE === "regio" && !deps.scrape) {
+    try {
+      officieleBronnenUit = await officieleBronnen.verzamelOfficieleBronnen({
+        nu,
+        gemeenten: gemeentenModule.gemeentenMenu(),
+        staat: await leesJson("officiele-bronnen-staat.json", {}),
+        recht: await leesJson("recht.json", { items: [] }),
+      });
+      await schrijfJson("officiele-bronnen-staat.json", officieleBronnenUit.staat);
+      await schrijfJson("recht.json", officieleBronnenUit.recht);
+      const uitspraakNieuws = Array.isArray(officieleBronnenUit.uitspraakNieuwsberichten)
+        ? officieleBronnenUit.uitspraakNieuwsberichten
+        : [];
+      ruwe.push(...uitspraakNieuws);
+      samenvatting.officieleBronnen = officieleBronnenUit.statistiek;
+      runLog.zet("officiele-bronnen", "statistiek", officieleBronnenUit.statistiek);
+      console.log("Officiële Rechtspraak-bronnen: " + JSON.stringify({
+        rechtbankNoordHollandNieuws: officieleBronnenUit.statistiek.rechtbankNoordHollandNieuws,
+        raadVanStateNieuws: officieleBronnenUit.statistiek.raadVanStateNieuws,
+        nieuwsitemsVoorVerwerking: uitspraakNieuws.length,
+      }));
+    } catch (fout) {
+      officieleBronnenUit = null;
+      console.error("Officiële Rechtspraak-bronnen mislukten (NH-ANP gaat door zonder deze uitspraken): " + (fout.stack || fout.message));
+    }
+  }
+
   meetVerwerkingsfase("opgehaald", ruwe);
   logDuur(startScrapen, `Scrapen van ${teScrapen.length} bronnen`);
   if (teScrapen.some((b) => eersteGezien.isEersteGezien(b))) {
@@ -1111,6 +1145,30 @@ async function draaiBinnenRun(deps) {
     for (const [naam, waarde] of Object.entries(uit.stats)) runLog.zet("agenda-stap", naam, waarde);
   } catch (fout) {
     console.error(`Agenda-signalering mislukte (de berichten blijven staan, agendapunten volgen later): ${fout.stack || fout.message}`);
+  }
+
+  // Rechtspraak-items gebruiken de kop-only AI-modus en hebben daarom geen agenda-invoer.
+  // Bewaar hun volledige API-tekst apart, zodat de nieuwskaart de uitspraaktekst kan tonen.
+  try {
+    const rechtspraakTeksten = nieuwe
+      .filter((n) => n.archief && n.record && n.record.url && n.archief.tekst)
+      .map((n) => ({
+        k: `n:${n.record.url}`,
+        url: n.record.url,
+        bron: n.record.bronNaam || null,
+        versie: n.record.versie || 1,
+        methode: "rechtspraak-api",
+        kop: n.record.kop || n.archief.titel,
+        datum: n.archief.gepubliceerdOp || n.archief.publicatieDag,
+        tekst: n.archief.tekst,
+      }));
+    if (rechtspraakTeksten.length) {
+      await tekstarchief.voegToe(path.join(gedeeld.DATA_MAP, "teksten"), rechtspraakTeksten, {
+        vandaag: kalenderdagAmsterdam(nu.toISOString()),
+      });
+    }
+  } catch (fout) {
+    console.warn(`Volledige Rechtspraak-teksten archiveren mislukte (de nieuwsberichten blijven staan): ${fout.message}`);
   }
 
   logFase("NH-ANP 6 — Dubbel nieuws");
@@ -1754,25 +1812,10 @@ async function draaiBinnenRun(deps) {
   // Samengestelde berichten (alleen in modus "aan") erbij; voegBerichtenSamen sorteert en kapt af.
   if (samenRecords.length || besluitRecords.length || verslagRecords.length) records = wire.voegBerichtenSamen(records, [...samenRecords, ...besluitRecords, ...verslagRecords], nu);
 
-  // De bijzondere landelijke bronnen draaien alleen in de bestaande regio-job.
-  // Rechtspraak gaat naar recht.json; Tweede Kamer en Raad van State naar de gewone nieuwsstroom.
-  if (gemeentenModule.STANDAARD_GEMEENTE === "regio" && !deps.scrape) {
-    try {
-      const uit = await officieleBronnen.verzamelOfficieleBronnen({
-        nu,
-        gemeenten: gemeentenModule.gemeentenMenu(),
-        staat: await leesJson("officiele-bronnen-staat.json", {}),
-        recht: await leesJson("recht.json", { items: [] }),
-      });
-      await schrijfJson("officiele-bronnen-staat.json", uit.staat);
-      await schrijfJson("recht.json", uit.recht);
-      if (uit.nieuwsrecords.length) records = wire.voegBerichtenSamen(records, uit.nieuwsrecords, nu);
-      samenvatting.officieleBronnen = uit.statistiek;
-      runLog.zet("officiele-bronnen", "statistiek", uit.statistiek);
-      console.log("Bijzondere landelijke bronnen: " + JSON.stringify(uit.statistiek));
-    } catch (fout) {
-      console.error("Bijzondere landelijke bronnen mislukten (de gewone nieuwsdienst gaat door): " + (fout.stack || fout.message));
-    }
+  // Tweede Kamer-berichten houden hun bestaande verwerking; de rechtspraak-items zijn
+  // hierboven al vóór de normale filters en Gemini aan de nieuwsverwerking aangeboden.
+  if (officieleBronnenUit && officieleBronnenUit.nieuwsrecords.length) {
+    records = wire.voegBerichtenSamen(records, officieleBronnenUit.nieuwsrecords, nu);
   }
 
   const gegenereerdOp = nu.toISOString();

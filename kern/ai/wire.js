@@ -821,6 +821,9 @@ function maakBerichtRecord(b, profiel, versie, tekst, nu, opties = {}) {
   if (b.vraag) record.vraag = b.vraag; // schriftelijke vragen (scrapers/schriftelijke-vragen.js): status gesteld of beantwoord
   if (b.camera) record.camera = b.camera; // cameratoezicht (scrapers/camera.js); de reeks staat in data/camera/reeksen.json
   if (b.strekking) record.strekking = b.strekking;
+  if (Array.isArray(b.gemeenten)) record.gemeenten = [...new Set(b.gemeenten.filter((x) => typeof x === "string" && x))];
+  if (typeof b.ecli === "string" && b.ecli) record.ecli = b.ecli;
+  if (typeof b.documentSoort === "string" && b.documentSoort) record.documentSoort = b.documentSoort;
   if (b.vasteRubriek) {
     record.rubriek = b.vasteRubriek;
     record.tagBron = "bron";
@@ -957,7 +960,20 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
     }
 
     const record = maakBerichtRecord(b, profiel, versie, tekst, nu);
-    nieuwe.push({ record, invoer: maakInvoer(record, b, profiel, tekst), agenda: maakAgendaInvoer(record, b, volledig) });
+    const archief = ["rechtspraak-noord-holland", "raad-van-state"].includes(b.bronId)
+      ? {
+          titel: b.titel || "",
+          tekst: volledig,
+          gepubliceerdOp: b.gepubliceerdOp || "",
+          publicatieDag: publicatieDagVan(b),
+        }
+      : null;
+    nieuwe.push({
+      record,
+      invoer: maakInvoer(record, b, profiel, tekst),
+      agenda: maakAgendaInvoer(record, b, volledig),
+      ...(archief ? { archief } : {}),
+    });
   }
 
   if (bestaand.length === 0) {

@@ -38,7 +38,7 @@ const STANDAARD_GEMEENTE = process.env.NHANP_GEMEENTE || "zaanstad";
 
 // Bronnen met een eigen scraper of eigen verwerking. "Bron herstellen" en de bronvalidatie
 // laten deze met rust: die zijn geen standaard recept dat een AI kan verbeteren.
-const EIGEN_SCRAPER_TYPES = new Set(["ibabs-dashboard", "moties", "schriftelijke-vragen", "camera", "stroomstoringen", "ted", "tenderned"]);
+const EIGEN_SCRAPER_TYPES = new Set(["ibabs-dashboard", "moties", "schriftelijke-vragen", "camera", "stroomstoringen", "ted", "tenderned", "rechtspraak-api"]);
 
 function gemeenteIds() {
   if (!fs.existsSync(GEMEENTEN_MAP)) return [];

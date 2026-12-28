@@ -1,8 +1,9 @@
 "use strict";
 
 // Bijzondere landelijke bronnen. Deze module wordt alleen vanuit de regionale run aangeroepen.
-// Rechtspraak wordt apart opgeslagen; alleen Raad-van-State-uitspraken over ANHP-gemeenten
-// worden daarnaast als normaal nieuwsrecord teruggegeven.
+// Rechtspraak wordt apart opgeslagen; lokaal relevante uitspraken van Rechtbank Noord-Holland
+// en Raad van State worden daarnaast als ruwe nieuwsberichten aan de normale verwerking gegeven.
+// Tweede Kamer-berichten behouden hun bestaande recordroute.
 
 const cheerio = require("cheerio");
 const gemeentenModule = require("../basis/gemeenten");
@@ -19,6 +20,7 @@ const RECHTSPRAAK_INDEX_MAX = 1000;
 const KAMER_INDEX_MAX = 250;
 const KAMER_MAX_PAGINAS = 4;
 const MAX_TEKST = 18000;
+const MAX_RECHTSPRAAK_NIEUWSTEKST = 150_000;
 const MAX_PDF_BYTES = 12 * 1024 * 1024;
 const BEWAAR_RECHT = 1200;
 const BEWAAR_VERWERKT = 12000;
@@ -189,6 +191,23 @@ function maakNieuwsRecord({ url, titel, tekst, gepubliceerdOp, bronId, bronNaam,
   if (ecli) record.ecli = ecli;
   if (soort) record.documentSoort = soort;
   return record;
+}
+
+function maakUitspraakNieuwsBericht({ url, titel, tekst, gepubliceerdOp, bronId, bronNaam, gemeenten, ecli }, nu) {
+  const inhoud = String(tekst || titel || "").replace(/\s+/g, " ").trim().slice(0, MAX_RECHTSPRAAK_NIEUWSTEKST);
+  return {
+    url,
+    titel,
+    samenvatting: inhoud,
+    gepubliceerdOp: isoDatum(gepubliceerdOp, nu.toISOString()),
+    bronId,
+    bronNaam,
+    geenAi: true,
+    vasteRubriek: "REC",
+    gemeenten: [...new Set(gemeenten || [])],
+    ecli,
+    documentSoort: "Uitspraak",
+  };
 }
 
 function rechtspraakUrl(ecli) {
@@ -416,24 +435,27 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
       const plaatsen = vindProvinciePlaatsen(zoektekst, gemeenten);
       const gekoppeldeGemeenten = vindANHPGemeenten(zoektekst, gemeenten);
       const rechtbankNoordHolland = basis.instantie === "Rechtbank Noord-Holland";
+      const raadVanState = isRaadVanState(basis);
       if (plaatsen.length || rechtbankNoordHolland) {
         const item = maakRechtItem(uitspraak, plaatsen.length ? plaatsen : ["Noord-Holland"], gekoppeldeGemeenten);
         recht.set(item.ecli, item);
-        if (item.raadVanState && gekoppeldeGemeenten.length) {
+        // Uitspraken gaan als normale nieuws-invoer door de nieuwsfilters en Gemini.
+        // Alleen zaken die aan een NH-ANP-gemeente zijn gekoppeld, worden nieuws.
+        if (gekoppeldeGemeenten.length && (raadVanState || rechtbankNoordHolland)) {
           const datum = item.datumPublicatie || item.datumUitspraak || nu.toISOString();
-          statistiek.raadVanStateNieuws++;
-          statistiek.nieuwsrecords.push(maakNieuwsRecord({
+          const isRvs = item.raadVanState;
+          statistiek.uitspraakNieuwsberichten.push(maakUitspraakNieuwsBericht({
             url: item.url,
             titel: item.titel,
-            tekst: item.samenvatting || uitspraak.tekst,
+            tekst: uitspraak.tekst || uitspraak.samenvatting,
             gepubliceerdOp: datum,
-            bronId: "raad-van-state",
-            bronNaam: "Raad van State",
+            bronId: isRvs ? "raad-van-state" : "rechtspraak-noord-holland",
+            bronNaam: isRvs ? "Raad van State" : "Rechtbank Noord-Holland",
             gemeenten: gekoppeldeGemeenten,
             ecli: item.ecli,
-            soort: "Uitspraak",
-            rubriek: "REC",
           }, nu));
+          if (isRvs) statistiek.raadVanStateNieuws++;
+          else statistiek.rechtbankNoordHollandNieuws++;
         }
       }
       staat.rechtspraakVerwerkt[basis.ecli] = basis.gewijzigdOp || "onbekend";
@@ -545,6 +567,8 @@ async function verzamelOfficieleBronnen(opties = {}) {
     rechtspraakOudGenegeerd: 0,
     rechtspraakFouten: [],
     raadVanStateNieuws: 0,
+    rechtbankNoordHollandNieuws: 0,
+    uitspraakNieuwsberichten: [],
     tweedeKamerIndex: 0,
     tweedeKamerNieuw: 0,
     tweedeKamerVerwerkt: 0,
@@ -565,6 +589,7 @@ async function verzamelOfficieleBronnen(opties = {}) {
     staat: beperkStaat(staat),
     recht: { gegenereerdOp: nu.toISOString(), items: rechtItems },
     nieuwsrecords: statistiek.nieuwsrecords,
+    uitspraakNieuwsberichten: statistiek.uitspraakNieuwsberichten,
     statistiek: {
       rechtspraakIndex: statistiek.rechtspraakIndex,
       rechtspraakNieuw: statistiek.rechtspraakNieuw,
@@ -572,6 +597,7 @@ async function verzamelOfficieleBronnen(opties = {}) {
       rechtspraakOudGenegeerd: statistiek.rechtspraakOudGenegeerd,
       rechtspraakFouten: statistiek.rechtspraakFouten.slice(0, 8),
       raadVanStateNieuws: statistiek.raadVanStateNieuws,
+      rechtbankNoordHollandNieuws: statistiek.rechtbankNoordHollandNieuws,
       tweedeKamerIndex: statistiek.tweedeKamerIndex,
       tweedeKamerNieuw: statistiek.tweedeKamerNieuw,
       tweedeKamerVerwerkt: statistiek.tweedeKamerVerwerkt,
