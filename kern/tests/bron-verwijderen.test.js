@@ -64,6 +64,8 @@ test("verwijderbaar: eigen scrapers, signalering, bronnen met een rol en bronnen
   assert.match(reden("bestaat-niet"), /staat niet in de bronbestanden/);
   assert.equal(reden("nh-actueel"), null);
   assert.equal(reden("zaanstad-hoorzittingen"), null);
+  assert.match(reden("rechtspraak-noord-holland"), /eigen scraper/);
+  assert.match(reden("raad-van-state"), /eigen scraper/);
 });
 
 test("verwijderbaar: een signaleringsbron die een gebruiker toevoegde (geen rol) mag weg, de eigen signalering van NH-ANP niet", () => {
@@ -178,7 +180,7 @@ test("verwijderen: gaat de controle achteraf mis, dan is alles teruggezet", () =
 test("verwijderen: meerdere bronnen, dubbele id's tellen één keer", () => {
   const o = omgeving();
   const uit = o.verwijder.verwijderBronnen(["nh-actueel", "nh-actueel", "bekendmakingen", "rechtspraak-noord-holland"]);
-  assert.deepEqual(uit.map((u) => `${u.id}:${u.status}`), ["nh-actueel:verwijderd", "bekendmakingen:geweigerd", "rechtspraak-noord-holland:verwijderd"]);
+  assert.deepEqual(uit.map((u) => `${u.id}:${u.status}`), ["nh-actueel:verwijderd", "bekendmakingen:geweigerd", "rechtspraak-noord-holland:geweigerd"]);
   assert.deepEqual(o.valideerBronnen(o.gemeenten.gewoneBronnenAlle()), []);
 });
 
@@ -272,11 +274,11 @@ test("script: verwijdert direct, schrijft de uitkomst en de uitvoer voor de work
   assert.deepEqual(o.valideerBronnen(o.gemeenten.gewoneBronnenAlle()), []);
 
   // Alles gelukt: de workflow sluit het issue.
-  const alles = draaiScript(o, { VERWIJDER_BRONNEN: "rechtspraak-noord-holland" });
+  const alles = draaiScript(o, { VERWIJDER_BRONNEN: "nh-cultuur" });
   assert.equal(alles.status, 0);
   assert.match(alles.uitvoer, /alles_gelukt=true/);
-  assert.match(alles.uitvoer, /bronnen=rechtspraak-noord-holland/);
-  assert.ok(!fs.existsSync(bestand("rechtspraak-noord-holland")));
+  assert.match(alles.uitvoer, /bronnen=nh-cultuur/);
+  assert.ok(!fs.existsSync(bestand("nh-cultuur")));
 });
 
 test("script: uit het formulier (issue) en een geweigerde bron verandert niets en geeft een foutcode", () => {
