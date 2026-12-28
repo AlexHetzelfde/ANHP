@@ -311,10 +311,12 @@ test("Tweede Kamer gebruikt de gekozen DocumentPublicatie-resource en kan HTML u
   assert.ok(!urls.some((url) => url.endsWith("/Document/" + docId + "/resource")));
 });
 
-test("regionale verzamelaar bewaart Rechtspraak apart en geeft alleen RvS en Tweede Kamer door als nieuws", async () => {
+test("officiële Rechtspraak-API levert lokale RBNH- en RvS-uitspraken aan de nieuwsverwerking; andere RBNH-zaken blijven alleen in Recht", async () => {
   const ecliRvs = "ECLI:NL:RVS:2026:4321";
-  const ecliRbnho = "ECLI:NL:RBNHO:2026:1234";
+  const ecliRbnhoLokaal = "ECLI:NL:RBNHO:2026:1234";
+  const ecliRbnhoNietLokaal = "ECLI:NL:RBNHO:2026:1235";
   const docId = "12345678-1234-1234-1234-123456789abc";
+  const maakFeed = (...items) => "<feed>" + items.map((x) => x.replace("<feed>", "").replace("</feed>", "")).join("") + "</feed>";
   const fetchFn = async (url) => {
     const u = new URL(url);
     if (u.pathname.endsWith("/uitspraken/zoeken")) {
@@ -323,16 +325,22 @@ test("regionale verzamelaar bewaart Rechtspraak apart en geeft alleen RvS en Twe
         return response(atom(ecliRvs, "Bestemmingsplan Zaandam", "Woningbouw in Zaandam."));
       }
       if (creator.endsWith("Rechtbank_Noord-Holland")) {
-        return response(atom(ecliRbnho, "Vergunning Heemskerk", "Een omgevingsvergunning in Heemskerk."));
+        return response(maakFeed(
+          atom(ecliRbnhoLokaal, "Vergunning Zaandam", "Een omgevingsvergunning in Zaandam."),
+          atom(ecliRbnhoNietLokaal, "Vergunning Heemskerk", "Een omgevingsvergunning in Heemskerk.")
+        ));
       }
       return response("<feed></feed>");
     }
     if (u.pathname.endsWith("/uitspraken/content")) {
       const ecli = u.searchParams.get("id");
       if (ecli === ecliRvs) {
-        return response("<uitspraak><dcterms:title>Bestemmingsplan Zaandam</dcterms:title><dcterms:creator>Raad van State</dcterms:creator><dcterms:abstract>Woningbouw in Zaandam.</dcterms:abstract></uitspraak>");
+        return response("<uitspraak><dcterms:title>Bestemmingsplan Zaandam</dcterms:title><dcterms:creator>Raad van State</dcterms:creator><dcterms:abstract>Woningbouw in Zaandam.</dcterms:abstract><uitspraaktekst>De volledige uitspraaktekst over de woningen in Zaandam.</uitspraaktekst></uitspraak>");
       }
-      return response("<uitspraak><dcterms:title>Vergunning Heemskerk</dcterms:title><dcterms:creator>Rechtbank Noord-Holland</dcterms:creator><dcterms:abstract>Omgevingsvergunning in Heemskerk.</dcterms:abstract></uitspraak>");
+      if (ecli === ecliRbnhoLokaal) {
+        return response("<uitspraak><dcterms:title>Vergunning Zaandam</dcterms:title><dcterms:creator>Rechtbank Noord-Holland</dcterms:creator><dcterms:abstract>Een omgevingsvergunning in Zaandam.</dcterms:abstract><uitspraaktekst>De volledige uitspraaktekst over de vergunning in Zaandam.</uitspraaktekst></uitspraak>");
+      }
+      return response("<uitspraak><dcterms:title>Vergunning Heemskerk</dcterms:title><dcterms:creator>Rechtbank Noord-Holland</dcterms:creator><dcterms:abstract>Omgevingsvergunning in Heemskerk.</dcterms:abstract><uitspraaktekst>De volledige uitspraaktekst over de vergunning in Heemskerk.</uitspraaktekst></uitspraak>");
     }
     if (u.pathname.endsWith("/Document")) {
       return response(JSON.stringify({ value: [{
@@ -357,15 +365,33 @@ test("regionale verzamelaar bewaart Rechtspraak apart en geeft alleen RvS en Twe
   const uit = await bronnen.verzamelOfficieleBronnen({
     nu: new Date("2026-12-26T12:00:00.000Z"),
     gemeenten: [{ id: "zaanstad", naam: "Zaanstad", plaatsen: ["Zaandam"] }],
-    staat: { startVanaf: "2026-12-01T00:00:00.000Z" },
+    staat: {
+      startVanaf: "2026-12-01T00:00:00.000Z",
+      // Deze drie uitspraken waren al in het tabblad Recht verwerkt vóór de nieuwe nieuwsroute.
+      rechtspraakVerwerkt: {
+        [ecliRvs]: "2026-12-20T10:00:00.000Z",
+        [ecliRbnhoLokaal]: "2026-12-20T10:00:00.000Z",
+        [ecliRbnhoNietLokaal]: "2026-12-20T10:00:00.000Z",
+      },
+    },
     recht: { items: [] },
     fetchFn,
   });
 
-  assert.equal(uit.recht.items.length, 2);
+  assert.equal(uit.recht.items.length, 3);
   assert.ok(uit.recht.items.some((x) => x.ecli === ecliRvs));
-  assert.ok(uit.recht.items.some((x) => x.ecli === ecliRbnho));
-  assert.deepEqual(uit.nieuwsrecords.map((x) => x.bronId).sort(), ["raad-van-state", "tweede-kamer"]);
-  assert.ok(uit.nieuwsrecords.some((x) => x.rubriek === "REC" && x.ecli === ecliRvs));
+  assert.ok(uit.recht.items.some((x) => x.ecli === ecliRbnhoLokaal));
+  assert.ok(uit.recht.items.some((x) => x.ecli === ecliRbnhoNietLokaal));
+  assert.deepEqual(uit.uitspraakNieuwsberichten.map((x) => x.bronId).sort(), ["raad-van-state", "rechtspraak-noord-holland"]);
+  assert.ok(uit.uitspraakNieuwsberichten.every((x) => x.geenAi === true && x.vasteRubriek === "REC"));
+  assert.ok(uit.uitspraakNieuwsberichten.every((x) => x.samenvatting.includes("De volledige uitspraaktekst")));
+  assert.ok(uit.uitspraakNieuwsberichten.every((x) => x.gemeenten.includes("zaanstad") && x.ecli));
+  assert.ok(!uit.uitspraakNieuwsberichten.some((x) => x.ecli === ecliRbnhoNietLokaal));
+  assert.deepEqual(uit.nieuwsrecords.map((x) => x.bronId), ["tweede-kamer"]);
+  assert.equal(uit.statistiek.raadVanStateNieuws, 1);
+  assert.equal(uit.statistiek.rechtbankNoordHollandNieuws, 1);
+  assert.equal(uit.staat.rechtspraakNieuwsVerwerkt[ecliRvs], "2026-12-20T10:00:00.000Z");
+  assert.equal(uit.staat.rechtspraakNieuwsVerwerkt[ecliRbnhoLokaal], "2026-12-20T10:00:00.000Z");
+  assert.equal(uit.staat.rechtspraakNieuwsVerwerkt[ecliRbnhoNietLokaal], "2026-12-20T10:00:00.000Z");
   assert.ok(uit.nieuwsrecords.some((x) => x.bronId === "tweede-kamer" && x.gemeenten.includes("zaanstad")));
 });

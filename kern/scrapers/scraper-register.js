@@ -54,6 +54,9 @@ const SCRAPER_PER_TYPE = {
   stroomstoringen: scrapeStroomstoringen, // actuele stroomstoringen van Stroomstoringkaart, gefilterd op de plaatsen van bron.plaatsen (alleen NH-ANP)
   moties: scrapeMoties, // moties met stemming en strekking uit het iBabs-rapport "Moties en amendementen" (alleen NH-ANP)
   "schriftelijke-vragen": scrapeSchriftelijkeVragen, // schriftelijke vragen en hun beantwoording uit het iBabs-rapport (alleen NH-ANP)
+  // Sentinel voor interne Rechtspraak-API-profielen. De bron wordt bewust niet via
+  // de generieke scraper uitgevoerd; nh-anp.js sluit categorie "landelijk" uit.
+  "rechtspraak-api": async () => [],
 };
 
 // Elke scraper loopt hier door dezelfde voorzieningen, zodat ze voor élke bron gelden en niet per scraper

@@ -36,7 +36,7 @@ const {
 // De map met de gegevens van de gemeente (data/<gemeente>/). NHANP_DATA_DIR bestaat voor de tests en proefruns.
 const DATA_MAP = require("./gemeenten").dataMap();
 
-const GEEN_TEKSTOPHAAL_TYPES = new Set(["ibabs", "ibabs-dashboard", "moties", "schriftelijke-vragen", "camera", "ted", "tenderned", "stroomstoringen"]);
+const GEEN_TEKSTOPHAAL_TYPES = new Set(["ibabs", "ibabs-dashboard", "moties", "schriftelijke-vragen", "camera", "ted", "tenderned", "stroomstoringen", "rechtspraak-api"]);
 const GEEN_TEKSTOPHAAL_BRONNEN = new Set(["OmgevingsdienstNHN"]);
 const PAGINADATUM_TYPES = new Set(["gemini-recept", "generieke-lijst", "wordpress-html", "json-ld"]);
 const afgeleideAgenda = new Map();

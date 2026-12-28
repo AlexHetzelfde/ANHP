@@ -1,4 +1,5 @@
 {
+  "_uitleg": "Interne bronidentiteit/profiel voor uitspraken die via de officiële Rechtspraak-API worden opgehaald in kern/signalering/officiele-bronnen.js. Dit bestand start geen RSS-scrape.",
   "id": "rechtspraak-noord-holland",
   "lijst": "nieuws",
   "volgorde": 70,
@@ -6,53 +7,11 @@
     "rubriek": "REC",
     "herkomst": "officieel",
     "prio": 3,
-    "herschrijf": true
+    "herschrijf": false
   },
   "scraper": {
-    "naam": "Rechtspraak — Rechtbank Noord-Holland",
-    "categorie": "lokaal",
-    "type": "rss",
-    "url": "https://uitspraken.rechtspraak.nl/rss/?instantie=http%3A%2F%2Fstandaarden.overheid.nl%2Fowms%2Fterms%2FRechtbank_Noord-Holland&instantietype=2",
-    "detailSelector": ".rnl-detail-uitspraaktekst--content",
-    "filterTermen": [
-      "Zaanstad",
-      "Zaandam",
-      "Zaandijk",
-      "Koog aan de Zaan",
-      "Wormerveer",
-      "Krommenie",
-      "Assendelft",
-      "Westzaan",
-      "Wormer",
-      "Wijdewormer",
-      "Jisp",
-      "Neck",
-      "Oostknollendam",
-      "Spijkerboor",
-      "Oostzaan",
-      "Landsmeer",
-      "Den Ilp",
-      "Watergang",
-      "Purmerend",
-      "Edam",
-      "Volendam",
-      "Monnickendam",
-      "Marken",
-      "Katwoude",
-      "Ilpendam",
-      "Broek in Waterland",
-      "Zuiderwoude",
-      "Uitdam",
-      "Middelie",
-      "Warder",
-      "Beets",
-      "Hobrede",
-      "Kwadijk",
-      "Oosthuizen",
-      "Schardam",
-      "Zaanstreek",
-      "Waterland"
-    ],
-    "rustig": true
+    "naam": "Rechtspraak — Rechtbank Noord-Holland (officiële API)",
+    "categorie": "landelijk",
+    "type": "rechtspraak-api"
   }
 }

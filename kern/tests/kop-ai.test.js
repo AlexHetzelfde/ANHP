@@ -30,6 +30,24 @@ test("een motie (geenAi) krijgt de modus kop", () => {
   assert.equal(nieuwe[0].invoer.modus, "kop");
 });
 
+test("een uitspraak uit de officiële API krijgt alleen een AI-kop en bewaart de volledige tekst apart", () => {
+  const volledigeTekst = "De volledige uitspraaktekst over Zaandam en de omgevingsvergunning.";
+  const { nieuwe } = wire.planBerichten({
+    vensterBerichten: [bron({
+      bronId: "rechtspraak-noord-holland",
+      bronNaam: "Rechtbank Noord-Holland",
+      geenAi: true,
+      vasteRubriek: "REC",
+      samenvatting: volledigeTekst,
+    })],
+    nu,
+  });
+  assert.equal(nieuwe[0].invoer.modus, "kop");
+  assert.equal(nieuwe[0].invoer.tekst, volledigeTekst);
+  assert.equal(nieuwe[0].agenda, null);
+  assert.equal(nieuwe[0].archief.tekst, volledigeTekst);
+});
+
 test("de stroomstoringkaart en cameratoezicht krijgen geen AI-kop", () => {
   for (const extra of [{ bronId: "stroomstoringkaart" }, { bronId: "zaanstad-camera", camera: { reeks: "x" } }, { camera: { reeks: "x" } }]) {
     const { nieuwe } = wire.planBerichten({ vensterBerichten: [bron({ url: "https://voorbeeld.nl/" + Math.random(), ...extra })], nu });
