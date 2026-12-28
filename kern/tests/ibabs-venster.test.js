@@ -7,8 +7,8 @@ const wire = require("../ai/wire");
 
 const dagenGeleden = (n) => new Date(Date.now() - n * 86400000).toISOString();
 
-test("elke iBabs-bron krijgt automatisch 7 dagen, andere bronnen niet", () => {
-  for (const type of ["ibabs", "ibabs-dashboard"]) {
+test("iBabs en de Rechtspraak-API krijgen automatisch 7 dagen, andere bronnen niet", () => {
+  for (const type of ["ibabs", "ibabs-dashboard", "rechtspraak-api"]) {
     assert.strictEqual(vensterDagenVoor({ type }), 7);
     assert.ok(binnenVenster(dagenGeleden(6), { type }));
     assert.ok(!binnenVenster(dagenGeleden(9), { type }));

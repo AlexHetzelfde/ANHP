@@ -40,13 +40,13 @@ const ANHP_USER_AGENT = "ANHP/1.0";
 const TZ = "Europe/Amsterdam";
 const MAX_LEEFTIJD_DAGEN = 1;
 
-// iBabs publiceert stukken vaak later dan de datum die erop staat. Elke bron van deze types krijgt daarom
-// automatisch een ruimer venster, ook bronnen die later worden toegevoegd.
-const IBABS_VENSTER_DAGEN = 7;
-const IBABS_VENSTER_TYPES = new Set(["ibabs", "ibabs-dashboard"]);
+// Sommige officiële documenten en iBabs-stukken worden later gevonden dan hun publicatiedatum.
+// Geef die bronnen een ruimer venster. De gewone nieuwsbronnen houden hun standaardvenster van één dag.
+const RUIMER_VENSTER_DAGEN = 7;
+const RUIMER_VENSTER_TYPES = new Set(["ibabs", "ibabs-dashboard", "rechtspraak-api"]);
 
 function vensterDagenVoor(bron) {
-  return bron && IBABS_VENSTER_TYPES.has(bron.type) ? IBABS_VENSTER_DAGEN : MAX_LEEFTIJD_DAGEN;
+  return bron && RUIMER_VENSTER_TYPES.has(bron.type) ? RUIMER_VENSTER_DAGEN : MAX_LEEFTIJD_DAGEN;
 }
 
 function debugDatum() {
