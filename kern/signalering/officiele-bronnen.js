@@ -163,7 +163,7 @@ function parseUitspraak(xml, basis = {}) {
     instantie: eersteNietLeeg(makers, basis.instantie || ""),
     samenvatting: eersteNietLeeg(samenvattingen, basis.samenvatting || ""),
     datumUitspraak: isoDatum(eersteNietLeeg(datumsUitspraak), null),
-    datumPublicatie: isoDatum(eersteNietLeeg(datumsPublicatie), basis.gewijzigdOp || null),
+    datumPublicatie: isoDatum(eersteNietLeeg(datumsPublicatie), null),
     tekst: alles,
   };
 }
@@ -324,6 +324,23 @@ function valtPublicatieDagNaStart(datum, startVanaf) {
   return /^\d{4}-\d{2}-\d{2}$/.test(dag) && /^\d{4}-\d{2}-\d{2}$/.test(startDag) && dag >= startDag;
 }
 
+function kalenderdagAmsterdam(datum) {
+  const d = datum instanceof Date ? datum : new Date(datum);
+  if (!Number.isFinite(d.getTime())) return null;
+  return d.toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
+}
+
+// De Nieuwsdienst neemt alleen echte publicatiedatums (of, als die ontbreken,
+// de datum van de uitspraak) van vandaag en gisteren mee. Een API-wijzigingsdatum
+// mag een ouder dossier nooit opnieuw als actueel nieuws laten verschijnen.
+function binnenRechtspraakNieuwsvenster(datum, nu = new Date()) {
+  const dag = kalenderdagAmsterdam(datum);
+  const vandaag = kalenderdagAmsterdam(nu);
+  if (!dag || !vandaag) return false;
+  const verschil = (Date.parse(vandaag + "T00:00:00Z") - Date.parse(dag + "T00:00:00Z")) / 86400000;
+  return Number.isInteger(verschil) && verschil >= 0 && verschil <= 1;
+}
+
 function beperkStaat(staat) {
   const beperk = (object) => Object.fromEntries(Object.entries(object || {}).sort((a, b) => String(b[1]).localeCompare(String(a[1]))).slice(0, BEWAAR_VERWERKT));
   return {
@@ -455,20 +472,26 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
         // Uitspraken gaan als normale nieuws-invoer door de nieuwsfilters en Gemini.
         // Alleen zaken die aan een NH-ANP-gemeente zijn gekoppeld, worden nieuws.
         if (gekoppeldeGemeenten.length && (raadVanState || rechtbankNoordHolland)) {
-          const datum = item.datumPublicatie || item.datumUitspraak || nu.toISOString();
-          const isRvs = item.raadVanState;
-          statistiek.uitspraakNieuwsberichten.push(maakUitspraakNieuwsBericht({
-            url: item.url,
-            titel: item.titel,
-            tekst: uitspraak.tekst || uitspraak.samenvatting,
-            gepubliceerdOp: datum,
-            bronId: isRvs ? "raad-van-state" : "rechtspraak-noord-holland",
-            bronNaam: isRvs ? "Raad van State" : "Rechtbank Noord-Holland",
-            gemeenten: gekoppeldeGemeenten,
-            ecli: item.ecli,
-          }, nu));
-          if (isRvs) statistiek.raadVanStateNieuws++;
-          else statistiek.rechtbankNoordHollandNieuws++;
+          // Gebruik uitsluitend de echte publicatiedatum, of de uitspraakdatum als
+          // publicatiedatum ontbreekt. De wijzigingsdatum van de API is hiervoor ongeschikt.
+          const nieuwsDatum = uitspraak.datumPublicatie || uitspraak.datumUitspraak || null;
+          if (!binnenRechtspraakNieuwsvenster(nieuwsDatum, nu)) {
+            statistiek.rechtspraakNieuwsBuitenVenster++;
+          } else {
+            const isRvs = item.raadVanState;
+            statistiek.uitspraakNieuwsberichten.push(maakUitspraakNieuwsBericht({
+              url: item.url,
+              titel: item.titel,
+              tekst: uitspraak.tekst || uitspraak.samenvatting,
+              gepubliceerdOp: nieuwsDatum,
+              bronId: isRvs ? "raad-van-state" : "rechtspraak-noord-holland",
+              bronNaam: isRvs ? "Raad van State" : "Rechtbank Noord-Holland",
+              gemeenten: gekoppeldeGemeenten,
+              ecli: item.ecli,
+            }, nu));
+            if (isRvs) statistiek.raadVanStateNieuws++;
+            else statistiek.rechtbankNoordHollandNieuws++;
+          }
         }
       }
       staat.rechtspraakVerwerkt[basis.ecli] = basis.gewijzigdOp || "onbekend";
@@ -579,6 +602,7 @@ async function verzamelOfficieleBronnen(opties = {}) {
     rechtspraakNieuw: 0,
     rechtspraakVerwerkt: 0,
     rechtspraakOudGenegeerd: 0,
+    rechtspraakNieuwsBuitenVenster: 0,
     rechtspraakFouten: [],
     raadVanStateNieuws: 0,
     rechtbankNoordHollandNieuws: 0,
@@ -609,6 +633,7 @@ async function verzamelOfficieleBronnen(opties = {}) {
       rechtspraakNieuw: statistiek.rechtspraakNieuw,
       rechtspraakVerwerkt: statistiek.rechtspraakVerwerkt,
       rechtspraakOudGenegeerd: statistiek.rechtspraakOudGenegeerd,
+      rechtspraakNieuwsBuitenVenster: statistiek.rechtspraakNieuwsBuitenVenster,
       rechtspraakFouten: statistiek.rechtspraakFouten.slice(0, 8),
       raadVanStateNieuws: statistiek.raadVanStateNieuws,
       rechtbankNoordHollandNieuws: statistiek.rechtbankNoordHollandNieuws,
@@ -628,6 +653,7 @@ module.exports = {
   vanafVoorZoekvenster,
   valtNaStart,
   valtPublicatieDagNaStart,
+  binnenRechtspraakNieuwsvenster,
   RECHTSPRAAK_INSTANTIES,
   bouwKamerQuery,
   bevatTerm,

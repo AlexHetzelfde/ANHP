@@ -7,12 +7,15 @@ const wire = require("../ai/wire");
 
 const dagenGeleden = (n) => new Date(Date.now() - n * 86400000).toISOString();
 
-test("iBabs en de Rechtspraak-API krijgen automatisch 7 dagen, andere bronnen niet", () => {
-  for (const type of ["ibabs", "ibabs-dashboard", "rechtspraak-api"]) {
+test("alleen iBabs krijgt 7 dagen; Rechtspraak volgt het gewone nieuwsvenster van vandaag en gisteren", () => {
+  for (const type of ["ibabs", "ibabs-dashboard"]) {
     assert.strictEqual(vensterDagenVoor({ type }), 7);
     assert.ok(binnenVenster(dagenGeleden(6), { type }));
     assert.ok(!binnenVenster(dagenGeleden(9), { type }));
   }
+  assert.strictEqual(vensterDagenVoor({ type: "rechtspraak-api" }), 1);
+  assert.ok(binnenVenster(dagenGeleden(1), { type: "rechtspraak-api" }));
+  assert.ok(!binnenVenster(dagenGeleden(2), { type: "rechtspraak-api" }));
   assert.ok(!binnenVenster(dagenGeleden(4), { type: "rss" }));
 });
 
