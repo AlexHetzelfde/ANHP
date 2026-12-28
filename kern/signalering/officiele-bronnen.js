@@ -295,6 +295,9 @@ function initialiseerStaat(staat, nu = new Date()) {
     // De allereerste regionale run is het nulpunt: geen historische startvulling.
     startVanaf: opgeslagenStart || nu.toISOString(),
     rechtspraakVerwerkt: basis.rechtspraakVerwerkt && typeof basis.rechtspraakVerwerkt === "object" ? { ...basis.rechtspraakVerwerkt } : {},
+    // Aparte markering: oudere Rechtspraak-items kunnen al in het juridische overzicht staan
+    // maar nog niet via de nieuwe API-route aan de Nieuwsdienst zijn aangeboden.
+    rechtspraakNieuwsVerwerkt: basis.rechtspraakNieuwsVerwerkt && typeof basis.rechtspraakNieuwsVerwerkt === "object" ? { ...basis.rechtspraakNieuwsVerwerkt } : {},
     kamerVerwerkt: basis.kamerVerwerkt && typeof basis.kamerVerwerkt === "object" ? { ...basis.kamerVerwerkt } : {},
   };
 }
@@ -326,6 +329,7 @@ function beperkStaat(staat) {
   return {
     startVanaf: staat.startVanaf,
     rechtspraakVerwerkt: beperk(staat.rechtspraakVerwerkt),
+    rechtspraakNieuwsVerwerkt: beperk(staat.rechtspraakNieuwsVerwerkt),
     kamerVerwerkt: beperk(staat.kamerVerwerkt),
   };
 }
@@ -413,8 +417,16 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
     }
   }
 
+  const isNieuwsInstantie = (item) =>
+    item.instantie === "Rechtbank Noord-Holland" || isRaadVanState(item);
   const nieuw = [...kandidaten.values()]
-    .filter((item) => (staat.rechtspraakVerwerkt[item.ecli] || "") !== (item.gewijzigdOp || "onbekend"))
+    .filter((item) => {
+      const versie = item.gewijzigdOp || "onbekend";
+      const alVoorRechtVerwerkt = (staat.rechtspraakVerwerkt[item.ecli] || "") === versie;
+      const alVoorNieuwsVerwerkt = (staat.rechtspraakNieuwsVerwerkt[item.ecli] || "") === versie;
+      // Backfill één keer uitspraken die al in Recht stonden toen de RSS-route werd vervangen.
+      return !alVoorRechtVerwerkt || (isNieuwsInstantie(item) && !alVoorNieuwsVerwerkt);
+    })
     .sort((a, b) => String(b.gewijzigdOp).localeCompare(String(a.gewijzigdOp)))
     .slice(0, RECHTSPRAAK_MAX_PER_RUN);
 
@@ -427,6 +439,7 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
       const publicatieMoment = uitspraak.datumPublicatie || uitspraak.datumUitspraak || basis.gewijzigdOp;
       if (!valtPublicatieDagNaStart(publicatieMoment, staat.startVanaf)) {
         staat.rechtspraakVerwerkt[basis.ecli] = basis.gewijzigdOp || "onbekend";
+        if (isNieuwsInstantie(basis)) staat.rechtspraakNieuwsVerwerkt[basis.ecli] = basis.gewijzigdOp || "onbekend";
         statistiek.rechtspraakVerwerkt++;
         statistiek.rechtspraakOudGenegeerd++;
         continue;
@@ -459,6 +472,7 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
         }
       }
       staat.rechtspraakVerwerkt[basis.ecli] = basis.gewijzigdOp || "onbekend";
+      if (isNieuwsInstantie(basis)) staat.rechtspraakNieuwsVerwerkt[basis.ecli] = basis.gewijzigdOp || "onbekend";
       statistiek.rechtspraakVerwerkt++;
     } catch (fout) {
       statistiek.rechtspraakFouten.push(basis.ecli + ": " + fout.message);

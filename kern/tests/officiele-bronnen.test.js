@@ -365,7 +365,15 @@ test("officiële Rechtspraak-API levert lokale RBNH- en RvS-uitspraken aan de ni
   const uit = await bronnen.verzamelOfficieleBronnen({
     nu: new Date("2026-12-26T12:00:00.000Z"),
     gemeenten: [{ id: "zaanstad", naam: "Zaanstad", plaatsen: ["Zaandam"] }],
-    staat: { startVanaf: "2026-12-01T00:00:00.000Z" },
+    staat: {
+      startVanaf: "2026-12-01T00:00:00.000Z",
+      // Deze drie uitspraken waren al in het tabblad Recht verwerkt vóór de nieuwe nieuwsroute.
+      rechtspraakVerwerkt: {
+        [ecliRvs]: "2026-12-20T10:00:00.000Z",
+        [ecliRbnhoLokaal]: "2026-12-20T10:00:00.000Z",
+        [ecliRbnhoNietLokaal]: "2026-12-20T10:00:00.000Z",
+      },
+    },
     recht: { items: [] },
     fetchFn,
   });
@@ -382,5 +390,8 @@ test("officiële Rechtspraak-API levert lokale RBNH- en RvS-uitspraken aan de ni
   assert.deepEqual(uit.nieuwsrecords.map((x) => x.bronId), ["tweede-kamer"]);
   assert.equal(uit.statistiek.raadVanStateNieuws, 1);
   assert.equal(uit.statistiek.rechtbankNoordHollandNieuws, 1);
+  assert.equal(uit.staat.rechtspraakNieuwsVerwerkt[ecliRvs], "2026-12-20T10:00:00.000Z");
+  assert.equal(uit.staat.rechtspraakNieuwsVerwerkt[ecliRbnhoLokaal], "2026-12-20T10:00:00.000Z");
+  assert.equal(uit.staat.rechtspraakNieuwsVerwerkt[ecliRbnhoNietLokaal], "2026-12-20T10:00:00.000Z");
   assert.ok(uit.nieuwsrecords.some((x) => x.bronId === "tweede-kamer" && x.gemeenten.includes("zaanstad")));
 });
