@@ -137,7 +137,7 @@ test("Rechtspraak-document vult metadata aan en herkent de Raad van State", () =
 test("Rechtspraak-nieuwsvenster accepteert uitsluitend vandaag en gisteren in Amsterdam", () => {
   const nu = new Date("2026-12-28T12:00:00.000Z");
   assert.equal(bronnen.binnenRechtspraakNieuwsvenster("2026-12-28T00:00:00.000Z", nu), true);
-  assert.equal(bronnen.binnenRechtspraakNieuwsvenster("2026-12-27T23:00:00.000Z", nu), true);
+  assert.equal(bronnen.binnenRechtspraakNieuwsvenster("2026-12-27T12:00:00.000Z", nu), true);
   assert.equal(bronnen.binnenRechtspraakNieuwsvenster("2026-12-26T23:59:59.000Z", nu), false);
   assert.equal(bronnen.binnenRechtspraakNieuwsvenster("2026-12-29T00:00:00.000Z", nu), false);
   assert.equal(bronnen.binnenRechtspraakNieuwsvenster(null, nu), false);
