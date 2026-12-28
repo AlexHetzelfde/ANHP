@@ -40,10 +40,10 @@ const ANHP_USER_AGENT = "ANHP/1.0";
 const TZ = "Europe/Amsterdam";
 const MAX_LEEFTIJD_DAGEN = 1;
 
-// Sommige officiële documenten en iBabs-stukken worden later gevonden dan hun publicatiedatum.
-// Geef die bronnen een ruimer venster. De gewone nieuwsbronnen houden hun standaardvenster van één dag.
+// iBabs-stukken worden soms later gevonden dan hun publicatiedatum. Alleen die bronsoorten
+// krijgen een ruimer venster; Rechtspraak volgt het gewone nieuwsvenster van vandaag en gisteren.
 const RUIMER_VENSTER_DAGEN = 7;
-const RUIMER_VENSTER_TYPES = new Set(["ibabs", "ibabs-dashboard", "rechtspraak-api"]);
+const RUIMER_VENSTER_TYPES = new Set(["ibabs", "ibabs-dashboard"]);
 // Behoud de oude exportnaam voor eventuele bestaande afnemers.
 const IBABS_VENSTER_DAGEN = RUIMER_VENSTER_DAGEN;
 

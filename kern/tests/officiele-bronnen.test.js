@@ -121,12 +121,26 @@ test("Rechtspraak-document vult metadata aan en herkent de Raad van State", () =
     "<inhoud>De Afdeling bestuursrechtspraak bespreekt het bestemmingsplan.</inhoud>",
     "</uitspraak>",
   ].join("");
-  const uitspraak = bronnen.parseUitspraak(xml, { ecli: "ECLI:NL:RVS:2026:1234" });
+  const uitspraak = bronnen.parseUitspraak(xml, {
+    ecli: "ECLI:NL:RVS:2026:1234",
+    gewijzigdOp: "2026-12-28T12:00:00.000Z",
+  });
   assert.equal(uitspraak.titel, "Bestemmingsplan Purmerend");
   assert.equal(uitspraak.instantie, "Raad van State");
   assert.equal(uitspraak.datumUitspraak, "2026-12-18T00:00:00.000Z");
+  assert.equal(uitspraak.datumPublicatie, null, "een API-wijzigingsdatum is geen publicatiedatum");
   assert.equal(bronnen.isRaadVanState(uitspraak), true);
   assert.match(uitspraak.tekst, /Purmerend/);
+});
+
+
+test("Rechtspraak-nieuwsvenster accepteert uitsluitend vandaag en gisteren in Amsterdam", () => {
+  const nu = new Date("2026-12-28T12:00:00.000Z");
+  assert.equal(bronnen.binnenRechtspraakNieuwsvenster("2026-12-28T00:00:00.000Z", nu), true);
+  assert.equal(bronnen.binnenRechtspraakNieuwsvenster("2026-12-27T12:00:00.000Z", nu), true);
+  assert.equal(bronnen.binnenRechtspraakNieuwsvenster("2026-12-26T21:59:59.000Z", nu), false);
+  assert.equal(bronnen.binnenRechtspraakNieuwsvenster("2026-12-29T00:00:00.000Z", nu), false);
+  assert.equal(bronnen.binnenRechtspraakNieuwsvenster(null, nu), false);
 });
 
 test("provinciale plaatsfilter gebruikt de gemeentenconfiguratie en vermijdt misleidende treffers", () => {
@@ -311,6 +325,45 @@ test("Tweede Kamer gebruikt de gekozen DocumentPublicatie-resource en kan HTML u
   assert.ok(!urls.some((url) => url.endsWith("/Document/" + docId + "/resource")));
 });
 
+
+test("een vandaag gewijzigde oude uitspraak wordt niet als nieuws gepubliceerd", async () => {
+  const ecli = "ECLI:NL:RBNHO:2026:7777";
+  const feed = atom(ecli, "Vergunning Zaandam", "Een omgevingsvergunning in Zaandam.")
+    .replace("2026-12-20T10:00:00Z", "2026-12-28T10:00:00Z");
+  const fetchFn = async (url) => {
+    const u = new URL(url);
+    if (u.pathname.endsWith("/uitspraken/zoeken")) {
+      return response((u.searchParams.get("creator") || "").endsWith("Rechtbank_Noord-Holland") ? feed : "<feed></feed>");
+    }
+    if (u.pathname.endsWith("/uitspraken/content")) {
+      return response([
+        "<uitspraak>",
+        "<dcterms:title>Vergunning Zaandam</dcterms:title>",
+        "<dcterms:creator>Rechtbank Noord-Holland</dcterms:creator>",
+        "<dcterms:issued>2026-12-24</dcterms:issued>",
+        "<dcterms:abstract>Een omgevingsvergunning in Zaandam.</dcterms:abstract>",
+        "<uitspraaktekst>De vergunning in Zaandam is op 24 december behandeld.</uitspraaktekst>",
+        "</uitspraak>",
+      ].join(""));
+    }
+    if (u.pathname.endsWith("/Document")) return response(JSON.stringify({ value: [] }));
+    throw new Error("Onverwachte test-URL: " + url);
+  };
+
+  const uit = await bronnen.verzamelOfficieleBronnen({
+    nu: new Date("2026-12-28T12:00:00.000Z"),
+    gemeenten: [{ id: "zaanstad", naam: "Zaanstad", plaatsen: ["Zaandam"] }],
+    staat: { startVanaf: "2026-12-01T00:00:00.000Z" },
+    recht: { items: [] },
+    fetchFn,
+  });
+
+  assert.equal(uit.recht.items.length, 1, "de uitspraak mag wel in het aparte tabblad Recht staan");
+  assert.equal(uit.uitspraakNieuwsberichten.length, 0, "een uitspraak van 24 december mag op 28 december geen nieuw nieuws zijn");
+  assert.equal(uit.statistiek.rechtspraakNieuwsBuitenVenster, 1);
+  assert.equal(uit.staat.rechtspraakNieuwsVerwerkt[ecli], "2026-12-28T10:00:00.000Z");
+});
+
 test("officiële Rechtspraak-API levert lokale RBNH- en RvS-uitspraken aan de nieuwsverwerking; andere RBNH-zaken blijven alleen in Recht", async () => {
   const ecliRvs = "ECLI:NL:RVS:2026:4321";
   const ecliRbnhoLokaal = "ECLI:NL:RBNHO:2026:1234";
@@ -335,12 +388,12 @@ test("officiële Rechtspraak-API levert lokale RBNH- en RvS-uitspraken aan de ni
     if (u.pathname.endsWith("/uitspraken/content")) {
       const ecli = u.searchParams.get("id");
       if (ecli === ecliRvs) {
-        return response("<uitspraak><dcterms:title>Bestemmingsplan Zaandam</dcterms:title><dcterms:creator>Raad van State</dcterms:creator><dcterms:abstract>Woningbouw in Zaandam.</dcterms:abstract><uitspraaktekst>De volledige uitspraaktekst over de woningen in Zaandam.</uitspraaktekst></uitspraak>");
+        return response("<uitspraak><dcterms:title>Bestemmingsplan Zaandam</dcterms:title><dcterms:creator>Raad van State</dcterms:creator><dcterms:abstract>Woningbouw in Zaandam.</dcterms:abstract><dcterms:issued>2026-12-26</dcterms:issued><uitspraaktekst>De volledige uitspraaktekst over de woningen in Zaandam.</uitspraaktekst></uitspraak>");
       }
       if (ecli === ecliRbnhoLokaal) {
-        return response("<uitspraak><dcterms:title>Vergunning Zaandam</dcterms:title><dcterms:creator>Rechtbank Noord-Holland</dcterms:creator><dcterms:abstract>Een omgevingsvergunning in Zaandam.</dcterms:abstract><uitspraaktekst>De volledige uitspraaktekst over de vergunning in Zaandam.</uitspraaktekst></uitspraak>");
+        return response("<uitspraak><dcterms:title>Vergunning Zaandam</dcterms:title><dcterms:creator>Rechtbank Noord-Holland</dcterms:creator><dcterms:abstract>Een omgevingsvergunning in Zaandam.</dcterms:abstract><dcterms:issued>2026-12-26</dcterms:issued><uitspraaktekst>De volledige uitspraaktekst over de vergunning in Zaandam.</uitspraaktekst></uitspraak>");
       }
-      return response("<uitspraak><dcterms:title>Vergunning Heemskerk</dcterms:title><dcterms:creator>Rechtbank Noord-Holland</dcterms:creator><dcterms:abstract>Omgevingsvergunning in Heemskerk.</dcterms:abstract><uitspraaktekst>De volledige uitspraaktekst over de vergunning in Heemskerk.</uitspraaktekst></uitspraak>");
+      return response("<uitspraak><dcterms:title>Vergunning Heemskerk</dcterms:title><dcterms:creator>Rechtbank Noord-Holland</dcterms:creator><dcterms:abstract>Omgevingsvergunning in Heemskerk.</dcterms:abstract><dcterms:issued>2026-12-26</dcterms:issued><uitspraaktekst>De volledige uitspraaktekst over de vergunning in Heemskerk.</uitspraaktekst></uitspraak>");
     }
     if (u.pathname.endsWith("/Document")) {
       return response(JSON.stringify({ value: [{
