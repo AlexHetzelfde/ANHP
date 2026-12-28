@@ -44,6 +44,8 @@ const MAX_LEEFTIJD_DAGEN = 1;
 // Geef die bronnen een ruimer venster. De gewone nieuwsbronnen houden hun standaardvenster van één dag.
 const RUIMER_VENSTER_DAGEN = 7;
 const RUIMER_VENSTER_TYPES = new Set(["ibabs", "ibabs-dashboard", "rechtspraak-api"]);
+// Behoud de oude exportnaam voor eventuele bestaande afnemers.
+const IBABS_VENSTER_DAGEN = RUIMER_VENSTER_DAGEN;
 
 function vensterDagenVoor(bron) {
   return bron && RUIMER_VENSTER_TYPES.has(bron.type) ? RUIMER_VENSTER_DAGEN : MAX_LEEFTIJD_DAGEN;
