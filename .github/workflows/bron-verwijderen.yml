@@ -54,7 +54,7 @@ jobs:
 
       - name: Dependencies installeren
         working-directory: kern
-        run: npm install
+        run: npm ci
 
       # De invoer gaat via omgevingsvariabelen en niet rechtstreeks in het commando, zodat een vreemd
       # teken in een id of issue-tekst nooit als shell-commando kan worden uitgevoerd.

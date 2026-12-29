@@ -98,7 +98,7 @@ jobs:
 
       - name: Dependencies installeren
         working-directory: kern
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       # Eén keer voor alle gemeenten (voorheen deed elke run dit zelf). Een fout stopt de hele run.
       - name: Bronbestanden valideren
@@ -136,7 +136,7 @@ jobs:
         with:
           node-version: "22"
       - working-directory: kern
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Lees gewone nieuwslijsten zonder publicatie
         working-directory: kern
         env:
@@ -177,7 +177,7 @@ jobs:
 
       - name: Dependencies installeren
         working-directory: kern
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Chromium installeren voor bewezen JavaScript-bronnen
         working-directory: kern
@@ -259,7 +259,7 @@ jobs:
 
       - name: Dependencies installeren
         working-directory: kern
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       # Geen artefact (alle gemeenten faalden) is geen fout van deze stap: dan is er niets om op te slaan.
       - name: Resultaten ophalen

@@ -219,24 +219,13 @@ en is te zien op de tab **Bronstatus** van de website.
 met de bron al ingevuld. De bron is weg zodra het formulier is verstuurd (de workflow commit de verwijdering
 direct). Bij de eerstvolgende run verdwijnt hij uit de bronstatus, en een open issue "Bron kapot: <id>" wordt gesloten.
 
-## Wat nog NIET per gemeente is
+## Gemeenten en gedeelde bronnen
 
-De mappen, de bronnen, de plaatsen, het iBabs-adres en de data zijn per gemeente. "Bron toevoegen" weet
-waar een bron hoort (eigen map of `_regio`, zie `gemeenten/README.md`). De rest nog niet.
-Dit moet nagelopen worden voor een tweede gemeente werkt:
-
-- De AI-prompts die Zaanstreek noemen: `signalering/samengesteld.js`, `signalering/prioriteit/ai.js`,
-  `functies/besluitenlijst.js` en `functies/verslag.js`, en de woordenlijst in `ai/spelling.js`.
-- De scrapers voor moties, schriftelijke vragen, camera's en de raadsfuncties kunnen nog
-  Zaanstad-specifieke details bevatten (namen van commissies, zoektermen). Het iBabs-adres komt
-  wel uit `gemeente.json`.
-- De media met lijst `bewijs` (Rodi, Zaanstad.nieuws) hebben elk een eigen adapter in
-  `signalering/bewijs.js`; een ander medium kan een eigen adapter nodig hebben.
-- De workflow draait één run, voor de standaardgemeente. Per gemeente een eigen run (bijvoorbeeld als
-  matrix) kan nog niet, en de `_regio`-bronnen zouden dan per gemeente worden opgehaald.
-- De website toont `data/zaanstad/` (`DATA_MAP` bovenin `script.js`) en staat nog in de root. Hij kan
-  niet zomaar naar een map `site/`: GitHub Pages publiceert vanaf een tak alleen de root of `/docs`,
-  dus daarvoor is eerst een andere Pages-instelling (via een workflow) nodig.
+De workflow kiest met `kern/gereedschap/plan-run.js` welke gemeenten eigen bronnen hebben.
+De matrix voert die gemeenten en de regio afzonderlijk uit. De voorronde geeft gewone
+nieuwslijsten door aan de verwerkingsjob. De commitjob verzamelt de resultaten.
+De website combineert de gekozen gemeente met de toepasselijke regioberichten.
+Controleer bij uitbreiding de lokale zoektermen, raadsfuncties en de adapters voor bewijsbronnen.
 
 ## Agendapunten uit het nieuws (NH-ANP 5b)
 

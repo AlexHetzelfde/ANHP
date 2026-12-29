@@ -134,6 +134,13 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
       },
     };
   }
+  // Een eerder werkend selectorrecept met nul resultaten verdient meteen
+  // aandacht. Bij herhaling blijven de gewone escalatiedrempels gelden.
+  if (!agenda && bron?.type === "gemini-recept" && tellers.laatsteSucces &&
+      tellers.diagnostiek?.ruweBerichten === 0 && leeg > 0 && leeg < drempel.letOp) {
+    return { status: "letop", reden: { categorie: "lijst-leeg", tijdelijk: true, aantal: leeg,
+      tekst: "De eerder werkende nieuwslijst gaf geen bruikbare berichten. De oorzaak is nog onbekend." } };
+  }
   if (leeg >= drempel.letOp) {
     const c = classificeer(null);
     // De foutmelding van een eerdere keer (die blijft in de status staan) is vaak de aanwijzing.

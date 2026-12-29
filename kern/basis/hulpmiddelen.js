@@ -47,8 +47,21 @@ const RUIMER_VENSTER_TYPES = new Set(["ibabs", "ibabs-dashboard"]);
 // Behoud de oude exportnaam voor eventuele bestaande afnemers.
 const IBABS_VENSTER_DAGEN = RUIMER_VENSTER_DAGEN;
 
+// Alleen gewone nieuwslijsten inhalen na aantoonbare uitval. Het venster
+// blijft binnen de bewaartermijn zodat verlopen stukken niet opnieuw verschijnen.
+function metInhaalvenster(bron, vorig, nu) {
+  if (!vorig?.laatsteSucces || !(vorig.opeenvolgendFout || vorig.inhaalDagen) ||
+      bron.soort === "agenda" || bron.datumModus === "eerste-gezien" ||
+      !["rss", "wp-rest", "wordpress-html", "gemini-recept", "generieke-lijst"].includes(bron.type)) return bron;
+  const dagen = dagVerschil(kalenderdagAmsterdam(vorig.laatsteSucces), kalenderdagAmsterdam(nu));
+  if (!(dagen > MAX_LEEFTIJD_DAGEN)) return bron;
+  const max = require("./bewaartermijnen").NIEUWS_BEWAAR_DAGEN - 1;
+  return { ...bron, inhaalDagen: Math.min(max, dagen) };
+}
+
 function vensterDagenVoor(bron) {
-  return bron && RUIMER_VENSTER_TYPES.has(bron.type) ? RUIMER_VENSTER_DAGEN : MAX_LEEFTIJD_DAGEN;
+  if (RUIMER_VENSTER_TYPES.has(bron?.type)) return RUIMER_VENSTER_DAGEN;
+  return bron?.inhaalDagen || MAX_LEEFTIJD_DAGEN;
 }
 
 function debugDatum() {
@@ -634,7 +647,9 @@ async function eenVerzoek(fetchUrl, fetchOpties, timeoutMs, meldUrl = fetchUrl) 
     try {
       response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
     } catch (fout) {
-      runnerHerstel.observeer(fetchUrl, fetchOpties, fout, Math.round(performance.now() - begin));
+      // Alleen de eigen timer vóór ontvangst van de headers. Een trage body
+      // of een HTTP-weigering mag nooit een extra aanvraag uitlokken.
+      runnerHerstel.observeer(fetchUrl, fetchOpties, fout, Math.round(performance.now() - begin), controller.signal.aborted && fout.name === "AbortError");
       throw fout;
     }
     runnerHerstel.observeer(fetchUrl, fetchOpties);
@@ -1197,7 +1212,7 @@ function paginaVoorbij(bron, paginaBerichten, nu = Date.now()) {
     return null;
   }
 
-  const grensDag = kalenderdagMinDagen(MAX_LEEFTIJD_DAGEN);
+  const grensDag = kalenderdagMinDagen(vensterDagenVoor(bron));
   if (lijstRichting(metDatum, "aflopend") === "aflopend" && laatsteDag < grensDag) {
     return `berichten zijn ouder dan het nieuwsvenster (laatste op deze pagina: ${laatsteDag}, grens ${grensDag})`;
   }
@@ -1290,6 +1305,11 @@ async function volgPaginas(bron, leesPagina, opties = {}) {
     log.log(`[${bron.id}] pagina ${n}: ${pagina.length} bericht(en), ${nieuw.length} nieuw; datums: ${beschrijfDatumVerdeling(pagina)}.`);
 
     if (pagina.length === 0) {
+      if (n === 1) {
+        const { controleerLijst, beschrijf } = require("./antwoord");
+        controleerLijst(html);
+        log.warn(`[${bron.id}] Geen bruikbare lijstitems op pagina 1 (${beschrijf(html)}).`);
+      }
       reden = n === 1 ? "pagina 1 bevat geen berichten" : `pagina ${n} bevat geen berichten`;
       break;
     }
@@ -1733,6 +1753,7 @@ module.exports = {
   MAX_LEEFTIJD_DAGEN,
   IBABS_VENSTER_DAGEN,
   vensterDagenVoor,
+  metInhaalvenster,
   AGENDA_MAX_VERLEDEN_DAGEN,
   AGENDA_MAX_VOORUIT_DAGEN,
   kalenderdagAmsterdam,

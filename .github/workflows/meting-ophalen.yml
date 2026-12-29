@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: "22"
       - name: Installeren
-        run: cd kern && npm install --no-audit --no-fund
+        run: cd kern && npm ci --no-audit --no-fund
       - name: Meten
         run: cd kern && node gereedschap/meet-ophalen.js
       - name: Uitkomst opslaan

@@ -27,7 +27,7 @@ jobs:
 
       - name: Dependencies installeren
         working-directory: kern
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Test officiële API's zonder productiedata te wijzigen
         working-directory: kern

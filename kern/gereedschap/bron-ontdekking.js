@@ -769,6 +769,13 @@ async function ontdekBronIntern(opties) {
     }
     return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: `Kon de pagina niet ophalen: ${fout.message}${oorzaakTekst(fout)}` };
   }
+  try {
+    require("../basis/antwoord").controleerLijst(html);
+  } catch (fout) {
+    const reden = fout.message + " Broncontrole uitgesteld.";
+    verslag.push({ stap: "pagina-ophalen", kandidaat: url, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0 });
+    return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: reden, uitgesteld: true, paginaOnleesbaar: true };
+  }
   const $ = cheerio.load(html);
   const directGelezen = gelukteRoute(new URL(url).hostname) === "direct";
   const paginaLinks = verzamelPaginaLinks($, url);

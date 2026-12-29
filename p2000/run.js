@@ -116,7 +116,12 @@ function maakBericht(groep, oordeel, nu) {
 }
 
 function lees(bestand, leeg) {
-  try { return JSON.parse(fs.readFileSync(path.join(DATA, bestand), "utf-8")); } catch { return leeg; }
+  try {
+    return JSON.parse(fs.readFileSync(path.join(DATA, bestand), "utf-8"));
+  } catch (fout) {
+    if (fout.code === "ENOENT") return leeg;
+    throw fout;
+  }
 }
 function schrijf(bestand, data) {
   fs.mkdirSync(DATA, { recursive: true });
@@ -154,6 +159,10 @@ async function main() {
     xml = await r.text();
   }
   const nieuw = leesFeed(xml);
+  // Bij gelijktijdige updates dezelfde meting combineren met de laatste opslag.
+  if (!testbestand && process.env.P2000_FEED_BESTAND) {
+    fs.writeFileSync(process.env.P2000_FEED_BESTAND, xml, { mode: 0o600 });
+  }
   const { meldingen, berichten, beoordeeld } = verwerk(nieuw, lees("meldingen.json", []), onzePlaatsen());
   schrijf("meldingen.json", meldingen);
   schrijf("berichten.json", { berichten });

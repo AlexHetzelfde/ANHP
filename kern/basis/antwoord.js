@@ -71,4 +71,14 @@ async function leesLijst(ophalen, verwerken, naam) {
   }
 }
 
-module.exports = { beschrijf, leesLijst, noteerAntwoord, controleerArtikel };
+function controleerLijst(html) {
+  const vorm = beschrijf(html);
+  if (vorm.endsWith(", controlepagina") || (vorm.endsWith(", HTML-doorverwijzing") && heeftControleSignaal(html))) {
+    const fout = new Error("Mogelijke toegangscontrole in HTML op de lijstpagina (" + vorm + ").");
+    fout.controleSignaal = true;
+    throw fout;
+  }
+  if (vorm.endsWith(", storingspagina")) throw new Error("Storingspagina in plaats van de nieuwslijst.");
+}
+
+module.exports = { controleerLijst, beschrijf, leesLijst, noteerAntwoord, controleerArtikel };

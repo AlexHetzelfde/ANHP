@@ -1,4 +1,4 @@
-name: Integratie · Bronmeting zonder HHNK · A
+name: Integratie · Bronmeting zonder HHNK · B
 on:
   push:
     branches: [integratie/broncontrole-en-nieuws]
@@ -27,9 +27,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
-      - run: gzip -c package-lock.json | base64 -w 110 | sed "s/^/LOCK /"
-      - run: git ls-files ../ | grep -iE "(LEESMIJ|package.json|workflow.*yml|wijzigingen.patch)"
+      - run: npm ci --no-audit --no-fund
+      - run: node --test ../p2000/rood.test.js tests/bron-integratie.test.js
       - run: node --test tests/vergaderpagina.test.js tests/rss-keuze.test.js
       - id: plan
         run: node gereedschap/plan-run.js
@@ -48,7 +47,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: |
           mkdir -p "$RUNNER_TEMP/uit"
           mv ../gemeenten/_regio/bronnen/hhnk-*.json "$RUNNER_TEMP/uit/"
@@ -73,7 +72,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - uses: actions/download-artifact@v4
         with:
           name: lijsten-${{ matrix.gemeente }}

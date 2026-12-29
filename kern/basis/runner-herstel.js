@@ -13,10 +13,11 @@ function geschikt(b) {
 
 // Alleen directe GET's naar de geconfigureerde lijst. Een ander antwoord
 // (ook een lege 200, HTTP-fout of certificaatfout) sluit overdracht uit.
-function observeer(url, opties, fout, duurMs) {
+function observeer(url, opties, fout, duurMs, eigenTimeout = false) {
   const c = context.getStore();
   if (!c || url !== c.url || opties.method || opties.body !== undefined) return;
-  const meting = verbindingsfout(fout);
+  const meting = eigenTimeout && !fout?.status && !fout?.blokkade
+    ? { code: "GEEN_HEADERS", netwerk: [] } : verbindingsfout(fout);
   if (!meting) {
     c.uitsluiten = true;
     return;
@@ -42,7 +43,7 @@ async function lees(env) {
     const map = new Map();
     for (const r of data.lijsten) {
       if (!r.id || map.has(r.id) || !Array.isArray(r.items) || r.items.some(b => b.bronId !== r.id) ||
-          !Array.isArray(r.regels) || (r.herstel && (r.items.length || !bekend(r.herstel)))) {
+          !Array.isArray(r.regels) || (r.herstel && (r.items.length || r.herstel !== "GEEN_HEADERS" && !bekend(r.herstel)))) {
         throw Error("ongeldige lijst");
       }
       map.set(r.id, r);
@@ -85,7 +86,7 @@ function maakRonde(env, invoer) {
   // al drie keer gewacht. Laat dan de tweede runner de herkansing doen.
   function directOverdragen(bron, blokkadeVoor) {
     const m = metingen.get(bron.id);
-    return Boolean(env.NHANP_UITVOER && m?.mislukt >= 3 && !m.uitsluiten && !blokkadeVoor(bron.url, true));
+    return Boolean(env.NHANP_UITVOER && (m?.mislukt >= 3 || (m?.code === "GEEN_HEADERS" && m.mislukt >= 2)) && !m.uitsluiten && !blokkadeVoor(bron.url, true));
   }
   async function schrijf(bronnen, ruwe, fouten, regels, pogingen, agenda, blokkadeVoor) {
     const lijsten = bronnen.map(b => {

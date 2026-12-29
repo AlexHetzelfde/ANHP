@@ -83,6 +83,7 @@ const { tagsVoorPrompt, TAG_VERSIE, kiesTagUitTekst } = require("./verwerking/ta
 const { koppelDossiers } = require("./verwerking/koppel");
 const {
   binnenVenster,
+  metInhaalvenster,
   vulBerichtenAanMetTekst,
   oorzaakTekst,
   blokkadeVoor,
@@ -526,7 +527,7 @@ async function draaiBinnenRun(deps) {
   const startScrapen = Date.now();
 
   const teScrapenEffectief = teScrapen.map((b) => {
-    const effectief = { ...gedeeld.effectieveBron(b) };
+    const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu);
     if (effectief.soort === "agenda") effectief.maxVooruitDagen = AGENDA_MAX_VOORUIT_DAGEN_NHANP;
     return effectief;
   });
@@ -742,7 +743,7 @@ async function draaiBinnenRun(deps) {
 
   const bronPerId = Object.fromEntries(
     bronnen.map((b) => {
-      const effectief = { ...gedeeld.effectieveBron(b) };
+      const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu);
       if (effectief.soort === "agenda") effectief.maxVooruitDagen = AGENDA_MAX_VOORUIT_DAGEN_NHANP;
       return [b.id, effectief];
     })
@@ -830,12 +831,14 @@ async function draaiBinnenRun(deps) {
     const pogingTijd = ronde.bewaard.get(bron.id)?.tijd || nu.toISOString();
     status.bronnen[bron.id] = {
       laatsteScrape: pogingTijd,
+      ...(!gevonden && bronPerId[bron.id]?.inhaalDagen ? { inhaalDagen: bronPerId[bron.id].inhaalDagen } : {}),
       ...(ritmeNu ? { ritme: ritmeNu } : {}),
       gevonden,
       diagnostiek: {
         laatstePoging: pogingTijd,
         uitkomst,
         ruweBerichten: gevonden,
+        ...(bronPerId[bron.id]?.inhaalDagen ? { inhaalDagen: bronPerId[bron.id].inhaalDagen } : {}),
         ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
         ...(fout?.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
         ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
