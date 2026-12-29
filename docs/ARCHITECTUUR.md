@@ -10,18 +10,17 @@ NH-ANP (de nieuwsdienst) draait als GitHub Action (`nh-anp-run.yml`). Die haalt 
 bronnen van elke gemeente op, verwerkt en beoordeelt de berichten en schrijft het resultaat
 naar `data/<gemeente>/`. De website leest die bestanden alleen en rekent niets zelf uit.
 
-## De run: plan, een job per gemeente, een commit
+## De run van de nieuwsdienst
 
-```
-plan        valideert alle bronnen en de configuratie (een keer) en kiest de gemeenten: gereedschap/plan-run.js
-gemeente    een job PER gemeente, naast elkaar: node nh-anp.js voor die gemeente -> artefact data-<gemeente>
-commit      pakt de artefacten uit, voegt ze samen (gereedschap/voeg-resultaten-samen.js) en maakt EEN commit
-```
+1. De planjob valideert de configuratie en bepaalt de gemeenten met eigen bronnen. De invoer
+   `gemeenten` of de variabele `NHANP_GEMEENTEN` kan de selectie beperken.
+2. De ophaaljob leest de daarvoor geschikte nieuwslijsten. Bij een verbindingsfout of als de
+   eigen timer afloopt vóór de antwoordheaders, kan de volgende runner een herkansing doen.
+   Zodra een HTTP-antwoord is waargenomen, vervalt die herkansing voor deze lijst.
+3. De verwerkingsjob per gemeente neemt de lijsten over en verwerkt de overige bronnen.
+   De regio heeft een eigen job. Alleen de verwerkingsjob schrijft de resultaten voor haar gebied.
+4. De commitjob voegt de resultaten samen met `gereedschap/voeg-resultaten-samen.js`.
 
-- **Welke gemeenten draaien.** Elke gemeente met minstens een eigen bron. Een gemeente zonder eigen bronnen zou alleen
-  de bronnen van `_regio` ophalen; dan kosten 14 gemeenten 14 keer hetzelfde werk voor niets. Zodra je een bron aan een
-  gemeente toevoegt doet ze vanzelf mee. Handmatig kun je een deel kiezen met de invoer `gemeenten` (of de variabele
-  `NHANP_GEMEENTEN`).
 - **Een gemeente die faalt** laat de andere ongemoeid (`fail-fast: false`) en houdt zijn vorige gegevens: een run die
   niet slaagt levert geen artefact. Het samenvoegen weigert bovendien een artefact zonder geldige `berichten.json`.
 - **Een commit per cyclus**, niet per gemeente: parallelle jobs botsen dan niet bij het pushen en de geschiedenis groeit
@@ -30,9 +29,8 @@ commit      pakt de artefacten uit, voegt ze samen (gereedschap/voeg-resultaten-
   heeft, tot Google zelf "vol" zegt (429): per minuut wordt er even gewacht, per dag slaat de run dat model over tot
   de volgende quotumdag (ongeveer 09:00 Nederlandse tijd). Wie het eerst komt, gebruikt het eerst. Zonder AI valt het
   bericht terug op de bronkop; de rest van de pipeline werkt dan gewoon door.
-- **Bekende beperking.** Elke gemeente verwerkt ook de bronnen van `_regio` zelf. Draaien er veel gemeenten, dan wordt
-  hetzelfde regionale bericht per gemeente opnieuw door de AI gehaald. Een gedeelde cache van AI-uitkomsten (per
-  artikel) zou dat voorkomen; die is er nog niet.
+- **AI-wachttijd per model.** Een 429 bij een zwaar model laat de lichte modellen beschikbaar.
+  De processen van verschillende gemeenten delen geen live minuteteller. Zie `AI-MODELLEN.md`.
 
 ```
 kern/             HOE het gaat: de code, voor elke gemeente hetzelfde
@@ -43,9 +41,8 @@ docs/             documentatie
 .github/workflows/    de automatische taken
 ```
 
-Een run draait voor EEN gemeente, die je opgeeft met `NHANP_GEMEENTE` (de workflow zet `zaanstad`): de
-bronnen van die gemeente plus die van `gemeenten/_regio`, met het resultaat in
-`data/<gemeente>/`. Er is bewust **geen standaard**: `nh-anp.js` stopt zonder `NHANP_GEMEENTE`, of bij een
+De matrix geeft de gebiedscode door via `NHANP_GEMEENTE`. Met `NHANP_APART=1` schrijft
+de regio naar `data/regio/` en elke gemeente naar `data/<gemeente>/`. Er is bewust **geen standaard**: `nh-anp.js` stopt zonder `NHANP_GEMEENTE`, of bij een
 onbekende gemeente, en noemt dan de beschikbare gemeenten. Alleen `kern/basis/gemeenten.js` weet hoe
 `gemeenten/` en `data/` zijn ingedeeld.
 
@@ -58,6 +55,12 @@ uit hun eigen bronbestand (`padPrefix`, `host`). Een test (`tests/context.test.j
 plaatsnamen van de 14 gemeenten, zodat er geen nieuwe in sluipt.
 
 ## Bewaartermijnen
+
+Na uitval van een gewone nieuwslijst kijkt de run terug tot de laatste succesvolle ophaaldag in
+Amsterdam. Dat geldt voor RSS, WordPress REST en HTML, selectorrecepten en generieke lijsten
+met publicatiedatums. De terugblik is begrensd op de bewaartermijn min één kalenderdag.
+De bron moet de berichten nog aanbieden en de paginalimiet blijft gelden.
+Voor agenda’s en bronnen die dateren op basis van de eerste waarneming geldt deze uitbreiding niet.
 
 Alle termijnen staan in `kern/basis/bewaartermijnen.js`; wat bewaart volgt die constanten (een test bewaakt dat).
 

@@ -1,6 +1,6 @@
 # AI-modellen en limieten (Gemini)
 
-Alles wat in dit project Gemini aanroept, gebruikt **één sleutel** en dus **één quotum**: de nieuwsdienst
+Alles wat in dit project Gemini aanroept, gebruikt dezelfde sleutel en deelt het verbruik per model: de nieuwsdienst
 (koppen, tags, dubbel nieuws, rode controle, dossiers) en Bron toevoegen / Bron herstellen. Sinds 18 december 2026
 loopt dat allemaal via dezelfde laag (`kern/ai/gemini.js` en `kern/ai/gemini-limieten.js`) en staat alles wat je zou
 willen aanpassen in **één bestand: `config/ai-modellen.json`**. Aanpassen kan op GitHub (potlood-icoon), zonder code.
@@ -8,7 +8,7 @@ willen aanpassen in **één bestand: `config/ai-modellen.json`**. Aanpassen kan 
 ## Wat het systeem doet
 
 1. **Kiezen vóór de aanroep.** Voor elke aanroep kijkt het systeem of het eerste model van de klasse er nog bij past in de
-   laatste minuut (aantal verzoeken en geschatte tokens) en in de dag. Zo niet, dan gaat de aanroep naar het volgende model.
+   laatste minuut (aantal verzoeken en geschatte tokens) en of er een wachttijd geldt. Zo niet, dan gaat de aanroep naar het volgende model.
    Past hij nergens, dan wacht hij tot de minuut weer ruimte geeft, in plaats van een foutmelding te vragen.
 2. **Tellers per echt model.** `gemini-flash-lite-latest` is een andere naam voor een bestaand model en telt onder
    dezelfde teller als dat model (zo telt Google het ook). Welk model erachter zit, leest het systeem uit het antwoord van
@@ -17,6 +17,22 @@ willen aanpassen in **één bestand: `config/ai-modellen.json`**. Aanpassen kan 
    rest van de dag. Een 503 (overbelast): twee keer opnieuw met pauze, daarna het volgende model.
 4. **Geen eigen dagcap, niets per gemeente.** Elke run gaat door tot Google zelf "vol" zegt. Alleen per minuut houdt de
    nieuwsdienst rekening met zijn aandeel (naast Bron toevoegen), zodat hij even wacht in plaats van tegen een 429 te lopen.
+
+## Een storing onderzoeken
+
+Controleer in `data/<gebied>/status.json` het veld `gemini.modellen` voor de eigen teller en
+eventuele wachttijd van elk model. Het dagverbruik op het dashboard van Google kan hoger
+zijn doordat andere runners en hulpmiddelen dezelfde sleutel gebruiken. De limieten in de
+configuratie beschrijven de beschikbare capaciteit. De stand van een screenshot wordt nooit
+als blijvend verbruik ingevoerd.
+
+Een klasse wacht pas als al haar beschikbare modellen wachten. `gemini.wachtPerKlasse`
+toont per klasse wanneer de eerste reserve weer vrij is. Oude algemene wachttijden worden
+genegeerd. De laatste 30 mislukte aanroepen staan onder `gemini.fouten`, met taak,
+tijdstip, modellen, foutsoort en waar beschikbaar de HTTP-status. Prompts en antwoorden
+worden hier niet bewaard. Ook `samengesteld.json` bewaart maximaal 30 fouten met
+kandidaat-id, waaronder antwoorden zonder bruikbare beslissing. Die kandidaten kunnen
+opnieuw worden beoordeeld zolang de stukken binnen het zoekvenster vallen.
 
 ## Wat je in het bestand kunt aanpassen
 

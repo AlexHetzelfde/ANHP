@@ -15,9 +15,8 @@
 // basis/bronritme.js; zie docs/ARCHITECTUUR.md, "Ritme van een bron".
 //
 // Sinds 2026-10-26 (NH-ANP-fase 2):
-//  - NH-ANP draait op gemini-flash-lite-latest (ruim quotum).
-//  - Stroomonderbreker: bij een 429 slaat NH-ANP de AI over tot de wachttijd
-//    verstreken is (opgeslagen in status.json).
+//  - De lichte en zware modellen volgen config/ai-modellen.json.
+//    De wachttijd na een 429 geldt voor het getroffen model en zijn aliassen.
 //  - Teller telt alleen geslaagde aanroepen (melding of onvoldoende).
 //  - Scrapen parallel (4 tegelijk) met een harde time-out van 45s per bron.
 //  - Agenda-horizon: 14 dagen vooruit via maxVooruitDagen op de effectieve
