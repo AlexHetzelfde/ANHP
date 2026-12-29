@@ -78,3 +78,17 @@ test("een laadscherm is geen lege agenda, RSS, artikel of reden om feedpaden te 
   assert.throws(()=>controleerLijst("<html><title>Even geduld…Loader</title></html>"),/Wachtpagina/);
   assert.doesNotThrow(()=>controleerLijst("<html><title>Even geduld…</title><article>Nieuws over een loader</article></html>"));
 });
+
+test("een JSON-LD-agenda onderscheidt een leeg programma, een wachtpagina en een evenement", async t => {
+  const { scrapeJsonLd } = require("../scrapers/json-ld");
+  const b = { id:"programma", soort:"agenda", url:"https://programma.invalid/agenda" };
+  let html = "<html><title>Programma</title><main>Deze week geen activiteiten</main></html>";
+  t.mock.method(global,"fetch",async()=>new Response(html));
+  assert.deepEqual(await scrapeJsonLd(b),[]);
+  html = "<html><title>Even geduld…</title><svg><title>Loader</title></svg></html>";
+  await assert.rejects(scrapeJsonLd(b),/Wachtpagina/);
+  html = '<html><script type="application/ld+json">{"@type":"Event","name":"Een concert in het park","url":"/concert","startDate":"2027-01-03T13:00:00+01:00"}</script></html>';
+  const items = await scrapeJsonLd(b);
+  assert.equal(items.length,1);
+  assert.equal(items[0].gepubliceerdOp,"2027-01-03T12:00:00.000Z");
+});
