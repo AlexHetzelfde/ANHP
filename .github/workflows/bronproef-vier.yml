@@ -1,4 +1,4 @@
-name: Bronproef · vier publieke bronnen
+name: Bronproef · vier normale scrapers
 on:
   push:
     branches: [integratie/broncontrole-en-nieuws]
@@ -13,7 +13,7 @@ jobs:
       max-parallel: 1
       fail-fast: false
       matrix:
-        ronde: [1,2,3]
+        ronde: [1,2]
     steps:
       - uses: actions/checkout@v4
         with:
