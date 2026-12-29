@@ -16,10 +16,9 @@
 // voor elke bron die nu bestaat en voor elke die er later bij komt.
 //
 // DELEN TUSSEN PROCESSEN. De matrixjobs van de nieuwsdienst en de ontdekking draaien op aparte
-// computers en zien elkaars minutetellers niet. Daarom krijgt elke taak een VAST aandeel van de
-// limieten (config: taken.<naam>.aandeel), en de nieuwsdienst deelt het zijne nog eens door het
-// aantal gemeenten dat tegelijk draait (NHANP_AI_DEELS). Zo kunnen ze elkaar niet in de weg zitten
-// zonder dat ze iets van elkaar hoeven te weten.
+// computers en zien elkaars minutetellers niet. Elke taak krijgt een vast aandeel van de
+// minuutlimiet (config: taken.<naam>.aandeel). Tussen gemeenten wordt niets verdeeld: loopt het
+// samen vol, dan antwoordt Google met 429 en wordt er gewacht of een ander model gebruikt.
 "use strict";
 
 const fs = require("fs");
@@ -36,8 +35,8 @@ const NOOD_CONFIG = Object.freeze({
   tekensPerToken: 3.5,
   telUitvoerMee: false,
   taken: {
-    nieuwsdienst: { klassen: ["licht", "zwaar"], aandeel: 0.6, verdeeldOverGemeenten: true },
-    ontdekking: { klassen: ["licht"], aandeel: 0.4, verdeeldOverGemeenten: false },
+    nieuwsdienst: { klassen: ["licht", "zwaar"], aandeel: 0.6 },
+    ontdekking: { klassen: ["licht"], aandeel: 0.4 },
   },
   standaardLimieten: {
     licht: { verzoekenPerMinuut: 15, tokensPerMinuut: 250000, verzoekenPerDag: 500 },
@@ -113,7 +112,7 @@ function normaliseer(raw, waarschuw = () => {}) {
       waarschuw(`taak "${naam}" heeft geen geldige klassen; genegeerd.`);
       continue;
     }
-    taken[naam] = { klassen, aandeel: getal(t.aandeel, 1, 0.0001), verdeeldOverGemeenten: t.verdeeldOverGemeenten === true };
+    taken[naam] = { klassen, aandeel: getal(t.aandeel, 1, 0.0001) };
   }
 
   const perId = {};
@@ -307,27 +306,19 @@ function aandeelVoor(taak, klasse) {
   return som > 0 ? t.aandeel / som : 1;
 }
 
-const verdeeld = (taak) => Boolean(config().taken[taak] && config().taken[taak].verdeeldOverGemeenten);
-
 /**
- * Wat deze taak in dit proces hoogstens van een bucket mag vragen: de limiet, maal de
- * veiligheid, maal het aandeel van de taak, gedeeld door het aantal gemeenten dat tegelijk
- * draait (alleen voor taken die dat zeggen). Een limiet van 0 betekent: model uit.
+ * Wat deze taak per minuut van een bucket mag vragen: de limiet, maal de veiligheid, maal het
+ * aandeel van de taak. Een limiet van 0 betekent: model uit. (rpd is er alleen ter informatie.)
  */
-function budget(bucket, klasse, taak, deelsAantal = 1) {
+function budget(bucket, klasse, taak) {
   const L = limietenVan(bucket, klasse);
-  const f = (config().veiligheid * aandeelVoor(taak, klasse)) / (verdeeld(taak) ? Math.max(1, Math.floor(deelsAantal) || 1) : 1);
+  const f = config().veiligheid * aandeelVoor(taak, klasse);
   return {
     rpm: L.rpm === 0 ? 0 : Math.max(1, Math.floor(L.rpm * f)),
     tpm: L.tpm === 0 ? 0 : Math.max(1000, Math.floor(L.tpm * f)),
     rpd: L.rpd === 0 ? 0 : Math.max(1, Math.floor(L.rpd * f)),
     limieten: L,
   };
-}
-
-/** Het dagplafond voor de nieuwsdienst, vóór het delen door de gemeenten (dat doet de aanroeper met deelVan). */
-function dagplafond(bucket, klasse, taak = "nieuwsdienst") {
-  return Math.floor(limietenVan(bucket, klasse).rpd * config().veiligheid * aandeelVoor(taak, klasse));
 }
 
 /** Een eerste schatting van de invoer van een aanroep, in tokens. Achteraf geldt wat Google meldt. */
@@ -338,11 +329,11 @@ const schatTokens = (tekst) => Math.ceil(String(tekst || "").length / config().t
  * één aanroep nooit alleen al het minuutbudget opeet. We rekenen met 60% van het kleinste
  * minuutbudget in de keten; de rest is voor de instructies en eventuele feedback in de prompt.
  */
-function maxInvoerTekens(taak, deelsAantal = 1) {
+function maxInvoerTekens(taak) {
   const klasse = klassenVoorTaak(taak)[0] || "licht";
   let kleinste = Infinity;
   for (const id of ketenNamen(klasse)) {
-    const b = budget(bucketVan(id), klasse, taak, deelsAantal);
+    const b = budget(bucketVan(id), klasse, taak);
     if (b.tpm > 0) kleinste = Math.min(kleinste, b.tpm);
   }
   if (!Number.isFinite(kleinste)) return 150_000;
@@ -567,7 +558,6 @@ module.exports = {
   limietenVan,
   aandeelVoor,
   budget,
-  dagplafond,
   schatTokens,
   maxInvoerTekens,
   minuutStand,

@@ -7,9 +7,6 @@
 // Schrijft naar $GITHUB_OUTPUT (als dat bestaat) en altijd naar de uitvoer:
 //   matrix   {"gemeente":["zaanstad", ...]}   de lijst voor de matrixjob
 //   aantal   het aantal gemeenten in deze run
-//   deels    het aantal gemeenten dat het AI-quotum deelt (NHANP_AI_DEELS): ALLE gemeenten met eigen bronnen, ook als
-//            deze run er maar een paar draait. Anders mag een handmatige run van een gemeente midden op de dag de
-//            hele dagcap aanspreken terwijl de andere al hun deel hebben gebruikt.
 //
 // Een gemeente zonder eigen bronnen draait niet mee (zie gemeenten.gemeentenMetBronnen). Een onbekende gemeente in
 // NHANP_GEMEENTEN is een fout: liever stoppen dan stilletjes een typefout negeren. Geen enkele gemeente is ook een
@@ -37,7 +34,7 @@ function plan(env = process.env) {
     ids = beschikbaar.filter((g) => gevraagd.includes(g));
   }
   if (!ids.length) throw new Error("er is geen enkele gemeente met eigen bronnen om te draaien");
-  return { gemeenten: ids, aantal: ids.length, deels: beschikbaar.length, matrix: JSON.stringify({ gemeente: ids }) };
+  return { gemeenten: ids, aantal: ids.length, matrix: JSON.stringify({ gemeente: ids }) };
 }
 
 module.exports = { plan };
@@ -46,7 +43,7 @@ if (require.main === module) {
   try {
     const p = plan();
     console.log(`Gemeenten (${p.aantal}): ${p.gemeenten.join(", ")}`);
-    const uitvoer = `matrix=${p.matrix}\naantal=${p.aantal}\ndeels=${p.deels}`;
+    const uitvoer = `matrix=${p.matrix}\naantal=${p.aantal}`;
     if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${uitvoer}\n`);
     else console.log(uitvoer);
   } catch (fout) {

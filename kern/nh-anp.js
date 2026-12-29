@@ -25,7 +25,7 @@
 //
 // Sinds 2026-10-29:
 //  - Het quotum telt VERZOEKEN. De AI werkt in batches van meerdere berichten
-//    per verzoek; NHANP_DAGCAP en NHANP_RUNCAP zijn dus aantallen verzoeken.
+//    per verzoek; er is geen dagcap; Google bepaalt wanneer het vol is.
 //  - De quotumdag loopt volgens de Amerikaanse westkust (middernacht Pacific),
 //    zoals Google tellt, en niet volgens de Nederlandse kalenderdag.
 //  - Belangrijke berichten (signaal- en officiële bronnen, prio 3 of hoger)
@@ -138,7 +138,6 @@ const {
   laadModelStaat,
   geefModelStaat,
   ontdekModellen,
-  deelVan,
   PROMPT_VERSIE_WIRE,
   BATCH_GROOTTE,
   ZELFDE_PER_VERZOEK,
@@ -179,8 +178,6 @@ function getal(naam, standaard, env) {
 
 function leesInstellingen(env) {
   return {
-    dagcap: deelVan(getal("NHANP_DAGCAP", 80, env), env), // het quotum is van het hele project: gedeeld door het aantal gemeenten (NHANP_AI_DEELS)
-    runcap: getal("NHANP_RUNCAP", 25, env),
     clusterCap: getal("NHANP_CLUSTER_CAP", 8, env),
     agendaCap: getal("NHANP_AGENDA_CAP", 12, env), // AI-verzoeken per run voor de agenda-stap
     agendaWachtMs: getal("NHANP_AGENDA_WACHT_MS", 30_000, env), // wachttijd tussen twee rondes bij een AI-fout
@@ -1029,22 +1026,16 @@ async function draaiBinnenRun(deps) {
   } else {
     // Belangrijke berichten eerst; routine alleen als er ruimte over is.
     const wacht = wire.sorteerVoorAI(nieuwe.filter((n) => n.invoer));
-    const dagRuimte = Math.max(0, inst.dagcap - status.gemini.gebruikt);
-    const cap = Math.min(inst.runcap, dagRuimte); // aantal VERZOEKEN
+    const cap = wacht.length; // aantal VERZOEKEN; in de praktijk minder, door het bundelen
 
     if (!apiKey) {
       if (wacht.length) console.log(`Geen API-sleutel: ${wacht.length} bericht(en) blijven kop + link (tag en checklist uit trefwoorden).`);
     } else if (wacht.length === 0) {
       console.log("Niets te schrijven.");
-    } else if (cap === 0) {
-      console.warn(
-        `Dagcap bereikt (${status.gemini.gebruikt}/${inst.dagcap} verzoeken): ${wacht.length} bericht(en) wachten tot de volgende quotumdag.`
-      );
     } else {
       console.log(
-        `AI voor hooguit ${Math.min(wacht.length, cap * BATCH_GROOTTE)} van ${wacht.length} bericht(en): ` +
-          `${cap} verzoek(en) beschikbaar, ${BATCH_GROOTTE} berichten per verzoek ` +
-          `(vandaag al ${status.gemini.gebruikt}/${inst.dagcap}; prompt ${PROMPT_VERSIE_WIRE}).`
+        `AI voor ${wacht.length} bericht(en), ${BATCH_GROOTTE} per verzoek ` +
+          `(vandaag al ${status.gemini.gebruikt} verzoeken; prompt ${PROMPT_VERSIE_WIRE}).`
       );
       const resultaten = await schrijf(
         wacht.map((n) => n.invoer),
@@ -1105,12 +1096,12 @@ async function draaiBinnenRun(deps) {
   let agendaVoortgang = agendaSignalering.leesVoortgang(await leesJson("agenda-voortgang.json", null));
   try {
     const aiWacht = status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu;
-    const agendaCap = Math.min(inst.agendaCap, Math.max(0, inst.dagcap - status.gemini.gebruikt));
+    const agendaCap = inst.agendaCap;
     let aiReden = null;
     if (!deps.signaleerAgenda && deps.scrape) aiReden = "test"; // tests geven zelf een AI mee of draaien zonder
     else if (!deps.signaleerAgenda && !apiKey) aiReden = "geen-sleutel";
     else if (aiWacht) aiReden = "quotum";
-    else if (agendaCap === 0) aiReden = "dagcap";
+    else if (agendaCap === 0) aiReden = "uit";
 
     const archiefMap = path.join(gedeeld.DATA_MAP, "teksten");
     const uit = await agendaSignalering.draaiAgendaSignalering({
@@ -1180,7 +1171,7 @@ async function draaiBinnenRun(deps) {
   };
   try {
     if (!status.gemini.wachtTot || new Date(status.gemini.wachtTot) <= nu) {
-      const clusterRuimte = Math.max(0, Math.min(inst.clusterCap, inst.dagcap - status.gemini.gebruikt)); // verzoeken
+      const clusterRuimte = inst.clusterCap; // verzoeken
       const vraagAI = apiKey
         ? async (paren) => {
             const gevraagd = paren.slice(0, clusterRuimte * ZELFDE_PER_VERZOEK);
@@ -1258,12 +1249,12 @@ async function draaiBinnenRun(deps) {
     runLog.tel("agenda-claim", "metTegenbewijs", tegen.aantal);
 
     const claimWacht = status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu;
-    const claimCap = Math.min(inst.agendaClaimCap, Math.max(0, inst.dagcap - status.gemini.gebruikt));
+    const claimCap = inst.agendaClaimCap;
     let claimReden = null;
     if (!deps.beoordeelClaims && deps.scrape) claimReden = "test"; // tests geven zelf een AI mee of draaien zonder
     else if (!deps.beoordeelClaims && !apiKey) claimReden = "geen-sleutel";
     else if (claimWacht) claimReden = "quotum";
-    else if (claimCap === 0) claimReden = "dagcap";
+    else if (claimCap === 0) claimReden = "uit";
 
     const kandidaten = agendaClaim.kiesClaimKandidaten(agendaItems, { vandaag: vandaagDag, max: Math.max(1, claimCap) * claimAI.MAX_PER_VERZOEK });
     runLog.tel("agenda-claim", "kandidaten", kandidaten.length);
@@ -1335,15 +1326,14 @@ async function draaiBinnenRun(deps) {
       // De AI-controle (alleen tegenhouden, nooit rood maken) gebruikt het gewone
       // quotum van NH-ANP. Zonder sleutel, bij een quotumstop of zonder dagruimte
       // beslist de berekening alleen.
-      const aiRuimte = Math.max(0, inst.dagcap - status.gemini.gebruikt);
       const aiVeto =
-        apiKey && prioriteit.maakAiVeto && aiRuimte > 0 && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu)
+        apiKey && prioriteit.maakAiVeto && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu)
           ? prioriteit.maakAiVeto({
               // De rode controle beslist het persalarm en draait zelden: sterk model (Flash),
               // met het lichte model als terugval. Lukt geen van beide, dan beslist de berekening.
               roep: (prompt, sleutel, maxTokens) => roepGeminiWire(prompt, sleutel, maxTokens, { klasse: "zwaar", terugval: "licht" }),
               apiKey,
-              ruimte: aiRuimte,
+              ruimte: Infinity,
               telVerzoeken: (n) => {
                 status.gemini.gebruikt += n;
                 run.verzoeken += n;
@@ -1379,7 +1369,7 @@ async function draaiBinnenRun(deps) {
               prioriteit.maakAiVerhaal({
                 roep: roepGeminiWire,
                 apiKey,
-                ruimte: Math.max(0, inst.dagcap - status.gemini.gebruikt),
+                ruimte: Infinity,
                 telVerzoeken: (n) => {
                   status.gemini.gebruikt += n;
                   run.verzoeken += n;
@@ -1482,8 +1472,7 @@ async function draaiBinnenRun(deps) {
         }
       }
       if (testDeps.bewijsItems) stukkenBewijs = testDeps.bewijsItems;
-      const aiRuimte = Math.max(0, inst.dagcap - status.gemini.gebruikt);
-      const aiBeschikbaar = Boolean(apiKey) && aiRuimte > 0 && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
+      const aiBeschikbaar = Boolean(apiKey) && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
       // Eén aanroep per kandidaat, door het sterke model (Flash) en zonder terugval op het lichte
       // model: een oordeel over "hetzelfde nieuwsfeit" wacht liever een run.
       const vraagAI =
@@ -1511,7 +1500,7 @@ async function draaiBinnenRun(deps) {
         nu,
         vraagAI: vraagAI || undefined,
         haalTekst: testDeps.haalTekst,
-        maxAI: Math.min(samengesteldModule.leesMaxAI(env), testDeps.vraagAI ? 99 : aiRuimte),
+        maxAI: samengesteldModule.leesMaxAI(env),
         kiesTag: (kop, tekst) => wire.kiesTag({ kop, tekst, standaard: "ALG" }).tag,
       });
       await schrijfJson("samengesteld.json", { ...uit.staat, modus: samenModus });
@@ -1562,8 +1551,7 @@ async function draaiBinnenRun(deps) {
     let bestaandeStaat = besluitenlijstModule.leegStaat();
     try {
       bestaandeStaat = await leesJson("besluitenlijsten.json", besluitenlijstModule.leegStaat());
-      const aiRuimte = Math.max(0, inst.dagcap - status.gemini.gebruikt);
-      const aiBeschikbaar = Boolean(apiKey) && aiRuimte > 0 && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
+      const aiBeschikbaar = Boolean(apiKey) && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
       // Flash (klasse zwaar), zonder terugval op het lichte model; bij quotum wacht de volgende run.
       const vraagAI =
         testDeps.vraagAI ||
@@ -1590,7 +1578,7 @@ async function draaiBinnenRun(deps) {
         vraagAI: vraagAI || undefined,
         haalHtml: testDeps.haalHtml,
         haalPdfTekst: testDeps.haalPdfTekst,
-        maxAI: Math.min(besluitenlijstModule.leesMaxAI(env), testDeps.vraagAI ? 99 : aiRuimte),
+        maxAI: besluitenlijstModule.leesMaxAI(env),
       });
       await schrijfBesluitStaat(uit.staat);
       samenvatting.besluitenlijst = { modus: besluitModus, ...uit.stats };
@@ -1633,8 +1621,7 @@ async function draaiBinnenRun(deps) {
     try {
       bestaandeStaat = await leesJson("verslagen.json", verslagModule.leegStaat());
       const besluitStaat = testDeps.besluitStaat || (await leesJson("besluitenlijsten.json", besluitenlijstModule.leegStaat()));
-      const aiRuimte = Math.max(0, inst.dagcap - status.gemini.gebruikt);
-      const aiBeschikbaar = Boolean(apiKey) && aiRuimte > 0 && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
+      const aiBeschikbaar = Boolean(apiKey) && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
       // Flash (klasse zwaar), zonder terugval op het lichte model; bij quotum wacht de volgende run.
       const vraagAI =
         testDeps.vraagAI ||
@@ -1662,7 +1649,7 @@ async function draaiBinnenRun(deps) {
         vraagAI: vraagAI || undefined,
         haalHtml: testDeps.haalHtml,
         haalPdfTekst: testDeps.haalPdfTekst,
-        maxAI: Math.min(verslagModule.leesMaxAI(env), testDeps.vraagAI ? 99 : aiRuimte),
+        maxAI: verslagModule.leesMaxAI(env),
       });
       await schrijfVerslagStaat(uit.staat);
       samenvatting.verslag = { modus: verslagModus, ...uit.stats };
@@ -1701,8 +1688,7 @@ async function draaiBinnenRun(deps) {
   } else {
     logFase(`NH-ANP 10 — Dossiers (modus ${dossierModus})`);
     try {
-      const aiRuimte = Math.max(0, inst.dagcap - status.gemini.gebruikt);
-      const aiBeschikbaar = apiKey && aiRuimte > 0 && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
+      const aiBeschikbaar = apiKey && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
       // Eén aanroep per kandidaat, met hetzelfde dagquotum en dezelfde tellers als de rest.
       const vraagAI = aiBeschikbaar
         ? async (prompt) => {
@@ -1785,7 +1771,7 @@ async function draaiBinnenRun(deps) {
         dossiersBestand: await leesJson("dossiers.json", { dossiers: [], afgewezen: {} }),
         vraagAI,
         tags: tagsVoorPrompt(RUBRIEKEN),
-        maxControles: aiBeschikbaar ? Math.min(dossiers.INST.maxControlesPerRun, aiRuimte) : 0,
+        maxControles: aiBeschikbaar ? dossiers.INST.maxControlesPerRun : 0,
         gemeente: isRegioRun ? null : gemeenteId,
         gemeenteNaam,
         regioStubs,
@@ -1836,7 +1822,7 @@ async function draaiBinnenRun(deps) {
   runLog.zet("run", "berichten", records.length);
   runLog.zet("run", "agendaItems", agendaItems.length);
   runLog.zet("run", "aiVerzoeken", run.verzoeken);
-  runLog.zet("run", "geminiDagGebruikt", `${status.gemini.gebruikt}/${inst.dagcap}`);
+  runLog.zet("run", "geminiDagGebruikt", status.gemini.gebruikt);
   const modelStaat = geefModelStaat();
   const verbruikDezeRun = geminiLimieten.geefStatistiek();
   if (verbruikDezeRun.length) {
@@ -1889,8 +1875,6 @@ async function draaiBinnenRun(deps) {
       ...status.gemini,
       modellen: modelStaat.modellen, // teller, tokens en wachttijd per teller (bucket), zie gemini.js
       aliassen: modelStaat.aliassen, // wat Google ons over -latest-namen vertelde (welk model erachter zit)
-      dagcap: inst.dagcap,
-      runcap: inst.runcap,
       verzoekenDezeRun: run.verzoeken,
     },
     clusterBeslissingen: status.clusterBeslissingen,

@@ -76,7 +76,7 @@ function inkorten(entry) {
  * @param {object[]} o.records     alle berichten (zoals na voegBerichtenSamen)
  * @param {object}   o.voortgang   het gelezen voortgangsbestand (leesVoortgang)
  * @param {Date}     o.nu
- * @param {string}   [o.aiReden]   gevuld als de AI nu niet mag (bijvoorbeeld "geen-sleutel", "quotum", "dagcap")
+ * @param {string}   [o.aiReden]   gevuld als de AI nu niet mag (bijvoorbeeld "geen-sleutel", "quotum", "uit")
  * @param {number}   [o.cap]       hoogstens zoveel AI-verzoeken
  * @param {number}   [o.wachtMs]   wachttijd tussen twee rondes bij een AI-fout
  * @param {Function} o.signaleer   async (items, { cap, rundag, wachtMs }) => Map (zie ai/agenda-ai.js)

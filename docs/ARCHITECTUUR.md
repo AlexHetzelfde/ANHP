@@ -26,13 +26,10 @@ commit      pakt de artefacten uit, voegt ze samen (gereedschap/voeg-resultaten-
   niet slaagt levert geen artefact. Het samenvoegen weigert bovendien een artefact zonder geldige `berichten.json`.
 - **Een commit per cyclus**, niet per gemeente: parallelle jobs botsen dan niet bij het pushen en de geschiedenis groeit
   trager.
-- **Het AI-quotum is van het hele project.** De plan-stap geeft elke job `NHANP_AI_DEELS` (het aantal gemeenten dat
-  meedoet), en `kern/ai/gemini.js` deelt daarmee alle grenzen: de dagcap, de dagcap per model, de pauze tussen zware
-  verzoeken en het aantal verzoeken tegelijk. Samen blijven de gemeenten dan binnen de limieten van een enkele run.
-  Gevolg: hoe meer gemeenten meedoen, hoe minder AI elke gemeente krijgt (bij 14 gemeenten en de standaard van 80 per
-  dag is dat 5 per gemeente). De standaard verhogen kan met de variabele `NHANP_DAGCAP` (en `NHANP_CAP_LICHT`,
-  `NHANP_CAP_ZWAAR` per model), zolang je onder de limiet van je AI-account blijft. Zonder AI valt het bericht terug
-  op de bronkop; de rest van de pipeline werkt dan gewoon door.
+- **Geen eigen AI-limiet.** Er is geen dagcap en niets wordt per gemeente verdeeld. Elke run vraagt wat hij nodig
+  heeft, tot Google zelf "vol" zegt (429): per minuut wordt er even gewacht, per dag slaat de run dat model over tot
+  de volgende quotumdag (ongeveer 09:00 Nederlandse tijd). Wie het eerst komt, gebruikt het eerst. Zonder AI valt het
+  bericht terug op de bronkop; de rest van de pipeline werkt dan gewoon door.
 - **Bekende beperking.** Elke gemeente verwerkt ook de bronnen van `_regio` zelf. Draaien er veel gemeenten, dan wordt
   hetzelfde regionale bericht per gemeente opnieuw door de AI gehaald. Een gedeelde cache van AI-uitkomsten (per
   artikel) zou dat voorkomen; die is er nog niet.

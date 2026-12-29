@@ -1,6 +1,6 @@
 # NH-ANP: nieuwsdienst Zaanstreek (NH-ANP)
 
-Een nieuwsdienst die elk uur bronnen van gemeente, media en instellingen ophaalt,
+Een nieuwsdienst die ongeveer elk half uur (externe cronjob) bronnen van gemeente, media en instellingen ophaalt,
 beoordeelt en toont op een website. Alles draait op GitHub Actions.
 
 - Hoe het in elkaar zit: [`docs/ARCHITECTUUR.md`](docs/ARCHITECTUUR.md)

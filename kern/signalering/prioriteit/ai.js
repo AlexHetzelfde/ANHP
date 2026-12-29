@@ -64,7 +64,7 @@ function leesAntwoorden(data, aantal) {
  * @param {object}   o
  * @param {Function} o.roep           async (prompt, apiKey, maxTokens) => { data, verzoeken } (roepGeminiWire)
  * @param {string}   o.apiKey
- * @param {number}   o.ruimte         hoogstens zoveel verzoeken (dagquotum van NH-ANP)
+ * @param {number}   o.ruimte         hoogstens zoveel verzoeken (Infinity: geen eigen grens)
  * @param {Function} [o.telVerzoeken] (aantal) => void, voor de tellers van NH-ANP
  * @param {Function} [o.bijQuotum]    (foutTekst) => void, bij een 429
  * @param {object}   [o.log]

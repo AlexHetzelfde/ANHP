@@ -1236,6 +1236,21 @@ function nieuwsteEerst(a, b) {
   return (b.versie || 1) - (a.versie || 1);
 }
 
+// iBabs geeft een stuk eerst als /Reports/Item/<id>. Lukt het ophalen van de pdf, dan wordt de url die van het
+// document. Mislukte dat een run eerder, dan staat hetzelfde stuk er twee keer: een kaal bericht (alleen de titel)
+// en het volledige. Het kale bericht gaat eruit. Zelfde bron, titel en datum, en alleen als het bijna leeg is.
+const IBABS_KAAL_MAX_WOORDEN = 15;
+
+function zonderKaleIbabsDubbels(lijst) {
+  const sleutel = (r) => `${r.bronId}|${String(r.bronTitel || r.kop || "").trim().toLowerCase()}|${r.tijd}`;
+  const metDocument = new Set(
+    lijst.filter((r) => /\/(Document\/View|Reports\/Document)\//i.test(r.url || "")).map(sleutel)
+  );
+  return lijst.filter(
+    (r) => !(/\/Reports\/Item\//i.test(r.url || "") && (Number(r.woorden) || 0) < IBABS_KAAL_MAX_WOORDEN && metDocument.has(sleutel(r)))
+  );
+}
+
 function voegBerichtenSamen(bestaand, nieuwe, nu = new Date()) {
   const perId = new Map();
   for (const r of bestaand) perId.set(r.id, r);
@@ -1248,6 +1263,7 @@ function voegBerichtenSamen(bestaand, nieuwe, nu = new Date()) {
     // stuk meteen en komt het de volgende run opnieuw als nieuw binnen.
     return isNaN(t) || t >= grens || (r.ruimVenster === true && new Date(r.eerstGezienOp).getTime() >= grens);
   });
+  lijst = zonderKaleIbabsDubbels(lijst);
   lijst.sort(nieuwsteEerst);
   if (lijst.length > BERICHTEN_MAX_AANTAL) lijst = lijst.slice(0, BERICHTEN_MAX_AANTAL);
   return lijst;

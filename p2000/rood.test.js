@@ -36,3 +36,14 @@ test("VWS-rit en andere gemeente vallen weg, rood verloopt", () => {
   assert.equal(uit.berichten.length, 1);
   assert.equal(uit.berichten[0].rood, undefined);
 });
+
+geval("brandweer in de titel is geen brand", "verbergen", brw("Zijlweg Haarlem vrijhouden voor hulpdiensten"), { ...brw("P 2 Zijlweg"), titel: "Brandweermelding op Zijlweg in Haarlem" });
+geval("ongeval met heli en 'brandweer' in de titel is een ongeval", "rood", { ...brw("P 1 Ongeval wegvervoer Smeet"), titel: "Brandweer naar ongeval" }, m("trauma", "A0 (MMT) Smeet"));
+
+const reanimatie = () => m("ambulance", "P 1 Reanimatie Smeet");
+const heli = () => m("trauma", "A0 (MMT) Smeet");
+geval("reanimatie met traumahelikopter en politie is geen nieuws", "verbergen", reanimatie(), heli(), m("politie", "P 1 Smeet"));
+geval("reanimatie met alleen traumahelikopter is geen nieuws", "verbergen", reanimatie(), heli());
+geval("brand met traumahelikopter", "rood", brw("P 1 BR woning Smeet"), heli());
+geval("straatnaam Brandarisstraat is geen brand", "verbergen", m("ambulance", "P 1 Reanimatie Brandarisstraat"), heli());
+geval("ongeval met reanimatie en traumahelikopter blijft rood", "rood", brw("P 1 Ongeval wegvervoer Smeet"), reanimatie(), heli());

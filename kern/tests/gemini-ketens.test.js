@@ -82,12 +82,11 @@ test("een 429 op het eerste model: het tweede antwoordt, en het eerste wordt daa
   assert.deepEqual(google.gebeld, [LICHT1, LICHT2, LICHT2], "het volgende verzoek begint meteen bij het tweede model");
 });
 
-test("een model dat de dagcap haalt, wordt overgeslagen", async () => {
-  process.env.NHANP_CAP_LICHT = "1";
+test("er is geen eigen dagcap: ook na honderden verzoeken blijft het eerste model aan de beurt", async () => {
+  process.env.NHANP_CAP_LICHT = "1"; // oude GitHub-variabele: doet niets meer
   const google = nepGoogle({ [LICHT1]: goed(), [LICHT2]: goed() });
-  assert.equal((await g.roepGeminiWire("a", "sleutel")).model, LICHT1);
-  assert.equal((await g.roepGeminiWire("b", "sleutel")).model, LICHT2, "het eerste model zit op de cap");
-  assert.deepEqual(google.gebeld, [LICHT1, LICHT2]);
+  for (let i = 0; i < 300; i++) assert.equal((await g.roepGeminiWire(`p${i}`, "sleutel")).model, LICHT1);
+  assert.equal(google.gebeld.length, 300);
 });
 
 test("alle modellen vol: een 429 die nh-anp.js kan lezen, en daarna geen enkele aanroep meer", async () => {

@@ -48,15 +48,13 @@ test("plan: in de echte configuratie draait elke gemeente met eigen bronnen, en 
   assert.match(r.stdout, new RegExp(`Gemeenten \\(${verwacht.length}\\): ${verwacht.join(", ")}\\n`));
   assert.ok(r.stdout.includes(`matrix=${JSON.stringify({ gemeente: verwacht })}`));
   assert.match(r.stdout, new RegExp(`aantal=${verwacht.length}\\b`));
-  assert.match(r.stdout, new RegExp(`deels=${verwacht.length}\\b`));
 });
 
-test("plan: een gemeente doet mee zodra ze een eigen bron heeft, en het aantal is het aantal dat het quotum deelt", () => {
+test("plan: een gemeente doet mee zodra ze een eigen bron heeft, en het aantal klopt", () => {
   const e = planOmgeving(["zaanstad"]);
   const een = planRun(e);
   assert.equal(een.status, 0, een.stderr);
   assert.match(een.stdout, /Gemeenten \(1\): zaanstad/);
-  assert.match(een.stdout, /deels=1/);
   // Twee gemeenten krijgen een bron: zonder iets aan de code te veranderen doen ze mee.
   voegBronToe(e, "velsen");
   voegBronToe(e, "haarlem");
@@ -65,7 +63,6 @@ test("plan: een gemeente doet mee zodra ze een eigen bron heeft, en het aantal i
   assert.match(r.stdout, /Gemeenten \(3\): haarlem, velsen, zaanstad/);
   assert.match(r.stdout, /matrix=\{"gemeente":\["haarlem","velsen","zaanstad"\]\}/);
   assert.match(r.stdout, /aantal=3/);
-  assert.match(r.stdout, /deels=3/);
 });
 
 test("plan: een lijst gemeenten beperkt de run; een onbekende of een gemeente zonder bronnen is een fout", () => {
@@ -73,7 +70,6 @@ test("plan: een lijst gemeenten beperkt de run; een onbekende of een gemeente zo
   const sub = planRun({ ...e, NHANP_GEMEENTEN: "velsen" });
   assert.equal(sub.status, 0, sub.stderr);
   assert.match(sub.stdout, /aantal=1/);
-  assert.match(sub.stdout, /deels=2/, "het quotum wordt gedeeld door alle actieve gemeenten, ook als deze run er maar een draait");
   assert.match(sub.stdout, /"gemeente":\["velsen"\]/);
   assert.equal(planRun({ ...e, NHANP_GEMEENTEN: "Velsen, zaanstad" }).status, 0, "hoofdletters en spaties maken niet uit");
   const onbekend = planRun({ ...e, NHANP_GEMEENTEN: "bestaat-niet" });
@@ -97,7 +93,7 @@ test("plan: schrijft naar $GITHUB_OUTPUT in het formaat dat de matrixjob leest",
   const r = planRun({ ...planOmgeving(["velsen", "zaanstad"]), GITHUB_OUTPUT: uit });
   assert.equal(r.status, 0, r.stderr);
   const regels = fs.readFileSync(uit, "utf-8").trim().split("\n");
-  assert.deepEqual(regels, ['matrix={"gemeente":["velsen","zaanstad"]}', "aantal=2", "deels=2"]);
+  assert.deepEqual(regels, ['matrix={"gemeente":["velsen","zaanstad"]}', "aantal=2"]);
   assert.deepEqual(JSON.parse(regels[0].slice("matrix=".length)), { gemeente: ["velsen", "zaanstad"] });
 });
 
@@ -184,34 +180,3 @@ test("samenvoegen: het script geeft exitcode 1 bij een geweigerd artefact, maar 
   assert.equal(spawnSync(process.execPath, [path.join(KERN, "gereedschap", "voeg-resultaten-samen.js")], { encoding: "utf-8" }).status, 64, "zonder --van is het een gebruiksfout");
 });
 
-// ---------------------------------------------------------------- gedeeld AI-quotum
-
-function metDeels(n, code) {
-  return JSON.parse(spawnSync(process.execPath, ["-e", code], { cwd: KERN, encoding: "utf-8", env: { ...process.env, NHANP_GEMEENTE: "zaanstad", NHANP_AI_DEELS: n === undefined ? "" : String(n), NHANP_DAGCAP: "", NHANP_CAP_LICHT: "", NHANP_CAP_ZWAAR: "" } }).stdout);
-}
-
-test("quotum: zonder NHANP_AI_DEELS (een gemeente) verandert er niets aan de grenzen", () => {
-  const uit = metDeels(undefined, `
-    const g = require("./ai/gemini"); const z = require("./nh-anp");
-    console.log(JSON.stringify({ deels: g.deels(), licht: g.capVoor("licht", "gemini-flash-lite-latest"), zwaar: g.capVoor("zwaar", "gemini-flash-latest"), klein: g.capVoor("licht", "gemini-3.5-flash-lite"), dagcap: z.leesInstellingen({}).dagcap }));`);
-  // De caps volgen uit config/ai-modellen.json: de echte dagbegrenzing (500 voor Flash-Lite, 20 voor Flash) maal
-  // de veiligheid (0,8) en het aandeel van de nieuwsdienst (0,6 van licht; zwaar is helemaal van de nieuwsdienst).
-  // -latest en het model zelf delen een teller, dus ze krijgen dezelfde cap (voorheen stond 3.5 ten onrechte op 15).
-  assert.deepEqual(uit, { deels: 1, licht: 240, zwaar: 16, klein: 240, dagcap: 80 });
-});
-
-test("quotum: veertien gemeenten delen elke grens, en samen blijven ze onder de limiet van een enkele run", () => {
-  const uit = metDeels(14, `
-    const g = require("./ai/gemini"); const z = require("./nh-anp");
-    console.log(JSON.stringify({ deels: g.deels(), licht: g.capVoor("licht", "gemini-flash-lite-latest"), zwaar: g.capVoor("zwaar", "gemini-flash-latest"), klein: g.capVoor("licht", "gemini-3.5-flash-lite"), dagcap: z.leesInstellingen({ NHANP_AI_DEELS: "14" }).dagcap }));`);
-  assert.deepEqual(uit, { deels: 14, licht: 17, zwaar: 1, klein: 17, dagcap: 5 });
-  assert.ok(14 * uit.licht <= 240 && 14 * uit.dagcap <= 80, "samen niet meer dan een enkele run");
-});
-
-test("quotum: deelVan rondt naar beneden af, geeft minstens 1, en laat 0 (uit) ongemoeid", () => {
-  const g = require("../ai/gemini");
-  const e = (n) => ({ NHANP_AI_DEELS: String(n) });
-  assert.deepEqual([1, 2, 3, 14, 100].map((n) => g.deelVan(80, e(n))), [80, 40, 26, 5, 1]);
-  assert.equal(g.deelVan(0, e(5)), 0);
-  assert.deepEqual([undefined, "", "0", "-3", "abc", "2.9"].map((x) => g.deels(x === undefined ? {} : { NHANP_AI_DEELS: x })), [1, 1, 1, 1, 1, 2], "onzin geeft 1 en niet 0 of een crash");
-});

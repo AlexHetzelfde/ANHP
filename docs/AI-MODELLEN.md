@@ -15,15 +15,8 @@ willen aanpassen in **één bestand: `config/ai-modellen.json`**. Aanpassen kan 
    Google en bewaart het in `status.json` (`gemini.aliassen`).
 3. **Een 429 wordt gelezen.** "Per minuut" betekent even wachten en opnieuw proberen. "Per dag" zet het model uit voor de
    rest van de dag. Een 503 (overbelast): twee keer opnieuw met pauze, daarna het volgende model.
-4. **Verdelen zonder elkaar te zien.** De uurlijkse run (per gemeente een eigen computer) en Bron toevoegen kunnen elkaars
-   tellers niet lezen. Daarom krijgt elke taak een vast aandeel van de limieten (60% nieuwsdienst, 40% ontdekking), en de
-   nieuwsdienst deelt zijn deel nog door het aantal gemeenten dat tegelijk draait. Alles samen blijft onder 80% van wat
-   Google toestaat (`veiligheid`).
-5. **Meten.** Elke aanroep schrijft een regel in het logboek: `AI <model> [taak/klasse]: N tokens in, M uit; laatste
-   minuut x/… verzoeken en y/… tokens`. De nieuwsdienst zet daarnaast per run een overzicht in het onderdeel
-   `aiVerbruik` van `log.json`, met het hoogste verbruik per minuut. Het verbruik van Bron toevoegen komt in
-   `data/ai-verbruik-ontdekking.json` en wordt in de run van de nieuwsdienst getoond. (Het wordt daar alleen getoond: de
-   grenzen liggen vast door de aandelen.)
+4. **Geen eigen dagcap, niets per gemeente.** Elke run gaat door tot Google zelf "vol" zegt. Alleen per minuut houdt de
+   nieuwsdienst rekening met zijn aandeel (naast Bron toevoegen), zodat hij even wacht in plaats van tegen een 429 te lopen.
 
 ## Wat je in het bestand kunt aanpassen
 
@@ -43,12 +36,12 @@ Een model dat Google niet kent valt bij de start vanzelf weg. Staat een model ni
 een waarschuwing in het logboek.
 
 Noodknoppen (GitHub-variabelen, winnen van het bestand): `NHANP_MODELLEN_LICHT`, `NHANP_MODELLEN_ZWAAR`
-(namen gescheiden door komma's), `NHANP_CAP_LICHT`, `NHANP_CAP_ZWAAR` (dagcap per model).
+(namen gescheiden door komma's).
 
 ## Een nieuwe bron, gemeente of taak
 
-Er hoeft niets aangepast. Elke bron die Gemini gebruikt, gaat door dezelfde laag en krijgt dezelfde bescherming. Komt er een
-gemeente bij, dan schuift het deel per gemeente vanzelf mee (`NHANP_AI_DEELS`). Een nieuwe taak (bijvoorbeeld een
+Er hoeft niets aangepast. Elke bron die Gemini gebruikt, gaat door dezelfde laag en krijgt dezelfde bescherming. Ook een nieuwe
+gemeente hoeft niets: er wordt niet verdeeld. Een nieuwe taak (bijvoorbeeld een
 rapportage) krijgt een regel onder `taken`; het aandeel is een gewicht ten opzichte van de andere taken die dezelfde klasse
 mogen gebruiken.
 

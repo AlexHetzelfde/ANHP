@@ -22,6 +22,12 @@ function onzePlaatsen() {
 
 const ontcijfer = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&");
 
+// Een item met een onleesbare datum slaan we over, in plaats van dat de hele run erop stukloopt.
+function isoTijd(tekst) {
+  const d = new Date(tekst);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 function leesFeed(xml) {
   if (!/<rss[\s>]/.test(xml)) throw new Error("Geen XML-feed ontvangen (geblokkeerd of storing?). Begin: " + xml.slice(0, 200));
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, blok]) => {
@@ -35,7 +41,7 @@ function leesFeed(xml) {
       kopBron: veld("incidentHeadline"),
       omschrijving: veld("description"),
       dienst: ["brandweer", "ambulance", "politie", "knrm"].find((d) => cat.includes(d)) || (/trauma|mmt|lifeliner/.test(cat) ? "trauma" : "overig"),
-      tijd: new Date(veld("pubDate")).toISOString(),
+      tijd: isoTijd(veld("pubDate")),
       locatie,
       plaats: locatie.split(",").pop().trim(),
       straat: locatie.includes(",") ? locatie.split(",")[0].trim() : "",
@@ -45,7 +51,7 @@ function leesFeed(xml) {
       groot: veld("groot") === "1",
       incidentId: veld("incidentId"),
     };
-  }).filter((m) => m.link && m.titel);
+  }).filter((m) => m.link && m.titel && m.tijd);
 }
 
 const isDekkingsrit = (m) => m.dienst === "ambulance" && /\bVWS\b/.test(m.omschrijving);

@@ -199,26 +199,19 @@ test("een oude status.json met de naam waarmee werd aangeroepen telt mee onder d
 });
 
 // ---------------------------------------------------------------------------
-// Verdeling over taken en gemeenten
+// Verdeling over taken
 // ---------------------------------------------------------------------------
 
 test("budget: 60% van licht voor de nieuwsdienst, 40% voor de ontdekking, alles maal 80%", () => {
-  const n = L.budget("gemini-3.5-flash-lite", "licht", "nieuwsdienst", 1);
+  const n = L.budget("gemini-3.5-flash-lite", "licht", "nieuwsdienst");
   assert.deepEqual([n.rpm, n.tpm, n.rpd], [7, 120000, 240]);
-  const o = L.budget("gemini-3.5-flash-lite", "licht", "ontdekking", 1);
+  const o = L.budget("gemini-3.5-flash-lite", "licht", "ontdekking");
   assert.deepEqual([o.rpm, o.tpm, o.rpd], [4, 80000, 160]);
   assert.ok(n.tpm + o.tpm <= 250000 * 0.8 + 1, "samen niet meer dan 80% van de limiet");
 });
 
-test("budget: de nieuwsdienst deelt zijn aandeel door het aantal gemeenten, de ontdekking niet", () => {
-  assert.deepEqual([1, 2, 3, 14].map((d) => L.budget("gemini-3.5-flash-lite", "licht", "nieuwsdienst", d).tpm), [120000, 60000, 40000, 8571]);
-  assert.equal(L.budget("gemini-3.5-flash-lite", "licht", "ontdekking", 3).tpm, 80000);
-  // Nooit onder 1 verzoek per minuut, ook niet met veel gemeenten
-  assert.equal(L.budget("gemini-3.5-flash-lite", "licht", "nieuwsdienst", 100).rpm, 1);
-});
-
 test("budget: zwaar is helemaal van de nieuwsdienst, want de ontdekking mag het niet", () => {
-  const n = L.budget("gemini-3.8-flash", "zwaar", "nieuwsdienst", 1);
+  const n = L.budget("gemini-3.8-flash", "zwaar", "nieuwsdienst");
   assert.deepEqual([n.rpm, n.tpm, n.rpd], [4, 200000, 16]);
   assert.equal(L.aandeelVoor("ontdekking", "zwaar"), 0);
   assert.deepEqual(L.klassenVoorTaak("ontdekking"), ["licht"]);
@@ -264,7 +257,7 @@ test("zit het eerste lite-model aan zijn minutegrens, dan neemt het tweede het o
   assert.deepEqual(gebeld, [...Array(7).fill("gemini-3.5-flash-lite"), "gemini-3.1-flash-lite", "gemini-3.1-flash-lite"]);
 });
 
-test("meerdere gemeenten delen de minuut: met drie gemeenten past er per model maar 2 per minuut", async () => {
+test("er wordt niets meer per gemeente verdeeld: NHANP_AI_DEELS doet niets", async () => {
   nepKlok();
   process.env.NHANP_AI_DEELS = "3";
   const gebeld = nepGoogle({ "gemini-3.5-flash-lite": () => goed(), "gemini-3.1-flash-lite": () => goed() });
@@ -275,7 +268,7 @@ test("meerdere gemeenten delen de minuut: met drie gemeenten past er per model m
   } finally {
     console.log = stil;
   }
-  assert.deepEqual(gebeld, ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.1-flash-lite"]);
+  assert.deepEqual(gebeld, Array(4).fill("gemini-3.5-flash-lite"));
 });
 
 test("de ontdekking krijgt zijn eigen, kleinere deel: 4 per minuut op het eerste model", async () => {

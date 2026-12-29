@@ -136,14 +136,14 @@ test("na een 429 wacht NH-ANP tot de quotumreset en slaat de AI daarna over", as
   assert.ok(leesData(map, "berichten.json").berichten.length >= 3);
 });
 
-test("de dagcap (in verzoeken) wordt gerespecteerd", async () => {
+test("er is geen eigen dagcap: alle berichten gaan naar de AI, ook met een oude NHANP_DAGCAP", async () => {
   fs.rmSync(map, { recursive: true, force: true }); fs.mkdirSync(map);
   let aanroepen = 0;
   global.fetch = async (u, o) => { aanroepen++; const n = (JSON.parse(o.body).contents[0].parts[0].text.match(/^BRON \d+:/gm) || []).length; return geminiAntwoord({ resultaten: Array.from({ length: n }, (_, i) => ({ nr: i + 1, kop: "k", tekst: "t", prio: 3, checklist: {}, agendapunten: [] })) }); };
   const veel = Array.from({ length: 30 }, (_, i) => ruw({ bronId: "bekendmakingen", url: `https://voorbeeld.nl/${i}`, titel: `Bericht ${i}`, samenvatting: "y".repeat(200) }));
   await z.draai({ nu, apiKey: "sleutel", env: { NHANP_DAGCAP: "2", NHANP_RUNCAP: "5" }, scrape: async () => veel, haalTekst: geenTekst, schrijf: g.schrijfMeldingen });
-  assert.equal(aanroepen, 2);
-  assert.equal(leesData(map, "status.json").gemini.gebruikt, 2);
+  assert.ok(aanroepen > 2, `verwachtte meer dan 2 verzoeken, kreeg ${aanroepen}`);
+  assert.equal(leesData(map, "status.json").gemini.gebruikt, aanroepen);
 });
 
 test("een oud bericht met een oude rubriekcode wordt omgezet naar een tag", () => {

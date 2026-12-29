@@ -36,22 +36,22 @@ function maakRepo(extraGemeenten) {
   return dir;
 }
 
-// Wat de plan-stap doet: de matrix en het aantal dat het quotum deelt.
+// Wat de plan-stap doet: de matrix en het aantal gemeenten.
 function plan(dir) {
   const uit = path.join(dir, "output.txt");
   fs.writeFileSync(uit, "");
   execFileSync(process.execPath, [path.join(dir, "kern", "gereedschap", "plan-run.js")], { cwd: path.join(dir, "kern"), env: { ...process.env, GITHUB_OUTPUT: uit, NHANP_GEMEENTEN: "" } });
   const velden = Object.fromEntries(fs.readFileSync(uit, "utf-8").trim().split("\n").map((r) => [r.slice(0, r.indexOf("=")), r.slice(r.indexOf("=") + 1)]));
-  return { matrix: JSON.parse(velden.matrix).gemeente, aantal: Number(velden.aantal), deels: Number(velden.deels) };
+  return { matrix: JSON.parse(velden.matrix).gemeente, aantal: Number(velden.aantal) };
 }
 
 // Wat een gemeente-job doet, in een EIGEN schone werkmap (net als een aparte runner): checkout, run, artefact bewaren.
-function draaiGemeente(repo, gemeente, deels, artefacten) {
+function draaiGemeente(repo, gemeente, artefacten) {
   const werk = fs.mkdtempSync(path.join(os.tmpdir(), `job-${gemeente}-`));
   kopieer(repo, werk, (p) => !p.includes(`${path.sep}node_modules`) && !p.includes(`${path.sep}.git`));
   fs.symlinkSync(path.join(KERN, "node_modules"), path.join(werk, "kern", "node_modules"));
   // Zonder netwerk heeft wachten op een herhaling of tussen pagina's geen zin: alle pauzes op nul.
-  const env = { ...process.env, TZ: "Europe/Amsterdam", NHANP_GEMEENTE: gemeente, NHANP_AI_DEELS: String(deels), NHANP_DATA_DIR: "", NHANP_HERHAAL_PAUZE_MS: "0", PAGINA_PAUZE_MS: "0", ARTIKELTEKST_PAUZE_MS: "0" };
+  const env = { ...process.env, TZ: "Europe/Amsterdam", NHANP_GEMEENTE: gemeente, NHANP_DATA_DIR: "", NHANP_HERHAAL_PAUZE_MS: "0", PAGINA_PAUZE_MS: "0", ARTIKELTEKST_PAUZE_MS: "0" };
   delete env.GEMINI_API_KEY;
   delete env.NHANP_DATA_DIR;
   const r = spawnSync(process.execPath, ["--require", VRIES, "nh-anp.js"], { cwd: path.join(werk, "kern"), encoding: "utf-8", env, timeout: 120_000 });
@@ -70,13 +70,12 @@ function commitJob(repo, artefacten, aantal) {
 
 test("de hele keten: drie gemeenten draaien naast elkaar en komen samen in EEN commit", () => {
   const repo = maakRepo(["velsen", "haarlem"]);
-  const { matrix, aantal, deels } = plan(repo);
+  const { matrix, aantal } = plan(repo);
   assert.deepEqual(matrix, ["haarlem", "velsen", "zaanstad"]);
   assert.equal(aantal, 3);
-  assert.equal(deels, 3);
 
   const artefacten = fs.mkdtempSync(path.join(os.tmpdir(), "artefacten-"));
-  for (const g of matrix) assert.equal(draaiGemeente(repo, g, deels, artefacten).status, 0, g);
+  for (const g of matrix) assert.equal(draaiGemeente(repo, g, artefacten).status, 0, g);
   assert.deepEqual(fs.readdirSync(artefacten).sort(), ["data-haarlem", "data-velsen", "data-zaanstad"]);
 
   const voor = Number(git(repo, "rev-list", "--count", "HEAD"));
@@ -94,9 +93,9 @@ test("de hele keten: drie gemeenten draaien naast elkaar en komen samen in EEN c
 
 test("een gemeente die faalt laat de andere ongemoeid en houdt zijn vorige data", () => {
   const repo = maakRepo(["velsen"]);
-  const { matrix, deels } = plan(repo);
+  const { matrix } = plan(repo);
   const eerste = fs.mkdtempSync(path.join(os.tmpdir(), "artefacten-"));
-  for (const g of matrix) draaiGemeente(repo, g, deels, eerste);
+  for (const g of matrix) draaiGemeente(repo, g, eerste);
   commitJob(repo, eerste, matrix.length);
   const velsenVoor = fs.readFileSync(path.join(repo, "data", "velsen", "berichten.json"), "utf-8");
   fs.writeFileSync(path.join(repo, "data", "velsen", "berichten.json"), JSON.stringify({ marker: "vorige cyclus" }));
@@ -105,7 +104,7 @@ test("een gemeente die faalt laat de andere ongemoeid en houdt zijn vorige data"
 
   // Tweede cyclus: Velsen faalt (geen artefact), Zaanstad slaagt.
   const tweede = fs.mkdtempSync(path.join(os.tmpdir(), "artefacten-"));
-  assert.equal(draaiGemeente(repo, "zaanstad", deels, tweede).status, 0);
+  assert.equal(draaiGemeente(repo, "zaanstad", tweede).status, 0);
   const r = commitJob(repo, tweede, 1);
   assert.equal(r.samenvoegen.status, 0, r.samenvoegen.stderr);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(repo, "data", "velsen", "berichten.json"), "utf-8")), { marker: "vorige cyclus" }, "Velsen houdt zijn vorige data");
@@ -114,24 +113,15 @@ test("een gemeente die faalt laat de andere ongemoeid en houdt zijn vorige data"
 
 test("een tweede cyclus werkt op de data van de eerste (de staat wordt vervolgd, niet opnieuw begonnen)", () => {
   const repo = maakRepo(["velsen"]);
-  const { matrix, deels } = plan(repo);
+  const { matrix } = plan(repo);
   const a = fs.mkdtempSync(path.join(os.tmpdir(), "artefacten-"));
-  for (const g of matrix) draaiGemeente(repo, g, deels, a);
+  for (const g of matrix) draaiGemeente(repo, g, a);
   commitJob(repo, a, matrix.length);
   const log1 = JSON.parse(fs.readFileSync(path.join(repo, "data", "velsen", "log.json"), "utf-8"));
   const b = fs.mkdtempSync(path.join(os.tmpdir(), "artefacten-"));
-  for (const g of matrix) assert.equal(draaiGemeente(repo, g, deels, b).status, 0);
+  for (const g of matrix) assert.equal(draaiGemeente(repo, g, b).status, 0);
   commitJob(repo, b, matrix.length);
   const log2 = JSON.parse(fs.readFileSync(path.join(repo, "data", "velsen", "log.json"), "utf-8"));
   assert.ok(JSON.stringify(log2).length >= JSON.stringify(log1).length, "het logboek groeit mee in plaats van opnieuw te beginnen");
 });
 
-test("een run zonder NHANP_AI_DEELS en met 14 delen gedraagt zich verschillend in zijn limieten, niet in zijn uitkomst", () => {
-  const repo = maakRepo([]);
-  const a = fs.mkdtempSync(path.join(os.tmpdir(), "artefacten-"));
-  const b = fs.mkdtempSync(path.join(os.tmpdir(), "artefacten-"));
-  assert.equal(draaiGemeente(repo, "zaanstad", 1, a).status, 0);
-  assert.equal(draaiGemeente(repo, "zaanstad", 14, b).status, 0);
-  const lees = (d) => JSON.parse(fs.readFileSync(path.join(d, "data-zaanstad", "berichten.json"), "utf-8"));
-  assert.deepEqual(lees(a), lees(b), "zonder AI (geen sleutel) is de uitkomst gelijk: alleen de limieten verschillen");
-});

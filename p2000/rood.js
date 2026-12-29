@@ -10,6 +10,8 @@ const INSTELLING = {
 // Zulke meldingen tellen niet mee als gebeurtenis en ook niet als "extra dienst".
 const ROUTINE = /\boms\b|automatisch brandalarm|brandmeldinstallatie|nacontrole|liftopsluiting|tilassist|ass\.? ?ambu|dienstverlening|afhijs|dier (in|op|te) |meting/i;
 const REANIMATIE = /reanimatie|hartstilstand|\(aed\)/i;
+// Echte brand: "BR" of een woord dat op brand eindigt (woningbrand). Niet brandweer of een straat als Brandarisstraat.
+const ECHTE_BRAND = /\bbr\b|brand\b/i;
 const ZIEKENHUIS = /\bseh\b|ziekenhuis|medisch centrum|\bumc\b/i;
 
 const ALTIJD_ROOD = [
@@ -53,11 +55,14 @@ function beoordeel(meldingen) {
 
   // 2. Gebeurtenissen
   const samen = hulp.length >= 2;
-  const zwaar = heli && samen ? "met traumahelikopter" : hulp.length >= 3 && !reanimatie ? "drie hulpdiensten" : null;
+  // Een reanimatie is een privé medisch noodgeval: ook met traumahelikopter geen rood.
+  const zwaar = heli && samen && !reanimatie ? "met traumahelikopter" : hulp.length >= 3 && !reanimatie ? "drie hulpdiensten" : null;
 
   if (/beknelling|bekneld/i.test(tekst)) return uit("rood", "beknelling");
   if (/(persoon|voertuig|auto) te water|waterongeval|drenkeling/i.test(tekst)) return uit(prio1 ? "rood" : "tonen", "te water");
-  if (/\bbr\b|brand/i.test(tekst)) {
+  // "brandweer" is geen brand: anders wordt elke melding met de brandweer in de titel als brand beoordeeld.
+  if (/\bbr\b|brand(?!weer)/i.test(tekst) && (!reanimatie || ECHTE_BRAND.test(tekst))) {
+    if (heli && ECHTE_BRAND.test(tekst)) return uit("rood", "brand met traumahelikopter");
     if (zwaar) return uit("rood", `brand ${zwaar}`);
     if (MIDDEL.test(tekst) && BEBOUWING.test(tekst)) return uit("rood", "middelbrand in bebouwing");
     return uit("tonen", "brand");
@@ -71,8 +76,8 @@ function beoordeel(meldingen) {
 
   // 3. Geen herkende gebeurtenis
   if (zwaar) return uit("rood", zwaar);
-  if (heli) return uit("tonen", "traumahelikopter");
   if (reanimatie) return uit("verbergen", "reanimatie (medisch, geen nieuws)");
+  if (heli) return uit("tonen", "traumahelikopter");
   if (samen) return uit("tonen", "meerdere hulpdiensten");
   return uit("verbergen", "losse of routinemelding");
 }

@@ -93,38 +93,9 @@ function getalUitEnv(naam, standaard) {
   return Number.isFinite(n) && n >= 0 ? n : standaard;
 }
 
-// Het gratis Gemini-quotum is van het hele project, niet van een gemeente. Draaien er meerdere gemeenten naast elkaar
-// (een matrixjob per gemeente), dan deelt de plan-stap van de workflow het quotum: NHANP_AI_DEELS is het aantal
-// gemeenten dat meedraait. Elke grens hieronder wordt daardoor gedeeld: de dagcap per model, de totale dagcap (in
-// nh-anp.js), het minuutbudget en het aantal verzoeken tegelijk. Samen blijven de gemeenten dan
-// binnen dezelfde limieten als een enkele run. Zonder de variabele (een gemeente, of lokaal) is het 1: niets verandert.
-function deels(env = process.env) {
-  const n = Math.floor(Number(env && env.NHANP_AI_DEELS));
-  return Number.isFinite(n) && n >= 1 ? n : 1;
-}
-
-// Een deel van een dagcap: gedeeld door het aantal gemeenten, naar beneden afgerond maar minstens 1 (0 blijft 0:
-// dat betekent "uit").
-function deelVan(cap, env = process.env) {
-  return cap === 0 ? 0 : Math.max(1, Math.floor(cap / deels(env)));
-}
-
-// Hoeveel verzoeken per dag we hoogstens aan één model vragen: de echte limiet van het model (config/ai-modellen.json),
-// maal de veiligheid (standaard 80%) en het aandeel van de nieuwsdienst, gedeeld door het aantal gemeenten.
-// NHANP_CAP_LICHT en NHANP_CAP_ZWAAR (GitHub-variabelen) winnen van het bestand, voor noodgevallen.
-// Het model mag een alias zijn (-latest): de cap geldt voor de teller waaronder Google hem telt.
-function capVoor(klasse, model) {
-  const k = limieten.KLASSEN.includes(klasse) ? klasse : "licht";
-  const ingesteld = process.env[`NHANP_CAP_${k.toUpperCase()}`];
-  if (ingesteld !== undefined && String(ingesteld).trim() !== "") {
-    const n = Number(ingesteld);
-    if (Number.isFinite(n) && n >= 0) return deelVan(n);
-  }
-  return deelVan(limieten.dagplafond(limieten.bucketVan(model), k, "nieuwsdienst"));
-}
-
-// Hoeveel verzoeken tegelijk: de gemeenten samen blijven op hetzelfde aantal als een enkele run.
-const parallel = () => Math.max(1, Math.floor(PARALLEL / deels()));
+// Geen eigen dagcap en geen verdeling over gemeenten: elke run mag het hele minuutbudget van de nieuwsdienst
+// gebruiken en gaat door tot Google zelf "vol" zegt (429). Per minuut: even wachten. Per dag: dat model
+// slaat de run over tot de volgende quotumdag.
 
 // ---------------------------------------------------------------------------
 // Teller en onderbreker per model
@@ -451,11 +422,7 @@ async function roepGeminiWire(prompt, apiKey, maxTokens = MAX_OUTPUT_TOKENS_BATC
         const staat = staatVan(bucket);
         const nu = new Date(klok.nu());
 
-        // 1. Dagcap en lopende wachttijd (bewaard in status.json)
-        if (!(staat.wachtTot && new Date(staat.wachtTot) > nu) && staat.gebruikt >= capVoor(klasse, bucket)) {
-          staat.wachtTot = wachtBerekening("per day", nu); // dagcap bereikt: tot de volgende quotumdag
-          console.warn(`  Gemini (${bucket}) heeft de dagcap bereikt (${staat.gebruikt}); overgeslagen tot ${staat.wachtTot}.`);
-        }
+        // 1. Lopende wachttijd na een 429 (bewaard in status.json)
         if (staat.wachtTot && new Date(staat.wachtTot) > nu) {
           const rest = new Date(staat.wachtTot).getTime() - nu.getTime();
           quotumGeraakt = true;
@@ -465,7 +432,13 @@ async function roepGeminiWire(prompt, apiKey, maxTokens = MAX_OUTPUT_TOKENS_BATC
         }
 
         // 2. De minutegrens: past deze aanroep er nog bij? (Alleen als we mogen wachten, zie wachtModus.)
-        const bud = limieten.budget(bucket, klasse, taak, deels());
+        const bud = limieten.budget(bucket, klasse, taak);
+        if (bud.rpd === 0) {
+          // verzoekenPerDag 0 in config/ai-modellen.json: dit model staat uit
+          quotumGeraakt = true;
+          wachtTijden.push(wachtBerekening("per day", nu));
+          continue;
+        }
         if (wachten) {
           const p = limieten.past(bucket, schatting, bud, nu.getTime());
           if (!p.past) {
@@ -930,10 +903,10 @@ async function schrijfMeldingen(items, apiKey, cap, opties = {}) {
     });
   }
 
-  for (let i = 0, p = parallel(); i < teDoen.length; i += p) {
+  for (let i = 0; i < teDoen.length; i += PARALLEL) {
     if (quotaHit || overbelast) break;
-    await Promise.all(teDoen.slice(i, i + p).map(verwerkBatch));
-    const gedaan = Math.min(i + p, teDoen.length);
+    await Promise.all(teDoen.slice(i, i + PARALLEL).map(verwerkBatch));
+    const gedaan = Math.min(i + PARALLEL, teDoen.length);
     console.log(`  melding: ${gedaan}/${teDoen.length} verzoek(en), ${resultaten.size} bericht(en) verwerkt`);
   }
   if (overbelast) console.warn("  Gemini is overbelast: geen nieuwe verzoeken meer in deze run; de rest komt bij de volgende run.");
@@ -1023,9 +996,9 @@ async function beslisZelfdeNieuwsfeit(paren, apiKey, cap) {
     });
   }
 
-  for (let i = 0, p = parallel(); i < teDoen.length; i += p) {
+  for (let i = 0; i < teDoen.length; i += PARALLEL) {
     if (quotaHit || overbelast) break;
-    await Promise.all(teDoen.slice(i, i + p).map(verwerkGroep));
+    await Promise.all(teDoen.slice(i, i + PARALLEL).map(verwerkGroep));
   }
   for (const paar of lijst) {
     if (!uit.has(paar.sleutel)) uit.set(paar.sleutel, null);
@@ -1039,9 +1012,6 @@ module.exports = {
   beslisZelfdeNieuwsfeit,
   roepGeminiWire, // ook voor de AI-controle van de prioriteitsfunctie (prioriteit/ai.js)
   ketenVoor,
-  capVoor,
-  deels,
-  deelVan,
   laadModelStaat,
   geefModelStaat,
   resetModelStaat,
