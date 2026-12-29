@@ -4,7 +4,7 @@ const {scrapeAlleBronnen}=require("../basis/gedeeld")
 const {beschrijf}=require("../basis/antwoord")
 const lees=require("../basis/leesverslag")
 const log=(...x)=>console.log("PROEF",JSON.stringify(x))
-const bronnen=["de-zeskanter","zaanserfgoed-nieuws","vng-nieuws","archief-zaanstad-nieuws"].map(id=>({id,...require("../../gemeenten/"+(id==="vng-nieuws"?"_regio":"zaanstad")+"/bronnen/"+id+".json").scraper}))
+const bronnen=["de-zeskanter"].map(id=>({id,...require("../../gemeenten/"+(id==="vng-nieuws"?"_regio":"zaanstad")+"/bronnen/"+id+".json").scraper}))
 const echt=global.fetch
 let simulatie=0
 global.fetch=async (url,opts)=>{

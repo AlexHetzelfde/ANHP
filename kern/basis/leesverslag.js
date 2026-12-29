@@ -27,11 +27,12 @@
 // (aantal lege scrapes achter elkaar), want daar is "0 berichten" meestal ook echt "niets gelezen".
 const MELDT_LIJST_TYPES = new Set(["nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
 
-// Een scraper kan ondanks een mislukte lijst nog opgeslagen resultaten leveren.
+// Een gelezen rooster bewijst nog geen enkele concrete evenementdatum.
 const weekroosters = new Set();
 function meldWeekrooster(id) { weekroosters.add(String(id)); }
 function isWeekrooster(id) { return weekroosters.has(String(id)); }
 
+// Een scraper kan ondanks een mislukte lijst nog opgeslagen resultaten leveren.
 const lijstFouten = new Map();
 function meldLijstFout(id, bericht) { lijstFouten.set(String(id), bericht); }
 function lijstFout(id) { return lijstFouten.get(String(id)); }

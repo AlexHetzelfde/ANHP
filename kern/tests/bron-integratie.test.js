@@ -53,9 +53,10 @@ test("een weekrooster zonder datums is geen lijst van evenementen", () => {
   const { alleenWeekrooster } = require("../basis/weekrooster");
   const herken = (tekst) => alleenWeekrooster(cheerio.load("<main>"+tekst+"</main>"));
   assert.equal(herken(rooster), true);
+  assert.equal(alleenWeekrooster(cheerio.load("<main>"+rooster+"</main><aside>Concert 9 juli</aside>")), false);
   assert.equal(herken(rooster.replace("Vrijdag","Maandag")), false);
   assert.equal(herken(rooster.replace("weekprogramma","programma")), false);
-  for (const extra of ["12 jan", "2 februari", "2027-01-03", "9/2", "07.08.2027", "morgen", "<time>15</time>",
+  for (const extra of ["12 jan", "2 februari", "2027-01-03", "9/2", "07.08.2027", "7.8", "morgen", '<div data-date="2027-01-03"></div>', "<time>15</time>",
     '<a href="/concert">Concert</a>', '<link rel="alternate" type="application/rss+xml" href="/rss">',
     '<script type="application/ld+json">{"@type":"Event"}</script>', '<iframe src="/kalender"></iframe>']) {
     assert.equal(herken(rooster+ " " +extra), false, extra);
