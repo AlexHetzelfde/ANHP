@@ -34,6 +34,11 @@ async function meet(id){
  req.on("error",fout)
  })
  m.duur=ms()
+ if(id==="vng-nieuws")log(id,"cache",uit.headers["age"],uit.headers["date"],uit.headers["last-modified"],(uit.headers["cache-control"]||"").match(/(?:s-maxage|max-age|stale-if-error)=\d+/g))
+ if (/<html\b/i.test(data)) {
+ const $=cheerio.load(data)
+ log(id,"pagina",{vorm:require("../basis/antwoord").beschrijf(data),titel:$("title").text().slice(0,60),titels:$("title").length,artikelen:$("article").length,main:$("main").length,links:$("a[href]").length,refresh:$("meta[http-equiv=refresh]").length,script:$("script").length})
+ }
  const blokkade=classificeerBlokkade(leesSignalen({status:m.status,headers:uit.headers},data))
  if(blokkade)m.signaal=blokkade.soort
  if(m.status!==200||blokkade){
@@ -52,4 +57,4 @@ async function meet(id){
  }catch(e){m.fout=e.code||e.name;m.duur=ms()}
  finally{log(id,m)}
 }
-Promise.all(["archief-zaanstad-nieuws","zaanserfgoed-nieuws","vng-nieuws","de-zeskanter"].map(meet))
+Promise.all(["zaanserfgoed-nieuws","vng-nieuws","de-zeskanter"].map(meet))

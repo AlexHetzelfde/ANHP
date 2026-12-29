@@ -1,4 +1,4 @@
-name: Vervolgcontrole · vier bronnen
+name: Vervolgcontrole · cache en antwoordtype
 on:
   push:
     branches: [integratie/broncontrole-en-nieuws]
@@ -13,7 +13,7 @@ jobs:
       max-parallel: 1
       fail-fast: false
       matrix:
-        ronde: [1,2,3,4]
+        ronde: [1,2,3]
     steps:
       - uses: actions/checkout@v4
         with:
