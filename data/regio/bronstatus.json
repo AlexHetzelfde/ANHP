@@ -1,9 +1,9 @@
 {
-  "gegenereerdOp": "2026-12-29T18:30:50.054Z",
+  "gegenereerdOp": "2026-12-29T19:00:56.226Z",
   "samenvatting": {
     "totaal": 15,
-    "gezond": 13,
-    "letOp": 0,
+    "gezond": 12,
+    "letOp": 1,
     "stuk": 2,
     "onbekend": 0
   },
@@ -343,19 +343,19 @@
       "status": "gezond",
       "sinds": "2026-12-08T11:58:01.111Z",
       "reden": null,
-      "laatsteScrape": "2026-12-29T18:30:50.054Z",
+      "laatsteScrape": "2026-12-29T19:00:56.226Z",
       "laatsteSucces": "2026-12-25T22:00:56.588Z",
       "gevonden": 0,
-      "opeenvolgendLeeg": 124,
+      "opeenvolgendLeeg": 125,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-29T18:30:50.054Z",
+        "laatstePoging": "2026-12-29T19:00:56.226Z",
         "uitkomst": "lijst-gelezen-geen-resultaten",
         "ruweBerichten": 0,
         "lijstRijen": 10,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52586243023",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52591599959",
         "verwerking": {
           "opgehaald": 0,
           "uniekNaSamenvoegen": 0,
@@ -370,7 +370,7 @@
       },
       "meldtLijst": true,
       "gezien": 10,
-      "laatsteLijstGelezen": "2026-12-29T18:30:50.054Z",
+      "laatsteLijstGelezen": "2026-12-29T19:00:56.226Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteBericht": {
         "kop": "Inzicht in rituitval EBS en de verdeling daarvan over buslijnen",
@@ -389,21 +389,28 @@
       "type": "stroomstoringen",
       "soort": "nieuws",
       "url": "https://www.stroomstoringkaart.nl/provincie/noord-holland",
-      "status": "gezond",
-      "sinds": "2026-12-29T08:01:18.379Z",
-      "reden": null,
-      "laatsteScrape": "2026-12-29T18:30:50.054Z",
+      "status": "letop",
+      "sinds": "2026-12-29T19:00:56.226Z",
+      "reden": {
+        "categorie": "leeg",
+        "tekst": "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.",
+        "tijdelijk": false,
+        "aantal": 3,
+        "oorzaak": "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd.",
+        "actie": "Open de bron om te zien wat er is veranderd. Deze bron heeft een eigen scraper: dit vraagt een aanpassing in kern/."
+      },
+      "laatsteScrape": "2026-12-29T19:00:56.226Z",
       "laatsteSucces": "2026-12-29T17:30:57.644Z",
       "gevonden": 0,
-      "opeenvolgendLeeg": 2,
+      "opeenvolgendLeeg": 3,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-29T18:30:50.054Z",
+        "laatstePoging": "2026-12-29T19:00:56.226Z",
         "uitkomst": "geen-resultaten",
         "ruweBerichten": 0,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52586243023",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52591599959",
         "verwerking": {
           "opgehaald": 0,
           "uniekNaSamenvoegen": 0,
@@ -425,7 +432,11 @@
         "niveau": "vast",
         "reden": "nooitVertragen"
       },
-      "kan": null
+      "kan": {
+        "herstellen": false,
+        "verwijderen": false,
+        "uitleg": "De bron \"stroomstoringkaart\" heeft een eigen scraper (type stroomstoringen) en kan hier niet worden verwijderd."
+      }
     },
     "noordholland-bestuurlijkeinformatie-reports": {
       "id": "noordholland-bestuurlijkeinformatie-reports",
@@ -707,7 +718,7 @@
         "categorie": "leeg",
         "tekst": "Levert al een tijd niets op. De laatst bekende foutmelding: er kwam geen verbinding tot stand met de site.",
         "tijdelijk": false,
-        "aantal": 26,
+        "aantal": 27,
         "hint": {
           "categorie": "verbinding",
           "tekst": "Er kwam geen verbinding tot stand met de site.",
@@ -717,18 +728,18 @@
         "oorzaak": "De site ligt plat of de verbinding viel weg.",
         "actie": "Eerst de bron openen: staat er echt niets nieuws? Zo wel, dan zoekt Bron herstellen dagelijks zelf een oplossing en krijg je een voorstel."
       },
-      "laatsteScrape": "2026-12-29T18:30:50.054Z",
+      "laatsteScrape": "2026-12-29T19:00:56.226Z",
       "laatsteSucces": "2026-12-29T05:30:56.772Z",
       "gevonden": 0,
-      "opeenvolgendLeeg": 26,
+      "opeenvolgendLeeg": 27,
       "opeenvolgendFout": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-29T18:30:50.054Z",
+        "laatstePoging": "2026-12-29T19:00:56.226Z",
         "uitkomst": "geen-resultaten",
         "ruweBerichten": 0,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52586243023",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52591599959",
         "verwerking": {
           "opgehaald": 0,
           "uniekNaSamenvoegen": 0,
@@ -755,7 +766,7 @@
       },
       "ritme": {
         "niveau": "actief",
-        "snelheidPerDag": 0.67,
+        "snelheidPerDag": 0.667,
         "nieuwLaatste2Dagen": 0,
         "laatsteNieuw": "2026-12-24T06:00:56.591Z",
         "sindsNiveau": "2026-12-22T16:00:53.642Z"
