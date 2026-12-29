@@ -12,26 +12,19 @@
 # Een gemeente doet mee zodra ze een eigen bron heeft. Gemeenten zonder eigen bronnen draaien niet: ze zouden alleen
 # de bronnen van _regio ophalen, en dan kosten 14 gemeenten 14 keer hetzelfde werk voor niets.
 #
-# Het gratis Gemini-quotum is van het hele project. De plan-stap geeft elke gemeente NHANP_AI_DEELS (het aantal
-# gemeenten dat meedoet); daardoor delen ze samen elke grens: de dagcap, de dagcap per model, de pauze tussen zware
-# verzoeken en het aantal verzoeken tegelijk. Zie kern/ai/gemini.js (deels) en docs/ARCHITECTUUR.md.
+# Er is geen eigen AI-limiet per gemeente: alles draait door tot Google zelf "vol" zegt. Zie config/ai-modellen.json.
 #
 # Een run scrapet niet elke bron: elke bron heeft een ritme dat NH-ANP zelf bijhoudt (actief = elke run, rustig = 2x
 # per dag, extreem rustig = 1x per dag, zie kern/basis/bronritme.js); agendabronnen draaien een keer per dag. Minuut 7 en niet 0: geplande runs rond het hele uur worden bij drukte op GitHub vaak vertraagd; de
 # exacte starttijd is nooit gegarandeerd.
 #
 # Instellen (optioneel), in Settings > Secrets and variables > Actions > Variables. Elke variabele geldt voor ALLE
-# gemeenten; de AI-limieten worden daarbij verdeeld zoals hierboven beschreven.
+# gemeenten.
 #   NHANP_GEMEENTEN   Alleen deze gemeenten draaien, kommagescheiden (bijvoorbeeld zaanstad,velsen). Leeg = alle gemeenten
 #                 met eigen bronnen. Handmatig kun je dit ook bij het starten invullen.
 #   ALERT_MODUS   "log" (standaard: alerts alleen berekenen en loggen) of "aan" (rode en oranje balken tonen).
-#   NHANP_DAGCAP   AI-aanroepen per dag voor ALLE gemeenten samen (standaard 80). Houd dit ruim onder je limiet in
-#                 AI Studio. Wordt verdeeld over de gemeenten.
-#   NHANP_RUNCAP   AI-aanroepen per run, per gemeente (standaard 25).
 #   NHANP_MODELLEN_LICHT / NHANP_MODELLEN_ZWAAR  de Gemini-modellen per klasse, gescheiden door komma's: eerste keus
 #                 eerst, dan de reserves. Leeg = de standaard uit gemini.js (zie docs/PLAN.md, "AI-modellen").
-#   NHANP_CAP_LICHT / NHANP_CAP_ZWAAR  hoogstens zoveel verzoeken per dag per model, voor alle gemeenten samen
-#                 (standaard 300 en 15; de echte limieten zijn 500 en 20).
 #   NHANP_DOSSIER_MODUS  "log" (standaard: dossiers berekenen en bewaren, maar de app toont ze niet), "aan" of "uit".
 #   NHANP_SAMENGESTELD_MODUS  Samengesteld nieuws: "schaduw" (standaard), "aan" of "uit". NHANP_SAMENGESTELD_MAX:
 #                 hoogstens zoveel AI-oordelen per run (standaard 3).
@@ -93,7 +86,6 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       aantal: ${{ steps.plan.outputs.aantal }}
-      deels: ${{ steps.plan.outputs.deels }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -138,8 +130,6 @@ jobs:
     env:
       # De gemeente waarvoor deze job draait. Er is bewust geen standaard: nh-anp.js stopt zonder deze variabele.
       NHANP_GEMEENTE: ${{ matrix.gemeente }}
-      # Het aantal gemeenten dat het AI-quotum deelt (zie bovenaan).
-      NHANP_AI_DEELS: ${{ needs.plan.outputs.deels }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -180,14 +170,9 @@ jobs:
           NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
           ALERT_MODUS: ${{ vars.ALERT_MODUS || 'log' }}
           NHANP_ALLES: ${{ inputs.alles && '1' || '' }}
-          # Leeg betekent: de standaard uit nh-anp.js (80 per dag voor alle gemeenten samen, 25 per run).
-          NHANP_DAGCAP: ${{ vars.NHANP_DAGCAP }}
-          NHANP_RUNCAP: ${{ vars.NHANP_RUNCAP }}
-          # Gemini-modellen per klasse en dagcap per model: leeg = de standaard uit gemini.js.
+          # Gemini-modellen per klasse: leeg = de standaard uit gemini.js.
           NHANP_MODELLEN_LICHT: ${{ vars.NHANP_MODELLEN_LICHT }}
           NHANP_MODELLEN_ZWAAR: ${{ vars.NHANP_MODELLEN_ZWAAR }}
-          NHANP_CAP_LICHT: ${{ vars.NHANP_CAP_LICHT }}
-          NHANP_CAP_ZWAAR: ${{ vars.NHANP_CAP_ZWAAR }}
           # Prioriteit (rood kleuren): uit, schaduw of aan. Leeg = schaduw (rekenen en loggen, niets kleuren).
           NHANP_PRIORITEIT_MODUS: ${{ vars.NHANP_PRIORITEIT_MODUS }}
           NHANP_DOSSIER_MODUS: ${{ vars.NHANP_DOSSIER_MODUS }}
