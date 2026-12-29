@@ -92,3 +92,13 @@ test("trefwoordfilter bewaart bewijs tussen de twee runners, ook zonder treffers
   assert.equal(filter.na,0);
   assert.equal(beoordeelBron({bron:b,tellers:{laatsteScrape:"2026-12-29",opeenvolgendLeeg:55,diagnostiek:{filter}}}).status,"gezond");
 });
+
+test("een andere gele melding krijgt haar eigen begintijd", () => {
+  const { bouwBronstatus } = require("../bronstatus");
+  const b = { id:"rooster", soort:"agenda", type:"generieke-lijst" };
+  const nu = new Date("2026-12-30T06:31:00Z");
+  const status = { bronnen:{ rooster:{ laatsteScrape:nu.toISOString(), diagnostiek:{uitkomst:"weekrooster"} } } };
+  const vorige = { bronnen:{ rooster:{ status:"letop", sinds:"2026-12-28", reden:{categorie:"time-out"} } } };
+  const uit = bouwBronstatus({ bronnen:[b], status, vorige, nu, kan:()=>null });
+  assert.equal(uit.bronnen.rooster.sinds,nu.toISOString());
+});

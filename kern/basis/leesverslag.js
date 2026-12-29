@@ -6,8 +6,8 @@
 // publiceert (moties, schriftelijke vragen, cameratoezicht) levert dan maandenlang 0 op terwijl
 // de scraper de lijst prima leest, en kreeg toch het label "stuk". Een scraper die dit bestand
 // gebruikt meldt na het lezen van de lijst hoeveel rijen hij zag, VÓÓR alle filters (leeftijd,
-// vergaderdatum, "al bekend", onderwerp). Zie 0 rijen = de lijst is niet gelezen of de pagina is
-// veranderd. Zie N > 0 rijen en geen nieuwe berichten = de bron werkt, er is alleen geen nieuws.
+// vergaderdatum, "al bekend", onderwerp). Zonder positief leegtebewijs duiden nul rijen op een
+// onleesbare lijst. Positieve aantallen zonder nieuwe berichten wijzen op een werkende bron.
 //
 // Een scraper doet dit in één regel, op het moment dat de lijst is ingelezen en omgezet:
 //
@@ -25,7 +25,7 @@
 
 // Brontypes die hun lijst melden. Voor alle andere types blijft de oude beoordeling gelden
 // (aantal lege scrapes achter elkaar), want daar is "0 berichten" meestal ook echt "niets gelezen".
-const MELDT_LIJST_TYPES = new Set(["stroomstoringen", "nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
+const MELDT_LIJST_TYPES = new Set(["rechtspraak-api", "stroomstoringen", "nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
 
 // Een gelezen rooster bewijst nog geen enkele concrete evenementdatum.
 const weekroosters = new Set();

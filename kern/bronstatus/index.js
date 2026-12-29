@@ -66,7 +66,9 @@ function bouwBronstatus({ bronnen, status, vorige, records, nu, kan = standaardK
     if (!tellers) continue; // nog nooit opgehaald (bijvoorbeeld landelijke bronnen)
     const { status: oordeel, reden } = beoordeelBron({ tellers, bron, nu: nu || new Date() });
     const vorig = vorige && vorige.bronnen && vorige.bronnen[bron.id];
-    const sinds = vorig && vorig.status === oordeel && vorig.sinds ? vorig.sinds : tijdstip;
+    const zelfdeMelding = vorig && vorig.status === oordeel &&
+      (vorig.reden?.categorie || null) === (reden?.categorie || null);
+    const sinds = zelfdeMelding && vorig.sinds ? vorig.sinds : tijdstip;
     const mag = oordeel === "gezond" || oordeel === "onbekend" ? null : kan(bron);
     const diagnose = tellers.diagnostiek && typeof tellers.diagnostiek === "object" ? tellers.diagnostiek : {};
     const laatsteFout = tellers.laatsteFout && typeof tellers.laatsteFout === "object" ? tellers.laatsteFout : null;

@@ -29,6 +29,7 @@ const CATEGORIEEN = {
   certificaat: { tekst: "Het beveiligingscertificaat van de site klopt niet.", tijdelijk: false, soort: "wachten", oorzaak: "Het certificaat is verlopen of verkeerd ingesteld door de site." },
   leeg: { tekst: "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd." },
   weekrooster: { tekst: "Weekrooster zonder concrete evenementdatums.", tijdelijk: false, soort: "opbouw", oorzaak: "Weekdagen en kloktijden geven geen zekerheid over een specifieke datum of een uitgevallen activiteit." },
+  "api-detail": { tekst: "Detailcontrole bij de API onvolledig.", tijdelijk: true, soort: "controle", oorzaak: "Een deel van de uitspraken kon niet worden opgehaald." },
   "filter-onvolledig": { tekst: "Onvolledige detailgegevens bij het filteren.", tijdelijk: true, soort: "controle", oorzaak: "De lijst geeft mogelijk niet alle relevante plaatsen." },
   "feed-leeg": { tekst: "Leesbare feed zonder berichten.", tijdelijk: true, soort: "wachten", oorzaak: "De feed zelf bevat geen artikelen." },
   "lijst-leeg": { tekst: "De site antwoordde, maar de scraper zag geen enkele rij in de lijst. De opbouw van de pagina of het rapport is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De lijst of het rapport is anders opgebouwd." },
@@ -76,7 +77,7 @@ function classificeer(bericht, { blokkade } = {}) {
     else if (/onverwacht veel resultaten/i.test(tekst)) categorie = "te-veel";
     else if (code && code >= 400) categorie = "verzoek-geweigerd";
     else if (/(?:ongeldige RSS- of Atom-feed|geldige JSON|geen bruikbare sitemap-index).*\bHTML, \d+ bytes/i.test(tekst)) categorie = "html-in-plaats-van-feed";
-    else if (/ongeldige RSS- of Atom-feed|geldige JSON|geen lijst|geen bruikbare (nieuwslijst|artikeltekst) in de gerenderde pagina|geen HTTP-antwoord van de pagina|geen bruikbare sitemap-index|geen XML-urlset|geen titel of bruikbare tekst|onvolledige sitemapsteekproef|niet gevonden|geen zoekmodel|geen adres|verzoekvorm|veranderd/i.test(tekst)) categorie = "opbouw";
+    else if (/ongeldige RSS- of Atom-feed|geldige JSON|geen lijst|geen herkenbare (?:storingslijst|Atom-lijst)|geen bruikbare (nieuwslijst|artikeltekst) in de gerenderde pagina|geen HTTP-antwoord van de pagina|geen bruikbare sitemap-index|geen XML-urlset|geen titel of bruikbare tekst|onvolledige sitemapsteekproef|niet gevonden|geen zoekmodel|geen adres|verzoekvorm|veranderd/i.test(tekst)) categorie = "opbouw";
     else categorie = "onbekend";
   }
   return { categorie, tekst: CATEGORIEEN[categorie].tekst, tijdelijk: CATEGORIEEN[categorie].tijdelijk };
@@ -87,6 +88,7 @@ function classificeer(bericht, { blokkade } = {}) {
 function advies(categorie, { kan, status, aanhoudend } = {}) {
   const soort = (CATEGORIEEN[categorie] || CATEGORIEEN.onbekend).soort;
   if (categorie === "weekrooster") return "Zoek een agenda met gedateerde activiteiten of een kalenderfeed.";
+  if (categorie === "api-detail") return "Controleer de volgende run. Mislukte uitspraken worden opnieuw geprobeerd.";
   if (categorie === "filter-onvolledig") return "Controleer de detailpagina’s en het beschikbare tijdsbudget.";
   if (categorie === "feed-leeg") return "Vergelijk bij aanhoudende leegte de feed met de nieuwspagina van de uitgever.";
   if (categorie === "wachtpagina") return "Vergelijk de volgende run voordat je de ophaalmethode wijzigt.";

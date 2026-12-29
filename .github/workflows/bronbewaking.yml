@@ -21,4 +21,4 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: node gereedschap/controle-bronbewaking.cjs
-      - run: node --test tests/stroomstoringen.test.js tests/bron-integratie.test.js tests/lege-feed-herstel.test.js tests/runner-herstel.test.js tests/bronbewaking.test.js
+      - run: node --test tests/stroomstoringen.test.js tests/bron-integratie.test.js tests/lege-feed-herstel.test.js tests/runner-herstel.test.js tests/bronbewaking.test.js tests/regiofilter.test.js tests/officiele-bronnen.test.js

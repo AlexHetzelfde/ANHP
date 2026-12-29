@@ -545,9 +545,9 @@ async function draaiBinnenRun(deps) {
   const detailDiagnostiekPerBron = {}; // bestaande statistieken van artikelpagina's, per fase
   const verwerkingsDiagnostiekPerBron = {}; // aantallen per stap in de nieuwsverwerking
   for (const bron of teScrapen) verwerkingsDiagnostiekPerBron[bron.id] = {};
-  if (gemeentenModule.STANDAARD_GEMEENTE === "regio" && !deps.scrape) {
-    for (const id of ["rechtspraak-noord-holland", "raad-van-state"]) verwerkingsDiagnostiekPerBron[id] = {};
-  }
+  const meetOfficieel = gemeentenModule.STANDAARD_GEMEENTE === "regio" && !deps.scrape;
+  const apiBronnen = meetOfficieel ? bronnen.filter(b => b.type === "rechtspraak-api") : [];
+  for (const b of apiBronnen) verwerkingsDiagnostiekPerBron[b.id] = {};
   const meetVerwerkingsfase = (fase, items) => {
     const aantallen = {};
     for (const item of items || []) {
@@ -665,7 +665,7 @@ async function draaiBinnenRun(deps) {
   // De juridische lijst blijft apart opgeslagen; alleen lokaal relevante rechtbank- en RvS-zaken
   // worden als ruwe nieuwsberichten aan dezelfde verwerking toegevoegd.
   let officieleBronnenUit = null;
-  if (gemeentenModule.STANDAARD_GEMEENTE === "regio" && !deps.scrape) {
+  if (meetOfficieel) {
     try {
       officieleBronnenUit = await officieleBronnen.verzamelOfficieleBronnen({
         nu,
@@ -692,6 +692,19 @@ async function draaiBinnenRun(deps) {
     }
   }
 
+  // API-profielen staan buiten de gewone scrapeplanning. Hun status komt
+  // uit de zojuist opgehaalde index, vóór tijd-, regio- en deduplicatiefilters.
+  leesverslag.vergeetGelezen(apiBronnen.map(b => b.id));
+  for (const b of apiBronnen) {
+    const meting = officieleBronnenUit?.lijsten?.[b.id];
+    if (!Number.isSafeInteger(meting?.rijen) || meting.fout) {
+      scrapeFouten.set(b.id, { bericht: kortTekst(meting?.fout || "Geen lijstmeting van de officiële API.", 250), duurSec: null });
+    } else {
+      leesverslag.meldGelezen(b.id, meting.rijen);
+      if (meting.detailFouten) scraperFouten.set(b.id, [meting.detailFouten + " uitspraakdetails konden niet worden gelezen."]);
+    }
+  }
+  const gecontroleerd = [...teScrapen, ...apiBronnen];
   meetVerwerkingsfase("opgehaald", ruwe);
   logDuur(startScrapen, `Scrapen van ${teScrapen.length} bronnen`);
   if (teScrapen.some((b) => eersteGezien.isEersteGezien(b))) {
@@ -759,7 +772,7 @@ async function draaiBinnenRun(deps) {
   // een detailpagina die niet lukte) is een melding, geen mislukte bron.
   const foutPerBron = new Map();
   const meldingenMetBerichten = [];
-  for (const bron of teScrapen) {
+  for (const bron of gecontroleerd) {
     const gevonden = gevondenPerBron[bron.id] || 0;
     const eigen = scraperFouten.get(bron.id);
     if (scrapeFouten.has(bron.id)) foutPerBron.set(bron.id, scrapeFouten.get(bron.id));
@@ -790,15 +803,16 @@ async function draaiBinnenRun(deps) {
     };
   };
 
-  const vorigeKwaliteit = new Map(teScrapen.map(b => [b.id, status.bronnen[b.id]?.diagnostiek?.kwaliteit]));
+  const vorigeKwaliteit = new Map(gecontroleerd.map(b => [b.id, status.bronnen[b.id]?.diagnostiek?.kwaliteit]));
   const lijstGezien = {}; // bron-id -> aantal rijen dat de scraper in de lijst zag (alleen bronnen die dat melden)
-  for (const bron of teScrapen) {
+  for (const bron of gecontroleerd) {
     const vorig = status.bronnen[bron.id] || {};
     const gevonden = gevondenPerBron[bron.id] || 0;
     const fout = foutPerBron.get(bron.id);
     const blokkade = blokkadeVan(bron, fout, vorig);
     const meldingen = (scraperFouten.get(bron.id) || []).slice(0, 3);
     const filter = !fout && leesverslag.filterVoor(bron.id);
+    const api = officieleBronnenUit?.lijsten?.[bron.id];
     // Onderscheid tussen scrape, een gelezen maar lege lijst en fouten naast gevonden berichten.
     const uitkomst = fout
       ? "scrape-fout"
@@ -808,7 +822,7 @@ async function draaiBinnenRun(deps) {
           ? "weekrooster"
         : bron.type === "rss" && leesverslag.neemGelezen(bron.id) === 0 && !meldingen.length
           ? "feed-leeg"
-        : filter?.bevestigdLeeg ? "lijst-bevestigd-leeg"
+        : api?.rijen === 0 || filter?.bevestigdLeeg ? "lijst-bevestigd-leeg"
         : filter?.voor && filter.na === 0 ? "lijst-gefilterd"
         : eersteGezien.isEersteGezien(bron) && (leesverslag.neemGelezen(bron.id) || 0) > 0 && !meldingen.length
           ? "lijst-gelezen-geen-nieuwe-links"
@@ -821,7 +835,7 @@ async function draaiBinnenRun(deps) {
     // Geen melding (fout, time-out, lege pagina) telt als 0 rijen.
     const meldtLijst = leesverslag.meldtLijst(bron.type) || eersteGezien.isEersteGezien(bron);
     const gezien = meldtLijst ? Math.max(leesverslag.neemGelezen(bron.id) || 0, filter?.voor || 0) : 0;
-    const gelezen = !fout && (gezien > 0 || filter?.bevestigdLeeg);
+    const gelezen = !fout && (gezien > 0 || api?.rijen === 0 || filter?.bevestigdLeeg);
     if (meldtLijst) lijstGezien[bron.id] = gezien;
     // Ritme (basis/bronritme.js): hoeveel NIEUWE berichten plaatst deze bron? Vaste bronnen (agenda, nooitVertragen)
     // worden niet verschoven. Een mislukte scrape laat het ritme ongemoeid.
@@ -853,6 +867,7 @@ async function draaiBinnenRun(deps) {
         ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
         ...(fout?.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
         ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
+        ...(api?.detailFouten ? { apiDetailFouten: api.detailFouten } : {}),
         ...(filter ? { filter } : {}),
         ...(meldtLijst ? { lijstRijen: gezien } : {}),
         pogingen: pogingenPerBron.get(bron.id) || 1,
@@ -891,10 +906,10 @@ async function draaiBinnenRun(deps) {
     };
   }
   // Logboek: welke bronnen gaven een fout, en welke waren gewoon leeg?
-  const leegZonderFout = teScrapen
+  const leegZonderFout = gecontroleerd
     .filter((b) => !(gevondenPerBron[b.id] > 0) && !foutPerBron.has(b.id))
     .map((b) => b.id);
-  runLog.tel("bronnen", "gescrapet", teScrapen.length);
+  runLog.tel("bronnen", "gescrapet", gecontroleerd.length);
   runLog.tel("bronnen", "fout", foutPerBron.size);
   runLog.tel("bronnen", "leegZonderFout", leegZonderFout.length);
   runLog.zet("bronnen", "leegZonderFoutLijst", leegZonderFout);

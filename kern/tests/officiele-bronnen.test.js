@@ -448,3 +448,28 @@ test("officiële Rechtspraak-API levert lokale RBNH- en RvS-uitspraken aan de ni
   assert.equal(uit.staat.rechtspraakNieuwsVerwerkt[ecliRbnhoNietLokaal], "2026-12-20T10:00:00.000Z");
   assert.ok(uit.nieuwsrecords.some((x) => x.bronId === "tweede-kamer" && x.gemeenten.includes("zaanstad")));
 });
+
+test("indexmetingen blijven per nieuwsprofiel gescheiden, ook zonder nieuws of bij een mislukte index", async () => {
+  const vast = { nu: new Date("2026-12-26T12:00:00Z"), staat: { startVanaf:"2026-12-01T00:00:00Z" } };
+  let inhoud = "<html><title>Controle</title></html>";
+  const fetchFn = async url => {
+    const u = new URL(url);
+    if (u.pathname.endsWith("/Document")) return response('{"value":[]}');
+    if (u.pathname.endsWith("/uitspraken/zoeken")) {
+      return response(u.searchParams.get("creator").endsWith("Raad_van_State") ? inhoud : "<feed></feed>");
+    }
+    return {ok:false,status:503};
+  };
+  for (const xml of [inhoud, "<feed><entry><id>onbekend</id></entry></feed>"]) {
+    inhoud = xml;
+    const uit = await bronnen.verzamelOfficieleBronnen({...vast,fetchFn});
+    assert.equal(uit.lijsten["rechtspraak-noord-holland"].rijen,0);
+    assert.ok(uit.lijsten["raad-van-state"].fout);
+    assert.equal(uit.lijsten["raad-van-state"].rijen,undefined);
+    assert.equal(uit.statistiek.rechtspraakFouten.length,1);
+  }
+  inhoud = atom("ECLI:NL:RVS:2026:1234","Uitspraak","Over een vergunning");
+  const uit = await bronnen.verzamelOfficieleBronnen({...vast,fetchFn});
+  assert.deepEqual(uit.lijsten["raad-van-state"],{rijen:1,detailFouten:1});
+  assert.equal(uit.lijsten["rechtspraak-noord-holland"].detailFouten,0);
+});
