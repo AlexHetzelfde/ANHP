@@ -1321,7 +1321,11 @@ function renderSamengesteld(r) {
     delen.push(`<p>Gepubliceerd door:</p><ul>${items}</ul>`);
   }
   if (r.versie > 1) {
-    delen.push("<p>Nieuwe versie van een eerder bericht: er is een publicatie bijgekomen. De tijd is het moment waarop dat is opgemerkt.</p>");
+    const datum = new Date(r.bijgewerktOp || r.gecontroleerdOp);
+    const wanneer = Number.isFinite(datum.getTime()) ? datum.toLocaleString("nl-NL", {
+      day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: TIJDZONE,
+    }) : "";
+    delen.push(`<p>Bijgewerkt ${escapeHtml(wanneer)}. Er is een publicatie bijgekomen. De tijd in de lijst is die van de eerste versie.</p>`);
   }
   return delen.join("");
 }
@@ -1635,7 +1639,7 @@ function renderWireItem(r, kolomCode) {
   return `
     <article class="wire-item prioriteit-${prio}${geel ? " motie-aangenomen" : ""}${r.rood ? " rood-prio" : ""}${heeftAlert ? ` heeft-alert alert-${r.alert.niveau}` : ""}" data-id="${escapeHtml(r.id)}"${r.rood ? ` title="${escapeHtml(r.rood.reden || "Groot onderwerp")}"` : ""}>
       <div class="title-row">
-        <button type="button" class="wire-kop" aria-haspopup="dialog">${isNieuw ? '<span class="nieuw-stip">nieuw</span> ' : ""}${escapeHtml(r.kop)}${r.versie > 1 ? ` <span class="versie-suffix">(${r.versie})</span>` : ""}</button>
+        <button type="button" class="wire-kop" aria-haspopup="dialog">${isNieuw ? '<span class="nieuw-stip">nieuw</span> ' : ""}${escapeHtml(r.kop)}${r.versie > 1 ? ` <span class="versie-suffix">(${r.samengesteld ? "bijgewerkt" : r.versie})</span>` : ""}</button>
         ${r.rood && r.rood.label ? `<span class="chip chip-rood" title="${escapeHtml(r.rood.reden || "")}">${escapeHtml(r.rood.label)}</span>` : ""}
         ${bronStukTekst(r.bronId) ? `<span class="chip bronstatus-chip-stuk" title="${escapeHtml(bronStukTekst(r.bronId))}">bron stuk</span>` : ""}
       </div>
@@ -1778,7 +1782,7 @@ function renderPopup() {
 
   document.getElementById("modal-hoofd").innerHTML = `
     <div class="article__title">
-      <h1 id="modal-titel">${escapeHtml(r.kop)}${r.versie > 1 ? ` <span class="versie-suffix">(${r.versie})</span>` : ""}</h1>
+      <h1 id="modal-titel">${escapeHtml(r.kop)}${r.versie > 1 ? ` <span class="versie-suffix">(${r.samengesteld ? "bijgewerkt" : r.versie})</span>` : ""}</h1>
       ${r.bronNaam ? `<span class="article__bron">${escapeHtml(r.bronNaam)}</span>` : ""}
     </div>
     <div class="article__meta">${popupMetaRegel(r)}</div>

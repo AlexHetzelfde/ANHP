@@ -27,6 +27,7 @@
 
 "use strict";
 
+const { volledigeGroepen } = require("./groepen");
 const crypto = require("crypto");
 const { tfidfVectoren, cosinus, entiteiten, ENTITEIT_BONUS } = require("./cluster");
 const { controleerBrontrouw } = require("../ai/brontrouw");
@@ -162,9 +163,7 @@ function vindGroepen(stukken, { drempel = SIM_DREMPEL } = {}) {
   const docs = stukken.map((s) => `${s.titel} ${s.titel} ${s.tekst}`);
   const vectoren = tfidfVectoren(docs);
   const ents = stukken.map((s) => entiteiten({ kop: s.titel, tekst: s.tekst }));
-  const ouder = stukken.map((_, i) => i);
-  const vind = (i) => (ouder[i] === i ? i : (ouder[i] = vind(ouder[i])));
-  let paren = 0;
+  const matches = [];
   for (let i = 0; i < stukken.length; i++) {
     for (let j = i + 1; j < stukken.length; j++) {
       const a = stukken[i];
@@ -179,20 +178,12 @@ function vindGroepen(stukken, { drempel = SIM_DREMPEL } = {}) {
         }
       }
       if (sim < drempel) continue;
-      paren++;
-      const ra = vind(i);
-      const rb = vind(j);
-      if (ra !== rb) ouder[Math.max(ra, rb)] = Math.min(ra, rb);
+      matches.push({ i, j, sim });
     }
   }
-  const perWortel = new Map();
-  stukken.forEach((s, i) => {
-    const w = vind(i);
-    if (!perWortel.has(w)) perWortel.set(w, []);
-    perWortel.get(w).push(s);
-  });
   const groepen = [];
-  for (const leden of perWortel.values()) {
+  for (const indices of volledigeGroepen(stukken.length, matches)) {
+    const leden = indices.map(i => stukken[i]);
     if (leden.length < 2) continue;
     let g = besteVenster(leden);
     if (g.length > MAX_STUKKEN) {
@@ -203,7 +194,7 @@ function vindGroepen(stukken, { drempel = SIM_DREMPEL } = {}) {
     if (new Set(g.map((s) => s.bronId)).size < 2) continue;
     groepen.push(g.sort((a, b) => tijdVan(a.datum) - tijdVan(b.datum)));
   }
-  return { groepen, paren };
+  return { groepen, paren: matches.length };
 }
 
 function handtekening(groep) {
@@ -436,7 +427,12 @@ async function draaiSamengesteld(o) {
       continue;
     }
     const u = antwoord && antwoord.data;
-    if (!u || u.zelfdeNieuwsfeit !== true || u.publiceren !== true) {
+    if (typeof u?.zelfdeNieuwsfeit !== "boolean" || (u.zelfdeNieuwsfeit && typeof u.publiceren !== "boolean")) {
+      stats.fouten = (stats.fouten || 0) + 1;
+      stats.ongeldigAntwoord = (stats.ongeldigAntwoord || 0) + 1;
+      continue;
+    }
+    if (!u.zelfdeNieuwsfeit || !u.publiceren) {
       staat.afgewezen[k.sleutel] = { op: nu.toISOString(), permanent: true, reden: spatie(u && u.reden).slice(0, 200) || "ai-nee", koppen: groep.map((s) => s.titel) };
       stats.aiNee++;
       continue;
@@ -515,7 +511,7 @@ function aantalWoorden(t) {
 function maakRecord(it, { standaardTag = "ALG" } = {}) {
   const versie = it.versie || 1;
   const groepId = it.id;
-  const tijd = versie > 1 ? it.bijgewerktOp : it.aangemaaktOp;
+  const tijd = it.aangemaaktOp || it.eerste || it.bijgewerktOp;
   return {
     id: `${groepId}-v${versie}`,
     groepId,
@@ -528,6 +524,7 @@ function maakRecord(it, { standaardTag = "ALG" } = {}) {
     herkomst: "signaal",
     prio: 3,
     tijd,
+    ...(versie > 1 ? { bijgewerktOp: it.bijgewerktOp } : {}),
     heeftTijd: true,
     woorden: aantalWoorden(it.tekst),
     afgekapt: false,

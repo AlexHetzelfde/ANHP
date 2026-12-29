@@ -329,3 +329,36 @@ test("modus uit: er komt wel een (leeg) bestand, geen bericht", async () => {
   const bestand = leesData(map, "samengesteld.json");
   assert.equal(bestand.modus, "uit");
 });
+
+test("geen ketting van drie artikelen zonder directe overeenkomst tussen alle paren", () => {
+  const { volledigeGroepen } = require("../signalering/groepen");
+  const paren = [{ i: 0, j: 1, sim: 0.4 }, { i: 1, j: 2, sim: 0.8 }];
+  assert.deepEqual(volledigeGroepen(3, paren), [[1, 2]]);
+  const stukken = ["maan maan nacht", "maan nacht brand loods", "brand brand loods"]
+    .map((titel,i) => ({ titel, tekst: "", bronId: String(i), datum: uurTerug(i) }));
+  const r = s.vindGroepen(stukken, { drempel: 0.3 });
+  assert.equal(r.paren, 2);
+  assert.equal(r.groepen[0].length, 2);
+});
+
+test("tijd blijft staan na bijwerking, ongeldige AI-uitvoer blijft herkansbaar", async () => {
+  const [rec] = s.maakRecords({ items: { x: { id:"x", bronnen:[{url:"u"}], tekst:"t", versie:2,
+    aangemaaktOp: uurTerug(4), bijgewerktOp: uurTerug(1) } } });
+  assert.equal(rec.tijd, uurTerug(4));
+  assert.equal(rec.bijgewerktOp, uurTerug(1));
+  const r = await s.draaiSamengesteld({ ...nul(), vraagAI: ai({}) });
+  assert.equal(r.stats.fouten, 1);
+  assert.deepEqual(r.staat.afgewezen, {});
+});
+
+test("ouder origineel wordt samen met synthese getoond na bevestiging, geen verlies van records", async () => {
+  const { koppelSamengesteld } = require("../signalering/cluster");
+  const a = { id:"a1", groepId:"a", kop:"Brand in loods aan de Hoogstraat", tijd:uurTerug(96) };
+  const b = { id:"b1", groepId:"b", kop:a.kop, samengesteld:{}, tijd:uurTerug(1) };
+  const opties = { nu, beslissingen:{}, maxAI:2 };
+  assert.deepEqual(await koppelSamengesteld([a,b], [b], opties), [a,b]);
+  const vraagAI = async paren => new Map([[paren[0].sleutel,true]]);
+  const r = await koppelSamengesteld([a,b], [b], { ...opties, vraagAI });
+  assert.deepEqual(r.map(x=>x.clusterId), ["a","a"]);
+  assert.deepEqual(await koppelSamengesteld([a,b], [b], opties), r);
+});

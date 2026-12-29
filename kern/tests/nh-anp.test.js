@@ -127,7 +127,9 @@ test("na een 429 wacht NH-ANP tot de quotumreset en slaat de AI daarna over", as
   assert.ok(eerste >= 1);
   const status = leesData(map, "status.json");
   assert.equal(status.gemini.gebruikt, 0); // een mislukt verzoek telt niet
-  assert.ok(new Date(status.gemini.wachtTot) > nu);
+  assert.equal(status.gemini.wachtTot, null);
+  assert.ok(new Date(status.gemini.wachtPerKlasse.licht) > nu);
+  assert.equal(status.gemini.wachtPerKlasse.zwaar, null);
   // Volgende run, een nieuw bericht: geen AI-aanroep meer.
   const NIEUW = ruw({ bronId: "bekendmakingen", url: "https://voorbeeld.nl/nieuw", titel: "Nieuw bericht", samenvatting: "x".repeat(200) });
   await z.draai({ nu: new Date(nu.getTime() + 1800000), apiKey: "sleutel", env: {}, scrape: async () => [NIEUW], haalTekst: geenTekst, schrijf: g.schrijfMeldingen });

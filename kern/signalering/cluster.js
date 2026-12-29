@@ -20,11 +20,12 @@
 //     AUTO_DREMPEL: de AI beslist (hooguit maxAI vragen per run; de
 //     antwoorden worden bewaard, zodat een paar nooit twee keer wordt
 //     gevraagd). Eronder: niet hetzelfde.
-//  4. Samenvoegen met union-find; clusterId = groepId van het oudste bericht.
+//  4. Alle leden moeten paarsgewijs overeenkomen; clusterId = groepId van het oudste bericht.
 //
 // BEPERKING: van berichten van andere redacties bewaren we alleen de kop;
 // de gelijkenis is daar dus grover. Daarom beslist bij twijfel de AI.
 
+const { volledigeGroepen } = require("./groepen");
 const { woordenVan } = require("../verwerking/agenda-regels");
 
 const VENSTER_UREN = 72;
@@ -124,14 +125,7 @@ async function bouwClusters(records, opties = {}) {
   const vectoren = tfidfVectoren(recent.map(documentTekst));
   const ents = recent.map(entiteiten);
 
-  const ouder = recent.map((_, i) => i);
-  const vind = (i) => (ouder[i] === i ? i : (ouder[i] = vind(ouder[i])));
-  const voeg = (i, j) => {
-    const a = vind(i);
-    const b = vind(j);
-    if (a !== b) ouder[Math.max(a, b)] = Math.min(a, b);
-  };
-
+  const matches = [];
   const stats = { vergeleken: 0, automatisch: 0, aiGevraagd: 0, aiJa: 0, aiNee: 0, uitgesteld: 0 };
   const twijfel = [];
 
@@ -156,13 +150,13 @@ async function bouwClusters(records, opties = {}) {
       const auto = AUTO_DREMPEL;
 
       if (sim >= auto) {
-        voeg(i, j);
+        matches.push({ i, j, sim });
         stats.automatisch++;
       } else if (sim >= TWIJFEL_DREMPEL) {
         const sleutel = paarSleutel(a.groepId, b.groepId);
         const eerder = beslissingen[sleutel];
         if (eerder) {
-          if (eerder.zelfde) voeg(i, j);
+          if (eerder.zelfde) matches.push({ i, j, sim });
         } else {
           twijfel.push({ sleutel, sim, i, j });
         }
@@ -182,12 +176,12 @@ async function bouwClusters(records, opties = {}) {
     }));
     const antwoorden = await opties.vraagAI(paren);
     stats.aiGevraagd = paren.length;
-    for (const { sleutel, i, j } of teVragen) {
+    for (const { sleutel, i, j, sim } of teVragen) {
       const zelfde = antwoorden.get(sleutel);
       if (zelfde === true || zelfde === false) {
         beslissingen[sleutel] = { zelfde, op: nu.toISOString() };
         if (zelfde) {
-          voeg(i, j);
+          matches.push({ i, j, sim });
           stats.aiJa++;
         } else {
           stats.aiNee++;
@@ -203,16 +197,10 @@ async function bouwClusters(records, opties = {}) {
   }
 
   // Clusters verzamelen; clusterId = groepId van het oudste bericht.
-  const groepen = new Map();
-  recent.forEach((r, i) => {
-    const wortel = vind(i);
-    if (!groepen.has(wortel)) groepen.set(wortel, []);
-    groepen.get(wortel).push(r);
-  });
   const clusterVan = new Map();
   const clusters = new Map();
-  for (const leden of groepen.values()) {
-    if (leden.length < 2) continue;
+  for (const indices of volledigeGroepen(recent.length, matches)) {
+    const leden = indices.map(i => recent[i]);
     leden.sort((x, y) => (x.eerstGezienOp < y.eerstGezienOp ? -1 : x.eerstGezienOp > y.eerstGezienOp ? 1 : x.groepId < y.groepId ? -1 : 1));
     const clusterId = leden[0].groepId;
     clusters.set(clusterId, leden.map((l) => l.groepId));
@@ -275,3 +263,41 @@ module.exports = {
   entiteiten,
   ENTITEIT_BONUS,
 };
+
+// Alleen voor de weergave. Een synthese is geen extra getuige voor het persalarm.
+// Vergelijk met de volledige bewaarde stroom, ook als het origineel al ouder is dan 72 uur.
+async function koppelSamengesteld(records, samen, { nu, beslissingen, vraagAI, maxAI }) {
+  const origineel = nieuwsteVersies(records.filter(r => !r.alleenAgenda && !r.samengesteld));
+  const titels = [...origineel, ...samen].map(r => r.kop || r.bronTitel || "");
+  const vectoren = tfidfVectoren(titels);
+  const kandidaten = [];
+  for (const [i, s] of samen.entries()) {
+    for (const [j, r] of origineel.entries()) {
+      if (s.groepId === r.groepId) continue;
+      const sim = cosinus(vectoren[origineel.length + i], vectoren[j]);
+      if (sim < TWIJFEL_DREMPEL) continue;
+      const sleutel = paarSleutel(s.id, r.id);
+      kandidaten.push({ s, r, sim, sleutel });
+    }
+  }
+  kandidaten.sort((a,b) => b.sim - a.sim);
+  const onbekend = kandidaten.filter(p => !beslissingen[p.sleutel]).slice(0, maxAI);
+  if (vraagAI && onbekend.length) {
+    const info = r => ({ titel: r.kop, tekst: r.tekst || r.bronTitel, bronNaam: r.bronNaam });
+    const antwoorden = await vraagAI(onbekend.map(p => ({ sleutel: p.sleutel, a: info(p.r), b: info(p.s) })));
+    for (const { sleutel } of onbekend) {
+      const zelfde = antwoorden.get(sleutel);
+      if (typeof zelfde === "boolean") beslissingen[sleutel] = { zelfde, op: nu.toISOString() };
+    }
+  }
+  // Nooit twee bestaande groepen via een synthese verbinden.
+  const koppelingen = new Map();
+  for (const { s, r, sleutel } of kandidaten) {
+    if (koppelingen.has(s.groepId) || !beslissingen[sleutel]?.zelfde) continue;
+    const id = r.clusterId || r.groepId;
+    koppelingen.set(s.groepId, id);
+    koppelingen.set(r.groepId, id);
+  }
+  return records.map(r => koppelingen.has(r.groepId) ? { ...r, clusterId: koppelingen.get(r.groepId) } : r);
+}
+module.exports.koppelSamengesteld = koppelSamengesteld;
