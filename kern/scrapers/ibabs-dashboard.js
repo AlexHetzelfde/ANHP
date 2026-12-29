@@ -85,9 +85,9 @@ function parseerDashboardDatum(tekst, vandaag = vandaagAmsterdam()) {
   };
 
   if (s === "vandaag") return dagIso(vandaag);
-  if (s === "gisteren") {
+  if (s === "gisteren" || s === "eergisteren") {
     const d = new Date(vandaag + "T12:00:00Z");
-    d.setUTCDate(d.getUTCDate() - 1);
+    d.setUTCDate(d.getUTCDate() - (s === "eergisteren" ? 2 : 1));
     return dagIso(d.toISOString().slice(0, 10));
   }
 

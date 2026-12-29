@@ -89,6 +89,15 @@ function valideerBronnen(lijst) {
       }
     }
 
+    if (bron.reserveLijst !== undefined) {
+      if (!require("../basis/reservelijst").geldig(bron, bron.reserveLijst)) {
+        fouten.push(label + ": ongeldige reservelijst, controleer methode en herkomst.");
+      } else {
+        const reserve = { id: label + " (reserve)", ...bron.reserveLijst };
+        fouten.push(...valideerBronnen([reserve]));
+      }
+    }
+
     if (bron.berichtSelector !== undefined && bron.berichtSelector !== null) {
       if (typeof bron.berichtSelector !== "string" || !bron.berichtSelector.trim()) {
         fouten.push(`${label}: "berichtSelector" moet een niet-lege CSS-selector zijn (${JSON.stringify(bron.berichtSelector)}).`);

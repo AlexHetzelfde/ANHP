@@ -17,6 +17,7 @@
 const cheerio = require("cheerio");
 const { haalOp, oorzaakTekst, isNetwerkFout, startResponsCache, stopResponsCache, gelukteRoute, gelukteHosts } = require("../basis/hulpmiddelen");
 const { blokkadeCode, beschrijfBlokkade } = require("../basis/blokkade");
+const { verbindingsfout, omschrijving } = require("../basis/verbinding");
 const { leesSiteNaam } = require("../basis/sitenaam");
 const { bewijsDatumUitUrl } = require("./datum-uit-url");
 const { zoekFotoRoute } = require("./foto-ladder");
@@ -26,6 +27,7 @@ const { feedKandidaten, joomlaFeedKandidaten } = require("../scrapers/feed-varia
 const { herkenPlatform } = require("./platform-herkenning");
 const { kiesBeste } = require("./bron-scoring");
 const eersteGezien = require("../basis/eerste-gezien");
+const reservelijst = require("../basis/reservelijst");
 const crypto = require("crypto");
 const { leesBibliotheek, kiesPassendeRecepten } = require("./recept-bibliotheek");
 const { verrijkRecept } = require("./recept-varianten");
@@ -85,7 +87,7 @@ function rangschikRestTypes(types, pad, hints = new Set()) {
  * controleer of de eerste 2000 tekens een feed-root bevatten. Geen Gemini
  * nodig — de feed is zijn eigen referentie.
  */
-async function isDirecteFeed(url, logBijOntdekking = null, identificeerAnhp = false) {
+async function isDirecteFeed(url, logBijOntdekking = null, identificeerAnhp = false, bijUitval) {
   try {
     const tekst = await haalOp(url, 1, { stil: true, identificeerAnhp });
     return /<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000));
@@ -96,10 +98,22 @@ async function isDirecteFeed(url, logBijOntdekking = null, identificeerAnhp = fa
     if (logBijOntdekking && ms > 0 && ms <= 65000) {
       logBijOntdekking.log("Retry-After: wacht " + Math.ceil(ms / 1000) + " seconden voor de hercontrole.");
       await new Promise((klaar) => setTimeout(klaar, ms + 20));
-      return isDirecteFeed(url, null, fout.status === 520);
+      return isDirecteFeed(url, null, fout.status === 520, bijUitval);
     }
+    const verbinding = verbindingsfout(fout);
+    if (verbinding && bijUitval) bijUitval(verbinding);
     return false;
   }
+}
+
+// Alleen bij een herkenbare WordPress-hoofdfeed, zonder categorie of zoekfilter.
+function wordpressBijFeed(xml, url) {
+  const u = new URL(url);
+  if (u.search || !/\/feed\/?$/.test(u.pathname) || !/<generator>\s*https?:\/\/wordpress\.org\//i.test(xml)) return null;
+  const basis = u.pathname.replace(/feed\/?$/, "");
+  const site = cheerio.load(xml, { xmlMode:true })("channel > link").first().text().trim();
+  if (!site || new URL(site).origin !== u.origin || new URL(site).pathname.replace(/\/?$/, "/") !== basis) return null;
+  return { type:"wp-rest", url:u.origin + basis + "wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt" };
 }
 
 function agendaAchtig(url) {
@@ -349,6 +363,14 @@ async function naBewerking(uit, opties) {
   } catch (fout) {
     log.log("Extra controle van de artikeltekst mislukt: " + fout.message);
   }
+  if (uit.bron.reserveLijst) {
+    if (!reservelijst.geschikt(uit.bron)) delete uit.bron.reserveLijst;
+    else {
+      const regel = "Reservelijst via " + uit.bron.reserveLijst.type + " gecontroleerd op overeenkomstige artikellinks en publicatiedagen.";
+      log.log(regel);
+      uit.info = [...(uit.info || []), regel];
+    }
+  }
   if (opties.fotoLadder === true && !uit.onbewezen && uit.oordeel) {
     try {
       let html = null;
@@ -456,6 +478,10 @@ async function ontdekBronIntern(opties) {
         log,
       });
       const g = keuze.gekozen;
+      if (soortKeuze !== "agenda" && !agendaVoorkeur) {
+        const reserve = reservelijst.kiesReserve(g, keuze.rangorde);
+        if (reserve) g.bron.reserveLijst = reserve;
+      }
       g.oordeel.keuzeReden = keuze.reden;
       log.log(`\n✔ Gekozen: ${g.id} — ${g.bron.type} (${g.stap}), score ${g.score}. Reden: ${keuze.reden}. Totale duur ${seconden(tStart)}.`);
       return {
@@ -634,13 +660,26 @@ async function ontdekBronIntern(opties) {
   log.log(`Controleren of ${url} een feed is...`);
   if (await isDirecteFeed(url, log)) {
     log.log(`  Ja — de URL is een RSS/Atom-feed. Direct testen als rss-bron (geen Gemini nodig).`);
-    const testBronConfig = { ...basis, type: "rss", url };
+    const testBronConfig = { ...basis, type: "rss", url, ...(behoud.detailSelector ? behoud : {}) };
     const oordeel = await testBron(testBronConfig, { feedModus: true, siteUrl: url });
     if (oordeel.geslaagd) {
       noteer(verslag, log, "directe-feed", { type: "rss", url }, oordeel);
-      const bron = { ...basis, type: "rss", url };
+      const bron = { ...testBronConfig };
       if (soortKeuze === "agenda") bron.soort = "agenda";
       if (oordeel.rustig) bron.rustig = true;
+      if (bron.soort !== "agenda" && oordeel.geldig?.length >= 3) {
+        try {
+          const xml = await haalOp(url, 1, { stil:true });
+          const kandidaat = wordpressBijFeed(xml, url);
+          if (kandidaat) {
+            const tweede = await testBron({ ...basis, ...kandidaat }, { feedModus:true, siteUrl:url });
+            const reserve = reservelijst.kiesReserve({bron,oordeel}, [{bron:kandidaat,oordeel:tweede}]);
+            if (reserve) bron.reserveLijst = reserve;
+          }
+        } catch {
+          log.log("Geen bevestigde WordPress-reserve voor de directe feed.");
+        }
+      }
       return { bron, oordeel, verslag, platform: platformInfo };
     }
     log.log(`  De feed gaf geen bruikbare berichten: ${oordeel.redenen[0] || "onbekende reden"}`);
@@ -651,6 +690,11 @@ async function ontdekBronIntern(opties) {
       platform: platformInfo,
       fout: `De URL is een geldige RSS/Atom-feed, maar bevat geen bruikbare berichten (${oordeel.redenen.join("; ") || "geen titel, link of datum"}).`,
     };
+  }
+  if (require("../basis/overheid").zoekvraag(url)) {
+    const fout = "De officiële zoekdienst en de oorspronkelijke feed leverden geen leesbare lijst. Broncontrole uitgesteld.";
+    log.log(fout);
+    return { bron:null, oordeel:null, verslag, platform:platformInfo, fout, uitgesteld:true, officieleFeed:true };
   }
   log.log(`  Nee — geen feed, doorgaan met de gewone analyse.`);
 
@@ -674,6 +718,16 @@ async function ontdekBronIntern(opties) {
     // De dagelijkse scraper gebruikt alleen een route die eerder expliciet is bewezen en opgeslagen.
     html = await haalOp(url, 3, { firefoxFallback: true, browser: opties.browser || undefined });
   } catch (fout) {
+    // Bij een bevestigde verbindingsfout helpt het niet om een reeks paden
+    // op dezelfde host te raden. Zonder antwoord is ook het brontype onbekend.
+    const verbinding = verbindingsfout(fout);
+    if (verbinding) {
+      const reden = omschrijving(verbinding) + " Broncontrole uitgesteld. Er is geen ophaalmethode vastgesteld.";
+      log.log(reden);
+      verslag.push({ stap: "pagina-ophalen", kandidaat: url, uitkomst: "onbewezen", redenen: [reden],
+        waarschuwingen: [], aantal: 0, codes: ["verbinding-voor-http", verbinding.code] });
+      return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: reden, uitgesteld: true, verbinding };
+    }
     // Een blokkade (403, 429), serverfout (5xx) of echte netwerkfout (zoals ETIMEDOUT):
     // de site laat zich nu niet lezen, maar dat zegt niets over de bron zelf. Probeer daarom eerst een feed
     // op een alternatieve URL. Lukt dat niet, dan wordt de bron onbevestigd bewaard en kan een latere run
@@ -688,7 +742,7 @@ async function ontdekBronIntern(opties) {
       verslag.push({ stap: "pagina-ophalen", kandidaat: `pagina ophalen: ${url}`, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0, ...(code ? { codes: [code] } : {}) });
 
       // De pagina is dicht, maar een feed staat soms wel open (sites sluiten de HTML af, niet de RSS). Eerst dat proberen.
-      const viaFeed = blokkade?.stopHerhaling || fout.wachtTot > Date.now() ? null : await probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag });
+      const viaFeed = blokkade?.stopHerhaling || fout.wachtTot > Date.now() ? null : await probeerFeedZonderPagina({ url, basis: behoud.detailSelector ? { ...basis, ...behoud } : basis, soortKeuze, log, verslag });
       if (viaFeed) {
         return {
           bron: viaFeed.bron,
