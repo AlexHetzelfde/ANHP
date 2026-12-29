@@ -28,6 +28,7 @@ const CATEGORIEEN = {
   dns: { tekst: "Het adres van de site bestaat niet (meer).", tijdelijk: false, soort: "adres", oorzaak: "De domeinnaam is gewijzigd, verlopen of verkeerd getypt." },
   certificaat: { tekst: "Het beveiligingscertificaat van de site klopt niet.", tijdelijk: false, soort: "wachten", oorzaak: "Het certificaat is verlopen of verkeerd ingesteld door de site." },
   leeg: { tekst: "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd." },
+  weekrooster: { tekst: "Weekrooster zonder concrete evenementdatums.", tijdelijk: false, soort: "opbouw", oorzaak: "Weekdagen en kloktijden geven geen zekerheid over een specifieke datum of een uitgevallen activiteit." },
   "feed-leeg": { tekst: "Leesbare feed zonder berichten.", tijdelijk: true, soort: "wachten", oorzaak: "De feed zelf bevat geen artikelen." },
   "lijst-leeg": { tekst: "De site antwoordde, maar de scraper zag geen enkele rij in de lijst. De opbouw van de pagina of het rapport is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De lijst of het rapport is anders opgebouwd." },
   "patroon-kwijt": { tekst: "De site antwoordde, maar het onthouden patroon vindt geen berichten meer. De opbouw van de pagina is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De pagina is anders opgebouwd: het patroon dat bij het toevoegen is onthouden past niet meer." },
@@ -82,6 +83,7 @@ function classificeer(bericht, { blokkade } = {}) {
 // nooit van de naam van een bron of gemeente. Zo werkt het ook voor bronnen die er later bij komen.
 function advies(categorie, { kan, status, aanhoudend } = {}) {
   const soort = (CATEGORIEEN[categorie] || CATEGORIEEN.onbekend).soort;
+  if (categorie === "weekrooster") return "Zoek een agenda met gedateerde activiteiten of een kalenderfeed.";
   if (categorie === "feed-leeg") return "Vergelijk bij aanhoudende leegte de feed met de nieuwspagina van de uitgever.";
   if (categorie === "controle-signaal") return "Controleer het officiële feedadres en vraag de beheerder om uitleg bij herhaling.";
   if (categorie === "datum-ontbreekt") return "Controleer titel- en datumlinks met enkele recente artikelen.";

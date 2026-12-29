@@ -158,6 +158,7 @@ function beschrijfOorzaak(oorzaak) {
 }
 
 function oorzaakTekst(fout) {
+  if (fout?.wachttijdFase) return " — " + fout.wachttijdFase;
   const oorzaak = fout && fout.cause;
   if (!oorzaak) return "";
   const code = oorzaak.code ? ` [${oorzaak.code}]` : "";
@@ -641,8 +642,8 @@ function alternatieveRoutesAan(opties) {
 async function eenVerzoek(fetchUrl, fetchOpties, timeoutMs, meldUrl = fetchUrl) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  let response;
   try {
-    let response;
     const begin = performance.now();
     try {
       response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
@@ -656,6 +657,13 @@ async function eenVerzoek(fetchUrl, fetchOpties, timeoutMs, meldUrl = fetchUrl) 
     if (!response.ok || controleAanbieder(response.status, response.headers)) throw await maakHttpFout(response, meldUrl);
     require("./antwoord").noteerAntwoord(response);
     return await response.text();
+  } catch (fout) {
+    if (controller.signal.aborted && fout.name === "AbortError") {
+      fout.wachttijdFase = response
+        ? `time-out na ${timeoutMs} ms bij het lezen van het antwoord (HTTP ${response.status})`
+        : `time-out na ${timeoutMs} ms vóór ontvangst van HTTP-headers`;
+    }
+    throw fout;
   } finally {
     clearTimeout(timeoutId);
   }

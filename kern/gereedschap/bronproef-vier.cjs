@@ -15,6 +15,7 @@ global.fetch=async (url,opts)=>{
  try {
   const r=await echt(url,opts)
   log(b.id,soort,r.status,Date.now()-t,r.redirected)
+  if(r.status===500){const txt=await r.clone().text();log(b.id,soort,"serverfout",beschrijf(txt),{wordpress:/wp-die-message|critical error|kritieke fout|database connection|internal_server_error/i.test(txt),json:r.headers.get("content-type")?.includes("json"),wacht:r.headers.has("retry-after")})}
   if(b.soort==="agenda"&&r.ok){
     const html=await r.clone().text(),$=cheerio.load(html)
     $("script,nav,header,footer,style").remove()
@@ -28,5 +29,5 @@ Promise.all(bronnen.map(async b=>{
  if(b.ophaalroute)h.zetHostRoute(new URL(b.url).hostname,b.ophaalroute)
  const t=Date.now()
  const items=await scrapeAlleBronnen([b],{timeoutMs:45000})
- log(b.id,"resultaat",items.length,items[0]?.gepubliceerdOp,lees.neemGelezen(b.id),Date.now()-t,b.soort==="agenda"?{gesimuleerde404:simulatie}:null)
+ log(b.id,"resultaat",items.length,items[0]?.gepubliceerdOp,lees.neemGelezen(b.id),Date.now()-t,b.soort==="agenda"?{gesimuleerde404:simulatie,weekrooster:lees.isWeekrooster(b.id)}:null)
 }))

@@ -777,6 +777,13 @@ async function ontdekBronIntern(opties) {
     return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: reden, uitgesteld: true, paginaOnleesbaar: true };
   }
   const $ = cheerio.load(html);
+  if ((soortKeuze === "agenda" || (soortKeuze === "auto" && agendaAchtig(url))) &&
+      !extraFragmenten.length && !opties.voorbeeld && require("../basis/weekrooster").alleenWeekrooster($) &&
+      !probeerGeneriekePatronen($, { ...basis, url, soort: "agenda" }, { minimum: 1 })?.berichten?.length) {
+    const { uitleg } = require("../basis/weekrooster");
+    verslag.push({ stap: "weekrooster", kandidaat: url, uitkomst: "onbewezen", redenen: [uitleg], waarschuwingen: [], aantal: 0 });
+    return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: uitleg, uitgesteld: true, weekrooster: true };
+  }
   const directGelezen = gelukteRoute(new URL(url).hostname) === "direct";
   const paginaLinks = verzamelPaginaLinks($, url);
   log.log(`  Pagina opgehaald: ${html.length} tekens, ${paginaLinks.size} verschillende links.`);

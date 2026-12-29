@@ -803,6 +803,8 @@ async function draaiBinnenRun(deps) {
       ? "scrape-fout"
       : gevonden > 0
         ? (meldingen.length ? "berichten-met-meldingen" : "berichten-gevonden")
+        : bron.soort === "agenda" && leesverslag.isWeekrooster(bron.id) && !meldingen.length
+          ? "weekrooster"
         : bron.type === "rss" && leesverslag.neemGelezen(bron.id) === 0 && !meldingen.length
           ? "feed-leeg"
         : eersteGezien.isEersteGezien(bron) && (leesverslag.neemGelezen(bron.id) || 0) > 0 && !meldingen.length

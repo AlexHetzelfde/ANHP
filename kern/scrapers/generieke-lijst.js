@@ -45,6 +45,15 @@ async function scrapeGeneriekeLijst(bron, opties) {
     require("../basis/antwoord").controleerLijst(html);
     const $ = cheerio.load(html);
 
+    if (bron.soort === "agenda" && !bron.berichtSelector &&
+        require("../basis/weekrooster").alleenWeekrooster($) &&
+        !probeerGeneriekePatronen($, bron, { minimum: 1 })?.berichten?.length) {
+      const { uitleg } = require("../basis/weekrooster");
+      console.log(`[${bron.id}] ${uitleg}`);
+      require("../basis/leesverslag").meldWeekrooster(bron.id);
+      return [];
+    }
+
     // Een bron die via "Bron toevoegen" is uitgezocht, heeft zijn patroon onthouden (bron.berichtSelector).
     // Dan is al vastgesteld dat er geen bruikbare feed is, en slaan we het zoeken daarnaar over: bij trage
     // sites kostte dat meer dan de tijdslimiet van de run. Oudere bronnen hebben dit veld niet en werken als voorheen.

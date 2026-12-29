@@ -45,3 +45,56 @@ test("een herhaaldelijk lege maar geldige feed blijft een waarschuwing zonder au
   const { aanleidingVoor } = require("../gereedschap/herstel-bronnen");
   assert.equal(aanleidingVoor({voorbeeld:{reden:uit.reden,opeenvolgendGeenBerichten:100}}, bron), null);
 });
+
+const rooster = '<h2>Vast weekprogramma</h2><div>Maandag</div>10:00<div>Dinsdag</div>11:00<div>Vrijdag</div>13:00';
+const agenda = { id:"buurt", naam:"Buurt", soort:"agenda", type:"generieke-lijst", url:"https://buurt.invalid/agenda/" };
+test("een weekrooster zonder datums is geen lijst van evenementen", () => {
+  const cheerio = require("cheerio");
+  const { alleenWeekrooster } = require("../basis/weekrooster");
+  const herken = (tekst) => alleenWeekrooster(cheerio.load("<main>"+tekst+"</main>"));
+  assert.equal(herken(rooster), true);
+  assert.equal(herken(rooster.replace("Vrijdag","Maandag")), false);
+  assert.equal(herken(rooster.replace("weekprogramma","programma")), false);
+  for (const extra of ["12 jan", "2 februari", "2027-01-03", "9/2", "07.08.2027", "morgen", "<time>15</time>",
+    '<a href="/concert">Concert</a>', '<link rel="alternate" type="application/rss+xml" href="/rss">',
+    '<script type="application/ld+json">{"@type":"Event"}</script>', '<iframe src="/kalender"></iframe>']) {
+    assert.equal(herken(rooster+ " " +extra), false, extra);
+  }
+});
+
+test("een leesbaar weekrooster leidt niet tot geraden feeds, publicatie of automatisch herstel", async t => {
+  const lees = require("../basis/leesverslag");
+  const { scrapeGeneriekeLijst } = require("../scrapers/generieke-lijst");
+  const { ontdekBron } = require("../gereedschap/bron-ontdekking");
+  const { aanleidingVoor } = require("../gereedschap/herstel-bronnen");
+  const fetch = t.mock.method(global, "fetch", async () => new Response("<main>"+rooster+"</main>"));
+  assert.deepEqual(await scrapeGeneriekeLijst(agenda), []);
+  assert.equal(lees.isWeekrooster(agenda.id), true);
+  assert.equal(fetch.mock.callCount(), 1);
+  lees.vergeetGelezen([agenda.id]);
+  assert.equal(lees.isWeekrooster(agenda.id), false);
+  const uit = await ontdekBron({ ...agenda, soort:"auto", vraagGemini:async () => assert.fail("geen AI nodig") });
+  assert.equal(uit.bron, null);
+  assert.equal(uit.weekrooster, true);
+  assert.equal(fetch.mock.callCount(), 2);
+  const tellers = { laatsteScrape:"2026-12-29", diagnostiek:{ uitkomst:"weekrooster" }, opeenvolgendLeeg:100 };
+  const status = beoordeelBron({ bron:agenda, tellers });
+  assert.equal(status.status, "letop");
+  assert.equal(status.reden.categorie, "weekrooster");
+  assert.equal(aanleidingVoor({ buurt:{ reden:status.reden, opeenvolgendGeenBerichten:100 } }, agenda), null);
+});
+
+test("de eigen tijdslimiet onderscheidt wachten op headers van een onderbroken antwoord", async t => {
+  const { haalOp, oorzaakTekst } = require("../basis/hulpmiddelen");
+  t.mock.method(global, "fetch", (url, {signal}) => {
+    const wacht = () => new Promise((_, falen) => signal.addEventListener("abort", () => falen(signal.reason)));
+    return url.endsWith("begin") ? wacht() : { ok:true, status:200, headers:new Headers(), text:wacht };
+  });
+  for (const [pad, patroon] of [["begin",/vóór ontvangst/], ["tekst",/lezen.*HTTP 200/]]) {
+    await assert.rejects(haalOp("https://traag.invalid/"+pad, 1, {stil:true, timeoutMs:15}), fout => {
+      assert.equal(fout.name, "AbortError");
+      assert.match(oorzaakTekst(fout), patroon);
+      return true;
+    });
+  }
+});

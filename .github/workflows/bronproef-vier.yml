@@ -1,4 +1,4 @@
-name: Bronproef · vier normale scrapers
+name: Bronproef · controle na aanpassingen
 on:
   push:
     branches: [integratie/broncontrole-en-nieuws]
@@ -13,7 +13,7 @@ jobs:
       max-parallel: 1
       fail-fast: false
       matrix:
-        ronde: [1,2]
+        ronde: [1,2,3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,6 +22,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+        working-directory: kern
+      - run: node --test tests/bron-integratie.test.js
         working-directory: kern
       - run: node gereedschap/bronproef-vier.cjs
         working-directory: kern

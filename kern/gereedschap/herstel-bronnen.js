@@ -70,7 +70,7 @@ const aantalGeenVenster = (gezondheid, id) => (gezondheid[id] && gezondheid[id].
 
 function aanleidingVoor(gezondheid, bron) {
   const laatste = gezondheid[bron.id];
-  if (laatste?.reden?.categorie === "feed-leeg") return null;
+  if (["feed-leeg", "weekrooster"].includes(laatste?.reden?.categorie)) return null;
   const blokkade = laatste && laatste.reden && laatste.reden.blokkade;
   if (
     laatste &&
@@ -424,7 +424,7 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     uit.bron.ontdekUrl = bron.ontdekUrl;
   }
 
-  if (uit.uitgesteld && (uit.verbinding || uit.officieleFeed || uit.paginaOnleesbaar)) {
+  if (uit.uitgesteld && (uit.verbinding || uit.officieleFeed || uit.paginaOnleesbaar || uit.weekrooster)) {
     console.log("  " + uit.fout);
     return { id: bron.id, uitkomst: "overgeslagen", detail: uit.fout };
   }

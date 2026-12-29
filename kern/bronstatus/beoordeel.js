@@ -110,6 +110,10 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
     if (c.categorie === "vaste-blokkade") Object.assign(reden, blokkadeReden({ tellers, laatsteFout, nu, fouten }));
     return { status: fouten >= FOUT_STUK ? "stuk" : "letop", reden };
   }
+  if (agenda && tellers.diagnostiek?.uitkomst === "weekrooster") {
+    return { status: "letop", reden: { categorie: "weekrooster", tijdelijk: false,
+      tekst: CATEGORIEEN.weekrooster.tekst } };
+  }
   // Een kwaliteitswaarschuwing start geen automatische vervanging.
   const k = tellers.diagnostiek?.kwaliteit;
   if (!agenda && k?.aantal >= 3 && CATEGORIEEN[k.categorie]?.soort === "controle") {

@@ -28,6 +28,10 @@
 const MELDT_LIJST_TYPES = new Set(["nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
 
 // Een scraper kan ondanks een mislukte lijst nog opgeslagen resultaten leveren.
+const weekroosters = new Set();
+function meldWeekrooster(id) { weekroosters.add(String(id)); }
+function isWeekrooster(id) { return weekroosters.has(String(id)); }
+
 const lijstFouten = new Map();
 function meldLijstFout(id, bericht) { lijstFouten.set(String(id), bericht); }
 function lijstFout(id) { return lijstFouten.get(String(id)); }
@@ -49,6 +53,7 @@ function neemGelezen(bronId) {
 function vergeetGelezen(bronIds) {
   for (const id of bronIds || []) {
     gezien.delete(String(id));
+    weekroosters.delete(String(id));
     lijstFouten.delete(String(id));
   }
 }
@@ -57,4 +62,4 @@ function meldtLijst(type) {
   return MELDT_LIJST_TYPES.has(type);
 }
 
-module.exports = { meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };
+module.exports = { meldWeekrooster, isWeekrooster, meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };
