@@ -7,7 +7,7 @@
 
 const { haalOp, parseerRssTekst } = require("../basis/hulpmiddelen");
 
-async function scrapeRss(bron) {
+async function scrapeRss(bron, opties) {
   return require("../basis/antwoord").leesLijst(
     () => haalOp(bron.url), async (tekst, info) => {
       const items = await parseerRssTekst(tekst, bron);
@@ -17,6 +17,8 @@ async function scrapeRss(bron) {
       if (bron.id && !items.length && /<(channel|feed)[\s>]/i.test(tekst) &&
           !/<(?:[\w-]+:)?(?:item|entry|html)\b/i.test(tekst)) {
         require("../basis/leesverslag").meldGelezen(bron.id, 0);
+        // Geef alleen bewijs uit deze aanvraag mee aan de brontest.
+        opties?.bijLegeFeed?.(info.cacheLeeftijdSec);
       }
       return items;
     }, "Ongeldige RSS- of Atom-feed"

@@ -394,7 +394,7 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     return { id: bron.id, uitkomst: "ongewijzigd", detail: melding };
   }
 
-  if (bestaandeTest?.verbinding || (bestaandeTest?.codes?.includes("artikelcontrole-onvolledig") && bestaandeTest.infra)) {
+  if (bestaandeTest?.uitgesteld || bestaandeTest?.verbinding || (bestaandeTest?.codes?.includes("artikelcontrole-onvolledig") && bestaandeTest.infra)) {
     const detail = bestaandeTest.redenen.join(" ") + " De opgeslagen methode blijft behouden.";
     console.log("  " + detail);
     return { id: bron.id, uitkomst: "overgeslagen", detail };
@@ -424,7 +424,7 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     uit.bron.ontdekUrl = bron.ontdekUrl;
   }
 
-  if (uit.uitgesteld && (uit.verbinding || uit.officieleFeed || uit.paginaOnleesbaar || uit.weekrooster)) {
+  if (uit.uitgesteld) {
     console.log("  " + uit.fout);
     return { id: bron.id, uitkomst: "overgeslagen", detail: uit.fout };
   }

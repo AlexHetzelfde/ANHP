@@ -91,10 +91,11 @@ function registreerbaarDomein(url) {
   }
 }
 
-async function draaiScraper(bron) {
+async function draaiScraper(bron, bijLegeFeed) {
   const scraper = scraperVoorType(bron.type);
   if (!scraper) throw new Error(`Onbekend brontype "${bron.type}"`);
   // Alleen bij de brontest mogen oudere voorbeelden worden opgehaald.
+  if (bron.type === "rss") return scraper(bron, { bijLegeFeed });
   if (bron.type === "nieuws-sitemap") return scraper(bron, require("../scrapers/nieuws-sitemap").PROEF);
   // De dagrun vangt logregels op. De brontest heeft de oorspronkelijke fout nodig.
   if (["generieke-lijst", "wordpress-html"].includes(bron.type)) return scraper(bron, { meldOphaalfout: true });
@@ -540,7 +541,15 @@ async function voerBrontestUit(bron, opties) {
   let berichten;
   if (bron && bron.id) wisPaginaVerloop(bron.id);
   try {
-    berichten = await draaiScraper(bron);
+    let legeFeed;
+    berichten = await draaiScraper(bron, cacheLeeftijdSec => { legeFeed = { cacheLeeftijdSec }; });
+    if (legeFeed && !berichten.length) {
+      const oordeel = beoordeelResultaat(bron, berichten, opties);
+      const leeftijd = legeFeed.cacheLeeftijdSec;
+      const cache = Number.isSafeInteger(leeftijd) ? " De cache meldt een antwoord van " + leeftijd + " seconden oud." : "";
+      return { ...oordeel, uitgesteld: true, codes: ["feed-leeg"],
+        redenen: ["De feed is leesbaar maar bevat geen berichten. Probeer het opnieuw zodra er een bericht verschijnt." + cache] };
+    }
   } catch (fout) {
     const label = foutLabel(fout);
     const verbinding = verbindingsfout(fout);
@@ -550,6 +559,7 @@ async function voerBrontestUit(bron, opties) {
       geslaagd: false,
       infra,
       ...(verbinding ? { verbinding } : {}),
+      ...(fout.controleSignaal ? { uitgesteld: true } : {}),
       twijfel: false,
       rustig: false,
       aantal: 0,
@@ -557,7 +567,7 @@ async function voerBrontestUit(bron, opties) {
       redenen: [
         verbinding ? omschrijving(verbinding) + " De ophaalmethode kon niet worden beoordeeld." :
         fout.onverwachteHtml || fout.controleSignaal
-          ? `De lijst gaf HTML in plaats van gegevens. ${fout.message}`
+          ? fout.message
           : infra
           ? `De pagina was tijdens het testen niet bereikbaar (${fout.message}${oorzaakTekst(fout)}). Dit zegt niets over het recept zelf.`
           : `De scraper zelf gaf een fout: ${fout.message}`,

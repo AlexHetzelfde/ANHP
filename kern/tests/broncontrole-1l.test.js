@@ -169,3 +169,47 @@ test("een directe feed meldt de tekstlengte zonder de detailcontrole te claimen"
   assert.deepEqual(o.statistieken.feedTekst,{totaal:3,metInhoud:1,detailGetest:false});
   assert.ok(o.waarschuwingen.some(w=>w.includes("1 van 3")));
 });
+
+test("toevoegen, opnieuw controleren en handmatig herstel stellen een geldige lege feed uit", async t => {
+  const { ontdekBron, isDirecteFeed } = require("../gereedschap/bron-ontdekking");
+  const { herstelEen } = require("../gereedschap/herstel-bronnen");
+  const invoer = { id:"andere-uitgever", url:"https://andere-uitgever.invalid/rss" };
+  const ctx = { instellingen:{}, log:{log(){}}, breaker:{}, feedStatus:new Map(),
+    deps:{ normaliseerUrl:url=>url, testBron, ontdekBron, isDirecteFeed } };
+  let xml = '<rss version="2.0"><channel><title>Leeg</title></channel></rss>';
+  const fetch = t.mock.method(global,"fetch",async()=>new Response(xml,{headers:{Age:"37200"}}));
+  const bestaande = { ...invoer, type:"rss", naam:"Andere uitgever" };
+  let opgeslagen = [];
+  t.mock.method(gemeenten,"alleBronnen",()=>opgeslagen);
+  const nieuw = await verwerkUrl(invoer,ctx);
+  assert.equal(nieuw.status,"uitgesteld",nieuw.reden);
+  assert.match(nieuw.reden,/37200/);
+  opgeslagen = [{bron:bestaande}];
+  const opnieuw = await verwerkUrl(invoer,ctx);
+  assert.equal(opnieuw.status,"uitgesteld",opnieuw.reden);
+  const voor = fetch.mock.callCount();
+  const herstel = await herstelEen(bestaande,{}, {soort:"handmatig"});
+  assert.equal(herstel.uitkomst,"overgeslagen",herstel.detail);
+  assert.equal(fetch.mock.callCount(),voor+1);
+  assert.match(herstel.detail,/feed is leesbaar/);
+
+  // Een onbruikbaar item mag niet worden verward met een werkelijk lege feed.
+  xml = '<rss version="2.0"><channel><title>Nieuws</title><item><title>X</title></item></channel></rss>';
+  const stuk = await testBron(bestaande);
+  assert.equal(stuk.geslaagd,false);
+  assert.ok(!stuk.uitgesteld);
+  assert.ok(!stuk.codes.includes("feed-leeg"));
+});
+
+test("een laadscherm stopt de bestaande broncontrole vóór nieuwe ontdekking",async t=>{
+  const { herstelEen } = require("../gereedschap/herstel-bronnen");
+  const b = { id:"programma", url:"https://buurthuis.invalid/programma", type:"json-ld", soort:"agenda" };
+  const fetch = t.mock.method(global,"fetch",async()=>new Response("<html><title>Even geduld…Loader</title></html>"));
+  t.mock.method(gemeenten,"alleBronnen",()=>[{bron:b}]);
+  const controle = await verwerkUrl({id:b.id,url:b.url},{instellingen:{},log:{log(){}},deps:{normaliseerUrl:url=>url,testBron}});
+  assert.equal(controle.status,"uitgesteld",controle.reden);
+  const r = await herstelEen(b,{}, {soort:"handmatig"});
+  assert.equal(r.uitkomst,"overgeslagen",r.detail);
+  assert.match(r.detail,/Wachtpagina/);
+  assert.equal(fetch.mock.callCount(),2);
+});

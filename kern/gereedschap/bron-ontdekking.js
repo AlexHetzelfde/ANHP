@@ -662,6 +662,11 @@ async function ontdekBronIntern(opties) {
     log.log(`  Ja — de URL is een RSS/Atom-feed. Direct testen als rss-bron (geen Gemini nodig).`);
     const testBronConfig = { ...basis, type: "rss", url, ...(behoud.detailSelector ? behoud : {}) };
     const oordeel = await testBron(testBronConfig, { feedModus: true, siteUrl: url });
+    if (oordeel.uitgesteld) {
+      const fout = oordeel.redenen.join(" ");
+      verslag.push({ stap: "directe-feed", kandidaat: url, uitkomst: "onbewezen", redenen: oordeel.redenen, waarschuwingen: [], aantal: 0 });
+      return { bron: null, oordeel, verslag, platform: platformInfo, fout, uitgesteld: true };
+    }
     if (oordeel.geslaagd) {
       noteer(verslag, log, "directe-feed", { type: "rss", url }, oordeel);
       const bron = { ...testBronConfig };
