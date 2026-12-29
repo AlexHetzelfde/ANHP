@@ -940,7 +940,11 @@ function stopResponsCache() {
 async function haalOp(url, pogingen = 3, opties = {}) {
   // Een POST met een andere body is een ander verzoek: de body hoort bij de cachesleutel.
   const sleutel = opties.body !== undefined ? `${opties.methode || "POST"} ${url}\n${opties.body}` : url;
-  if (responsCache && responsCache.has(sleutel)) return responsCache.get(sleutel);
+  const ophalen = () => haalZonderResponsCache(url, pogingen, opties);
+  return responsCache ? require("./antwoord").metResponsCache(responsCache, sleutel, ophalen) : ophalen();
+}
+
+async function haalZonderResponsCache(url, pogingen, opties) {
   controleerWachttijd(url);
   const get = !opties.methode && opties.body === undefined;
   const vorig = get && geweigerdeGets.get(url);
@@ -955,7 +959,6 @@ async function haalOp(url, pogingen = 3, opties = {}) {
     if (get && fout.blokkade?.stopHerhaling) geweigerdeGets.set(url, { tot: Date.now() + 60000, fout });
     throw fout;
   }
-  if (responsCache) responsCache.set(sleutel, tekst);
   return tekst;
 }
 

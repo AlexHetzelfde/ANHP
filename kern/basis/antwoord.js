@@ -13,6 +13,21 @@ function noteerAntwoord(response) {
   if (/^[a-z0-9.+-]+\/[a-z0-9.+-]{1,60}$/.test(type)) info.type = type;
 }
 
+// Ontdekking leest hetzelfde antwoord eerst voor de feedherkenning en daarna
+// voor de brontest. Bewaar alleen de reeds gefilterde meting bij die tekst.
+async function metResponsCache(cache, sleutel, ophalen) {
+  let antwoord = cache.get(sleutel);
+  if (!antwoord) {
+    const info = {};
+    const tekst = await meting.run(info, ophalen);
+    antwoord = { tekst, info };
+    cache.set(sleutel, antwoord);
+  }
+  const doel = meting.getStore();
+  if (doel) Object.assign(doel, antwoord.info);
+  return antwoord.tekst;
+}
+
 function antwoordvorm(tekst) {
   const begin = tekst.trimStart().slice(0, 2048);
   return !begin ? "leeg" : /<!doctype html|<html\b|<head\b/i.test(begin) ? "HTML"
@@ -99,4 +114,4 @@ function controleerLijst(html) {
   if (vorm.endsWith(", storingspagina")) throw new Error("Storingspagina in plaats van de nieuwslijst.");
 }
 
-module.exports = { heeftControleSignaal, controleerLijst, beschrijf, leesLijst, noteerAntwoord, controleerArtikel };
+module.exports = { metResponsCache, heeftControleSignaal, controleerLijst, beschrijf, leesLijst, noteerAntwoord, controleerArtikel };

@@ -32,3 +32,23 @@ test("ongeldige JSON verschilt van geldige lege JSON en een netwerkfout", async 
   const storing = new Error("ETIMEDOUT");
   await assert.rejects(lees(()=>Promise.reject(storing)), fout=>fout===storing);
 });
+
+test("hergebruik bij ontdekking behoudt de HTTP-meting per feed zonder extra verzoek", async t => {
+  const { haalOp, startResponsCache, stopResponsCache } = require("../basis/hulpmiddelen");
+  const { cacheLeeftijd } = require("../basis/leesverslag");
+  const { leesLijst } = require("../basis/antwoord");
+  const urls = ["https://a.invalid/rss", "https://b.invalid/rss"];
+  const fetch = t.mock.method(global, "fetch", async url => new Response(
+    '<rss version="2.0"><channel><title>Kanaal</title></channel></rss>',
+    {headers:{"content-type":"application/rss+xml", Age:url === urls[0] ? "123" : "0", "x-test":"privé"}}
+  ));
+  t.after(stopResponsCache);
+  startResponsCache();
+  await Promise.all(urls.map(url => haalOp(url)));
+  await Promise.all(urls.map((url,i) => scrapeRss({url,id:"bron-"+i})));
+  assert.equal(cacheLeeftijd("bron-0"),123);
+  assert.equal(cacheLeeftijd("bron-1"),0);
+  const meting = await leesLijst(() => haalOp(urls[0]), (_,info) => info, "RSS");
+  assert.deepEqual(meting,{status:200, type:"application/rss+xml", cacheLeeftijdSec:123});
+  assert.equal(fetch.mock.callCount(),2);
+});
