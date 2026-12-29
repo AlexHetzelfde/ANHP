@@ -146,10 +146,15 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
   }
   if (tellers.diagnostiek?.uitkomst === "feed-leeg" && leeg >= drempel.letOp) {
     const leeftijd = tellers.diagnostiek.cacheLeeftijdSec;
+    const duur = tellers.diagnostiek.cacheDuurSec;
+    const controle = Number.isSafeInteger(duur) && duur > 0 && Number.isSafeInteger(leeftijd)
+      ? leeftijd >= duur ? " De opgegeven cacheduur is verstreken. Vergelijk met de nieuwspagina."
+        : " Resterende cacheduur bij de meting ongeveer " + Math.ceil((duur - leeftijd) / 60) + " minuten."
+      : "";
     const cache = Number.isSafeInteger(leeftijd) && leeftijd >= 60
       ? " De cache meldt een antwoord van " + Math.floor(leeftijd / 60) + " minuten oud." : "";
     return { status: "letop", reden: { categorie: "feed-leeg", tijdelijk: true, aantal: leeg,
-      tekst: "De feed is leesbaar maar bevat geen berichten." + cache } };
+      tekst: "De feed is leesbaar maar bevat geen berichten." + cache + controle } };
   }
   // Een eerder werkend selectorrecept met nul resultaten verdient meteen
   // aandacht. Bij herhaling blijven de gewone escalatiedrempels gelden.

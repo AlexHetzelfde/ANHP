@@ -7,8 +7,18 @@ function noteerAntwoord(response) {
   if (!info) return;
   info.status = response.status;
   // Age beschrijft het HTTP-antwoord, niet de leeftijd van een publicatie.
+  delete info.cacheLeeftijdSec;
+  delete info.cacheDuurSec;
   const age = response.headers?.get?.("age");
   if (/^[0-9]{1,10}$/.test(age)) info.cacheLeeftijdSec = Number(age);
+  // Alleen de door de uitgever opgegeven gedeelde cacheduur. Geen opgeslagen headers.
+  const beleid = String(response.headers?.get?.("cache-control") || "").split(",").map(s => s.trim());
+  const gedeeld = beleid.some(s => /^s-maxage\b/i.test(s));
+  const regels = beleid.filter(s => (gedeeld ? /^s-maxage\b/i : /^max-age\b/i).test(s));
+  const duur = regels.length === 1 && regels[0].match(/^[\w-]+\s*=\s*(?:"(\d{1,10})"|(\d{1,10}))$/);
+  if (duur && !beleid.some(s => /^(?:no-store|no-cache|private)\b/i.test(s))) {
+    info.cacheDuurSec = Number(duur[1] || duur[2]);
+  }
   const type = response.headers?.get?.("content-type")?.split(";")[0].trim().toLowerCase();
   if (/^[a-z0-9.+-]+\/[a-z0-9.+-]{1,60}$/.test(type)) info.type = type;
 }

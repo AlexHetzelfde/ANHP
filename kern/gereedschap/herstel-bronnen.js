@@ -55,7 +55,8 @@ async function leesGezondheid() {
       uit[id] = {
         gevonden: b.gevonden || 0,
         // Tel ontbrekende lijsten vanaf de eerste mislukte lezing, ook na een lange rustige periode.
-        opeenvolgendGeenBerichten: b.meldtLijst ? b.opeenvolgendZonderLijst || 0 : b.opeenvolgendLeeg || 0,
+        opeenvolgendGeenBerichten: b.meldtLijst && Number.isSafeInteger(b.opeenvolgendZonderLijst)
+          ? b.opeenvolgendZonderLijst : b.opeenvolgendLeeg || 0,
         uitkomst: b.diagnostiek?.uitkomst,
         opeenvolgendFout: b.opeenvolgendFout || 0,
         reden: duidingen[id] && duidingen[id].reden ? duidingen[id].reden : null,

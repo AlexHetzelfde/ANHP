@@ -845,6 +845,8 @@ async function draaiBinnenRun(deps) {
         laatstePoging: pogingTijd,
         uitkomst,
         ruweBerichten: gevonden,
+        ...(bron.type === "rss" && !fout && leesverslag.cacheDuur(bron.id) !== undefined
+          ? { cacheDuurSec: leesverslag.cacheDuur(bron.id) } : {}),
         ...(bron.type === "rss" && !fout && leesverslag.cacheLeeftijd(bron.id) !== undefined
           ? { cacheLeeftijdSec: leesverslag.cacheLeeftijd(bron.id) } : {}),
         ...(bronPerId[bron.id]?.inhaalDagen ? { inhaalDagen: bronPerId[bron.id].inhaalDagen } : {}),
@@ -896,7 +898,7 @@ async function draaiBinnenRun(deps) {
   runLog.tel("bronnen", "fout", foutPerBron.size);
   runLog.tel("bronnen", "leegZonderFout", leegZonderFout.length);
   runLog.zet("bronnen", "leegZonderFoutLijst", leegZonderFout);
-  // Van bronnen die hun lijst melden: hoeveel rijen zag de scraper? 0 = de lijst is niet gelezen.
+  // Van bronnen die hun lijst melden: hoeveel rijen zag de scraper? Bij 0 geeft de diagnostiek aan of de lijst aantoonbaar leeg was.
   runLog.zet("bronnen", "lijstGezien", lijstGezien);
   for (const [id, f] of foutPerBron) {
     const bl = status.bronnen[id].blokkade;

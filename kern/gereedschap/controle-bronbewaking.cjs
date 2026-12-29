@@ -25,12 +25,6 @@ async function meet(id, map) {
     const gelezen = await parseerRssTekst(html, bron);
     log(id, { xml:$("item,entry").length, parser:gelezen.length, recent:gelezen[0]?.gepubliceerdOp,
       kanaal:$("channel > link").first().text().split("?")[0].slice(0,90) });
-    const pagina = load(await lees(id, "https://vng.nl/nieuws"));
-    const links = [...new Set(pagina("main a[href]").toArray().map(a=>new URL(pagina(a).attr("href"),bron.url))
-      .filter(u=>u.origin===new URL(bron.url).origin && u.pathname.startsWith("/nieuws/")).map(u=>u.pathname))];
-    log(id, { links:links.length, titels:links.slice(0,3), datums:pagina("main time").toArray().slice(0,4)
-      .map(t=>pagina(t).attr("datetime") || pagina(t).text().trim().slice(0,35)),
-      kalender:pagina('link[rel="alternate"][type*="xml"]').length });
   } else if (bron.soort === "agenda") {
     const tekst = $("main").text().replace(/\s+/g," ");
     log(id,{ rooster:alleenWeekrooster($), kalender:$('a[href*=".ics"],link[type*="calendar"],iframe').length,
@@ -41,7 +35,7 @@ async function meet(id, map) {
   }
   const oordeel = await testBron(bron);
   log(id,{ uitgesteld:oordeel.uitgesteld, codes:oordeel.codes, aantal:oordeel.aantal,
-    leeftijd:verslag.cacheLeeftijd(id), rooster:verslag.isWeekrooster(id) });
+    duur:verslag.cacheDuur(id), leeftijd:verslag.cacheLeeftijd(id), rooster:verslag.isWeekrooster(id) });
 }
 (async () => {
   for (const [id,map] of [["stroomstoringkaart","_regio"],["de-zeskanter","zaanstad"],["vng-nieuws","_regio"]]) {

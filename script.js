@@ -987,6 +987,8 @@ function bronDiagnostiekHtml(bron) {
     "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
   };
   const feiten = [];
+  if (Number.isSafeInteger(d.cacheLeeftijdSec)) feiten.push(["Leeftijd RSS-antwoord", duurTekst(Math.floor(d.cacheLeeftijdSec / 60))]);
+  if (Number.isSafeInteger(d.cacheDuurSec)) feiten.push(["Opgegeven cacheduur", d.cacheDuurSec + " seconden"]);
   if (d.filter) {
     feiten.push(["Na het filter", d.filter.na + " van " + d.filter.voor]);
     if (d.filter.zonderDetail) feiten.push(["Zonder detailgegevens", String(d.filter.zonderDetail)]);

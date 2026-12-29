@@ -289,7 +289,7 @@ async function scrapeStroomstoringen(bron, deps = {}) {
     const lijsten = $("ul.storingen");
     // Een verdwenen selector of een onleesbare rij is geen lege provincie.
     if (lijsten.length !== 1 || lijsten.children().length || schoon(lijsten.text()) ||
-        $('a[href*="/storing/"]').length) {
+        lijsten.parent().find('a[href*="/storing/"]').length) {
       throw new Error("Geen herkenbare storingslijst of bevestigde lege lijst op de provinciepagina.");
     }
     meldGelezen(bron.id, 0);

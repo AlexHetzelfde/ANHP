@@ -32,7 +32,7 @@ test("een geldige lege RSS-feed blijft ingepland en een nieuwe publicatie komt Ã
   const fetch = t.mock.method(global, "fetch", async adres => {
     assert.equal(adres,url);
     return new Response('<rss version="2.0"><channel><title>Proef</title>'+inhoud+'</channel></rss>',
-      { headers:inhoud ? {} : { Age:"37200" } });
+      { headers:inhoud ? {} : { Age:"37200", "Cache-Control":"public, max-age=86400" } });
   });
   const voerUit = async () => {
     const deps = { apiKey:null, scrape:scrapeAlleBronnen, haalTekst:async()=>{} };
@@ -45,6 +45,8 @@ test("een geldige lege RSS-feed blijft ingepland en een nieuwe publicatie komt Ã
   const leeg = await voerUit();
   assert.equal(leeg.reden.categorie,"feed-leeg");
   assert.equal(leeg.diagnostiek.cacheLeeftijdSec,37200);
+  assert.equal(leeg.diagnostiek.cacheDuurSec,86400);
+  assert.match(leeg.reden.tekst,/820 minuten/);
   assert.equal(leeg.opeenvolgendFout,0);
   assert.equal(leeg.opeenvolgendLeeg,20);
   inhoud = item;
@@ -52,6 +54,7 @@ test("een geldige lege RSS-feed blijft ingepland en een nieuwe publicatie komt Ã
   assert.equal(terug.status,"gezond");
   assert.equal(terug.opeenvolgendLeeg,0);
   assert.equal(terug.diagnostiek.cacheLeeftijdSec,undefined);
+  assert.equal(terug.diagnostiek.cacheDuurSec,undefined);
   assert.equal(terug.diagnostiek.verwerking.binnenPublicatievenster,1);
   await voerUit();
   assert.equal(fetch.mock.callCount(),3);

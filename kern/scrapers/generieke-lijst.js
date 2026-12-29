@@ -51,6 +51,7 @@ async function scrapeGeneriekeLijst(bron, opties) {
       const { uitleg } = require("../basis/weekrooster");
       console.log(`[${bron.id}] ${uitleg}`);
       require("../basis/leesverslag").meldWeekrooster(bron.id);
+      opties?.bijWeekrooster?.();
       return [];
     }
 

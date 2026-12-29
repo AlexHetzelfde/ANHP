@@ -37,9 +37,13 @@ const lijstFouten = new Map();
 function meldLijstFout(id, bericht) { lijstFouten.set(String(id), bericht); }
 function lijstFout(id) { return lijstFouten.get(String(id)); }
 
-// Alleen de geschatte leeftijd van het ontvangen RSS-antwoord, nooit alle headers.
+// Alleen leeftijd en opgegeven cacheduur van het RSS-antwoord, nooit alle headers.
 const cacheLeeftijden = new Map();
-function meldCacheLeeftijd(id, seconden) {
+const cacheDuren = new Map();
+function cacheDuur(id) { return cacheDuren.get(String(id)); }
+function meldCacheLeeftijd(id, seconden, duur) {
+  if (Number.isSafeInteger(duur) && duur >= 0) cacheDuren.set(String(id), duur);
+  else cacheDuren.delete(String(id));
   if (Number.isSafeInteger(seconden) && seconden >= 0) cacheLeeftijden.set(String(id), seconden);
   else cacheLeeftijden.delete(String(id));
 }
@@ -73,6 +77,7 @@ function vergeetGelezen(bronIds) {
   for (const id of bronIds || []) {
     filters.delete(String(id));
     gezien.delete(String(id));
+    cacheDuren.delete(String(id));
     cacheLeeftijden.delete(String(id));
     weekroosters.delete(String(id));
     lijstFouten.delete(String(id));
@@ -83,4 +88,4 @@ function meldtLijst(type) {
   return MELDT_LIJST_TYPES.has(type);
 }
 
-module.exports = { meldFilter, filterVoor, meldCacheLeeftijd, cacheLeeftijd, meldWeekrooster, isWeekrooster, meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };
+module.exports = { cacheDuur, meldFilter, filterVoor, meldCacheLeeftijd, cacheLeeftijd, meldWeekrooster, isWeekrooster, meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };
