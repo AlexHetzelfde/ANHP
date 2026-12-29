@@ -107,6 +107,9 @@ async function scrapeAlleBronnen(bronnenLijst = bronnen, opties = {}) {
           const hooiberg = `${b.titel || ""} ${b.samenvatting || ""}`.toLowerCase();
           return termen.some((term) => hooiberg.includes(term));
         });
+        if (voorFilter > 0) {
+          require("./leesverslag").meldFilter(bron.id, { voor: voorFilter, na: berichten.length });
+        }
         const weg = voorFilter - berichten.length;
         if (weg > 0) {
           console.log(`[${bron.id}] ${weg} van ${voorFilter} bericht(en) weggefilterd (geen filterTerm in titel of samenvatting).`);

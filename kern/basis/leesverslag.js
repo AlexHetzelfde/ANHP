@@ -25,7 +25,7 @@
 
 // Brontypes die hun lijst melden. Voor alle andere types blijft de oude beoordeling gelden
 // (aantal lege scrapes achter elkaar), want daar is "0 berichten" meestal ook echt "niets gelezen".
-const MELDT_LIJST_TYPES = new Set(["nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
+const MELDT_LIJST_TYPES = new Set(["stroomstoringen", "nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
 
 // Een gelezen rooster bewijst nog geen enkele concrete evenementdatum.
 const weekroosters = new Set();
@@ -45,6 +45,16 @@ function meldCacheLeeftijd(id, seconden) {
 }
 function cacheLeeftijd(id) { return cacheLeeftijden.get(String(id)); }
 
+// Aantallen vóór en na een inhoudelijk filter. Een expliciete nul mag alleen
+// als de scraper de lege toestand van de bron positief heeft herkend.
+const filters = new Map();
+function meldFilter(id, { voor, na, zonderDetail = 0, bevestigdLeeg = false }) {
+  if (![voor, na, zonderDetail].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      na > voor || zonderDetail > voor || (!voor && bevestigdLeeg !== true)) return;
+  filters.set(String(id), { voor, na, zonderDetail, bevestigdLeeg: voor === 0 });
+}
+function filterVoor(id) { return filters.get(String(id)); }
+
 const gezien = new Map(); // bron-id -> aantal rijen in de lijst, deze run
 
 /** Een scraper meldt hoeveel rijen hij in de lijst van de bron zag (voor alle filters). */
@@ -61,6 +71,7 @@ function neemGelezen(bronId) {
 /** Wis oude meldingen vóór een (nieuwe) scrape van deze bronnen. */
 function vergeetGelezen(bronIds) {
   for (const id of bronIds || []) {
+    filters.delete(String(id));
     gezien.delete(String(id));
     cacheLeeftijden.delete(String(id));
     weekroosters.delete(String(id));
@@ -72,4 +83,4 @@ function meldtLijst(type) {
   return MELDT_LIJST_TYPES.has(type);
 }
 
-module.exports = { meldCacheLeeftijd, cacheLeeftijd, meldWeekrooster, isWeekrooster, meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };
+module.exports = { meldFilter, filterVoor, meldCacheLeeftijd, cacheLeeftijd, meldWeekrooster, isWeekrooster, meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };

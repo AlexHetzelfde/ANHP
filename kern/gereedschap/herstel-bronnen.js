@@ -54,7 +54,9 @@ async function leesGezondheid() {
     for (const [id, b] of Object.entries((status && status.bronnen) || {})) {
       uit[id] = {
         gevonden: b.gevonden || 0,
-        opeenvolgendGeenBerichten: b.opeenvolgendLeeg || 0,
+        // Tel ontbrekende lijsten vanaf de eerste mislukte lezing, ook na een lange rustige periode.
+        opeenvolgendGeenBerichten: b.meldtLijst ? b.opeenvolgendZonderLijst || 0 : b.opeenvolgendLeeg || 0,
+        uitkomst: b.diagnostiek?.uitkomst,
         opeenvolgendFout: b.opeenvolgendFout || 0,
         reden: duidingen[id] && duidingen[id].reden ? duidingen[id].reden : null,
       };
@@ -65,12 +67,18 @@ async function leesGezondheid() {
   }
 }
 
-const aantalLeeg = (gezondheid, id) => (gezondheid[id] && gezondheid[id].opeenvolgendGeenBerichten) || 0;
+function aantalLeeg(gezondheid, id) {
+  const b = gezondheid[id];
+  if (!b) return 0;
+  if (!b.opeenvolgendFout && (["feed-leeg", "weekrooster", "lijst-gefilterd", "lijst-bevestigd-leeg",
+      "lijst-gelezen-geen-nieuwe-links", "lijst-gelezen-geen-resultaten"].includes(b.uitkomst) ||
+      (!b.uitkomst && ["feed-leeg", "weekrooster"].includes(b.reden?.categorie)))) return 0;
+  return b.opeenvolgendGeenBerichten || 0;
+}
 const aantalGeenVenster = (gezondheid, id) => (gezondheid[id] && gezondheid[id].opeenvolgendGeenBinnenVenster) || 0;
 
 function aanleidingVoor(gezondheid, bron) {
   const laatste = gezondheid[bron.id];
-  if (["feed-leeg", "weekrooster"].includes(laatste?.reden?.categorie)) return null;
   const blokkade = laatste && laatste.reden && laatste.reden.blokkade;
   if (
     laatste &&

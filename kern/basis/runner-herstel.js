@@ -3,6 +3,7 @@
 const fs = require("node:fs/promises");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const context = new AsyncLocalStorage();
+const verslag = require("./leesverslag");
 const typen = new Set(["rss", "wordpress-html", "gemini-recept", "generieke-lijst", "wp-rest"]);
 const { bekend, verbindingsfout } = require("./verbinding");
 
@@ -100,6 +101,7 @@ function maakRonde(env, invoer) {
         (fout || meldingen.length) ? m.code : null;
       const documenten = items.map(i => [i.url, require("./overheid").documentUrl(i.url)]).filter(([,doc]) => doc);
       return { id: b.id, url: b.url, ...(documenten.length ? {documenten} : {}), tijd: m?.tijd, items, fout, regels: meldingen, herstel,
+        ...(!fout && verslag.filterVoor(b.id) ? { filter: verslag.filterVoor(b.id) } : {}),
         ...(herstel ? { verbindingsfouten: m.mislukt, netwerk: m.netwerk, duurMs: m.duurMs } : {}),
         ...(b.type === "rss" && !fout ? { cacheLeeftijdSec: require("./leesverslag").cacheLeeftijd(b.id) } : {}),
         ...(b.type === "rss" && !items.length && !fout && require("./leesverslag").neemGelezen(b.id) === 0 ? { legeFeed: true } : {}),
@@ -123,6 +125,7 @@ function maakRonde(env, invoer) {
         }
       }
       ruwe.push(...r.items);
+      if (r.filter?.voor > 0 && !r.fout) verslag.meldFilter(id, r.filter);
       if (r.cacheLeeftijdSec !== undefined) require("./leesverslag").meldCacheLeeftijd(id, r.cacheLeeftijdSec);
       if (r.legeFeed === true && !r.items.length) require("./leesverslag").meldGelezen(id, 0);
       if (r.fout) fouten.set(id, r.fout);

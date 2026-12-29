@@ -798,6 +798,7 @@ async function draaiBinnenRun(deps) {
     const fout = foutPerBron.get(bron.id);
     const blokkade = blokkadeVan(bron, fout, vorig);
     const meldingen = (scraperFouten.get(bron.id) || []).slice(0, 3);
+    const filter = !fout && leesverslag.filterVoor(bron.id);
     // Onderscheid tussen scrape, een gelezen maar lege lijst en fouten naast gevonden berichten.
     const uitkomst = fout
       ? "scrape-fout"
@@ -807,6 +808,8 @@ async function draaiBinnenRun(deps) {
           ? "weekrooster"
         : bron.type === "rss" && leesverslag.neemGelezen(bron.id) === 0 && !meldingen.length
           ? "feed-leeg"
+        : filter?.bevestigdLeeg ? "lijst-bevestigd-leeg"
+        : filter?.voor && filter.na === 0 ? "lijst-gefilterd"
         : eersteGezien.isEersteGezien(bron) && (leesverslag.neemGelezen(bron.id) || 0) > 0 && !meldingen.length
           ? "lijst-gelezen-geen-nieuwe-links"
           : leesverslag.meldtLijst(bron.type) && (leesverslag.neemGelezen(bron.id) || 0) > 0
@@ -817,7 +820,8 @@ async function draaiBinnenRun(deps) {
     // Kon de scraper de lijst lezen? Dat staat los van de vraag of er nieuws was (zie basis/leesverslag.js).
     // Geen melding (fout, time-out, lege pagina) telt als 0 rijen.
     const meldtLijst = leesverslag.meldtLijst(bron.type) || eersteGezien.isEersteGezien(bron);
-    const gezien = meldtLijst ? leesverslag.neemGelezen(bron.id) || 0 : 0;
+    const gezien = meldtLijst ? Math.max(leesverslag.neemGelezen(bron.id) || 0, filter?.voor || 0) : 0;
+    const gelezen = !fout && (gezien > 0 || filter?.bevestigdLeeg);
     if (meldtLijst) lijstGezien[bron.id] = gezien;
     // Ritme (basis/bronritme.js): hoeveel NIEUWE berichten plaatst deze bron? Vaste bronnen (agenda, nooitVertragen)
     // worden niet verschoven. Een mislukte scrape laat het ritme ongemoeid.
@@ -847,6 +851,7 @@ async function draaiBinnenRun(deps) {
         ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
         ...(fout?.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
         ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
+        ...(filter ? { filter } : {}),
         ...(meldtLijst ? { lijstRijen: gezien } : {}),
         pogingen: pogingenPerBron.get(bron.id) || 1,
         ...(ronde.herstel.has(bron.id) ? { runnerHerstel: true, verbinding: ronde.diagnose(bron.id) } : {}),
@@ -857,8 +862,8 @@ async function draaiBinnenRun(deps) {
         ? {
             meldtLijst: true,
             gezien,
-            ...(gezien > 0 ? { laatsteLijstGelezen: nu.toISOString() } : vorig.laatsteLijstGelezen ? { laatsteLijstGelezen: vorig.laatsteLijstGelezen } : {}),
-            opeenvolgendZonderLijst: gezien > 0 ? 0 : (vorig.opeenvolgendZonderLijst || 0) + 1,
+            ...(gelezen ? { laatsteLijstGelezen: pogingTijd } : vorig.laatsteLijstGelezen ? { laatsteLijstGelezen: vorig.laatsteLijstGelezen } : {}),
+            opeenvolgendZonderLijst: gelezen ? 0 : (vorig.opeenvolgendZonderLijst || 0) + 1,
           }
         : {}),
       // Voor de bronstatus (kern/bronstatus): wanneer het voor het laatst werkte, en met welk bericht.

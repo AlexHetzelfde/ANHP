@@ -1,0 +1,24 @@
+name: Bronbewaking · metingen zonder publicatie
+on:
+  push:
+    branches: [diagnose/bronbewaking-en-lijstcontrole]
+    paths: ['.github/workflows/bronbewaking.yml', 'kern/gereedschap/controle-bronbewaking.cjs']
+permissions:
+  contents: read
+jobs:
+  meting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    defaults:
+      run:
+        working-directory: kern
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node gereedschap/controle-bronbewaking.cjs
+      - run: node --test tests/stroomstoringen.test.js tests/bron-integratie.test.js tests/lege-feed-herstel.test.js tests/runner-herstel.test.js tests/bronbewaking.test.js

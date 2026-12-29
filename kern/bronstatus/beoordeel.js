@@ -114,6 +114,12 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
     return { status: "letop", reden: { categorie: "weekrooster", tijdelijk: false,
       tekst: CATEGORIEEN.weekrooster.tekst } };
   }
+  const filter = tellers.diagnostiek?.filter;
+  if (filter?.zonderDetail > 0) {
+    return { status: "letop", reden: { categorie: "filter-onvolledig", tijdelijk: true,
+      tekst: "Voor " + filter.zonderDetail + " van " + filter.voor + " rijen ontbreken details. Het filter kan daardoor berichten missen." } };
+  }
+  if (filter?.voor > 0 && filter.na === 0) return { status: "gezond", reden: null };
   // Een kwaliteitswaarschuwing start geen automatische vervanging.
   const k = tellers.diagnostiek?.kwaliteit;
   if (!agenda && k?.aantal >= 3 && CATEGORIEEN[k.categorie]?.soort === "controle") {

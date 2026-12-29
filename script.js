@@ -977,12 +977,20 @@ function bronDiagnostiekHtml(bron) {
     "scrape-fout": "De scrape is met een fout geëindigd.",
     "berichten-met-meldingen": "Er zijn berichten gevonden, maar de scraper meldde ook problemen.",
     "berichten-gevonden": "De scraper heeft berichten teruggegeven.",
+    "lijst-gefilterd": "De lijst is gelezen. Geen enkele rij voldeed aan het filter.",
+    "lijst-bevestigd-leeg": "De lijst is herkenbaar en bevat geen actuele meldingen.",
+    "weekrooster": "De agenda toont een weekrooster zonder concrete evenementdatums.",
+    "feed-leeg": "De RSS- of Atom-feed is leesbaar en bevat geen berichten.",
     "lijst-gelezen-geen-nieuwe-links": "De lijst is gelezen. Alle links waren al bekend.",
     "lijst-gelezen-geen-resultaten": "De lijst is gelezen, maar de scraper gaf daarna geen berichten terug (bijvoorbeeld door filters).",
     "melding-zonder-resultaten": "De scraper meldde een probleem en gaf geen berichten terug.",
     "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
   };
   const feiten = [];
+  if (d.filter) {
+    feiten.push(["Na het filter", d.filter.na + " van " + d.filter.voor]);
+    if (d.filter.zonderDetail) feiten.push(["Zonder detailgegevens", String(d.filter.zonderDetail)]);
+  }
   if (d.reserveMislukt?.type) {
     feiten.push(["Hoofdmethode mislukt", d.reserveMislukt.hoofd]);
     feiten.push(["Reserve ook mislukt", d.reserveMislukt.type + " (" + d.reserveMislukt.reden + ")"]);
