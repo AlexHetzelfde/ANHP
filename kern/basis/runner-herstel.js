@@ -82,11 +82,12 @@ function maakRonde(env, invoer) {
     }
     return context.run(metingen.get(b.id), werk);
   }
-  // Na drie bewezen verbindingsfouten op dezelfde GET heeft de voorronde
-  // al drie keer gewacht. Laat dan de tweede runner de herkansing doen.
+  // Bij de eigen timer kan de limiet van de scraper al na twee pogingen
+  // verstrijken. Het moment van uitval zegt niets over de oorzaak ervan.
   function directOverdragen(bron, blokkadeVoor) {
     const m = metingen.get(bron.id);
-    return Boolean(env.NHANP_UITVOER && (m?.mislukt >= 3 || (m?.code === "GEEN_HEADERS" && m.mislukt >= 2)) && !m.uitsluiten && !blokkadeVoor(bron.url, true));
+    const grens = m?.code === "GEEN_HEADERS" ? 2 : 3;
+    return Boolean(env.NHANP_UITVOER && m?.mislukt >= grens && !m.uitsluiten && !blokkadeVoor(bron.url, true));
   }
   async function schrijf(bronnen, ruwe, fouten, regels, pogingen, agenda, blokkadeVoor) {
     const lijsten = bronnen.map(b => {

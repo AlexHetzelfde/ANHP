@@ -342,13 +342,14 @@ test("geen ketting van drie artikelen zonder directe overeenkomst tussen alle pa
 });
 
 test("tijd blijft staan na bijwerking, ongeldige AI-uitvoer blijft herkansbaar", async () => {
-  const [rec] = s.maakRecords({ items: { x: { id:"x", bronnen:[{url:"u"}], tekst:"t", versie:2,
+  const [rec] = s.maakRecords({ items: { x: { id:"x", kop:"Testbericht", bronnen:[{url:"u"}], tekst:"t", versie:2,
     aangemaaktOp: uurTerug(4), bijgewerktOp: uurTerug(1) } } });
   assert.equal(rec.tijd, uurTerug(4));
   assert.equal(rec.bijgewerktOp, uurTerug(1));
   const r = await s.draaiSamengesteld({ ...nul(), vraagAI: ai({}) });
   assert.equal(r.stats.fouten, 1);
   assert.deepEqual(r.staat.afgewezen, {});
+  assert.equal(r.staat.fouten.at(-1).reden, "beslissing-ontbreekt");
 });
 
 test("ouder origineel wordt samen met synthese getoond na bevestiging, geen verlies van records", async () => {

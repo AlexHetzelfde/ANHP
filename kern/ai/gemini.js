@@ -245,7 +245,9 @@ function werkKeten(klasse) {
 // Een klasse wacht alleen als elk beschikbaar model in die klasse wacht.
 // Een alias deelt de teller en de eerst vrijkomende reserve bepaalt de eindtijd.
 function wachtTotVoor(klasse, nu = new Date()) {
-  const tijden = werkKeten(klasse).map(m => modelStaat.modellen[limieten.bucketVan(m)]?.wachtTot);
+  const tijden = werkKeten(klasse).map(m => limieten.bucketVan(m))
+    .filter(bucket => limieten.budget(bucket, klasse, "nieuwsdienst").rpd !== 0)
+    .map(bucket => modelStaat.modellen[bucket]?.wachtTot);
   if (!tijden.length || tijden.some(t => !(Date.parse(t) > nu.getTime()))) return null;
   return new Date(Math.min(...tijden.map(t => Date.parse(t)))).toISOString();
 }
@@ -253,7 +255,7 @@ function wachtTotVoor(klasse, nu = new Date()) {
 // Sla uitsluitend technische kenmerken op. Geen prompt, URL, sleutel of antwoordtekst.
 function noteerFout(fout, taak, klassen, modellen) {
   const reden = fout.status === 429 ? "quotum" : fout.status ? "http" :
-    /time.?out|abort|tijdslimiet/i.test(fout.message) ? "time-out" :
+    /time.?out|abort|tijdslimiet|geen antwoord binnen/i.test(fout.message) ? "time-out" :
     /json|antwoord|parse/i.test(fout.message) ? "antwoord-ongeldig" : "aanroep-mislukt";
   const melding = { op: new Date(limieten.geefKlok().nu()).toISOString(), taak, klassen,
     modellen: [...new Set(modellen)], status: Number(fout.status) || null, reden };

@@ -42,6 +42,7 @@ const ITEM_SELECTORS = [
 async function scrapeGeneriekeLijst(bron, opties) {
   try {
     const html = await haalOp(bron.url);
+    require("../basis/antwoord").controleerLijst(html);
     const $ = cheerio.load(html);
 
     // Een bron die via "Bron toevoegen" is uitgezocht, heeft zijn patroon onthouden (bron.berichtSelector).
