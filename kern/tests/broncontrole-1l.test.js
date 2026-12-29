@@ -173,7 +173,7 @@ test("een directe feed meldt de tekstlengte zonder de detailcontrole te claimen"
 test("toevoegen, opnieuw controleren en handmatig herstel stellen een geldige lege feed uit", async t => {
   const { ontdekBron, isDirecteFeed } = require("../gereedschap/bron-ontdekking");
   const { herstelEen } = require("../gereedschap/herstel-bronnen");
-  const invoer = { id:"andere-uitgever", url:"https://andere-uitgever.invalid/rss" };
+  const invoer = { id:"andere-uitgever", rubriek:"GEM", url:"https://andere-uitgever.invalid/rss" };
   const ctx = { instellingen:{}, log:{log(){}}, breaker:{}, feedStatus:new Map(),
     deps:{ normaliseerUrl:url=>url, testBron, ontdekBron, isDirecteFeed } };
   let xml = '<rss version="2.0"><channel><title>Leeg</title></channel></rss>';
