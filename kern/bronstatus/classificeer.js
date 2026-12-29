@@ -32,6 +32,7 @@ const CATEGORIEEN = {
   "feed-leeg": { tekst: "Leesbare feed zonder berichten.", tijdelijk: true, soort: "wachten", oorzaak: "De feed zelf bevat geen artikelen." },
   "lijst-leeg": { tekst: "De site antwoordde, maar de scraper zag geen enkele rij in de lijst. De opbouw van de pagina of het rapport is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De lijst of het rapport is anders opgebouwd." },
   "patroon-kwijt": { tekst: "De site antwoordde, maar het onthouden patroon vindt geen berichten meer. De opbouw van de pagina is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De pagina is anders opgebouwd: het patroon dat bij het toevoegen is onthouden past niet meer." },
+  wachtpagina: { tekst: "Een laadscherm ontvangen in plaats van inhoud.", tijdelijk: false, soort: "antwoordtype", oorzaak: "De server stuurde een wachtpagina. De reden is onbekend." },
   "controle-signaal": { tekst: "HTML met een mogelijk controlesignaal ontvangen.", tijdelijk: false, soort: "antwoordtype", oorzaak: "De inhoud bevat een aanwijzing voor een toegangscontrole. De reden is onbekend. ANHP stopt zonder de reserve te proberen." },
   "html-in-plaats-van-feed": { tekst: "De bron gaf een webpagina terug terwijl de koppeling gegevens verwacht.", tijdelijk: false, soort: "antwoordtype", oorzaak: "De ontvangen HTML kan geen berichtenlijst leveren aan deze JSON- of XML-lezer. De reden voor dit antwoord is nog onbekend." },
   opbouw: { tekst: "De site antwoordde, maar de gegevens zien er anders uit dan verwacht.", tijdelijk: false, soort: "opbouw", oorzaak: "De site of de koppeling is vernieuwd." },
@@ -52,7 +53,8 @@ function httpCode(tekst) {
 function classificeer(bericht, { blokkade } = {}) {
   const tekst = String(bericht == null ? "" : bericht);
   let categorie;
-  if (/Mogelijke toegangscontrole in HTML/i.test(tekst)) categorie = "controle-signaal";
+  if (/wachtpagina in plaats van/i.test(tekst)) categorie = "wachtpagina";
+  else if (/Mogelijke toegangscontrole in HTML/i.test(tekst)) categorie = "controle-signaal";
   else if (["aws-waf-controle", "cloudflare-controle"].includes(blokkade?.soort) || /(?:AWS WAF|Cloudflare) vraagt een controle \(HTTP /i.test(tekst)) categorie = "webcontrole";
   else if (!tekst.trim()) categorie = "leeg";
   else {
@@ -85,6 +87,7 @@ function advies(categorie, { kan, status, aanhoudend } = {}) {
   const soort = (CATEGORIEEN[categorie] || CATEGORIEEN.onbekend).soort;
   if (categorie === "weekrooster") return "Zoek een agenda met gedateerde activiteiten of een kalenderfeed.";
   if (categorie === "feed-leeg") return "Vergelijk bij aanhoudende leegte de feed met de nieuwspagina van de uitgever.";
+  if (categorie === "wachtpagina") return "Vergelijk de volgende run voordat je de ophaalmethode wijzigt.";
   if (categorie === "controle-signaal") return "Controleer het officiële feedadres en vraag de beheerder om uitleg bij herhaling.";
   if (categorie === "datum-ontbreekt") return "Controleer titel- en datumlinks met enkele recente artikelen.";
   if (categorie === "volledige-overlap") return "Vergelijk de links met de themapagina voordat je de feed wijzigt.";

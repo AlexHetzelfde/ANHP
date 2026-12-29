@@ -841,6 +841,8 @@ async function draaiBinnenRun(deps) {
         laatstePoging: pogingTijd,
         uitkomst,
         ruweBerichten: gevonden,
+        ...(bron.type === "rss" && !fout && leesverslag.cacheLeeftijd(bron.id) !== undefined
+          ? { cacheLeeftijdSec: leesverslag.cacheLeeftijd(bron.id) } : {}),
         ...(bronPerId[bron.id]?.inhaalDagen ? { inhaalDagen: bronPerId[bron.id].inhaalDagen } : {}),
         ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
         ...(fout?.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),

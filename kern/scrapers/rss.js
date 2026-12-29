@@ -9,8 +9,9 @@ const { haalOp, parseerRssTekst } = require("../basis/hulpmiddelen");
 
 async function scrapeRss(bron) {
   return require("../basis/antwoord").leesLijst(
-    () => haalOp(bron.url), async tekst => {
+    () => haalOp(bron.url), async (tekst, info) => {
       const items = await parseerRssTekst(tekst, bron);
+      if (bron.id) require("../basis/leesverslag").meldCacheLeeftijd(bron.id, info.cacheLeeftijdSec);
       // Alleen een daadwerkelijk herkende, lege feed. Een parser die aanwezige
       // items mist of een foutpagina ontvangt levert geen bewijs van leegte.
       if (bron.id && !items.length && /<(channel|feed)[\s>]/i.test(tekst) &&
