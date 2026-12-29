@@ -9,7 +9,16 @@ const { haalOp, parseerRssTekst } = require("../basis/hulpmiddelen");
 
 async function scrapeRss(bron) {
   return require("../basis/antwoord").leesLijst(
-    () => haalOp(bron.url), tekst => parseerRssTekst(tekst, bron), "Ongeldige RSS- of Atom-feed"
+    () => haalOp(bron.url), async tekst => {
+      const items = await parseerRssTekst(tekst, bron);
+      // Alleen een daadwerkelijk herkende, lege feed. Een parser die aanwezige
+      // items mist of een foutpagina ontvangt levert geen bewijs van leegte.
+      if (bron.id && !items.length && /<(channel|feed)[\s>]/i.test(tekst) &&
+          !/<(?:[\w-]+:)?(?:item|entry|html)\b/i.test(tekst)) {
+        require("../basis/leesverslag").meldGelezen(bron.id, 0);
+      }
+      return items;
+    }, "Ongeldige RSS- of Atom-feed"
   );
 }
 

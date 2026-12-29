@@ -134,6 +134,10 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
       },
     };
   }
+  if (tellers.diagnostiek?.uitkomst === "feed-leeg" && leeg >= drempel.letOp) {
+    return { status: "letop", reden: { categorie: "feed-leeg", tijdelijk: true, aantal: leeg,
+      tekst: "De feed is leesbaar maar bevat geen berichten." } };
+  }
   // Een eerder werkend selectorrecept met nul resultaten verdient meteen
   // aandacht. Bij herhaling blijven de gewone escalatiedrempels gelden.
   if (!agenda && bron?.type === "gemini-recept" && tellers.laatsteSucces &&

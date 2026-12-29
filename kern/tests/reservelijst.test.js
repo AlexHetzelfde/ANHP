@@ -94,7 +94,7 @@ test("een nieuwe overzichtspagina bewaart het bewezen recept achter de API",asyn
   assert.ok(resultaten.every(x=>x.viaReserve && x.gepubliceerdOp));
 });
 
-test("HTTP-fouten, een lege lijst en een controlepagina activeren geen alternatief", async()=>{
+test("Weigeringen, HTTP 503, een lege lijst en een controlepagina activeren geen alternatief", async()=>{
   const b={type:"rss",url:"https://site.test/feed",reserveLijst:{type:"wp-rest",url:"https://site.test/api"}};
   let aantal=0;
   const run=fn=>metReserve(b,fn,()=>{aantal++;return async()=>[]});
@@ -142,4 +142,21 @@ test("Elementor-kaarten met datum en gelinkte tussenkop worden zonder sitecode h
   const uit=probeerGeneriekePatronen(cheerio.load(html),{id:"voorbeeld",url:"https://site.test/nieuws/"});
   assert.equal(uit.berichten.length,3);
   assert.ok(uit.berichten.every(x=>x.gepubliceerdOp && x.url.startsWith("https://site.test/artikel/")));
+});
+
+test("alleen gewone HTTP 500 laat een bewezen reserve toe", async () => {
+  const { maakHttpFout } = require("../basis/blokkade");
+  const b = {type:"rss",url:"https://site.test/feed",reserveLijst:{type:"wp-rest",url:"https://site.test/api"}};
+  let aanvragen = 0;
+  const lees = () => async () => {
+    aanvragen++;
+    return [{titel:"Nieuws",url:"https://site.test/bericht",gepubliceerdOp:"2026-12-29"}];
+  };
+  const run = (tekst, headers) => metReserve(b, async () => {
+    throw await maakHttpFout(new Response(tekst,{status:500,headers}),b.url);
+  }, lees);
+  assert.equal((await run("interne fout"))[0].viaReserve.type,"wp-rest");
+  await assert.rejects(run("captcha"));
+  await assert.rejects(run("serverfout",{"Retry-After":"120"}));
+  assert.equal(aanvragen, 1);
 });

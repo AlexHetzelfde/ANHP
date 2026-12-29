@@ -70,6 +70,7 @@ const aantalGeenVenster = (gezondheid, id) => (gezondheid[id] && gezondheid[id].
 
 function aanleidingVoor(gezondheid, bron) {
   const laatste = gezondheid[bron.id];
+  if (laatste?.reden?.categorie === "feed-leeg") return null;
   const blokkade = laatste && laatste.reden && laatste.reden.blokkade;
   if (
     laatste &&

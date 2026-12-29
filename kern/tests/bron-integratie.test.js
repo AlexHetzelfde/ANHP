@@ -35,3 +35,13 @@ test("eigen timer vóór antwoord kan worden overgedragen, een HTTP-antwoord slu
     assert.ok(!ronde.directOverdragen(bron, () => null));
   });
 });
+
+test("een herhaaldelijk lege maar geldige feed blijft een waarschuwing zonder automatische vervanging", () => {
+  const bron = { id:"voorbeeld", type:"rss" };
+  const tellers = { laatsteScrape:"2026-12-29", opeenvolgendLeeg:100, diagnostiek:{ uitkomst:"feed-leeg" } };
+  const uit = beoordeelBron({ bron, tellers });
+  assert.equal(uit.status, "letop");
+  assert.equal(uit.reden.categorie, "feed-leeg");
+  const { aanleidingVoor } = require("../gereedschap/herstel-bronnen");
+  assert.equal(aanleidingVoor({voorbeeld:{reden:uit.reden,opeenvolgendGeenBerichten:100}}, bron), null);
+});

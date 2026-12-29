@@ -528,7 +528,7 @@ function zetBerichten(data) {
     if (leden.length < 2) continue;
     const p = kiesPrimair(leden);
     primair.set(clusterId, p.groepId);
-    ook.set(p.groepId, leden.filter((l) => l.groepId !== p.groepId).map((l) => ({ bronNaam: l.bronNaam, url: l.url })));
+    ook.set(p.groepId, leden.filter((l) => l.groepId !== p.groepId).map((l) => ({ bronNaam: l.bronNaam, url: l.url, ...(l.samengesteld ? { samenId: l.id } : {}) })));
   }
   state.zichtbaar = state.berichten
     .filter((r) => !r.stemming || nieuwste.get(r.groepId) === r)
@@ -1401,7 +1401,9 @@ function renderWireDetail(r) {
   delen.push(`<p>Bron: <a class="wire-bron-link" href="${escapeHtml(veiligeUrl(r.url))}" target="_blank" rel="noopener">${escapeHtml(r.bronNaam || "bron")} ↗</a></p>`);
   if (r.ookGemeld && r.ookGemeld.length) {
     const links = r.ookGemeld
-      .map((o) => `<a class="wire-bron-link" href="${escapeHtml(veiligeUrl(o.url))}" target="_blank" rel="noopener">${escapeHtml(o.bronNaam || "bron")} ↗</a>`)
+      .map((o) => o.samenId
+        ? `<button type="button" class="chip chip-bericht" data-actie="open-bericht" data-id="${escapeHtml(o.samenId)}">Lees samengesteld bericht en alle bronnen</button>`
+        : `<a class="wire-bron-link" href="${escapeHtml(veiligeUrl(o.url))}" target="_blank" rel="noopener">${escapeHtml(o.bronNaam || "bron")} ↗</a>`)
       .join(", ");
     delen.push(`<p>Ook gemeld door: ${links}</p>`);
   }

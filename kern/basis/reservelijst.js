@@ -71,7 +71,8 @@ async function metReserve(bron, scraper, scraperVoorType) {
     return await scraper(bron);
   } catch (fout) {
     const reserve = bron.reserveLijst;
-    if (!fout.onverwachteHtml || !geldig(bron,reserve)) throw fout;
+    const intern = fout.status === 500 && fout.interneServerfout && !fout.wachtTot && !fout.blokkade;
+    if ((!fout.onverwachteHtml && !intern) || !geldig(bron, reserve)) throw fout;
     const alternatief = { id:bron.id, naam:bron.naam, categorie:bron.categorie, ...reserve,
       paginering:{soort:"geen"} };
     try {

@@ -123,6 +123,7 @@ test('de tweede run haalt alleen de uitgevallen lijst op en verwerkt dubbele URL
   assert.equal(status.wp.diagnostiek.pogingen,2);
   assert.equal(status.weigering.diagnostiek.uitkomst,'scrape-fout');
   assert.equal(status.leeg.gevonden,0);
+  assert.equal(status.leeg.diagnostiek.uitkomst,"feed-leeg");
   assert.deepEqual(status.verbinding.diagnostiek.nieuwsDetail.foutredenen,{'HTTP 503':1});
   assert.equal(status.verbinding.diagnostiek.kwaliteit.categorie,'detail-mislukt');
 });

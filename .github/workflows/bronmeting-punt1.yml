@@ -1,17 +1,45 @@
-name: Integratie · Gerichte controle en feedvalidatie
+name: Integratie · Eindmeting zonder HHNK
 on:
   push:
     branches: [integratie/broncontrole-en-nieuws]
     paths: ['.github/workflows/bronmeting-punt1.yml']
 permissions:
   contents: read
+env:
+  TZ: Europe/Amsterdam
+  NHANP_APART: '1'
+  NHANP_ALLES: '1'
+  NHANP_PRIORITEIT_MODUS: 'schaduw'
+  NHANP_ROOD_ROUTES: 'schaduw'
+  NHANP_BEWIJS: '1'
+  NHANP_SAMENGESTELD_MODUS: 'aan'
+defaults:
+  run:
+    working-directory: kern
 jobs:
-  controle:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
-    defaults:
-      run:
-        working-directory: kern
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/vergaderpagina.test.js tests/rss-keuze.test.js tests/bron-integratie.test.js tests/reservelijst.test.js tests/runner-herstel.test.js
+      - id: plan
+        run: node gereedschap/plan-run.js
+  lijsten:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      NHANP_GEMEENTE: ${{ matrix.gemeente }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,23 +49,60 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: |
+          mkdir -p "$RUNNER_TEMP/uit"
+          mv ../gemeenten/_regio/bronnen/hhnk-*.json "$RUNNER_TEMP/uit/"
+          NHANP_UITVOER="$RUNNER_TEMP/lijsten.json" node nh-anp.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lijsten-${{ matrix.gemeente }}
+          path: ${{ runner.temp }}/lijsten.json
+          retention-days: 1
+  verwerking:
+    needs: [plan, lijsten]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      NHANP_GEMEENTE: ${{ matrix.gemeente }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: lijsten-${{ matrix.gemeente }}
+          path: ${{ runner.temp }}/in
+      - run: |
+          mkdir -p "$RUNNER_TEMP/uit"
+          mv ../gemeenten/_regio/bronnen/hhnk-*.json "$RUNNER_TEMP/uit/"
+          for browser in firefox chromium; do
+            if grep -R --include='*.json' "\"ophaalroute\": \"$browser\"" ../gemeenten/ >/dev/null; then npx playwright install --with-deps "$browser"; fi
+          done
+          NHANP_INVOER="$RUNNER_TEMP/in/lijsten.json" node nh-anp.js
+      - run: |
           node <<'NODE'
-          const fs=require('node:fs')
-          const {haalOp,parseerRssTekst}=require('./basis/hulpmiddelen')
-          const {scrapeAlleBronnen}=require('./basis/gedeeld')
-          const {beschrijf}=require('./basis/antwoord')
-          const config=(map,id)=>({id,...require('../gemeenten/'+map+'/bronnen/'+id+'.json').scraper})
-          async function proef(){
-            const bron=config('_regio','vng-nieuws')
-            try {
-              const xml=await haalOp(bron.url)
-              const feed=await parseerRssTekst(xml,bron)
-              console.log('FEED',beschrijf(xml),{channel:/<channel[\s>]/i.test(xml),itemTags:(xml.match(/<(?:item|entry)[\s>]/ig)||[]).length,gelezen:feed.length})
-            } catch(e) {console.log('FEED',e.name,e.status||e.code)}
-            const ids=['regiozaanstad','zaanserfgoed-nieuws','archief-zaanstad-nieuws','zaanprimair-actueel','zaansetijd-archief','de-zeskanter','wormerveer-heeft-meer','bekendmakingen']
-            const r=await scrapeAlleBronnen(ids.map(id=>config('zaanstad',id)), {parallel:3,timeoutMs:45000})
-            for(const id of ids)console.log('PROEF',id,r.filter(x=>x.bronId===id).length)
+          const g=process.env.NHANP_GEMEENTE
+          const dir='../data/'+g+'/'
+          const {bronnen,samenvatting}=require(dir+'bronstatus.json')
+          const ids=require('./basis/gemeenten').bronnenVoor().filter(b=>b.type!=="rechtspraak-api").map(b=>b.id)
+          console.log('BEWIJS',require('./basis/gemeenten').bewijsBronnen().map(b=>b.id).join(','))
+          const status=require(dir+'status.json')
+          console.log('EXTRA',JSON.stringify(status.laatsteRun?.bewijs||{}))
+          const berichten=require(dir+'berichten.json').berichten
+          const assert=require('node:assert/strict')
+          console.log('PROEF',g,ids.length,JSON.stringify(samenvatting),berichten.length)
+          for(const id of ids){
+           const b=bronnen[id]
+           const d=b?.diagnostiek||{}
+           console.log('BRON',JSON.stringify([id,b?.status,d.uitkomst,d.lijstRijen,d.ruweBerichten,d.verwerking?.binnenPublicatievenster,d.nieuwsDetail||d.agendaDetail,b?.reden?.categorie,d.meldingen?.[0]?.slice?.(0,100)]))
+           if(b?.status!=='gezond'||/archief-zaanstad|vng-nieuws/.test(id))console.log('INFO',id,JSON.stringify(d).slice(0,1050))
           }
-          proef().catch(e=>{ console.error(e.message);process.exitCode=1 })
+          assert.ok(!ids.some(id=>id.startsWith('hhnk-')))
+          assert.ok(ids.every(id=>bronnen[id]))
+          assert.equal(new Set(berichten.map(b=>b.id)).size,berichten.length)
           NODE
-      - run: node --test tests/bron-integratie.test.js tests/gemini-ketens.test.js tests/samengesteld.test.js

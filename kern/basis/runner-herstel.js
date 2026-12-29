@@ -101,6 +101,7 @@ function maakRonde(env, invoer) {
       const documenten = items.map(i => [i.url, require("./overheid").documentUrl(i.url)]).filter(([,doc]) => doc);
       return { id: b.id, url: b.url, ...(documenten.length ? {documenten} : {}), tijd: m?.tijd, items, fout, regels: meldingen, herstel,
         ...(herstel ? { verbindingsfouten: m.mislukt, netwerk: m.netwerk, duurMs: m.duurMs } : {}),
+        ...(b.type === "rss" && !items.length && !fout && require("./leesverslag").neemGelezen(b.id) === 0 ? { legeFeed: true } : {}),
         agenda: agenda.get(b.id), pogingen: pogingen.get(b.id) || 1, blokkade };
     });
     console.log("Voorronde:", lijsten.length, "lijsten, herstel nodig:", lijsten.filter(x => x.herstel).map(x => x.id));
@@ -121,6 +122,7 @@ function maakRonde(env, invoer) {
         }
       }
       ruwe.push(...r.items);
+      if (r.legeFeed === true && !r.items.length) require("./leesverslag").meldGelezen(id, 0);
       if (r.fout) fouten.set(id, r.fout);
       if (r.regels.length) regels.set(id, r.regels);
       if (r.agenda) agenda.set(id, r.agenda);

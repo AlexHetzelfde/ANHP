@@ -81,4 +81,4 @@ function controleerLijst(html) {
   if (vorm.endsWith(", storingspagina")) throw new Error("Storingspagina in plaats van de nieuwslijst.");
 }
 
-module.exports = { controleerLijst, beschrijf, leesLijst, noteerAntwoord, controleerArtikel };
+module.exports = { heeftControleSignaal, controleerLijst, beschrijf, leesLijst, noteerAntwoord, controleerArtikel };

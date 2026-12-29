@@ -310,6 +310,13 @@ async function leesBodyStuk(response) {
 async function maakHttpFout(response, url) {
   const fout = new Error(`HTTP ${response.status} voor ${url}`);
   fout.status = response.status;
+  // Alleen voor een gewone serverfout zonder wachttijd of toegangscontrole
+  // mag een eerder bewezen alternatieve lijst op dezelfde site worden gelezen.
+  if (response.status === 500 && !leesHeader(response.headers, "retry-after") &&
+      !leesHeader(response.headers, "cf-mitigated") && !controleAanbieder(response.status, response.headers)) {
+    const body = await leesBodyStuk(response);
+    if (!require("./antwoord").heeftControleSignaal(body)) fout.interneServerfout = true;
+  }
   if (!isBlokkadeStatus(response.status) && !controleAanbieder(response.status, response.headers)) return fout;
   const body = await leesBodyStuk(response);
   const signalen = leesSignalen(response, body);
