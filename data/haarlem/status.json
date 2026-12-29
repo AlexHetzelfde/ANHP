@@ -1,15 +1,16 @@
 {
-  "gegenereerdOp": "2026-12-29T18:01:08.342Z",
+  "gegenereerdOp": "2026-12-29T18:31:09.155Z",
   "alertModus": "aan",
   "bronnen": {
     "haarlem-nieuws-en-mededelingen": {
-      "laatsteScrape": "2026-12-29T07:01:22.108Z",
+      "laatsteScrape": "2026-12-29T18:31:09.155Z",
       "ritme": {
         "niveau": "rustig",
         "sinds": "2026-12-21T08:00:52.381Z",
         "sindsNiveau": "2026-12-28T08:01:19.023Z",
         "dagen": {
-          "2026-12-21": 1
+          "2026-12-21": 1,
+          "2026-12-29": 1
         },
         "sleutels": {
           "a1d37e94f9": "2026-12-21",
@@ -22,37 +23,47 @@
           "d8871e2d4b": "2026-12-21",
           "c2b4cb3aaf": "2026-12-21",
           "25a93b9286": "2026-12-21",
-          "211321ab06": "2026-12-21"
+          "211321ab06": "2026-12-21",
+          "b37fca1463": "2026-12-29"
         },
-        "laatsteNieuw": "2026-12-21T09:00:58.981Z",
-        "snelheid": 0,
-        "nieuw48u": 0
+        "laatsteNieuw": "2026-12-29T18:31:09.155Z",
+        "snelheid": 0.178,
+        "nieuw48u": 1
       },
       "gevonden": 10,
       "diagnostiek": {
-        "laatstePoging": "2026-12-29T07:01:22.108Z",
+        "laatstePoging": "2026-12-29T18:31:09.155Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 10,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52469008224",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52586243023",
         "verwerking": {
           "opgehaald": 10,
           "uniekNaSamenvoegen": 10,
           "naAgendaFilter": 10,
-          "binnenPublicatievenster": 0,
-          "naToekomstfilter": 0,
-          "detailNodig": 0,
-          "detailBinnenLimiet": 0,
-          "inBerichtplanning": 0,
+          "binnenPublicatievenster": 1,
+          "naToekomstfilter": 1,
+          "detailNodig": 1,
+          "detailBinnenLimiet": 1,
+          "inBerichtplanning": 1,
           "ongewijzigd": 0
+        },
+        "nieuwsDetail": {
+          "totaal": 1,
+          "opgehaald": 1,
+          "metTekst": 1,
+          "geenTekst": 0,
+          "fouten": 0,
+          "overgeslagen": 0,
+          "metFoto": 1
         }
       },
-      "laatsteSucces": "2026-12-29T07:01:22.108Z",
+      "laatsteSucces": "2026-12-29T18:31:09.155Z",
       "laatsteBericht": {
-        "kop": "Noodfonds Energie open op 4 januari 2027",
-        "url": "https://haarlem.nl/noodfonds-energie-open-op-4-januari-2027",
-        "tijd": "2026-12-21T12:00:00.000Z"
+        "kop": "Betalingen vertraagd door bankstoring",
+        "url": "https://haarlem.nl/betalingen-vertraagd-door-bankstoring",
+        "tijd": "2026-12-29T12:00:00.000Z"
       },
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -66,12 +77,14 @@
   "bronnenZonderRubriek": [],
   "gemini": {
     "dag": "2026-12-29",
-    "gebruikt": 0,
+    "gebruikt": 1,
     "wachtTot": null,
     "modellen": {
       "gemini-3.5-flash-lite": {
-        "gebruikt": 0,
-        "wachtTot": null
+        "gebruikt": 1,
+        "wachtTot": null,
+        "tokensIn": 2061,
+        "tokensUit": 208
       },
       "gemini-3.1-flash-lite": {
         "gebruikt": 0,
@@ -81,7 +94,7 @@
     "aliassen": {},
     "dagcap": 26,
     "runcap": 25,
-    "verzoekenDezeRun": 0
+    "verzoekenDezeRun": 1
   },
   "clusterBeslissingen": {},
   "kwaliteit": {
@@ -204,6 +217,21 @@
       "tagBron": 0,
       "tagGeen": 0,
       "runs": 1
+    },
+    "2026-12-29": {
+      "verzoeken": 1,
+      "berichten": 1,
+      "ok": 1,
+      "analyseOk": 0,
+      "cijfersAfgekeurd": 0,
+      "onvoldoende": 0,
+      "fout": 0,
+      "overgeslagen": 0,
+      "tagAi": 1,
+      "tagTrefwoord": 0,
+      "tagBron": 0,
+      "tagGeen": 0,
+      "runs": 1
     }
   },
   "laatsteRun": {
@@ -222,7 +250,7 @@
       "inAfwachting": 0
     },
     "berichten": {
-      "nieuw": 0,
+      "nieuw": 1,
       "update": 0,
       "opnieuw": 0,
       "ongewijzigd": 0,
@@ -237,7 +265,7 @@
       "uitgesteld": 0,
       "clusters": 0
     },
-    "alerts": 0,
+    "alerts": 1,
     "stroomOpgelost": {
       "gecontroleerd": 0,
       "opgelost": 0,
@@ -245,9 +273,9 @@
       "onzeker": 0
     },
     "agendaSignalering": {
-      "nieuw": 0,
+      "nieuw": 1,
       "metSignaal": 0,
-      "zonderSignaal": 0,
+      "zonderSignaal": 1,
       "wachtendVooraf": 0,
       "aanAI": 0,
       "klaar": 0,
@@ -279,8 +307,8 @@
       "formule": "v4-22806000",
       "routes": "r1-d87012d6",
       "tekst": {
-        "werklijst": 0,
-        "lokaal": 0,
+        "werklijst": 1,
+        "lokaal": 1,
         "opgehaald": 0,
         "mislukt": 0,
         "uitgesteld": 0
@@ -288,11 +316,11 @@
       "bewijsNieuw": 0,
       "vergeten": 0,
       "tekstenOpgeruimd": 0,
-      "tekstDekkingPct": 0,
-      "stukken": 57,
+      "tekstDekkingPct": 100,
+      "stukken": 58,
       "bewijsStukken": 0,
-      "kandidaten": 0,
-      "metAnker": 0,
+      "kandidaten": 1,
+      "metAnker": 1,
       "zonderAnker": 0,
       "afgelast": 0,
       "dubbel": 0,
@@ -307,8 +335,8 @@
       },
       "rood": 0,
       "verhalen": {
-        "stukken": 46,
-        "verhalen": 46,
+        "stukken": 47,
+        "verhalen": 47,
         "metMeerStukken": 0,
         "bijgesneden": 0,
         "teGroot": 0,
@@ -378,12 +406,12 @@
       "fouten": 0
     },
     "dossiers": {
-      "stubsNieuw": 0,
+      "stubsNieuw": 1,
       "stubsVerlopen": 0,
-      "stubsTotaal": 46,
+      "stubsTotaal": 47,
       "stubsSignalering": 0,
       "stubsRegio": 0,
-      "verhalen": 46,
+      "verhalen": 47,
       "kandidaten": 0,
       "aiControles": 0,
       "aiJa": 0,
@@ -398,6 +426,20 @@
       "agendaToegevoegd": 0,
       "regioItemsToegevoegd": 0,
       "dossiersActief": 0
+    },
+    "kwaliteit": {
+      "verzoeken": 1,
+      "berichten": 1,
+      "ok": 1,
+      "analyseOk": 0,
+      "cijfersAfgekeurd": 0,
+      "onvoldoende": 0,
+      "fout": 0,
+      "overgeslagen": 0,
+      "tagAi": 1,
+      "tagTrefwoord": 0,
+      "tagBron": 0,
+      "tagGeen": 0
     }
   }
 }
