@@ -314,3 +314,20 @@ test("dubbel nieuws: 1.500 tekens per artikel", () => {
   assert.equal((prompt.match(/y/g) || []).length >= 1500 && (prompt.match(/y/g) || []).length < 1600, true);
   assert.equal((prompt.match(/z/g) || []).length >= 1500 && (prompt.match(/z/g) || []).length < 1600, true);
 });
+
+test("dagquotum van beide zware modellen laat lichte koppen toe, ook na herladen", async () => {
+  const nu = new Date();
+  const o = { dag: "test", nu, wachtTotNaQuotum };
+  g.laadModelStaat({}, o);
+  const vol = fout(429, "per day, limit 20. GEHEIM");
+  const google = nepGoogle({ [ZWAAR1]: vol, [ZWAAR2]: vol, [LICHT1]: goed() });
+  await assert.rejects(g.roepGeminiWire("GEHEIM", "GEHEIM", 1024, { klasse: "zwaar", onderdeel: "samengesteld" }), { status: 429 });
+  g.laadModelStaat(g.geefModelStaat(), o);
+  assert.ok(g.wachtTotVoor("zwaar", nu));
+  assert.equal(g.wachtTotVoor("licht", nu), null);
+  await g.roepGeminiWire("kop", "sleutel");
+  assert.deepEqual(google.gebeld, [ZWAAR1, ZWAAR2, LICHT1]);
+  const fouten = g.geefModelStaat().fouten;
+  assert.equal(fouten.at(-1).taak, "samengesteld");
+  assert.doesNotMatch(JSON.stringify(fouten), /GEHEIM/);
+});

@@ -47,8 +47,21 @@ const RUIMER_VENSTER_TYPES = new Set(["ibabs", "ibabs-dashboard"]);
 // Behoud de oude exportnaam voor eventuele bestaande afnemers.
 const IBABS_VENSTER_DAGEN = RUIMER_VENSTER_DAGEN;
 
+// Alleen gewone nieuwslijsten inhalen na aantoonbare uitval. Het venster
+// blijft binnen de bewaartermijn zodat verlopen stukken niet opnieuw verschijnen.
+function metInhaalvenster(bron, vorig, nu) {
+  if (!vorig?.laatsteSucces || !(vorig.opeenvolgendFout || vorig.inhaalDagen) ||
+      bron.soort === "agenda" || bron.datumModus === "eerste-gezien" ||
+      !["rss", "wp-rest", "wordpress-html", "gemini-recept", "generieke-lijst"].includes(bron.type)) return bron;
+  const dagen = dagVerschil(kalenderdagAmsterdam(vorig.laatsteSucces), kalenderdagAmsterdam(nu));
+  if (!(dagen > MAX_LEEFTIJD_DAGEN)) return bron;
+  const max = require("./bewaartermijnen").NIEUWS_BEWAAR_DAGEN - 1;
+  return { ...bron, inhaalDagen: Math.min(max, dagen) };
+}
+
 function vensterDagenVoor(bron) {
-  return bron && RUIMER_VENSTER_TYPES.has(bron.type) ? RUIMER_VENSTER_DAGEN : MAX_LEEFTIJD_DAGEN;
+  if (RUIMER_VENSTER_TYPES.has(bron?.type)) return RUIMER_VENSTER_DAGEN;
+  return bron?.inhaalDagen || MAX_LEEFTIJD_DAGEN;
 }
 
 function debugDatum() {
@@ -145,6 +158,7 @@ function beschrijfOorzaak(oorzaak) {
 }
 
 function oorzaakTekst(fout) {
+  if (fout?.wachttijdFase) return " — " + fout.wachttijdFase;
   const oorzaak = fout && fout.cause;
   if (!oorzaak) return "";
   const code = oorzaak.code ? ` [${oorzaak.code}]` : "";
@@ -155,6 +169,8 @@ function oorzaakTekst(fout) {
 // Netwerk
 // ---------------------------------------------------------------------------
 
+const runnerHerstel = require("./runner-herstel");
+const { foutLabel, beschrijfFouten } = require("./ophaalfout");
 const dispatcherCache = new Map();
 
 async function haalDispatcherVoorHost(hostname, url) {
@@ -273,6 +289,7 @@ async function haalOpMetCookies(url, opties = {}, maxHops = 20) {
     }
 
     if (!response.ok) throw new Error(`HTTP ${response.status} voor ${huidigeUrl}`);
+    require("./antwoord").noteerAntwoord(response);
     return await response.text();
   }
   throw new Error(`Ook mét cookies nog steeds meer dan ${maxHops} redirects — vermoedelijk een echte lus, geen sessieprobleem`);
@@ -550,9 +567,10 @@ function registreerSucces(host, route, url) {
 }
 
 /** De blokkade die deze run voor een url is vastgesteld, of (bij een andere url van dezelfde host) de laatste van die host. */
-function blokkadeVoor(url) {
+function blokkadeVoor(url, exact = false) {
   if (!url) return null;
   if (blokkadePerUrl.has(url)) return blokkadePerUrl.get(url);
+  if (exact) return null;
   try {
     const host = new URL(url).hostname;
     let gevonden = null;
@@ -624,10 +642,28 @@ function alternatieveRoutesAan(opties) {
 async function eenVerzoek(fetchUrl, fetchOpties, timeoutMs, meldUrl = fetchUrl) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  let response;
   try {
-    const response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
+    const begin = performance.now();
+    try {
+      response = await fetch(fetchUrl, { ...fetchOpties, signal: controller.signal });
+    } catch (fout) {
+      // Alleen de eigen timer vóór ontvangst van de headers. Een trage body
+      // of een HTTP-weigering mag nooit een extra aanvraag uitlokken.
+      runnerHerstel.observeer(fetchUrl, fetchOpties, fout, Math.round(performance.now() - begin), controller.signal.aborted && fout.name === "AbortError");
+      throw fout;
+    }
+    runnerHerstel.observeer(fetchUrl, fetchOpties);
     if (!response.ok || controleAanbieder(response.status, response.headers)) throw await maakHttpFout(response, meldUrl);
+    require("./antwoord").noteerAntwoord(response);
     return await response.text();
+  } catch (fout) {
+    if (controller.signal.aborted && fout.name === "AbortError") {
+      fout.wachttijdFase = response
+        ? `time-out na ${timeoutMs} ms bij het lezen van het antwoord (HTTP ${response.status})`
+        : `time-out na ${timeoutMs} ms vóór ontvangst van HTTP-headers`;
+    }
+    throw fout;
   } finally {
     clearTimeout(timeoutId);
   }
@@ -731,7 +767,7 @@ const uitstelPerOrigin = new Map();
 
 function onthoudWachttijd(url, fout) {
   const waarde = fout.signalen?.headers?.["retry-after"]?.trim();
-  if (!waarde || fout.blokkade?.soort !== "te-druk") return;
+  if (!waarde || !["te-druk", "overbelast"].includes(fout.blokkade?.soort)) return;
   const nu = Date.now();
   const tot = /^\d+$/.test(waarde) ? nu + Number(waarde) * 1000
     : /^[A-Za-z]/.test(waarde) ? Date.parse(waarde) : NaN;
@@ -749,12 +785,20 @@ function controleerWachttijd(url) {
 }
 
 async function haalOpEcht(url, pogingen = 3, opties = {}) {
+  const herstel = runnerHerstel.tweedePoging();
+  const routeToegestaan = alternatieveRoutesAan(opties);
+  if (herstel) {
+    pogingen = 1;
+    opties = { ...opties, alternatieven: false };
+  }
   let laatsteFout;
   let dispatcher;
   const timeoutMs = opties.timeoutMs || 20_000;
   const { hostname } = new URL(url);
   const routesAan = alternatieveRoutesAan(opties);
-  const vasteRoute = routesAan ? (hostRoute(hostname) || (opties.identificeerAnhp ? "anhp-user-agent" : null)) : null;
+  const route = routeToegestaan ? (hostRoute(hostname) || (opties.identificeerAnhp ? "anhp-user-agent" : null)) : null;
+  // Houd bij herstel dezelfde ANHP-identificatie, zonder alternatieve routes.
+  const vasteRoute = herstel && route !== "anhp-user-agent" ? null : route;
 
   const standaardHeaders = {
     "User-Agent": GEBRUIKERSAGENT,
@@ -896,7 +940,11 @@ function stopResponsCache() {
 async function haalOp(url, pogingen = 3, opties = {}) {
   // Een POST met een andere body is een ander verzoek: de body hoort bij de cachesleutel.
   const sleutel = opties.body !== undefined ? `${opties.methode || "POST"} ${url}\n${opties.body}` : url;
-  if (responsCache && responsCache.has(sleutel)) return responsCache.get(sleutel);
+  const ophalen = () => haalZonderResponsCache(url, pogingen, opties);
+  return responsCache ? require("./antwoord").metResponsCache(responsCache, sleutel, ophalen) : ophalen();
+}
+
+async function haalZonderResponsCache(url, pogingen, opties) {
   controleerWachttijd(url);
   const get = !opties.methode && opties.body === undefined;
   const vorig = get && geweigerdeGets.get(url);
@@ -904,12 +952,13 @@ async function haalOp(url, pogingen = 3, opties = {}) {
   if (vorig) geweigerdeGets.delete(url);
   let tekst;
   try {
-    tekst = await haalOpEcht(url, pogingen, opties);
+    tekst = get
+      ? await require("./overheid").lees(url, adres => haalOpEcht(adres, adres === url ? pogingen : 1, opties))
+      : await haalOpEcht(url, pogingen, opties);
   } catch (fout) {
     if (get && fout.blokkade?.stopHerhaling) geweigerdeGets.set(url, { tot: Date.now() + 60000, fout });
     throw fout;
   }
-  if (responsCache) responsCache.set(sleutel, tekst);
   return tekst;
 }
 
@@ -1174,7 +1223,7 @@ function paginaVoorbij(bron, paginaBerichten, nu = Date.now()) {
     return null;
   }
 
-  const grensDag = kalenderdagMinDagen(MAX_LEEFTIJD_DAGEN);
+  const grensDag = kalenderdagMinDagen(vensterDagenVoor(bron));
   if (lijstRichting(metDatum, "aflopend") === "aflopend" && laatsteDag < grensDag) {
     return `berichten zijn ouder dan het nieuwsvenster (laatste op deze pagina: ${laatsteDag}, grens ${grensDag})`;
   }
@@ -1267,6 +1316,11 @@ async function volgPaginas(bron, leesPagina, opties = {}) {
     log.log(`[${bron.id}] pagina ${n}: ${pagina.length} bericht(en), ${nieuw.length} nieuw; datums: ${beschrijfDatumVerdeling(pagina)}.`);
 
     if (pagina.length === 0) {
+      if (n === 1) {
+        const { controleerLijst, beschrijf } = require("./antwoord");
+        controleerLijst(html);
+        log.warn(`[${bron.id}] Geen bruikbare lijstitems op pagina 1 (${beschrijf(html)}).`);
+      }
       reden = n === 1 ? "pagina 1 bevat geen berichten" : `pagina ${n} bevat geen berichten`;
       break;
     }
@@ -1342,6 +1396,7 @@ const ARTIKEL_WEG =
   ".breadcrumb, .breadcrumbs, .share, .social, .cookie, .cookies, #cookie, .related, .comments, .news-related-wrap";
 
 const ARTIKEL_INHOUD_SELECTORS = [
+  "body > .officiele-publicatie",
   ".text-content-section",
   ".aandachtstekst__tekst",
   ".entry-content",
@@ -1392,6 +1447,12 @@ function haalTekstUitHtml(html, opties = {}) {
     .map(maakSchoneTekst)
     .sort((a, b) => b.length - a.length);
 
+  // De publicatie staat binnen een paginabreed formulier. Bewaar alleen
+  // het document voordat navigatie en formulieren worden verwijderd.
+  const publicatie = $("#broodtekst .officiele-publicatie").first();
+  if (publicatie.length && /^https:\/\/zoek\.officielebekendmakingen\.nl\//.test(opties.baseUrl || "")) {
+    $("body").empty().append(publicatie);
+  }
   $(ARTIKEL_WEG).remove();
   // Eerst de witruimte uit de HTML-bron gelijkmaken, daarna alleen bij blokken een regeleinde.
   $("body").find("*").addBack().contents().each((_, n) => {
@@ -1480,6 +1541,7 @@ async function haalArtikelTekst(url, opties = {}) {
       `timeout na ${ARTIKEL_TOTAAL_TIMEOUT_MS / 1000}s bij het ophalen van ${url}`
     );
     const resultaat = haalTekstUitHtml(html, { baseUrl: url, ...opties });
+    require("./antwoord").controleerArtikel(html, resultaat);
     if (!resultaat) {
       console.log(`[tekst] Geen bruikbare tekst of foto op ${url} (HTML: ${html.length} tekens).`);
     }
@@ -1496,6 +1558,13 @@ function hostVan(url) {
   } catch {
     return "onbekend";
   }
+}
+
+// Dezelfde keuze bij ontdekking en in de dagelijkse tekststap.
+function rssVolstaat(b, selector, grens = LIJSTTEKST_GENOEG_TEKENS) {
+  return b.tekstBron === "rss" && !!b.foto && !b.detailSelector && !selector &&
+    (b.samenvatting || "").length >= grens &&
+    !/(?:…|\.{3}|lees (?:meer|verder)|read more|continue reading)[\s»›→.]*$/i.test(b.samenvatting);
 }
 
 async function vulBerichtenAanMetTekst(berichten, opties = {}) {
@@ -1522,8 +1591,12 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
   for (const b of berichten) {
     const tekstGenoeg = (b.samenvatting || "").length >= lijsttekstGenoeg;
     const heeftFoto = Boolean(b.foto);
-    const teaser = b.tekstBron === "rss" && /(?:…|\.{3}|lees (?:meer|verder)\s*»?)\s*$/i.test(b.samenvatting);
-    if (tekstGenoeg && heeftFoto && !teaser) {
+    const rss = b.tekstBron === "rss";
+    if (rss ? rssVolstaat(b, detailSelectorVoor?.(b), lijsttekstGenoeg) : tekstGenoeg && heeftFoto) {
+      if (rss) {
+        const s = stat(b.bronId);
+        s.rssZonderVerzoek = (s.rssZonderVerzoek || 0) + 1;
+      }
       if (!b.tekstBron) b.tekstBron = "lijst";
       continue;
     }
@@ -1542,11 +1615,17 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
   async function verwerkHost(host, lijst) {
     let netwerkFoutenAchtereen = 0;
     let hostGestopt = false;
+    let alleenVerbinding = true;
+    const oorzakenReeks = new Set();
     for (let i = 0; i < lijst.length; i++) {
       const b = lijst[i];
       const s = stat(b.bronId);
       if (hostGestopt) {
         s.overgeslagen++;
+        if (alleenVerbinding) {
+          b.detailUitgesteld = true;
+          s.naVerbindingsstop = (s.naVerbindingsstop || 0) + 1;
+        }
         if (!b.tekstBron) b.tekstBron = "lijst";
         continue;
       }
@@ -1566,6 +1645,8 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
           : haalTekst;
         const uit = await leesTekst(b.url, { titel: b.titel, detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
         netwerkFoutenAchtereen = 0;
+        alleenVerbinding = true;
+        oorzakenReeks.clear();
         if (uit && uit.foto && !b.foto) {
           b.foto = uit.foto;
         }
@@ -1579,12 +1660,36 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         }
       } catch (fout) {
         s.fouten++;
+        if (b.tekstBron === "rss" && b.samenvatting) s.rssNaFout = (s.rssNaFout || 0) + 1;
+        const label = foutLabel(fout);
+        const meting = require("./verbinding").verbindingsfout(fout);
+        if (meting?.netwerk.length) {
+          s.verbindingssignalen = [...new Set([...(s.verbindingssignalen || []), ...meting.netwerk])];
+        }
+        s.foutredenen ||= {};
+        s.foutredenen[label] = (s.foutredenen[label] || 0) + 1;
+        // Alleen een aantoonbare verbindingsfout. HTTP-antwoorden (ook 403 en 429)
+        // vallen buiten dit herstel, net als een ontbrekende selector.
+        const codes = fout.cause?.errors?.length ? fout.cause.errors.map(e => e.code) : [fout.cause?.code || fout.code];
+        const verbinding = codes.every(code => /^(?:ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|UND_ERR_(?:CONNECT_TIMEOUT|HEADERS_TIMEOUT|SOCKET))$/.test(code));
+        if (!fout.status && !fout.blokkade && !/HTTP \d{3}/i.test(fout.message) &&
+            (verbinding || fout.name === "AbortError" || /^timeout na /i.test(fout.message))) b.detailVerbindingMislukt = true;
         if (!b.tekstBron) b.tekstBron = "lijst";
         if (s.fouten <= 5) log.warn(`[${b.bronId}] Tekst/foto ophalen mislukt voor ${b.url}: ${fout.message}${oorzaakTekst(fout)} — het bericht gaat door met de lijstgegevens.`);
-        netwerkFoutenAchtereen = isNetwerkFout(fout) ? netwerkFoutenAchtereen + 1 : 0;
+        // Een stop na uitsluitend verbindingsfouten laat nog niet bezochte
+        // URL's in aanmerking komen. Geen extra poging bij HTTP of TLS.
+        if (isNetwerkFout(fout) || b.detailVerbindingMislukt) {
+          netwerkFoutenAchtereen++;
+          oorzakenReeks.add(label);
+          alleenVerbinding = alleenVerbinding && !!b.detailVerbindingMislukt;
+        } else {
+          netwerkFoutenAchtereen = 0;
+          oorzakenReeks.clear();
+          alleenVerbinding = true;
+        }
         if (netwerkFoutenAchtereen >= MAX_NETWERKFOUTEN_ACHTEREEN) {
           hostGestopt = true;
-          log.warn(`[${b.bronId}] ${host} gaf ${MAX_NETWERKFOUTEN_ACHTEREEN} keer achter elkaar een netwerkfout; de overige berichten van deze site houden hun lijstgegevens.`);
+          log.warn(`[${b.bronId}] ${MAX_NETWERKFOUTEN_ACHTEREEN} mislukte artikelverzoeken achter elkaar bij ${host} (${[...oorzakenReeks].join(", ")}). De overige berichten houden hun lijstgegevens.`);
         }
       }
       if (i < lijst.length - 1 && !hostGestopt) await nieuweWacht(pauzeMs);
@@ -1619,8 +1724,11 @@ function tekstStatistiekRegel(s) {
   const delen = [`${s.opgehaald} van de berichtpagina`];
   if (uitLijst > 0) delen.push(`${uitLijst} uit de lijst`);
   if (s.geenTekst) delen.push(`${s.geenTekst} pagina('s) zonder bruikbare tekst`);
-  if (s.fouten) delen.push(`${s.fouten} mislukt`);
+  if (s.fouten) delen.push(`${s.fouten} mislukt` + (s.foutredenen ? " (" + beschrijfFouten(s.foutredenen) + ")" : ""));
   if (s.overgeslagen) delen.push(`${s.overgeslagen} overgeslagen`);
+  if (s.rssZonderVerzoek) delen.push(s.rssZonderVerzoek + " met RSS-tekst en foto zonder artikelverzoek");
+  if (s.rssNaFout) delen.push(s.rssNaFout + " met RSS-tekst na artikeluitval");
+  if (s.naVerbindingsstop) delen.push(`${s.naVerbindingsstop} na verbindingsuitval`);
   if (s.metFoto) delen.push(`${s.metFoto} met foto`);
   return `${s.metTekst} van ${s.totaal} met artikeltekst (${delen.join(", ")})`;
 }
@@ -1638,6 +1746,7 @@ module.exports = {
   stopResponsCache,
   isNetwerkFout,
   parseerRssTekst,
+  rssVolstaat,
   oorzaakTekst,
   probeerKetenTeRepareren,
   haalOpMetCookies,
@@ -1655,6 +1764,7 @@ module.exports = {
   MAX_LEEFTIJD_DAGEN,
   IBABS_VENSTER_DAGEN,
   vensterDagenVoor,
+  metInhaalvenster,
   AGENDA_MAX_VERLEDEN_DAGEN,
   AGENDA_MAX_VOORUIT_DAGEN,
   kalenderdagAmsterdam,

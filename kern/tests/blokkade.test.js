@@ -235,3 +235,21 @@ test("haalOp: de ANHP/1.0-fallback wordt niet geprobeerd bij een rate limit", as
   });
   assert.ok(userAgents.every((ua) => ua !== "ANHP/1.0"));
 });
+
+test("een 521 met wachttijd is een serverfout en blokkeert ook de volgende aanvraag", async () => {
+  let aantal = 0;
+  await metFetch(async () => {
+    aantal++;
+    return antwoord(521, { "retry-after": "120" });
+  }, async () => {
+    for (const pad of ["lijst","detail"]) {
+      await assert.rejects(hulp.haalOp("https://wachttijd.invalid/"+pad, 3, {stil:true}), fout => {
+        assert.equal(fout.blokkade.soort,"overbelast");
+        assert.doesNotMatch(fout.blokkade.tekst,/te veel verzoeken/);
+        assert.ok(fout.wachtTot > Date.now());
+        return true;
+      });
+    }
+  });
+  assert.equal(aantal,1);
+});

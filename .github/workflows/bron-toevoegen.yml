@@ -160,7 +160,7 @@ jobs:
 
       - name: Dependencies installeren
         working-directory: kern
-        run: npm install
+        run: npm ci
 
       - name: Browsers installeren voor broncontrole
         working-directory: kern

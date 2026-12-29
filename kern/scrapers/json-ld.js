@@ -117,7 +117,10 @@ function haalJsonLdBerichten($, basisUrl, bron) {
 
 async function scrapeJsonLd(bron) {
   const html = await haalOp(bron.url);
-  return haalJsonLdBerichten(cheerio.load(html), bron.url, bron);
+  const items = haalJsonLdBerichten(cheerio.load(html), bron.url, bron);
+  // Een laadscherm met HTTP 200 is geen lege evenementenkalender.
+  if (!items.length) require("../basis/antwoord").controleerLijst(html);
+  return items;
 }
 
 module.exports = { scrapeJsonLd, haalJsonLdBerichten, haalFotoUitSchemaImage };

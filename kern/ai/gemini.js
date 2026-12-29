@@ -117,7 +117,7 @@ function laadModelStaat(opgeslagen, { dag = null, nu = new Date(), wachtTotNaQuo
   const oud = opgeslagen && typeof opgeslagen === "object" ? opgeslagen : {};
   const zelfdeDag = oud.dag != null && oud.dag === dag;
   limieten.zetAliassen(oud.aliassen); // wat eerdere runs over -latest-namen leerden
-  modelStaat = { dag, modellen: {} };
+  modelStaat = { dag, modellen: {}, fouten: Array.isArray(oud.fouten) ? oud.fouten.slice(-30) : [] };
   for (const [model, m] of Object.entries(oud.modellen || {})) {
     if (!m || typeof m !== "object") continue;
     const wachtTot = m.wachtTot && new Date(m.wachtTot) > nu ? m.wachtTot : null; // een wachttijd die loopt blijft gelden
@@ -241,6 +241,26 @@ function werkKeten(klasse) {
   return uit;
 }
 
+
+// Een klasse wacht alleen als elk beschikbaar model in die klasse wacht.
+// Een alias deelt de teller en de eerst vrijkomende reserve bepaalt de eindtijd.
+function wachtTotVoor(klasse, nu = new Date()) {
+  const tijden = werkKeten(klasse).map(m => limieten.bucketVan(m))
+    .filter(bucket => limieten.budget(bucket, klasse, "nieuwsdienst").rpd !== 0)
+    .map(bucket => modelStaat.modellen[bucket]?.wachtTot);
+  if (!tijden.length || tijden.some(t => !(Date.parse(t) > nu.getTime()))) return null;
+  return new Date(Math.min(...tijden.map(t => Date.parse(t)))).toISOString();
+}
+
+// Sla uitsluitend technische kenmerken op. Geen prompt, URL, sleutel of antwoordtekst.
+function noteerFout(fout, taak, klassen, modellen) {
+  const reden = fout.status === 429 ? "quotum" : fout.status ? "http" :
+    /time.?out|abort|tijdslimiet|geen antwoord binnen/i.test(fout.message) ? "time-out" :
+    /json|antwoord|parse/i.test(fout.message) ? "antwoord-ongeldig" : "aanroep-mislukt";
+  const melding = { op: new Date(limieten.geefKlok().nu()).toISOString(), taak, klassen,
+    modellen: [...new Set(modellen)], status: Number(fout.status) || null, reden };
+  modelStaat.fouten = [...(modelStaat.fouten || []), melding].slice(-30);
+}
 
 // Tijdelijke fouten van Google (overbelasting, storing): één verzoek mislukt dan,
 // maar een paar seconden later lukt het vaak wel. Een 429 (quotum) valt hier
@@ -580,6 +600,7 @@ async function roepGeminiWire(prompt, apiKey, maxTokens = MAX_OUTPUT_TOKENS_BATC
     }
   }
   fout.verzoeken = verzoeken;
+  noteerFout(fout, opties.onderdeel || taak, klassen, mislukt.map(m => m.model));
   throw fout;
 }
 
@@ -1014,6 +1035,7 @@ module.exports = {
   ketenVoor,
   laadModelStaat,
   geefModelStaat,
+  wachtTotVoor,
   resetModelStaat,
   ontdekModellen,
   losOp,

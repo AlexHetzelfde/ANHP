@@ -34,13 +34,25 @@ const ITEM_SELECTORS = [
   ".card",
   ".teaser",
   ".list-item",
+  // Elementor-kaarten met een datum en een gelinkte tussenkop.
+  ".e-con-inner > .e-child:has(span.elementor-heading-title):has(h3.elementor-heading-title a)",
   "li",
 ];
 
-async function scrapeGeneriekeLijst(bron) {
+async function scrapeGeneriekeLijst(bron, opties) {
   try {
     const html = await haalOp(bron.url);
+    require("../basis/antwoord").controleerLijst(html);
     const $ = cheerio.load(html);
+
+    if (bron.soort === "agenda" && !bron.berichtSelector &&
+        require("../basis/weekrooster").alleenWeekrooster($) &&
+        !probeerGeneriekePatronen($, bron, { minimum: 1 })?.berichten?.length) {
+      const { uitleg } = require("../basis/weekrooster");
+      console.log(`[${bron.id}] ${uitleg}`);
+      require("../basis/leesverslag").meldWeekrooster(bron.id);
+      return [];
+    }
 
     // Een bron die via "Bron toevoegen" is uitgezocht, heeft zijn patroon onthouden (bron.berichtSelector).
     // Dan is al vastgesteld dat er geen bruikbare feed is, en slaan we het zoeken daarnaar over: bij trage
@@ -75,6 +87,7 @@ async function scrapeGeneriekeLijst(bron) {
     if (kandidaten.length > 0) console.log(`[${bron.id}] Geen bruikbare feed in ${kandidaten.length} varianten, generieke HTML-scrape gebruikt.`);
     return await scrapeHtml($, bron, html);
   } catch (fout) {
+    if (opties?.meldOphaalfout) throw fout;
     console.error(`[${bron.id}] Generieke lijst-scraper mislukt: ${fout.message}${oorzaakTekst(fout)}`);
     return [];
   }

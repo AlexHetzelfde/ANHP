@@ -12,15 +12,11 @@
   "scraper": {
     "naam": "Archief Zaanstad",
     "categorie": "lokaal",
-    "type": "generieke-lijst",
-    "url": "https://archief.zaanstad.nl/nieuws",
-    "onbevestigd": true,
-    "onbevestigdSinds": "2026-12-23",
-    "blokkade": "toegang-geweigerd",
-    "_opmerking": "Toegevoegd via \"Bron toevoegen\" op 2026-12-23; de site liet zich niet lezen (HTTP 403 voor https://archief.zaanstad.nl/nieuws — oorzaak: De server weigert dit verzoek (HTTP 403) zonder verdere aanwijzing, meestal een botregel op de webserver. Een andere kop of route kan helpen; anders kan alleen de beheerder van de site dit oplossen. [BLOKKADE_TOEGANG_GEWEIGERD]): toegevoegd zonder bewijs (onbevestigd).",
-    "eersteRun": {
-      "issue": 72,
-      "sinds": "2026-12-23"
-    }
+    "type": "rss",
+    "url": "https://archief.zaanstad.nl/nieuws?format=feed&type=rss",
+    "ontdekUrl": "https://archief.zaanstad.nl/nieuws",
+    "ophaalroute": "anhp-user-agent",
+    "detailSelector": ".com-content-article__body",
+    "_opmerking": "De officiële feed geeft de artikelen en publicatiedatums. Lees de volledige tekst van de artikelpagina."
   }
 }

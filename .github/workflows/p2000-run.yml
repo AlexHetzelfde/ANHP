@@ -18,22 +18,33 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Test de formule
         run: node --test p2000/rood.test.js
       - name: Ophalen en beoordelen
+        env:
+          P2000_FEED_BESTAND: ${{ runner.temp }}/p2000.xml
         run: node p2000/run.js
       - name: Opslaan
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add p2000/data
-          git diff --cached --quiet && exit 0
-          git commit -m "P2000: $(TZ=Europe/Amsterdam date '+%F %H:%M')"
+          ref="refs/heads/$GITHUB_REF_NAME"
           for poging in 1 2 3 4 5; do
-            git pull --rebase origin "$GITHUB_REF_NAME" && git push && exit 0
+            git add p2000/data
+            git diff --cached --quiet && exit 0
+            git commit -m "P2000: $(TZ=Europe/Amsterdam date '+%F %H:%M')"
+            git push origin "HEAD:$ref" && exit 0
+            if [ "$poging" -eq 5 ]; then break; fi
             sleep $((poging * 5))
+            git fetch --no-tags origin "$ref"
+            # Herbereken de twee JSON-bestanden samen op de nieuwste stand.
+            # Alleen in de tijdelijke runner, zonder rebase of geforceerde push.
+            git switch --detach FETCH_HEAD
+            node p2000/run.js "$RUNNER_TEMP/p2000.xml"
           done
           exit 1

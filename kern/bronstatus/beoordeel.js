@@ -55,7 +55,9 @@ function blokkadeReden({ tellers, laatsteFout, nu, fouten = 0 }) {
   const wie = afgeleid.leverancier || "een bot-beveiliging";
   const wat = afgeleid.soort === "cloudflare-uitdaging" ? "een bot-controle (JavaScript-uitdaging)" : afgeleid.soort === "cloudflare-regel" ? "een regel voor bots of datacenter-adressen" : "een weigering";
   let tekst;
-  if (aanhoudend) {
+  if (afgeleid.zekerheid === "waarschijnlijk") {
+    tekst = `Verzoek geweigerd. Aanwijzingen voor ${wie}, oorzaak onbekend. ${opeenvolgend} run(s) achter elkaar sinds ${kortTijdstip(sinds)}.`;
+  } else if (aanhoudend) {
     tekst = `${wie} blokkeert ons met ${wat}, al ${opeenvolgend} runs achter elkaar sinds ${sinds.slice(0, 10)}. Dit gaat niet vanzelf over.`;
   } else {
     const delen = [
@@ -108,6 +110,16 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
     if (c.categorie === "vaste-blokkade") Object.assign(reden, blokkadeReden({ tellers, laatsteFout, nu, fouten }));
     return { status: fouten >= FOUT_STUK ? "stuk" : "letop", reden };
   }
+  if (agenda && tellers.diagnostiek?.uitkomst === "weekrooster") {
+    return { status: "letop", reden: { categorie: "weekrooster", tijdelijk: false,
+      tekst: CATEGORIEEN.weekrooster.tekst } };
+  }
+  // Een kwaliteitswaarschuwing start geen automatische vervanging.
+  const k = tellers.diagnostiek?.kwaliteit;
+  if (!agenda && k?.aantal >= 3 && CATEGORIEEN[k.categorie]?.soort === "controle") {
+    const { tekst, tijdelijk } = CATEGORIEEN[k.categorie];
+    return { status: "letop", reden: { categorie: k.categorie, tekst, tijdelijk, aantal: k.aantal } };
+  }
   // Bron die zijn lijst meldt: "geen nieuws" is hier gewoon gezond. Alleen een lijst zonder rijen niet.
   if (tellers.meldtLijst === true) {
     const zonderLijst = Number(tellers.opeenvolgendZonderLijst) || 0;
@@ -125,6 +137,20 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
         ...(hint && hint.categorie !== "onbekend" ? { hint: { categorie: hint.categorie, tekst: hint.tekst, bericht: korteFout(laatsteFout.bericht), tijd: laatsteFout.tijd || null } } : {}),
       },
     };
+  }
+  if (tellers.diagnostiek?.uitkomst === "feed-leeg" && leeg >= drempel.letOp) {
+    const leeftijd = tellers.diagnostiek.cacheLeeftijdSec;
+    const cache = Number.isSafeInteger(leeftijd) && leeftijd >= 60
+      ? " De cache meldt een antwoord van " + Math.floor(leeftijd / 60) + " minuten oud." : "";
+    return { status: "letop", reden: { categorie: "feed-leeg", tijdelijk: true, aantal: leeg,
+      tekst: "De feed is leesbaar maar bevat geen berichten." + cache } };
+  }
+  // Een eerder werkend selectorrecept met nul resultaten verdient meteen
+  // aandacht. Bij herhaling blijven de gewone escalatiedrempels gelden.
+  if (!agenda && bron?.type === "gemini-recept" && tellers.laatsteSucces &&
+      tellers.diagnostiek?.ruweBerichten === 0 && leeg > 0 && leeg < drempel.letOp) {
+    return { status: "letop", reden: { categorie: "lijst-leeg", tijdelijk: true, aantal: leeg,
+      tekst: "De eerder werkende nieuwslijst gaf geen bruikbare berichten. De oorzaak is nog onbekend." } };
   }
   if (leeg >= drempel.letOp) {
     const c = classificeer(null);

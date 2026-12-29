@@ -15,9 +15,8 @@
 // basis/bronritme.js; zie docs/ARCHITECTUUR.md, "Ritme van een bron".
 //
 // Sinds 2026-10-26 (NH-ANP-fase 2):
-//  - NH-ANP draait op gemini-flash-lite-latest (ruim quotum).
-//  - Stroomonderbreker: bij een 429 slaat NH-ANP de AI over tot de wachttijd
-//    verstreken is (opgeslagen in status.json).
+//  - De lichte en zware modellen volgen config/ai-modellen.json.
+//    De wachttijd na een 429 geldt voor het getroffen model en zijn aliassen.
 //  - Teller telt alleen geslaagde aanroepen (melding of onvoldoende).
 //  - Scrapen parallel (4 tegelijk) met een harde time-out van 45s per bron.
 //  - Agenda-horizon: 14 dagen vooruit via maxVooruitDagen op de effectieve
@@ -83,6 +82,7 @@ const { tagsVoorPrompt, TAG_VERSIE, kiesTagUitTekst } = require("./verwerking/ta
 const { koppelDossiers } = require("./verwerking/koppel");
 const {
   binnenVenster,
+  metInhaalvenster,
   vulBerichtenAanMetTekst,
   oorzaakTekst,
   blokkadeVoor,
@@ -95,8 +95,10 @@ const wire = require("./ai/wire");
 const runlog = require("./basis/runlog");
 const leesverslag = require("./basis/leesverslag");
 const bronritme = require("./basis/bronritme");
+const runnerHerstel = require("./basis/runner-herstel");
 const eersteGezien = require("./basis/eerste-gezien");
 const bronstatus = require("./bronstatus");
+const { meetKwaliteit } = require("./bronstatus/kwaliteit");
 const { classificeer } = require("./bronstatus/classificeer");
 const { kiesVoorbeeld } = require("./bronstatus/voorbeeld");
 const jubileum = require("./signalering/jubileum");
@@ -129,7 +131,7 @@ const agendaClaim = require("./verwerking/agenda-claim");
 const claimAI = require("./ai/agenda-claim-ai");
 const { leesRegister } = require("./verwerking/evenementen-register");
 const { EVENEMENTEN_REGISTER_DAGEN } = require("./basis/bewaartermijnen");
-const { bouwClusters, pasClustersToe, clusterContext, kiesPrimair } = require("./signalering/cluster");
+const { koppelSamengesteld, bouwClusters, pasClustersToe, clusterContext, kiesPrimair } = require("./signalering/cluster");
 const { CONFIG: ALERT_CONFIG, beoordeelAlert, beperkAlerts } = require("./signalering/alert-regels");
 const {
   schrijfMeldingen,
@@ -137,6 +139,7 @@ const {
   roepGeminiWire,
   laadModelStaat,
   geefModelStaat,
+  wachtTotVoor,
   ontdekModellen,
   PROMPT_VERSIE_WIRE,
   BATCH_GROOTTE,
@@ -470,7 +473,7 @@ async function draaiBinnenRun(deps) {
   const quotaDag = quotumDag(nu);
   // Teller en onderbreker per AI-model (gemini.js): dezelfde quotumdag als hieronder. Dit moet
   // vóór de reset hieronder, want die maakt status.gemini opnieuw aan.
-  laadModelStaat({ dag: status.gemini.dag, modellen: status.gemini.modellen, aliassen: status.gemini.aliassen }, { dag: quotaDag, nu, wachtTotNaQuotum });
+  laadModelStaat(status.gemini, { dag: quotaDag, nu, wachtTotNaQuotum });
   // Bron toevoegen en herstellen gebruiken dezelfde sleutel. Hun verbruik van vandaag staat in een eigen klein bestand;
   // we laten het hier zien zodat het hele quotum in één logboek te volgen is. De grenzen zelf liggen vast in de
   // aandelen van config/ai-modellen.json, dus dit verandert niets aan wat de nieuwsdienst mag.
@@ -493,14 +496,17 @@ async function draaiBinnenRun(deps) {
     }
   }
   if (status.gemini.dag !== quotaDag) {
-    // Nieuwe quotumdag: de teller begint opnieuw. Een wachttijd die nog loopt
-    // (bijvoorbeeld tot de reset) blijft gelden.
-    const wachtTot = status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu ? status.gemini.wachtTot : null;
-    status.gemini = { dag: quotaDag, gebruikt: 0, wachtTot };
+    status.gemini = { dag: quotaDag, gebruikt: 0 };
   }
+  // Negeer een algemene blokkade uit oudere versies. Gemini bewaakt elk model apart.
+  const wachtLicht = () => wachtTotVoor("licht");
+  const wachtZwaar = () => wachtTotVoor("zwaar");
 
   const regionaal = bronnen.filter((b) => b.categorie !== "landelijk" && b.type !== "rechtspraak-api");
-  const teScrapen = regionaal.filter((b) => isAanDeBeurt(b, status, nu, inst.alles));
+  const ronde = runnerHerstel.maakRonde(env, await runnerHerstel.lees(env));
+  const gepland = regionaal.filter((b) => isAanDeBeurt(b, status, nu, inst.alles));
+  const ophalen = ronde.selecteer(gepland);
+  const teScrapen = env.NHANP_UITVOER ? ophalen : gepland;
   console.log(
     `${teScrapen.length} van ${regionaal.length} regionale bronnen aan de beurt` +
       `${
@@ -520,7 +526,7 @@ async function draaiBinnenRun(deps) {
   const startScrapen = Date.now();
 
   const teScrapenEffectief = teScrapen.map((b) => {
-    const effectief = { ...gedeeld.effectieveBron(b) };
+    const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu);
     if (effectief.soort === "agenda") effectief.maxVooruitDagen = AGENDA_MAX_VOORUIT_DAGEN_NHANP;
     return effectief;
   });
@@ -530,6 +536,12 @@ async function draaiBinnenRun(deps) {
   // Twee bronnen van informatie: opFout (scrapen gooide een fout of liep op de tijdslimiet)
   // en de console.error-regels van de scrapers zelf (die vangen hun eigen fout vaak op).
   const scrapeFouten = new Map(); // bron-id -> { bericht, duurSec }
+  const registreerScrapeFout = (bron, fout, duurSec) => {
+    scrapeFouten.set(bron.id, {
+      bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec,
+      ...(fout.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
+    });
+  };
   const detailDiagnostiekPerBron = {}; // bestaande statistieken van artikelpagina's, per fase
   const verwerkingsDiagnostiekPerBron = {}; // aantallen per stap in de nieuwsverwerking
   for (const bron of teScrapen) verwerkingsDiagnostiekPerBron[bron.id] = {};
@@ -556,6 +568,11 @@ async function draaiBinnenRun(deps) {
       detailDiagnostiekPerBron[id][fase] = {
         totaal: getal("totaal"), opgehaald: getal("opgehaald"), metTekst: getal("metTekst"),
         geenTekst: getal("geenTekst"), fouten: getal("fouten"), overgeslagen: getal("overgeslagen"), metFoto: getal("metFoto"),
+        ...(getal("rssZonderVerzoek") ? { rssZonderVerzoek: getal("rssZonderVerzoek") } : {}),
+        ...(getal("rssNaFout") ? { rssNaFout: getal("rssNaFout") } : {}),
+        ...(statistiek.foutredenen ? { foutredenen: { ...statistiek.foutredenen } } : {}),
+        ...(getal("naVerbindingsstop") ? { naVerbindingsstop: getal("naVerbindingsstop") } : {}),
+        ...(statistiek.verbindingssignalen?.length ? { verbindingssignalen: statistiek.verbindingssignalen } : {}),
       };
     }
   };
@@ -565,15 +582,15 @@ async function draaiBinnenRun(deps) {
   leesverslag.vergeetGelezen(teScrapen.map((b) => b.id)); // meldingen "lijst gelezen" beginnen elke run leeg
   // Bronnen zonder datums (datumModus "eerste-gezien"): welke berichten zijn al gezien? Zie basis/eerste-gezien.js.
   const gezienStaat = eersteGezien.leesStaat(await leesJson("gezien.json", null));
-  const { resultaat: ruwe, regelsPerBron: scraperFouten } = teScrapen.length
+  const { resultaat: ruwe, regelsPerBron: scraperFouten } = ophalen.length
     ? await vangBronFouten(new Set(teScrapen.map((b) => b.id)), () =>
-        scrape(teScrapenEffectief, {
+        scrape(teScrapenEffectief.filter(b => !ronde.bewaard.has(b.id)), {
+          meet: ronde.meet,
           parallel: SCRAPE_PARALLEL,
           timeoutMs: SCRAPE_TIMEOUT_MS,
           eersteGezien: gezienStaat,
           nu,
-          opFout: (bron, fout, duurSec) =>
-            scrapeFouten.set(bron.id, { bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec }),
+          opFout: registreerScrapeFout,
         })
       )
     : { resultaat: [], regelsPerBron: new Map() };
@@ -586,11 +603,17 @@ async function draaiBinnenRun(deps) {
   for (const b of ruwe) aantalPerBron[b.bronId] = (aantalPerBron[b.bronId] || 0) + 1;
   const foutTekstVan = (id) => {
     if (scrapeFouten.has(id)) return scrapeFouten.get(id).bericht;
+    if (leesverslag.lijstFout(id)) return leesverslag.lijstFout(id);
     const eigen = scraperFouten.get(id);
     return !aantalPerBron[id] && eigen && eigen.length ? eigen[0] : null;
   };
   const herprobeer = teScrapenEffectief
     .filter((b) => {
+      if (ronde.herstel.has(b.id)) return false;
+      if (!aantalPerBron[b.id] && foutTekstVan(b.id) && ronde.directOverdragen(b, blokkadeVoor)) {
+        console.log("[" + b.id + "] Herhaalde verbindingsfout. Herkansing op de tweede runner.");
+        return false;
+      }
       const tekst = foutTekstVan(b.id);
       return tekst && classificeer(tekst).tijdelijk;
     })
@@ -604,24 +627,40 @@ async function draaiBinnenRun(deps) {
       scraperFouten.delete(id);
       pogingenPerBron.set(id, 2);
     }
+    const metOpslag = new Set([...ids].filter(id => leesverslag.lijstFout(id) && aantalPerBron[id]));
     leesverslag.vergeetGelezen(ids);
     const tweede = await vangBronFouten(ids, () =>
       scrape(herprobeer, {
+        meet: ronde.meet,
         parallel: SCRAPE_PARALLEL,
         timeoutMs: SCRAPE_TIMEOUT_MS,
         eersteGezien: gezienStaat,
         nu,
-        opFout: (bron, fout, duurSec) =>
-          scrapeFouten.set(bron.id, { bericht: kortTekst(`${fout.message}${oorzaakTekst(fout)}`, 250), duurSec }),
+        opFout: registreerScrapeFout,
       })
     );
+    // De tweede poging bouwt de resultaten opnieuw op, inclusief eerder bewaarde besluiten.
+    // Bij een afgebroken poging zonder resultaat blijft de eerste lokale kopie beschikbaar.
+    const vervangen = new Set(tweede.resultaat.map(b => b.bronId).filter(id => metOpslag.has(id)));
+    if (vervangen.size) {
+      for (let i = ruwe.length - 1; i >= 0; i--) {
+        if (vervangen.has(ruwe[i].bronId)) ruwe.splice(i, 1);
+      }
+    }
     ruwe.push(...tweede.resultaat);
     for (const [id, regels] of tweede.regelsPerBron) scraperFouten.set(id, regels);
-    const gelukt = [...ids].filter((id) => tweede.resultaat.some((b) => b.bronId === id)).length;
+    const gelukt = [...ids].filter((id) => !leesverslag.lijstFout(id) && tweede.resultaat.some((b) => b.bronId === id)).length;
     runLog.tel("bronnen", "nieuwePoging", ids.size);
     runLog.tel("bronnen", "nieuwePogingGelukt", gelukt);
     runLog.regel("bronnen", `Nieuwe poging na een tijdelijke fout: ${gelukt} van ${ids.size} bron(nen) leverden nu wel iets op.`);
   }
+  const overdracht = [teScrapen, ruwe, scrapeFouten, scraperFouten, pogingenPerBron, gedeeld.afgeleideAgenda];
+  if (env.NHANP_UITVOER) {
+    await ronde.schrijf(...overdracht, blokkadeVoor);
+    return;
+  }
+  ronde.voegSamen(...overdracht);
+
   // De officiële Rechtspraak-API verzamelt uitspraken vóór de nieuwsfilters en Gemini.
   // De juridische lijst blijft apart opgeslagen; alleen lokaal relevante rechtbank- en RvS-zaken
   // worden als ruwe nieuwsberichten aan dezelfde verwerking toegevoegd.
@@ -703,7 +742,7 @@ async function draaiBinnenRun(deps) {
 
   const bronPerId = Object.fromEntries(
     bronnen.map((b) => {
-      const effectief = { ...gedeeld.effectieveBron(b) };
+      const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu);
       if (effectief.soort === "agenda") effectief.maxVooruitDagen = AGENDA_MAX_VOORUIT_DAGEN_NHANP;
       return [b.id, effectief];
     })
@@ -724,6 +763,7 @@ async function draaiBinnenRun(deps) {
     const gevonden = gevondenPerBron[bron.id] || 0;
     const eigen = scraperFouten.get(bron.id);
     if (scrapeFouten.has(bron.id)) foutPerBron.set(bron.id, scrapeFouten.get(bron.id));
+    else if (leesverslag.lijstFout(bron.id)) foutPerBron.set(bron.id, { bericht: leesverslag.lijstFout(bron.id), duurSec: null });
     else if (gevonden === 0 && eigen && eigen.length) foutPerBron.set(bron.id, { bericht: eigen[0], duurSec: null });
     else if (gevonden > 0 && eigen && eigen.length) meldingenMetBerichten.push({ id: bron.id, gevonden, bericht: eigen[0] });
   }
@@ -735,7 +775,7 @@ async function draaiBinnenRun(deps) {
     if (!fout) return null;
     // Alleen als de foutmelding zelf een weigering noemt, anders kan een time-out aan de blokkade van een andere pagina op dezelfde site blijven plakken.
     const weigering = /HTTP (401|403|429|5\d\d)\b|bot-controle|firewall/i.test(String(fout.bericht));
-    const nu_ = (weigering ? blokkadeVoor(bron.url) : null) || blokkadeModule.blokkadeUitTekst(fout.bericht);
+    const nu_ = (weigering ? ronde.bewaard.get(bron.id)?.blokkade || blokkadeVoor(bron.url) : null) || blokkadeModule.blokkadeUitTekst(fout.bericht);
     if (!nu_ || !blokkadeModule.isVasteBlokkade(nu_)) return null;
     const zelfde = vorig.blokkade && vorig.blokkade.soort === nu_.soort;
     return {
@@ -750,6 +790,7 @@ async function draaiBinnenRun(deps) {
     };
   };
 
+  const vorigeKwaliteit = new Map(teScrapen.map(b => [b.id, status.bronnen[b.id]?.diagnostiek?.kwaliteit]));
   const lijstGezien = {}; // bron-id -> aantal rijen dat de scraper in de lijst zag (alleen bronnen die dat melden)
   for (const bron of teScrapen) {
     const vorig = status.bronnen[bron.id] || {};
@@ -762,7 +803,13 @@ async function draaiBinnenRun(deps) {
       ? "scrape-fout"
       : gevonden > 0
         ? (meldingen.length ? "berichten-met-meldingen" : "berichten-gevonden")
-        : leesverslag.meldtLijst(bron.type) && (leesverslag.neemGelezen(bron.id) || 0) > 0
+        : bron.soort === "agenda" && leesverslag.isWeekrooster(bron.id) && !meldingen.length
+          ? "weekrooster"
+        : bron.type === "rss" && leesverslag.neemGelezen(bron.id) === 0 && !meldingen.length
+          ? "feed-leeg"
+        : eersteGezien.isEersteGezien(bron) && (leesverslag.neemGelezen(bron.id) || 0) > 0 && !meldingen.length
+          ? "lijst-gelezen-geen-nieuwe-links"
+          : leesverslag.meldtLijst(bron.type) && (leesverslag.neemGelezen(bron.id) || 0) > 0
           ? "lijst-gelezen-geen-resultaten"
           : meldingen.length
             ? "melding-zonder-resultaten"
@@ -784,16 +831,25 @@ async function draaiBinnenRun(deps) {
         console.log(`[${bron.id}] ritme: ${r.van} -> ${r.naar} (${r.reden}).`);
       }
     }
+    const pogingTijd = ronde.bewaard.get(bron.id)?.tijd || nu.toISOString();
     status.bronnen[bron.id] = {
-      laatsteScrape: nu.toISOString(),
+      laatsteScrape: pogingTijd,
+      ...(!gevonden && bronPerId[bron.id]?.inhaalDagen ? { inhaalDagen: bronPerId[bron.id].inhaalDagen } : {}),
       ...(ritmeNu ? { ritme: ritmeNu } : {}),
       gevonden,
       diagnostiek: {
-        laatstePoging: nu.toISOString(),
+        laatstePoging: pogingTijd,
         uitkomst,
         ruweBerichten: gevonden,
+        ...(bron.type === "rss" && !fout && leesverslag.cacheLeeftijd(bron.id) !== undefined
+          ? { cacheLeeftijdSec: leesverslag.cacheLeeftijd(bron.id) } : {}),
+        ...(bronPerId[bron.id]?.inhaalDagen ? { inhaalDagen: bronPerId[bron.id].inhaalDagen } : {}),
+        ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
+        ...(fout?.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
+        ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
         ...(meldtLijst ? { lijstRijen: gezien } : {}),
         pogingen: pogingenPerBron.get(bron.id) || 1,
+        ...(ronde.herstel.has(bron.id) ? { runnerHerstel: true, verbinding: ronde.diagnose(bron.id) } : {}),
         meldingen,
         ...(actionsRunUrl ? { actionsRunUrl } : {}),
       },
@@ -807,8 +863,8 @@ async function draaiBinnenRun(deps) {
         : {}),
       // Voor de bronstatus (kern/bronstatus): wanneer het voor het laatst werkte, en met welk bericht.
       // Het bericht blijft bewaard ook als het uit berichten.json is verlopen.
-      ...(gevonden > 0
-        ? { laatsteSucces: nu.toISOString(), laatsteBericht: kiesVoorbeeld(ruwePerBron[bron.id]) }
+      ...(gevonden > 0 && !fout
+        ? { laatsteSucces: pogingTijd, laatsteBericht: kiesVoorbeeld(ruwePerBron[bron.id]) }
         : {
             ...(vorig.laatsteSucces ? { laatsteSucces: vorig.laatsteSucces } : {}),
             ...(vorig.laatsteBericht ? { laatsteBericht: vorig.laatsteBericht } : {}),
@@ -968,7 +1024,8 @@ async function draaiBinnenRun(deps) {
       (vorige.controle === null || vorige.controle === "ai-fout") &&
       !vorige.ai &&
       !vorige.analyse;
-    if ((jong && lang) || mislukt) teTekst.push(b);
+    // Eén extra kans binnen het gewone venster, ook als de lijsttekst al door AI ging.
+    if ((jong && lang) || mislukt || vorige.detailHerstel === true) teTekst.push(b);
   }
   meetVerwerkingsfase("detailNodig", teTekst);
   const teTekstGekapt = teTekst.slice(0, inst.tekstMax);
@@ -1019,9 +1076,9 @@ async function draaiBinnenRun(deps) {
   const run = { verzoeken: 0 };
   let kwaliteitRun = null;
 
-  if (status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu) {
+  if (wachtLicht()) {
     console.warn(
-      `AI overgeslagen: quotum bereikt, wacht tot ${status.gemini.wachtTot}. De berichten houden hun tag en checklist uit trefwoorden en patronen.`
+      `Lichte modellen wachten tot ${wachtLicht()}. De berichten houden hun tag en checklist uit trefwoorden en patronen.`
     );
   } else {
     // Belangrijke berichten eerst; routine alleen als er ruimte over is.
@@ -1055,8 +1112,7 @@ async function draaiBinnenRun(deps) {
 
       const quotaHit = [...resultaten.values()].find((r) => r.status === 429);
       if (quotaHit) {
-        status.gemini.wachtTot = wachtTotNaQuotum(quotaHit.fout, nu);
-        console.warn(`AI-quotum bereikt. Nieuwe poging toegestaan na ${status.gemini.wachtTot}`);
+        console.warn(`AI-quotum bereikt. Andere modellen houden hun eigen wachttijd`);
       }
 
       const bijId = new Map(nieuwe.map((n) => [n.record.id, n]));
@@ -1095,7 +1151,7 @@ async function draaiBinnenRun(deps) {
   logFase("NH-ANP 5b — Agenda-signalering (poort, daarna AI)");
   let agendaVoortgang = agendaSignalering.leesVoortgang(await leesJson("agenda-voortgang.json", null));
   try {
-    const aiWacht = status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu;
+    const aiWacht = wachtLicht();
     const agendaCap = inst.agendaCap;
     let aiReden = null;
     if (!deps.signaleerAgenda && deps.scrape) aiReden = "test"; // tests geven zelf een AI mee of draaien zonder
@@ -1129,8 +1185,7 @@ async function draaiBinnenRun(deps) {
     status.gemini.gebruikt += uit.verzoeken;
     run.verzoeken += uit.verzoeken;
     if (uit.quotum) {
-      status.gemini.wachtTot = wachtTotNaQuotum(uit.quotumTekst, nu);
-      console.warn(`AI-quotum bereikt bij de agenda-stap. Nieuwe poging toegestaan na ${status.gemini.wachtTot}`);
+      console.warn(`AI-quotum bereikt bij de agenda-stap. Andere modellen houden hun eigen wachttijd`);
     }
     samenvatting.agendaSignalering = uit.stats;
     for (const [naam, waarde] of Object.entries(uit.stats)) runLog.zet("agenda-stap", naam, waarde);
@@ -1163,6 +1218,7 @@ async function draaiBinnenRun(deps) {
   }
 
   logFase("NH-ANP 6 — Dubbel nieuws");
+  let resterendeClusters = inst.clusterCap;
   let clusterResultaat = {
     clusterVan: new Map(),
     clusters: new Map(),
@@ -1170,9 +1226,9 @@ async function draaiBinnenRun(deps) {
     stats: {},
   };
   try {
-    if (!status.gemini.wachtTot || new Date(status.gemini.wachtTot) <= nu) {
+    {
       const clusterRuimte = inst.clusterCap; // verzoeken
-      const vraagAI = apiKey
+      const vraagAI = apiKey && !wachtLicht()
         ? async (paren) => {
             const gevraagd = paren.slice(0, clusterRuimte * ZELFDE_PER_VERZOEK);
             const antwoorden = await beslisZelfde(gevraagd, apiKey, clusterRuimte);
@@ -1182,10 +1238,9 @@ async function draaiBinnenRun(deps) {
                 : [...antwoorden.values()].filter((v) => v !== null).length;
             status.gemini.gebruikt += verzoeken;
             run.verzoeken += verzoeken;
-            // Alleen een echte quotummelding (429) zet de AI stil, geen enkel onduidelijk antwoord.
+            resterendeClusters = Math.max(0, clusterRuimte - Math.ceil(gevraagd.length / ZELFDE_PER_VERZOEK));
             if (antwoorden.quotum) {
-              status.gemini.wachtTot = wachtTotNaQuotum(antwoorden.quotumTekst, nu);
-              console.warn(`AI-quotum bereikt bij het clusteren. Nieuwe poging toegestaan na ${status.gemini.wachtTot}`);
+              console.warn(`AI-quotum bereikt bij het clusteren. Andere modellen houden hun eigen wachttijd`);
             }
             return antwoorden;
           }
@@ -1194,7 +1249,7 @@ async function draaiBinnenRun(deps) {
         nu,
         beslissingen: status.clusterBeslissingen,
         vraagAI,
-        maxAI: apiKey ? clusterRuimte * ZELFDE_PER_VERZOEK : 0,
+        maxAI: vraagAI ? clusterRuimte * ZELFDE_PER_VERZOEK : 0,
       });
       status.clusterBeslissingen = clusterResultaat.beslissingen;
     }
@@ -1248,7 +1303,7 @@ async function draaiBinnenRun(deps) {
     agendaItems = tegen.items;
     runLog.tel("agenda-claim", "metTegenbewijs", tegen.aantal);
 
-    const claimWacht = status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu;
+    const claimWacht = wachtLicht();
     const claimCap = inst.agendaClaimCap;
     let claimReden = null;
     if (!deps.beoordeelClaims && deps.scrape) claimReden = "test"; // tests geven zelf een AI mee of draaien zonder
@@ -1268,8 +1323,7 @@ async function draaiBinnenRun(deps) {
       status.gemini.gebruikt += verzoeken;
       run.verzoeken += verzoeken;
       if (oordelen && oordelen.quotum) {
-        status.gemini.wachtTot = wachtTotNaQuotum(oordelen.quotumTekst, nu);
-        console.warn(`AI-quotum bereikt bij de agenda-claims. Nieuwe poging toegestaan na ${status.gemini.wachtTot}`);
+        console.warn(`AI-quotum bereikt bij de agenda-claims. Andere modellen houden hun eigen wachttijd`);
       }
       const toegepast = agendaClaim.pasOordelenToe(agendaItems, oordelen, { nu });
       agendaItems = toegepast.items;
@@ -1327,7 +1381,7 @@ async function draaiBinnenRun(deps) {
       // quotum van NH-ANP. Zonder sleutel, bij een quotumstop of zonder dagruimte
       // beslist de berekening alleen.
       const aiVeto =
-        apiKey && prioriteit.maakAiVeto && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu)
+        apiKey && prioriteit.maakAiVeto && (!wachtZwaar() || !wachtLicht())
           ? prioriteit.maakAiVeto({
               // De rode controle beslist het persalarm en draait zelden: sterk model (Flash),
               // met het lichte model als terugval. Lukt geen van beide, dan beslist de berekening.
@@ -1338,9 +1392,7 @@ async function draaiBinnenRun(deps) {
                 status.gemini.gebruikt += n;
                 run.verzoeken += n;
               },
-              bijQuotum: (tekst) => {
-                status.gemini.wachtTot = wachtTotNaQuotum(tekst, nu);
-              },
+              bijQuotum: () => runLog.tel("ai", "quotumPrioriteit"),
             })
           : null;
       // Bewijsstukken van de bronnen met lijst "bewijs" (nu Rodi en Zaanstad.nieuws): alleen als aandachtsbewijs voor
@@ -1364,7 +1416,7 @@ async function draaiBinnenRun(deps) {
       // De AI helpt bij het indelen van losse stukken in verhalen. Het quotum wordt pas bij de
       // aanroep bepaald, want de controle hierboven kan er al verzoeken van hebben gebruikt.
       const aiVerhaal =
-        apiKey && prioriteit.maakAiVerhaal && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu)
+        apiKey && prioriteit.maakAiVerhaal && !wachtLicht()
           ? (invoer, o) =>
               prioriteit.maakAiVerhaal({
                 roep: roepGeminiWire,
@@ -1374,9 +1426,7 @@ async function draaiBinnenRun(deps) {
                   status.gemini.gebruikt += n;
                   run.verzoeken += n;
                 },
-                bijQuotum: (tekst) => {
-                  status.gemini.wachtTot = wachtTotNaQuotum(tekst, nu);
-                },
+                bijQuotum: () => runLog.tel("ai", "quotumPrioriteit"),
               })(invoer, o)
           : null;
       const uit = await prioriteit.draaiPrioriteit({
@@ -1472,7 +1522,7 @@ async function draaiBinnenRun(deps) {
         }
       }
       if (testDeps.bewijsItems) stukkenBewijs = testDeps.bewijsItems;
-      const aiBeschikbaar = Boolean(apiKey) && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
+      const aiBeschikbaar = Boolean(apiKey) && !wachtZwaar();
       // Eén aanroep per kandidaat, door het sterke model (Flash) en zonder terugval op het lichte
       // model: een oordeel over "hetzelfde nieuwsfeit" wacht liever een run.
       const vraagAI =
@@ -1480,14 +1530,13 @@ async function draaiBinnenRun(deps) {
         (aiBeschikbaar
           ? async (prompt) => {
               try {
-                const antwoord = await roepGeminiWire(prompt, apiKey, 4096, { klasse: "zwaar" });
+                const antwoord = await roepGeminiWire(prompt, apiKey, 4096, { klasse: "zwaar", onderdeel: "samengesteld" });
                 status.gemini.gebruikt += antwoord.verzoeken || 0;
                 run.verzoeken += antwoord.verzoeken || 0;
                 return antwoord;
               } catch (fout) {
                 status.gemini.gebruikt += fout.verzoeken || 0;
                 run.verzoeken += fout.verzoeken || 0;
-                if (fout.status === 429) status.gemini.wachtTot = wachtTotNaQuotum(fout.message, nu);
                 throw fout;
               }
             }
@@ -1535,6 +1584,8 @@ async function draaiBinnenRun(deps) {
   // (niet Zaanstad Beraad) komt de besluitenlijst online (PDF). De code deelt hem in blokken, een
   // sterk model schrijft per blok een alinea, de code controleert die, en het geheel wordt één bericht.
   // Modus: NHANP_BESLUITENLIJST_MODUS (uit, schaduw = standaard, aan). Een fout stopt de run niet.
+  // Besluitenlijst en verslag lezen dezelfde vergadering binnen deze run.
+  const haalVergaderpagina = besluitenlijstModule.deelVergaderpagina();
   const besluitModus = besluitenlijstModule.leesModus(env);
   let besluitRecords = [];
   const schrijfBesluitStaat = async (staat, extra = {}) => schrijfJson("besluitenlijsten.json", { ...staat, modus: besluitModus, ...extra });
@@ -1551,21 +1602,20 @@ async function draaiBinnenRun(deps) {
     let bestaandeStaat = besluitenlijstModule.leegStaat();
     try {
       bestaandeStaat = await leesJson("besluitenlijsten.json", besluitenlijstModule.leegStaat());
-      const aiBeschikbaar = Boolean(apiKey) && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
+      const aiBeschikbaar = Boolean(apiKey) && !wachtZwaar();
       // Flash (klasse zwaar), zonder terugval op het lichte model; bij quotum wacht de volgende run.
       const vraagAI =
         testDeps.vraagAI ||
         (aiBeschikbaar
           ? async (prompt) => {
               try {
-                const antwoord = await roepGeminiWire(prompt, apiKey, 16384, { klasse: "zwaar" });
+                const antwoord = await roepGeminiWire(prompt, apiKey, 16384, { klasse: "zwaar", onderdeel: "besluitenlijst" });
                 status.gemini.gebruikt += antwoord.verzoeken || 0;
                 run.verzoeken += antwoord.verzoeken || 0;
                 return antwoord;
               } catch (fout) {
                 status.gemini.gebruikt += fout.verzoeken || 0;
                 run.verzoeken += fout.verzoeken || 0;
-                if (fout.status === 429) status.gemini.wachtTot = wachtTotNaQuotum(fout.message, nu);
                 throw fout;
               }
             }
@@ -1576,7 +1626,7 @@ async function draaiBinnenRun(deps) {
         staat: bestaandeStaat,
         nu,
         vraagAI: vraagAI || undefined,
-        haalHtml: testDeps.haalHtml,
+        haalHtml: testDeps.haalHtml || haalVergaderpagina,
         haalPdfTekst: testDeps.haalPdfTekst,
         maxAI: besluitenlijstModule.leesMaxAI(env),
       });
@@ -1586,7 +1636,7 @@ async function draaiBinnenRun(deps) {
       runLog.zet("besluitenlijst", "modus", besluitModus);
       runLog.zet("besluitenlijst", "stats", uit.stats);
       for (const v of Object.values(uit.staat.vergaderingen)) {
-        if (v.fout && v.status !== "klaar") runLog.zet("besluitenlijst", `fout-${v.id.slice(0, 8)}`, v.fout);
+        if (v.fout && v.status !== "klaar") runLog.zet("besluitenlijst", `${v.foutOp === nu.toISOString() ? "fout" : "bewaarde-melding"}-${v.id.slice(0, 8)}`, v.fout);
       }
       if (besluitModus === "aan") besluitRecords = besluitenlijstModule.maakRecords(uit.staat, { nu });
     } catch (fout) {
@@ -1621,21 +1671,20 @@ async function draaiBinnenRun(deps) {
     try {
       bestaandeStaat = await leesJson("verslagen.json", verslagModule.leegStaat());
       const besluitStaat = testDeps.besluitStaat || (await leesJson("besluitenlijsten.json", besluitenlijstModule.leegStaat()));
-      const aiBeschikbaar = Boolean(apiKey) && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
+      const aiBeschikbaar = Boolean(apiKey) && !wachtZwaar();
       // Flash (klasse zwaar), zonder terugval op het lichte model; bij quotum wacht de volgende run.
       const vraagAI =
         testDeps.vraagAI ||
         (aiBeschikbaar
           ? async (prompt) => {
               try {
-                const antwoord = await roepGeminiWire(prompt, apiKey, 16384, { klasse: "zwaar" });
+                const antwoord = await roepGeminiWire(prompt, apiKey, 16384, { klasse: "zwaar", onderdeel: "verslag" });
                 status.gemini.gebruikt += antwoord.verzoeken || 0;
                 run.verzoeken += antwoord.verzoeken || 0;
                 return antwoord;
               } catch (fout) {
                 status.gemini.gebruikt += fout.verzoeken || 0;
                 run.verzoeken += fout.verzoeken || 0;
-                if (fout.status === 429) status.gemini.wachtTot = wachtTotNaQuotum(fout.message, nu);
                 throw fout;
               }
             }
@@ -1647,7 +1696,7 @@ async function draaiBinnenRun(deps) {
         besluitStaat,
         nu,
         vraagAI: vraagAI || undefined,
-        haalHtml: testDeps.haalHtml,
+        haalHtml: testDeps.haalHtml || haalVergaderpagina,
         haalPdfTekst: testDeps.haalPdfTekst,
         maxAI: verslagModule.leesMaxAI(env),
       });
@@ -1657,7 +1706,7 @@ async function draaiBinnenRun(deps) {
       runLog.zet("verslag", "modus", verslagModus);
       runLog.zet("verslag", "stats", uit.stats);
       for (const v of Object.values(uit.staat.vergaderingen)) {
-        if (v.fout && v.status !== "klaar") runLog.zet("verslag", `fout-${v.id.slice(0, 8)}`, v.fout);
+        if (v.fout && v.status !== "klaar") runLog.zet("verslag", `${v.foutOp === nu.toISOString() ? "fout" : "bewaarde-melding"}-${v.id.slice(0, 8)}`, v.fout);
       }
       if (verslagModus === "aan") verslagRecords = verslagModule.maakRecords(uit.staat, { nu });
     } catch (fout) {
@@ -1688,7 +1737,7 @@ async function draaiBinnenRun(deps) {
   } else {
     logFase(`NH-ANP 10 — Dossiers (modus ${dossierModus})`);
     try {
-      const aiBeschikbaar = apiKey && !(status.gemini.wachtTot && new Date(status.gemini.wachtTot) > nu);
+      const aiBeschikbaar = apiKey && !wachtLicht();
       // Eén aanroep per kandidaat, met hetzelfde dagquotum en dezelfde tellers als de rest.
       const vraagAI = aiBeschikbaar
         ? async (prompt) => {
@@ -1700,7 +1749,6 @@ async function draaiBinnenRun(deps) {
             } catch (fout) {
               status.gemini.gebruikt += fout.verzoeken || 0;
               run.verzoeken += fout.verzoeken || 0;
-              if (fout.status === 429) status.gemini.wachtTot = wachtTotNaQuotum(fout.message, nu);
               throw fout;
             }
           }
@@ -1804,6 +1852,23 @@ async function draaiBinnenRun(deps) {
     records = wire.voegBerichtenSamen(records, officieleBronnenUit.nieuwsrecords, nu);
   }
 
+  if (samenRecords.length) {
+    try {
+      records = await koppelSamengesteld(records, samenRecords, {
+        nu, beslissingen: status.clusterBeslissingen,
+        maxAI: resterendeClusters * ZELFDE_PER_VERZOEK,
+        vraagAI: apiKey && !wachtLicht() ? async paren => {
+          const uit = await beslisZelfde(paren, apiKey, resterendeClusters);
+          run.verzoeken += uit.verzoeken || 0;
+          status.gemini.gebruikt += uit.verzoeken || 0;
+          return uit;
+        } : null,
+      });
+    } catch {
+      runLog.tel("samengesteld", "koppelingMislukt");
+    }
+  }
+
   const gegenereerdOp = nu.toISOString();
   await schrijfJson("agenda.json", { gegenereerdOp, regelVersie: REGEL_VERSIE, items: agendaItems });
   await schrijfJson("agenda-voortgang.json", agendaVoortgang);
@@ -1845,6 +1910,13 @@ async function draaiBinnenRun(deps) {
     bronStatus.diagnostiek = {
       ...(bronStatus.diagnostiek || {}),
       verwerking: fasen,
+      kwaliteit: meetKwaliteit({
+        berichten: ruwePerBron[id] || [],
+        verwerking: fasen,
+        detail: detailDiagnostiekPerBron[id]?.nieuws,
+        apart: opties.nietOphalen({ bronId: id }),
+        vorige: vorigeKwaliteit.get(id),
+      }),
     };
   }
   for (const [id, fasen] of Object.entries(detailDiagnostiekPerBron)) {
@@ -1873,6 +1945,9 @@ async function draaiBinnenRun(deps) {
     bronnenZonderRubriek: zonderRubriek,
     gemini: {
       ...status.gemini,
+      wachtTot: null,
+      wachtPerKlasse: { licht: wachtLicht(), zwaar: wachtZwaar() },
+      fouten: modelStaat.fouten || [],
       modellen: modelStaat.modellen, // teller, tokens en wachttijd per teller (bucket), zie gemini.js
       aliassen: modelStaat.aliassen, // wat Google ons over -latest-namen vertelde (welk model erachter zit)
       verzoekenDezeRun: run.verzoeken,

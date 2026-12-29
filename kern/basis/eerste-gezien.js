@@ -140,7 +140,7 @@ function verwerk({ bron, berichten, staat, nu = new Date() }) {
   const datum = nu.toISOString();
   const uit = nieuwe.map((x) => {
     const { eindDatum, ...rest } = x.bericht;
-    return { ...rest, gepubliceerdOp: datum };
+    return { ...rest, gepubliceerdOp: datum, datumBron: MODUS };
   });
   return { berichten: uit, nieuw: uit.length, soort };
 }

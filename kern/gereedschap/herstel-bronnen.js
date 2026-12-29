@@ -70,6 +70,7 @@ const aantalGeenVenster = (gezondheid, id) => (gezondheid[id] && gezondheid[id].
 
 function aanleidingVoor(gezondheid, bron) {
   const laatste = gezondheid[bron.id];
+  if (["feed-leeg", "weekrooster"].includes(laatste?.reden?.categorie)) return null;
   const blokkade = laatste && laatste.reden && laatste.reden.blokkade;
   if (
     laatste &&
@@ -195,6 +196,7 @@ function ontdekUrlVan(bron) {
 }
 
 function zoekUrlVoor(bron) {
+  if (require("../basis/overheid").zoekvraag(bron.url)) return bron.url;
   const opgeslagen = ontdekUrlVan(bron);
   if (opgeslagen) return opgeslagen;
   if (bron.type === "rss" || bron.type === "json-api" || bron.type === "wp-rest") {
@@ -338,6 +340,7 @@ function isBewezenHerstelResultaat(uit) {
       !uit.twijfelachtig &&
       uit.oordeel &&
       uit.oordeel.geslaagd === true &&
+      !uit.oordeel.infra &&
       !uit.oordeel.onbewezen &&
       !uit.oordeel.twijfel
   );
@@ -391,6 +394,18 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     return { id: bron.id, uitkomst: "ongewijzigd", detail: melding };
   }
 
+  if (bestaandeTest?.uitgesteld || bestaandeTest?.verbinding || (bestaandeTest?.codes?.includes("artikelcontrole-onvolledig") && bestaandeTest.infra)) {
+    const detail = bestaandeTest.redenen.join(" ") + " De opgeslagen methode blijft behouden.";
+    console.log("  " + detail);
+    return { id: bron.id, uitkomst: "overgeslagen", detail };
+  }
+
+  // Een generieke feed zou de besluitdatums en reeksen verliezen.
+  if (bron.type === "camera") {
+    const reden = "De cameramethode kon niet worden bevestigd. Behoud de besluitverwerking en controleer de feed en de looptijden.";
+    return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, null, gezondheid, reden, aanleiding) };
+  }
+
   const uit = await ontdekBron({
     url: zoekUrlVoor(bron),
     id: bron.id,
@@ -409,6 +424,10 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     uit.bron.ontdekUrl = bron.ontdekUrl;
   }
 
+  if (uit.uitgesteld) {
+    console.log("  " + uit.fout);
+    return { id: bron.id, uitkomst: "overgeslagen", detail: uit.fout };
+  }
   if (!uit.bron) {
     console.log(`  Niets haalde de poort: ${uit.fout}`);
     return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, uit, gezondheid, undefined, aanleiding) };

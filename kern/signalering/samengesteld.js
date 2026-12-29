@@ -27,6 +27,7 @@
 
 "use strict";
 
+const { volledigeGroepen } = require("./groepen");
 const crypto = require("crypto");
 const { tfidfVectoren, cosinus, entiteiten, ENTITEIT_BONUS } = require("./cluster");
 const { controleerBrontrouw } = require("../ai/brontrouw");
@@ -130,30 +131,6 @@ function verzamelStukken({ ruwe = [], records = [], bewijsItems = [], nu = new D
 // 2. Het signaal: groepen van stukken uit verschillende media
 // ---------------------------------------------------------------------------
 
-function spanUren(stukken) {
-  const t = stukken.map((s) => tijdVan(s.datum));
-  return (Math.max(...t) - Math.min(...t)) / UUR_MS;
-}
-
-// Past een groep niet in 72 uur, dan blijft het venster over dat de meeste verschillende media heeft
-// (bij gelijkspel het venster met de meeste stukken, dan het nieuwste).
-function besteVenster(stukken) {
-  if (spanUren(stukken) <= VENSTER_UREN) return stukken;
-  let beste = null;
-  for (const anker of stukken) {
-    const begin = tijdVan(anker.datum);
-    const lid = stukken.filter((s) => {
-      const t = tijdVan(s.datum);
-      return t >= begin && t <= begin + VENSTER_UREN * UUR_MS;
-    });
-    const score = [new Set(lid.map((s) => s.bronId)).size, lid.length, begin];
-    if (!beste || score[0] > beste.score[0] || (score[0] === beste.score[0] && (score[1] > beste.score[1] || (score[1] === beste.score[1] && score[2] > beste.score[2])))) {
-      beste = { lid, score };
-    }
-  }
-  return beste.lid;
-}
-
 /**
  * @returns {{ groepen: object[][], paren: number }} groepen van minstens twee verschillende media,
  *   elke groep oplopend op datum, alle stukken binnen 72 uur van elkaar.
@@ -162,9 +139,7 @@ function vindGroepen(stukken, { drempel = SIM_DREMPEL } = {}) {
   const docs = stukken.map((s) => `${s.titel} ${s.titel} ${s.tekst}`);
   const vectoren = tfidfVectoren(docs);
   const ents = stukken.map((s) => entiteiten({ kop: s.titel, tekst: s.tekst }));
-  const ouder = stukken.map((_, i) => i);
-  const vind = (i) => (ouder[i] === i ? i : (ouder[i] = vind(ouder[i])));
-  let paren = 0;
+  const matches = [];
   for (let i = 0; i < stukken.length; i++) {
     for (let j = i + 1; j < stukken.length; j++) {
       const a = stukken[i];
@@ -179,31 +154,16 @@ function vindGroepen(stukken, { drempel = SIM_DREMPEL } = {}) {
         }
       }
       if (sim < drempel) continue;
-      paren++;
-      const ra = vind(i);
-      const rb = vind(j);
-      if (ra !== rb) ouder[Math.max(ra, rb)] = Math.min(ra, rb);
+      matches.push({ i, j, sim });
     }
   }
-  const perWortel = new Map();
-  stukken.forEach((s, i) => {
-    const w = vind(i);
-    if (!perWortel.has(w)) perWortel.set(w, []);
-    perWortel.get(w).push(s);
-  });
   const groepen = [];
-  for (const leden of perWortel.values()) {
-    if (leden.length < 2) continue;
-    let g = besteVenster(leden);
-    if (g.length > MAX_STUKKEN) {
-      // per medium de eerste twee, dan de oudste MAX_STUKKEN
-      const teller = {};
-      g = g.filter((s) => (teller[s.bronId] = (teller[s.bronId] || 0) + 1) <= 2).slice(0, MAX_STUKKEN);
-    }
-    if (new Set(g.map((s) => s.bronId)).size < 2) continue;
-    groepen.push(g.sort((a, b) => tijdVan(a.datum) - tijdVan(b.datum)));
+  for (const indices of volledigeGroepen(stukken.length, matches)) {
+    const leden = indices.map(i => stukken[i]);
+    // Elk paar heeft al een ander medium en ligt binnen de tijdgrens.
+    groepen.push(leden.sort((a, b) => tijdVan(a.datum) - tijdVan(b.datum)).slice(0, MAX_STUKKEN));
   }
-  return { groepen, paren };
+  return { groepen, paren: matches.length };
 }
 
 function handtekening(groep) {
@@ -376,6 +336,11 @@ async function draaiSamengesteld(o) {
   const staat = { ...leegStaat(), ...object(o.staat), items: { ...object(o.staat && o.staat.items) }, afgewezen: { ...object(o.staat && o.staat.afgewezen) } };
   const stats = { stukken: 0, groepen: 0, nieuw: 0, bijgewerkt: 0, ongewijzigd: 0, afgewezenEerder: 0, aiGevraagd: 0, aiNee: 0, afgekeurd: 0, uitgesteld: 0, geenAI: 0 };
   const kandidaten = [];
+  function bewaarFout(k, reden, status = null) {
+    const id = k.bestaand?.id || "s-" + korteId(k.groep[0].url);
+    const fout = { op: nu.toISOString(), id, reden, status: Number(status) || null };
+    staat.fouten = [...(Array.isArray(staat.fouten) ? staat.fouten : []), fout].slice(-30);
+  }
 
   const stukken = verzamelStukken({ ruwe: o.ruwe, records: o.records, bewijsItems: o.bewijsItems, nu });
   stats.stukken = stukken.length;
@@ -427,6 +392,7 @@ async function draaiSamengesteld(o) {
       stats.aiGevraagd++;
       antwoord = await o.vraagAI(bouwPrompt(groep));
     } catch (fout) {
+      bewaarFout(k, fout?.status === 429 ? "quotum" : "aanroep-mislukt", fout?.status);
       if (fout && fout.status === 429) {
         stats.uitgesteld = teDoen.length - gedaan + 1;
         stats.quotum = true;
@@ -436,7 +402,13 @@ async function draaiSamengesteld(o) {
       continue;
     }
     const u = antwoord && antwoord.data;
-    if (!u || u.zelfdeNieuwsfeit !== true || u.publiceren !== true) {
+    if (typeof u?.zelfdeNieuwsfeit !== "boolean" || (u.zelfdeNieuwsfeit && typeof u.publiceren !== "boolean")) {
+      stats.fouten = (stats.fouten || 0) + 1;
+      bewaarFout(k, "beslissing-ontbreekt");
+      stats.ongeldigAntwoord = (stats.ongeldigAntwoord || 0) + 1;
+      continue;
+    }
+    if (!u.zelfdeNieuwsfeit || !u.publiceren) {
       staat.afgewezen[k.sleutel] = { op: nu.toISOString(), permanent: true, reden: spatie(u && u.reden).slice(0, 200) || "ai-nee", koppen: groep.map((s) => s.titel) };
       stats.aiNee++;
       continue;
@@ -515,7 +487,7 @@ function aantalWoorden(t) {
 function maakRecord(it, { standaardTag = "ALG" } = {}) {
   const versie = it.versie || 1;
   const groepId = it.id;
-  const tijd = versie > 1 ? it.bijgewerktOp : it.aangemaaktOp;
+  const tijd = it.aangemaaktOp || it.eerste || it.bijgewerktOp;
   return {
     id: `${groepId}-v${versie}`,
     groepId,
@@ -528,6 +500,7 @@ function maakRecord(it, { standaardTag = "ALG" } = {}) {
     herkomst: "signaal",
     prio: 3,
     tijd,
+    ...(versie > 1 ? { bijgewerktOp: it.bijgewerktOp } : {}),
     heeftTijd: true,
     woorden: aantalWoorden(it.tekst),
     afgekapt: false,

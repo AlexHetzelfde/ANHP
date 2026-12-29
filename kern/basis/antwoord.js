@@ -1,0 +1,117 @@
+// Beperk de meting tot één lijstaanvraag. Geen antwoordinhoud, cookies of query in de melding.
+const { AsyncLocalStorage } = require("node:async_hooks");
+const meting = new AsyncLocalStorage();
+
+function noteerAntwoord(response) {
+  const info = meting.getStore();
+  if (!info) return;
+  info.status = response.status;
+  // Age beschrijft het HTTP-antwoord, niet de leeftijd van een publicatie.
+  const age = response.headers?.get?.("age");
+  if (/^[0-9]{1,10}$/.test(age)) info.cacheLeeftijdSec = Number(age);
+  const type = response.headers?.get?.("content-type")?.split(";")[0].trim().toLowerCase();
+  if (/^[a-z0-9.+-]+\/[a-z0-9.+-]{1,60}$/.test(type)) info.type = type;
+}
+
+// Ontdekking leest hetzelfde antwoord eerst voor de feedherkenning en daarna
+// voor de brontest. Bewaar alleen de reeds gefilterde meting bij die tekst.
+async function metResponsCache(cache, sleutel, ophalen) {
+  let antwoord = cache.get(sleutel);
+  if (!antwoord) {
+    const info = {};
+    const tekst = await meting.run(info, ophalen);
+    antwoord = { tekst, info };
+    cache.set(sleutel, antwoord);
+  }
+  const doel = meting.getStore();
+  if (doel) Object.assign(doel, antwoord.info);
+  return antwoord.tekst;
+}
+
+function antwoordvorm(tekst) {
+  const begin = tekst.trimStart().slice(0, 2048);
+  return !begin ? "leeg" : /<!doctype html|<html\b|<head\b/i.test(begin) ? "HTML"
+    : /^[\[{]/.test(begin) ? "JSON-achtig" : begin.startsWith("<") ? "XML-achtig" : "overige tekst";
+}
+
+// Sommige domeinen antwoorden met HTTP 200 en een laadscherm. Alleen de
+// combinatie van een wachttitel en loader telt, nooit losse tekst in een artikel.
+function wachtpagina(tekst) {
+  return /<title\b[^>]*>\s*even geduld(?:…|\.{3}|&hellip;)?\s*(?:loader\s*)?<\/title>/i.test(tekst) &&
+    /<title\b[^>]*>[^<]*loader\s*<\/title>/i.test(tekst) &&
+    !/<(?:article|main|rss|feed)\b/i.test(tekst);
+}
+
+function beschrijf(tekst, info = {}) {
+  const begin = tekst.trimStart().slice(0, 2048);
+  const vorm = antwoordvorm(tekst);
+  // Alleen vaste signalen opslaan. Een script of een 202 op zich bewijst geen blokkade.
+  const signaal = vorm !== "HTML" ? null
+    : wachtpagina(tekst) ? "wachtpagina"
+    : /<title[^>]*>[^<]*(?:captcha|security verifications?\s*<\/title>|checking your browser|verifying you are human|bot verification)/i.test(begin) ? "controlepagina"
+    : /<title[^>]*>[^<]*(?:service unavailable|gateway timeout|bad gateway)/i.test(begin) ? "storingspagina"
+    : /<meta[^>]*http-equiv=["']?refresh/i.test(begin) ? "HTML-doorverwijzing"
+    : null;
+  return [info.status && "HTTP " + info.status, info.type, vorm, Buffer.byteLength(tekst) + " bytes", signaal].filter(Boolean).join(", ");
+}
+
+function heeftControleSignaal(tekst) {
+  return wachtpagina(tekst) || /<title[^>]*>\s*security verifications?\s*<\/title>|captcha|cf-chl-|anubis|checking your browser|bot verification|verifying you are human|access denied|enable javascript and cookies/i.test(tekst);
+}
+
+// Een gewoon nieuwsartikel kan een captcha bij een reactieformulier hebben.
+// Zwakke signalen tellen pas mee als er geen tekst en geen alinea is gevonden.
+function controleerArtikel(html, resultaat) {
+  if (!html || antwoordvorm(html) !== "HTML") return;
+  if (resultaat?.tekst && /<article\b/i.test(html)) return;
+  const vorm = beschrijf(html);
+  if (vorm.endsWith(", wachtpagina")) throw new Error("Wachtpagina in plaats van artikeltekst.");
+  if (vorm.endsWith(", controlepagina") ||
+      (!resultaat?.tekst && !/<p(?:\s|>)/i.test(html) && heeftControleSignaal(html))) {
+    throw new Error("Mogelijke toegangscontrole in HTML op de artikelpagina (" + vorm + ").");
+  }
+  if (!resultaat?.tekst && vorm.endsWith(", HTML-doorverwijzing")) {
+    throw new Error("HTML-doorverwijzing zonder artikeltekst.");
+  }
+  if (vorm.endsWith(", storingspagina")) throw new Error("Storingspagina in plaats van artikeltekst.");
+}
+
+async function leesLijst(ophalen, verwerken, naam) {
+  const info = {};
+  const tekst = await meting.run(info, ophalen);
+  try {
+    return await verwerken(tekst, info);
+  } catch {
+    // De parser kan een stukje van de invoer in zijn foutmelding opnemen.
+    const melding = beschrijf(tekst, info);
+    const fout = new Error(naam + " (" + melding + ")");
+    // Alleen een onverwacht HTML-document bij een geslaagde HTTP-aanvraag.
+    // Geen opdrachten uit de pagina uitvoeren of een refresh-link volgen.
+    if ([200, 202].includes(info.status) && antwoordvorm(tekst) === "HTML") {
+      if (heeftControleSignaal(tekst)) {
+        fout.controleSignaal = true;
+        fout.message += melding.endsWith(", wachtpagina")
+          ? ". Wachtpagina in plaats van een lijst. Geen reserve geprobeerd."
+          : ". Mogelijke toegangscontrole in HTML. Geen reserve geprobeerd.";
+      } else {
+        fout.onverwachteHtml = true;
+      }
+    }
+    throw fout;
+  }
+}
+
+function controleerLijst(html) {
+  const vorm = beschrijf(html);
+  if (vorm.endsWith(", wachtpagina")) {
+    throw Object.assign(new Error("Wachtpagina in plaats van een lijst (" + vorm + ")."), { controleSignaal: true });
+  }
+  if (vorm.endsWith(", controlepagina") || (vorm.endsWith(", HTML-doorverwijzing") && heeftControleSignaal(html))) {
+    const fout = new Error("Mogelijke toegangscontrole in HTML op de lijstpagina (" + vorm + ").");
+    fout.controleSignaal = true;
+    throw fout;
+  }
+  if (vorm.endsWith(", storingspagina")) throw new Error("Storingspagina in plaats van de nieuwslijst.");
+}
+
+module.exports = { metResponsCache, heeftControleSignaal, controleerLijst, beschrijf, leesLijst, noteerAntwoord, controleerArtikel };

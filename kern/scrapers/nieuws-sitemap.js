@@ -206,12 +206,23 @@ async function scrapeNieuwsSitemap(bron, modus) {
   if (!proef) meldGelezen(bron.id, 0);
   try {
     const { hostname, origin } = new URL(bron.url);
-    const xml = await haalOp(bron.url, 2, aanvraagOpties(false));
-    const index = parseerSitemapIndex(xml, hostname).filter(s => new URL(s.url).origin === origin);
-    if (!index.length) throw new Error("Geen bruikbare sitemap-index");
+    const index = await require("../basis/antwoord").leesLijst(
+      () => haalOp(bron.url, 2, aanvraagOpties(false)),
+      xml => {
+        const links = parseerSitemapIndex(xml, hostname).filter(s => new URL(s.url).origin === origin);
+        if (!links.length) throw new Error("Geen bruikbare sitemap-index");
+        return links;
+      }, "Geen bruikbare sitemap-index"
+    );
     const selectie = kiesSitemaps(index);
     const rijen = new Map();
     let mislukt = false;
+    let eersteFout;
+    function noteerFout(stap, fout) {
+      mislukt = true;
+      if (!eersteFout) eersteFout = { stap, fout };
+      console.error("[" + bron.id + "] " + stap + " mislukt: " + fout.message + oorzaakTekst(fout));
+    }
     for (const sitemap of selectie) {
       try {
         const deel = await haalOp(sitemap.url, 2, aanvraagOpties());
@@ -223,8 +234,7 @@ async function scrapeNieuwsSitemap(bron, modus) {
         }
         console.log("[" + bron.id + "] " + sitemap.url + ": " + geldig.length + " gedateerde nieuwslinks.");
       } catch (fout) {
-        mislukt = true;
-        console.error("[" + bron.id + "] Nieuwssitemap mislukt: " + fout.message + oorzaakTekst(fout));
+        noteerFout("Nieuwssitemap", fout);
       }
     }
     const kandidaten = [...rijen.values()].filter(b => proef || binnenLeeftijdsgrens(b.gepubliceerdOp, 1))
@@ -236,17 +246,23 @@ async function scrapeNieuwsSitemap(bron, modus) {
         if (!bericht) throw new Error("Geen titel of bruikbare tekst voor " + item.url);
         if (proef || binnenLeeftijdsgrens(bericht.gepubliceerdOp, 1)) berichten.push(bericht);
       } catch (fout) {
-        mislukt = true;
-        console.error("[" + bron.id + "] Artikelpagina mislukt: " + fout.message + oorzaakTekst(fout));
+        noteerFout("Artikelpagina", fout);
       }
     }
-    if (proef && mislukt) throw new Error("Onvolledige sitemapsteekproef");
+    if (proef && eersteFout) {
+      const { stap, fout } = eersteFout;
+      const label = require("../basis/ophaalfout").foutLabel(fout);
+      const e = new Error("Onvolledige sitemapsteekproef (" + stap + ", " + label + ")", { cause: fout.cause });
+      e.status = fout.status;
+      e.fase = stap === "Artikelpagina" ? "artikel" : "deelsitemap";
+      throw e;
+    }
     if (!proef && !mislukt) meldGelezen(bron.id, rijen.size);
     console.log("[" + bron.id + "] " + rijen.size + " gelezen, " + berichten.length + (proef ? " voorbeelden." : " binnen het nieuwsvenster."));
     return berichten;
   } catch (fout) {
     if (proef) throw fout;
-    console.error("[" + bron.id + "] Nieuws-sitemap-scraper mislukt: " + fout.message + oorzaakTekst(fout));
+    console.error("[" + bron.id + "] Sitemap-index mislukt: " + fout.message + oorzaakTekst(fout));
     return [];
   }
 }
