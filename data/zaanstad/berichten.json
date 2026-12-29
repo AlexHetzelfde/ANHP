@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-29T07:31:07.347Z",
+  "gegenereerdOp": "2026-12-29T08:01:34.061Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -504,6 +504,45 @@
   ],
   "berichten": [
     {
+      "id": "4291aff06d-v1",
+      "groepId": "4291aff06d",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/vonken-en-vlammen-in-wormerveer-%f0%9f%93%b8/",
+      "kop": "Vonken en vlammen in Wormerveer 📸",
+      "tekst": null,
+      "rubriek": "112",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-28T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 154,
+      "afgekapt": false,
+      "bronId": "DeOrkaan",
+      "bronNaam": "De Orkaan",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-29T08:01:34.061Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
+      "bronTitel": "Vonken en vlammen in Wormerveer 📸",
+      "bronLengte": 929,
+      "checklist": {
+        "gevaar": true,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
+    },
+    {
       "id": "3687d72c9e-v1",
       "groepId": "3687d72c9e",
       "versie": 1,
@@ -511,7 +550,7 @@
       "kop": "Gunay groeit groter naar ‘Café Restaurant’",
       "tekst": null,
       "rubriek": "BED",
-      "tagBron": "trefwoord",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-28T23:00:00.000Z",
@@ -521,15 +560,15 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-29T07:31:07.347Z",
-      "gecontroleerdOp": "2026-12-29T07:31:07.347Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Gunay groeit groter naar ‘Café Restaurant’",
       "bronLengte": 1520,
       "checklist": {
         "gevaar": false,
         "evacuatieOfNlAlert": false,
-        "gewondenOfDoden": true,
+        "gewondenOfDoden": false,
         "bestuurlijkeCrisis": false,
         "besluitMetGrootGevolg": false,
         "tijdkritisch": false,
@@ -538,8 +577,24 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
-      "alleenAgenda": true
+      "checklistBron": "ai",
+      "alleenAgenda": true,
+      "tagVersie": 2,
+      "analyse": true,
+      "agendapunten": [
+        {
+          "titel": "Opening Gunay Restaurant & Café",
+          "dag": "2027-03-18",
+          "start": null,
+          "eind": null,
+          "plaats": null,
+          "zekerheid": "letterlijk"
+        }
+      ],
+      "agendapuntenBron": "ai",
+      "agendaIds": [
+        "a8fd74ac84"
+      ]
     },
     {
       "id": "8ccf9b1aa9-v1",
@@ -587,7 +642,7 @@
       "kop": "Scooter te water bij Westerwindpad in Zaandam",
       "tekst": null,
       "rubriek": "112",
-      "tagBron": "trefwoord",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-28T23:00:00.000Z",
@@ -597,13 +652,13 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-29T06:31:42.792Z",
-      "gecontroleerdOp": "2026-12-29T07:31:07.347Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Scooter te water bij Westerwindpad in Zaandam",
       "bronLengte": 974,
       "checklist": {
-        "gevaar": false,
+        "gevaar": true,
         "evacuatieOfNlAlert": false,
         "gewondenOfDoden": false,
         "bestuurlijkeCrisis": false,
@@ -614,9 +669,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "s-2346ce61c0-v1",
@@ -755,8 +811,8 @@
       "url": "https://www.deorkaan.nl/de-eerste-seizoenshelft-%e2%9a%bd%ef%b8%8f-de-zaanse-clubs-langs-de-meetlat/",
       "kop": "De eerste seizoenshelft ⚽️ de Zaanse clubs langs de meetlat",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "SPO",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-27T23:00:00.000Z",
@@ -766,9 +822,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-29T00:01:04.168Z",
-      "gecontroleerdOp": "2026-12-29T07:31:07.347Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "De eerste seizoenshelft ⚽️ de Zaanse clubs langs de meetlat",
       "bronLengte": 1268,
       "checklist": {
@@ -783,9 +839,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "c6c1088759-v1",
@@ -794,8 +851,8 @@
       "url": "https://www.deorkaan.nl/decemberhuisjes-kijken-10-een-boom-zonder-naalden/",
       "kop": "Decemberhuisjes kijken #10: Een boom zonder naalden",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "CUL",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-27T23:00:00.000Z",
@@ -805,9 +862,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-28T17:31:10.300Z",
-      "gecontroleerdOp": "2026-12-29T07:31:07.347Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Decemberhuisjes kijken #10: Een boom zonder naalden",
       "bronLengte": 547,
       "checklist": {
@@ -822,9 +879,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "e00998e227-v1",
@@ -834,7 +892,7 @@
       "kop": "De Zaansche Molen neemt De Kat over en zoekt vrijwilligers",
       "tekst": null,
       "rubriek": "CUL",
-      "tagBron": "trefwoord",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-27T23:00:00.000Z",
@@ -844,9 +902,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-28T16:38:24.520Z",
-      "gecontroleerdOp": "2026-12-29T07:31:07.347Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "De Zaansche Molen neemt De Kat over en zoekt vrijwilligers",
       "bronLengte": 3422,
       "checklist": {
@@ -861,9 +919,24 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true,
+      "agendapunten": [
+        {
+          "titel": "Informatieavond over vrijwilligerswerk bij molen De Kat",
+          "dag": "2027-01-11",
+          "start": "2027-01-11T18:30:00.000Z",
+          "eind": null,
+          "plaats": "filmzaal van houtzaagmolen Het Jonge Schaap op de Zaanse Schans",
+          "zekerheid": "afgeleid"
+        }
+      ],
+      "agendapuntenBron": "ai",
+      "agendaIds": [
+        "1e0f58cba8"
+      ]
     },
     {
       "id": "f6e2accfc2-v1",
@@ -872,8 +945,8 @@
       "url": "https://www.deorkaan.nl/zaans-voor-t-hekje-een-rustig-weekje-2/",
       "kop": "Zaans voor ’t hekje: een rustig weekje",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "REC",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-27T23:00:00.000Z",
@@ -883,9 +956,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-28T15:31:08.852Z",
-      "gecontroleerdOp": "2026-12-29T07:31:07.347Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Zaans voor ’t hekje: een rustig weekje",
       "bronLengte": 2679,
       "checklist": {
@@ -900,9 +973,10 @@
         "banen": null,
         "inRegio": true
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "7da593f347-v1",
@@ -911,8 +985,8 @@
       "url": "https://www.deorkaan.nl/op-bezoek-bij-leviaan-upcycle-%f0%9f%8e%99%ef%b8%8f/",
       "kop": "Op bezoek bij Leviaan Upcycle 🎙️",
       "tekst": null,
-      "rubriek": "ALG",
-      "tagBron": "geen",
+      "rubriek": "CUL",
+      "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-27T23:00:00.000Z",
@@ -922,9 +996,9 @@
       "bronId": "DeOrkaan",
       "bronNaam": "De Orkaan",
       "ai": false,
-      "controle": null,
+      "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-28T14:31:25.488Z",
-      "gecontroleerdOp": "2026-12-29T07:31:07.347Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Op bezoek bij Leviaan Upcycle 🎙️",
       "bronLengte": 1736,
       "checklist": {
@@ -939,9 +1013,10 @@
         "banen": null,
         "inRegio": false
       },
-      "checklistBron": "patroon",
+      "checklistBron": "ai",
       "alleenAgenda": true,
-      "tagVersie": 2
+      "tagVersie": 2,
+      "analyse": true
     },
     {
       "id": "4ff0de963b-v1",
@@ -1003,7 +1078,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-28T12:01:52.778Z",
-      "gecontroleerdOp": "2026-12-29T06:01:26.634Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "De Orkaan in 2 minuten: 28 december 🎧",
       "bronLengte": 385,
       "checklist": {
@@ -1163,7 +1238,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-28T09:01:11.625Z",
-      "gecontroleerdOp": "2026-12-29T06:01:26.634Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Re-integratieverordening Participatiewet Zaanstad 2027",
       "bronLengte": 5981,
       "checklist": {
@@ -1205,7 +1280,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-28T09:01:11.625Z",
-      "gecontroleerdOp": "2026-12-29T06:01:26.634Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Melding graven bodem - Nabij Rosmolenstraat 13 Zaandam , 7 meter richting noordoosten",
       "bronLengte": 430,
       "checklist": {
@@ -1249,7 +1324,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-28T09:01:11.625Z",
-      "gecontroleerdOp": "2026-12-29T06:01:26.634Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Melding graven bodem - Nabij C.Th. Kamphuijsstraat 2, Zaandam, 4 meter richting noordwesten",
       "bronLengte": 428,
       "checklist": {
@@ -1290,7 +1365,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-28T09:01:11.625Z",
-      "gecontroleerdOp": "2026-12-29T06:01:26.634Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Melding graven bodem - Nabij Daam Schijfweg 5 Zaandam , 90 meter richting oosten",
       "bronLengte": 429,
       "checklist": {
@@ -1331,7 +1406,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-28T09:01:11.625Z",
-      "gecontroleerdOp": "2026-12-29T06:01:26.634Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Verordening tot intrekken Verordening Tegenprestatie Participatiewet Zaanstad 2015",
       "bronLengte": 504,
       "checklist": {
@@ -1373,7 +1448,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-28T09:01:11.625Z",
-      "gecontroleerdOp": "2026-12-29T06:01:26.634Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Re-integratieverordening Participatiewet Zaanstad 2025",
       "bronLengte": 6000,
       "checklist": {
@@ -1415,7 +1490,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-28T09:01:11.625Z",
-      "gecontroleerdOp": "2026-12-29T06:01:26.634Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Melding saneren bodem - Nabij Rosmolenstraat 13 Zaandam , 7 meter richting noordoosten",
       "bronLengte": 431,
       "checklist": {
@@ -1459,7 +1534,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-28T09:01:11.625Z",
-      "gecontroleerdOp": "2026-12-29T06:01:26.634Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Melding toepassen grond en baggerspecie - Nabij Stationsstraat 33 Koog aan de Zaan , 14 meter richting zuiden",
       "bronLengte": 481,
       "checklist": {
@@ -1500,7 +1575,7 @@
       "ai": true,
       "controle": "cijfers-ok",
       "eerstGezienOp": "2026-12-28T09:01:11.625Z",
-      "gecontroleerdOp": "2026-12-29T06:01:26.634Z",
+      "gecontroleerdOp": "2026-12-29T08:01:34.061Z",
       "bronTitel": "Besluit vaststellen maatwerkvoorschriften voor het afwijken van de geldende geluidsbepalingen - Aris van Broekweg 18, Zaandam - Uitvoeren activiteiten in het kader van bedrijfsvoering - Machinefabriek",
       "bronLengte": 2920,
       "checklist": {
@@ -6859,96 +6934,6 @@
         "eerste": "2026-12-18T23:00:00.000Z",
         "laatste": "2026-12-21T11:30:00.000Z",
         "model": "gemini-3.6-flash"
-      }
-    },
-    {
-      "id": "s-f19f6929e7-v1",
-      "groepId": "s-f19f6929e7",
-      "versie": 1,
-      "url": "https://www.deorkaan.nl/opnieuw-bakwagen-klem-onder-anton-de-kombrug/",
-      "kop": "Voertuig rijdt zich klem onder Anton de Kombrug in Zaandam",
-      "tekst": "Een bestuurder heeft maandagmiddag een voertuig klemgereden onder de Anton de Kombrug aan de Laan der Vrijheid in Zaandam. De maximale doorrijhoogte is daar 2,70 meter.\n\nHet voertuig liep zware schade op. Een bergingsbedrijf heeft de banden laten leeglopen om de wagen onder de brug vandaan te halen.",
-      "rubriek": "ALG",
-      "tagBron": "ai",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-22T08:00:52.387Z",
-      "heeftTijd": true,
-      "woorden": 48,
-      "afgekapt": false,
-      "bronId": "samengesteld",
-      "bronNaam": "Samengesteld nieuws",
-      "ai": true,
-      "controle": "samengesteld-ok",
-      "eerstGezienOp": "2026-12-22T08:00:52.387Z",
-      "gecontroleerdOp": "2026-12-22T08:00:52.387Z",
-      "bronTitel": "Voertuig rijdt zich klem onder Anton de Kombrug in Zaandam",
-      "bronLengte": 300,
-      "samengesteld": {
-        "bronnen": [
-          {
-            "bronId": "DeOrkaan",
-            "bronNaam": "De Orkaan",
-            "url": "https://www.deorkaan.nl/opnieuw-bakwagen-klem-onder-anton-de-kombrug/",
-            "titel": "Opnieuw bakwagen klem onder Anton de Kombrug",
-            "datum": "2026-12-20T23:00:00.000Z"
-          },
-          {
-            "bronId": "zaansactueel",
-            "bronNaam": "zaansactueel",
-            "url": "https://zaansactueel.nl/nieuws/bestelbus-rijdt-zich-klem-onder-anton-de-kombrug-in-zaandam/",
-            "titel": "Bestelbus rijdt zich klem onder Anton de Kombrug in Zaandam (video)",
-            "datum": "2026-12-21T16:41:23.000Z"
-          }
-        ],
-        "eerste": "2026-12-20T23:00:00.000Z",
-        "laatste": "2026-12-21T16:41:23.000Z",
-        "model": "gemini-3.8-flash"
-      }
-    },
-    {
-      "id": "s-70fd64c91c-v1",
-      "groepId": "s-70fd64c91c",
-      "versie": 1,
-      "url": "https://zaanstad.nieuws.nl/bedrijvigheid/zuiver-vanaf-midden-februari-zuiver-interior-collective",
-      "kop": "Westzaans interieurbedrijf Zuiver gaat verder als Zuiver Interior Collective",
-      "tekst": "Het in Westzaan gevestigde interieurbedrijf Zuiver voegt vanaf 15 februari de merken Zuiver, Dutchbone en Bold Monkey samen tot Zuiver Interior Collective. Het bedrijf wil daarmee zorgen voor meer eenvoud, focus en slagkracht richting dealers en consumenten.\n\nDe huidige labels gaan op in drie stijlwerelden genaamd Timeless, Vintage en Bold. De organisatie gebruikt de komende weken om de overgang achter de schermen voor te bereiden. Zuiver bestaat sinds 1998.",
-      "rubriek": "ALG",
-      "tagBron": "ai",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-22T08:00:52.387Z",
-      "heeftTijd": true,
-      "woorden": 69,
-      "afgekapt": false,
-      "bronId": "samengesteld",
-      "bronNaam": "Samengesteld nieuws",
-      "ai": true,
-      "controle": "samengesteld-ok",
-      "eerstGezienOp": "2026-12-22T08:00:52.387Z",
-      "gecontroleerdOp": "2026-12-22T08:00:52.387Z",
-      "bronTitel": "Westzaans interieurbedrijf Zuiver gaat verder als Zuiver Interior Collective",
-      "bronLengte": 462,
-      "samengesteld": {
-        "bronnen": [
-          {
-            "bronId": "zaanstad-nieuws",
-            "bronNaam": "Zaanstad Nieuws",
-            "url": "https://zaanstad.nieuws.nl/bedrijvigheid/zuiver-vanaf-midden-februari-zuiver-interior-collective",
-            "titel": "Zuiver vanaf midden februari Zuiver Interior Collective",
-            "datum": "2026-12-21T14:30:00.000Z"
-          },
-          {
-            "bronId": "regiozaanstad",
-            "bronNaam": "regiozaanstad",
-            "url": "https://regiozaanstad.nl/zuiver-interior-collective-westzaan/",
-            "titel": "Zuiver gaat verder als Zuiver Interior Collective",
-            "datum": "2026-12-21T15:00:53.000Z"
-          }
-        ],
-        "eerste": "2026-12-21T14:30:00.000Z",
-        "laatste": "2026-12-21T15:00:53.000Z",
-        "model": "gemini-3.8-flash"
       }
     },
     {
