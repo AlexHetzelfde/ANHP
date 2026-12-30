@@ -28,8 +28,8 @@ test("herstelt alleen ingebedde HTML en behoudt drie aparte artikelen", async ()
   assert.equal(verslag.rssHersteld(b.id),false);
 });
 test("weigert afgebroken XML en dubbelzinnige veldgrenzen", async () => {
-  for (const fout of [xml.slice(0,-12),xml.replace("</description>",""),xml.replace("</item>",""),xml.replace("<br>","<guid>nieuw</guid><br>"),xml.replace("</title>","</link>")]) {
-    await assert.rejects(parseerRssTekst(fout,b));
+  for (const [nr,fout] of [xml.slice(0,-12),xml.replace("</description>",""),xml.replace("</item>",""),xml.replace("<br>","<guid>nieuw</guid><br>"),xml.replace("</title>","</link>")].entries()) {
+    await assert.rejects(parseerRssTekst(fout,b), "Defecte variant " + nr);
   }
 });
 test("ontdekken en automatisch controleren gebruiken dezelfde herstelde feed", async t=>{

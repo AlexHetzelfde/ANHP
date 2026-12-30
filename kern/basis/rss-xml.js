@@ -44,7 +44,7 @@ function isoleerHtml(xml) {
     }
     veld = null;
   }
-  if (!einde || item || veld || !aantal) return null;
+  if (!einde || item || veld || !aantal || !/<\/channel>\s*<\/rss>\s*$/.test(xml)) return null;
   delen.push(xml.slice(einde));
   return { xml: delen.join(""), aantal };
 }
