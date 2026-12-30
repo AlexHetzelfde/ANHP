@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-30T07:31:30.962Z",
+  "gegenereerdOp": "2026-12-30T08:01:45.447Z",
   "alertModus": "aan",
   "bronnen": {
     "nh-actueel": {
@@ -502,16 +502,16 @@
       }
     },
     "vervoerregio-overzichten": {
-      "laatsteScrape": "2026-12-30T07:31:30.962Z",
+      "laatsteScrape": "2026-12-30T08:01:45.447Z",
       "gevonden": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T07:31:30.962Z",
+        "laatstePoging": "2026-12-30T08:01:45.447Z",
         "uitkomst": "lijst-gelezen-geen-resultaten",
         "ruweBerichten": 0,
         "lijstRijen": 10,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52703481042",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52707731543",
         "verwerking": {
           "opgehaald": 0,
           "uniekNaSamenvoegen": 0,
@@ -531,7 +531,7 @@
       },
       "meldtLijst": true,
       "gezien": 10,
-      "laatsteLijstGelezen": "2026-12-30T07:31:30.962Z",
+      "laatsteLijstGelezen": "2026-12-30T08:01:45.447Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteSucces": "2026-12-25T22:00:56.588Z",
       "laatsteBericht": {
@@ -539,19 +539,19 @@
         "url": "https://vervoerregio.bestuurlijkeinformatie.nl/Reports/Item/6d63c9a8-46ea-4bd7-b861-310bf0ded3fb",
         "tijd": "2026-12-17T23:00:00.000Z"
       },
-      "opeenvolgendLeeg": 150,
+      "opeenvolgendLeeg": 151,
       "opeenvolgendFout": 0
     },
     "stroomstoringkaart": {
-      "laatsteScrape": "2026-12-30T07:31:30.962Z",
+      "laatsteScrape": "2026-12-30T08:01:45.447Z",
       "gevonden": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T07:31:30.962Z",
+        "laatstePoging": "2026-12-30T08:01:45.447Z",
         "uitkomst": "geen-resultaten",
         "ruweBerichten": 0,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52703481042",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52707731543",
         "verwerking": {
           "opgehaald": 0,
           "uniekNaSamenvoegen": 0,
@@ -575,7 +575,7 @@
         "url": "https://www.stroomstoringkaart.nl/storing/2026/oosthuizen-2026-12-29-74c1e8",
         "tijd": "2026-12-29T07:30:00.000Z"
       },
-      "opeenvolgendLeeg": 28,
+      "opeenvolgendLeeg": 29,
       "opeenvolgendFout": 0
     },
     "noordholland-bestuurlijkeinformatie-reports": {
@@ -986,7 +986,7 @@
       "opeenvolgendFout": 0
     },
     "vng-nieuws": {
-      "laatsteScrape": "2026-12-30T07:01:06.107Z",
+      "laatsteScrape": "2026-12-30T08:01:21.556Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-22T16:00:53.642Z",
@@ -1032,14 +1032,14 @@
       },
       "gevonden": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T07:01:06.107Z",
+        "laatstePoging": "2026-12-30T08:01:21.556Z",
         "uitkomst": "scrape-fout",
         "ruweBerichten": 0,
         "pogingen": 1,
         "meldingen": [
-          "Scrapen mislukt na 0.5s: Ongeldige RSS- of Atom-feed (HTTP 200, application/rss+xml, XML-achtig, 17117 bytes)"
+          "Scrapen mislukt na 0.6s: Ongeldige RSS- of Atom-feed (HTTP 200, application/rss+xml, XML-achtig, 17117 bytes)"
         ],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52699228860",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52707731543",
         "verwerking": {
           "opgehaald": 0,
           "uniekNaSamenvoegen": 0,
@@ -1063,12 +1063,12 @@
         "url": "https://vng.nl/nieuws/eerste-versie-van-de-verzuimnormberekenaar-voor-gemeenten",
         "tijd": "2026-12-23T14:47:50.000Z"
       },
-      "opeenvolgendLeeg": 51,
-      "opeenvolgendFout": 3,
+      "opeenvolgendLeeg": 52,
+      "opeenvolgendFout": 4,
       "laatsteFout": {
-        "tijd": "2026-12-30T07:02:40.915Z",
+        "tijd": "2026-12-30T08:01:45.447Z",
         "bericht": "Ongeldige RSS- of Atom-feed (HTTP 200, application/rss+xml, XML-achtig, 17117 bytes)",
-        "duurSec": 0.5
+        "duurSec": 0.6
       }
     },
     "vrk-nieuws": {
@@ -1134,15 +1134,18 @@
   },
   "bronnenZonderRubriek": [],
   "gemini": {
-    "dag": "2026-12-29",
-    "gebruikt": 4,
+    "dag": "2026-12-30",
+    "gebruikt": 0,
     "wachtTot": null,
+    "wachtPerKlasse": {
+      "licht": null,
+      "zwaar": null
+    },
+    "fouten": [],
     "modellen": {
       "gemini-3.5-flash-lite": {
-        "gebruikt": 4,
-        "wachtTot": null,
-        "tokensIn": 3491,
-        "tokensUit": 287
+        "gebruikt": 0,
+        "wachtTot": null
       },
       "gemini-3.1-flash-lite": {
         "gebruikt": 0,
@@ -1162,14 +1165,7 @@
       }
     },
     "aliassen": {},
-    "dagcap": 26,
-    "runcap": 25,
-    "verzoekenDezeRun": 0,
-    "wachtPerKlasse": {
-      "licht": null,
-      "zwaar": null
-    },
-    "fouten": []
+    "verzoekenDezeRun": 0
   },
   "clusterBeslissingen": {},
   "kwaliteit": {
@@ -1417,7 +1413,7 @@
     },
     "alerts": 0,
     "officieleBronnen": {
-      "rechtspraakIndex": 349,
+      "rechtspraakIndex": 351,
       "rechtspraakNieuw": 2,
       "rechtspraakVerwerkt": 2,
       "rechtspraakOudGenegeerd": 2,
