@@ -16,7 +16,8 @@ async function onderzoek(bron, m) {
     const doc=load(t);
     m.titels=doc("title").toArray().map(el=>doc(el).text().trim().match(/even geduld|just a moment|loader|please wait|loading|moment geduld|momentje|wachten|checking|verification|controle|bezig/ig));
     m.elementen=["svg","main","article","p","form","script","a"].map(tag=>doc(tag).length);
-    const tags=load(t)("*").toArray().map(e=>e.name).join("/");
+    const tags=doc("*").toArray().map(e=>e.name).join("/");
+    if (m.titels.some(v=>v?.includes("Loader"))) m.opbouw=tags.slice(0,200);
     m.structuur=createHash("sha256").update(tags).digest("hex").slice(0,16);
   }
   controleerLijst(t);
@@ -43,10 +44,10 @@ async function onderzoek(bron, m) {
   m.bruikbaar=items.filter(i=>i.titel&&i.url&&i.gepubliceerdOp).length;
   m.tekst=items.map(i=>i.samenvatting.length);
   m.hersteld=require("../basis/leesverslag").rssHersteld(bron.id);
-  if(m.hersteld) m.paden=items.map(i=>new URL(i.url).pathname);
+  if(m.hersteld) m.metFoto=items.filter(i=>i.foto).length;
 }
 (async()=>{
-  for (const id of ["vng-nieuws","wormerveer-heeft-meer","zaanserfgoed-nieuws","zaanstad-christenunie-nieuws","archief-zaanstad-nieuws","de-zeskanter"]) {
+  for (const id of ["vng-nieuws","wormerveer-heeft-meer","zaanserfgoed-nieuws","zaanstad-christenunie-nieuws","archief-zaanstad-nieuws","de-zeskanter","regiozaanstad","de-lorzie","de-pelikaan","fronik-buurtboerderij"]) {
     const map=id==="vng-nieuws"?"_regio":"zaanstad";
     const {scraper}=require("../../gemeenten/"+map+"/bronnen/"+id+".json");
     const start=Date.now(), m={id};

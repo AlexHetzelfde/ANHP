@@ -172,3 +172,26 @@ test("een menselijke controle of laadscherm leidt niet tot automatische vervangi
     assert.equal(aanleidingVoor({[bron.id]:{reden,opeenvolgendFout:12,opeenvolgendGeenBerichten:12}},bron),null);
   }
 });
+
+test("een kale SVG-laadpagina is ook herkenbaar zonder Nederlandse titel", async t => {
+  const { controleerLijst, controleerArtikel } = require("../basis/antwoord");
+  const { testBron }=require("../gereedschap/bron-poort");
+  const { ontdekBron }=require("../gereedschap/bron-ontdekking");
+  const scherm='<html><head><title>Moment</title><script></script></head><body><svg><title>Loader</title></svg><script></script></body></html>';
+  assert.throws(()=>controleerLijst(scherm),/Wachtpagina/);
+  assert.throws(()=>controleerArtikel(scherm,{}),/Wachtpagina/);
+  for(const inhoud of ["<div>"+"Nieuws ".repeat(50)+"</div>","<p>Nieuws</p>","<a href='/nieuws'>Lees verder</a>","<article>Artikel</article>",'<script type="application/ld+json">{}</script>']) {
+    assert.doesNotThrow(()=>controleerLijst(scherm.replace("<body>","<body>"+inhoud)));
+  }
+  const b={id:"proef-loader",url:"https://test-loader.invalid/nieuws",type:"rss"};
+  const fetch=t.mock.method(global,"fetch",async()=>new Response(scherm));
+  for (const type of ["rss","generieke-lijst","wordpress-html"]) {
+    const o=await testBron({...b,type});
+    assert.equal(o.uitgesteld,true);
+    assert.match(o.redenen[0],/Wachtpagina/);
+  }
+  const nieuw=await ontdekBron({...b,vraagGemini:()=>assert.fail()});
+  assert.equal(nieuw.uitgesteld,true);
+  assert.equal(nieuw.bron,null);
+  assert.equal(fetch.mock.callCount(),4);
+});

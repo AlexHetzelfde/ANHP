@@ -50,3 +50,15 @@ test("XML-fout blijft herkenbaar en privé bij toevoegen, ophalen en herstel",as
   assert.equal(r.uitkomst,"overgeslagen");
   assert.match(r.detail,/blijft behouden/);
 });
+
+test("fouten in de omzetting blijven apart van XML en lekken geen broninhoud",async()=>{
+  const {leesLijst}=require("../basis/antwoord");
+  const geheim="vertrouwelijke-brontekst";
+  await assert.rejects(leesLijst(async()=>xml,()=>{throw Object.assign(new Error(geheim),{rssStap:"berichtverwerking",positie:geheim});},"Ongeldige RSS- of Atom-feed"),
+    e=>!e.message.includes(geheim)&&classificeer(e.message).categorie==="rss-verwerking");
+});
+
+test("gelijktijdige geldige en defecte kanalen kunnen elkaar niet beïnvloeden",async()=>{
+  const antwoorden=await Promise.allSettled([xml,xml.replace("</description>",""),xml,feed(item(1,"Los bericht"))].map(t=>parseerRssTekst(t,b)));
+  assert.deepEqual(antwoorden.map(r=>r.status==="fulfilled"?r.value.length:r.reason.rssStap),[3,"XML",3,1]);
+});

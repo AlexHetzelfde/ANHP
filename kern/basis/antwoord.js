@@ -44,12 +44,19 @@ function antwoordvorm(tekst) {
     : /^[\[{]/.test(begin) ? "JSON-achtig" : begin.startsWith("<") ? "XML-achtig" : "overige tekst";
 }
 
-// Sommige domeinen antwoorden met HTTP 200 en een laadscherm. Alleen de
-// combinatie van een wachttitel en loader telt, nooit losse tekst in een artikel.
+// Nooit op bestandsgrootte of het woord "loader" in een artikel afgaan.
+// Dezelfde lege laadpagina komt ook voor met een andere of vertaalde titel.
 function wachtpagina(tekst) {
-  return /<title\b[^>]*>\s*(?:even geduld|een ogenblik geduld|please wait|just a moment)(?:…|\.{3}|&hellip;|&#8230;)?\s*(?:loader\s*)?<\/title>/i.test(tekst) &&
-    /<title\b[^>]*>[^<]*loader\s*<\/title>/i.test(tekst) &&
-    !/<(?:article|main|rss|feed)\b/i.test(tekst);
+  if (!/<title\b[^>]*>[^<]*loader\s*<\/title>/i.test(tekst) ||
+      /<(?:article|main|rss|feed)\b/i.test(tekst)) return false;
+  if (/<title\b[^>]*>\s*(?:even geduld|een ogenblik geduld|please wait|just a moment)(?:…|\.{3}|&hellip;|&#8230;)?\s*(?:loader\s*)?<\/title>/i.test(tekst)) return true;
+  if (!/<svg\b/i.test(tekst) || !/<script\b/i.test(tekst)) return false;
+  const $ = require("cheerio").load(tekst);
+  if (!$("head title").length || $("script").length < 2 ||
+      $("p,a,form,time,h1,h2,h3,ul,ol,table,iframe,[itemprop],[datetime],script[type='application/ld+json']").length) return false;
+  if (!$("svg title").toArray().some(el => /^loader$/i.test($(el).text().trim()))) return false;
+  $("script,style,svg,noscript,template").remove();
+  return $("body").text().replace(/\s+/g, " ").trim().length < 180;
 }
 
 // Een wachtpagina op een vermoedelijk feedadres is geen ontbrekende feed.

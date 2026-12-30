@@ -142,7 +142,8 @@ jobs:
           for(const [id,b] of Object.entries(bronnen)) {
             if(b.type==="rechtspraak-api") console.log("RECHTSPRAAK",id,b.status,b.laatsteScrape,b.gevonden)
           }
-          const wacht = Object.values(bronnen).filter(b=>b.reden?.categorie==="wachtpagina")
+          // Tel uitsluitend bronnen die aan deze proef hebben meegedaan.
+          const wacht = ids.map(id=>bronnen[id]).filter(b=>b.reden?.categorie==="wachtpagina")
           console.log("WACHTPAGINA",wacht.map(b=>b.id),wacht[0]?.diagnostiek?.hostsMetWachtpagina)
           assert.ok(!ids.some(id=>id.startsWith('hhnk-')))
           assert.ok(ids.every(id=>bronnen[id]?.diagnostiek?.actionsRunUrl?.endsWith("/"+process.env.GITHUB_RUN_ID)))
