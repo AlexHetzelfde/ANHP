@@ -43,6 +43,15 @@ async function onderzoek(bron, m) {
   } catch(e) {
     const fout=String(e.message);
     m.fout=/^(?:Invalid character in entity name|Invalid character entity|Unencoded <|Unexpected close tag|Unmatched closing tag|Non-whitespace before first tag|Unclosed root tag|Unexpected end|Invalid attribute name|Invalid tagname|Feed not recognized as RSS|Unquoted attribute value)/.exec(fout)?.[0] || e.name;
+    // Geen ingesloten tekst of URL’s loggen. Alleen de vorm van velden.
+    const blokken=t.match(/<item\b[^>]*>[\s\S]*?<\/item>/ig)||[];
+    m.velden=blokken.map(b=>[...b.matchAll(/<(title|link|guid|pubDate|description|content:encoded)\b[^>]*>([\s\S]*?)<\/\1>/ig)].map(([,naam,v])=>[naam,v.length,/<!\[CDATA\[/.test(v),[...new Set(v.match(/<\/?[\w:-]+/g))].slice(0,24),v.match(/&\w+;/g)?.length]));
+    const rij=t.split("\n")[Number(fout.match(/Line: (\d+)/)?.[1])];
+    if(rij)m.rij=Array.from(rij.matchAll(/<\/?[\w:-]+/g),x=>[x.index,x[0]]).slice(0,42);
+    for(const veld of ["description","content:encoded"]) {
+      const kaal=t.replace(new RegExp("<"+veld+"\\\\b[^>]*>[\\\\s\\\\S]*?</"+veld+">","ig"),"<"+veld+">test</"+veld+">");
+      if(kaal!==t)try {m["zonder-"+veld]=(await parseerRssTekst(kaal,bron)).length;}catch{m["zonder-"+veld]=false;}
+    }
     m.locatie=/Line: \d+\s+Column: \d+/.exec(fout)?.[0];
     m.stap=String(e.stack).split("\n").filter(x=>/^\s+at /.test(x)).slice(0,5).map(x=>x.match(/([\w.-]+\.js:\d+:\d+)/)?.[1]);
   }
