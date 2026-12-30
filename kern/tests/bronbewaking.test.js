@@ -195,3 +195,14 @@ test("een kale SVG-laadpagina is ook herkenbaar zonder Nederlandse titel", async
   assert.equal(nieuw.bron,null);
   assert.equal(fetch.mock.callCount(),4);
 });
+
+test("zonder leesbare lijst of openbare feed blijft een menselijke controle onbewezen",async t=>{
+  const { ontdekBron }=require("../gereedschap/bron-ontdekking");
+  const html='<html><title>Checking if you&#39;re human...</title><link href="/.within.website/x/xess/style.css"></html>';
+  const fetch=t.mock.method(global,"fetch",async()=>new Response(html,{status:403,headers:{"Content-Type":"text/html"}}));
+  const o=await ontdekBron({id:"test-archief",naam:"Archief",url:"https://archief-test.invalid/nieuws",vraagGemini:()=>assert.fail()});
+  assert.equal(o.uitgesteld,true);
+  assert.equal(o.bron,null);
+  assert.match(o.fout,/menselijke controle/);
+  assert.ok(new Set(fetch.mock.calls.map(c=>c.arguments[0])).size<=2);
+});

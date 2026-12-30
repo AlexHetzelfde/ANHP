@@ -180,7 +180,8 @@ async function probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag })
       // Ook op feed-adressen moeten de centrale 401/403-fallbacks kunnen werken. Sommige sites
       // sluiten de nieuwspagina af, maar laten hun RSS-feed alleen met een alternatieve User-Agent lezen.
       tekst = await haalOp(feedUrl, 1, { stil: true });
-    } catch {
+    } catch (fout) {
+      if (fout.blokkade?.soort === "anubis-uitdaging" || fout.blokkade?.stopHerhaling) return null;
       continue;
     }
     if (require("../basis/antwoord").onderbreekFeedzoektocht(tekst)) {
@@ -727,11 +728,6 @@ async function ontdekBronIntern(opties) {
     // De dagelijkse scraper gebruikt alleen een route die eerder expliciet is bewezen en opgeslagen.
     html = await haalOp(url, 3, { firefoxFallback: true, browser: opties.browser || undefined });
   } catch (fout) {
-    if (fout.blokkade?.soort === "anubis-uitdaging") {
-      const reden = fout.blokkade.tekst + ". Broncontrole uitgesteld.";
-      verslag.push({ stap: "pagina-ophalen", kandidaat: url, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0 });
-      return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: reden, uitgesteld: true, blokkade: fout.blokkade };
-    }
     // Bij een bevestigde verbindingsfout helpt het niet om een reeks paden
     // op dezelfde host te raden. Zonder antwoord is ook het brontype onbekend.
     const verbinding = verbindingsfout(fout);
@@ -765,6 +761,13 @@ async function ontdekBronIntern(opties) {
           platform: platformInfo,
           info: [`De pagina ${url} liet zich niet lezen (${blokkade ? blokkade.tekst : fout.message}), maar de feed ${viaFeed.bron.url} wel: de bron gebruikt die.`],
         };
+      }
+
+      // Een openbare feed kan wel leesbaar zijn als de nieuwspagina een
+      // controle toont. Zonder bewezen feed geen generiek recept opslaan.
+      if (blokkade?.soort === "anubis-uitdaging") {
+        return { bron: null, oordeel: null, verslag, platform: platformInfo,
+          fout: blokkade.tekst + ". Broncontrole uitgesteld.", uitgesteld: true, blokkade };
       }
 
       log.log("  Geen ophaalmethode bewezen. De pagina kon niet worden gelezen.");
