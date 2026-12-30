@@ -17,8 +17,21 @@ async function lees(id, url) {
   controleerLijst(html);
   return html;
 }
-async function meet(id, map) {
+async function meet(id, map, feed) {
   const bron = { id, ...require("../../gemeenten/"+map+"/bronnen/"+id+".json").scraper };
+  if (feed) {
+    // De gewone scraper heeft deze feed eerder op deze site aangetroffen.
+    // Lees hem eenmalig, zonder de homepage of artikelpagina’s te bezoeken.
+    const url = new URL(feed, bron.url);
+    if (url.origin !== new URL(bron.url).origin) throw Error("Onverwachte feedhost");
+    const xml = await lees(id, url.href);
+    const $ = load(xml,{xmlMode:true});
+    const items = await parseerRssTekst(xml, {...bron, type:"rss", url:url.href});
+    log(id,{ xml:$("item,entry").length, parser:items.length, metDatum:items.filter(i=>i.gepubliceerdOp).length,
+      nieuwste:items.map(i=>i.gepubliceerdOp).filter(Boolean).sort().at(-1),
+      metTekst:items.filter(i=>i.samenvatting?.length>=100).length });
+    return;
+  }
   const html = await lees(id, bron.url);
   const $ = load(html, { xmlMode:bron.type==="rss" });
   if (bron.type === "rss") {
@@ -38,7 +51,11 @@ async function meet(id, map) {
     duur:verslag.cacheDuur(id), leeftijd:verslag.cacheLeeftijd(id), rooster:verslag.isWeekrooster(id) });
 }
 (async () => {
-  for (const [id,map] of [["stroomstoringkaart","_regio"],["de-zeskanter","zaanstad"],["vng-nieuws","_regio"]]) {
-    try { await meet(id,map); } catch (e) { log(id,{ fout:e.cause?.code || e.message.slice(0,90) }); }
+  const proeven = [
+    ["wormerveer-heeft-meer","zaanstad","/feed/"],
+    ["stroomstoringkaart","_regio"],["de-zeskanter","zaanstad"],["vng-nieuws","_regio"]
+  ];
+  for (const [id,map,feed] of proeven) {
+    try { await meet(id,map,feed); } catch (e) { log(id,{ fout:e.cause?.code || e.message.slice(0,90) }); }
   }
 })();
