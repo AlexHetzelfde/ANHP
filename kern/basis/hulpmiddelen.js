@@ -1158,27 +1158,35 @@ function rssInhoud(item) {
 }
 
 async function parseerRssTekst(tekst, bron) {
-  const feed = await rssParser.parseString(tekst);
-  const items = (feed.items || []).map((item) => {
-    const foto = haalFotoUitRssItem(item);
-    const tekst = rssInhoud(item);
-    return {
-      bronId: bron.id,
-      bronNaam: bron.naam,
-      categorie: bron.categorie,
-      titel: kiesRssTitel(item),
-      url: item.link || "",
-      samenvatting: tekst,
-      ...(tekst.length >= LIJSTTEKST_GENOEG_TEKENS ? { tekstBron: "rss" } : {}),
-      gepubliceerdOp: item.isoDate || item.pubDate || null,
-      ...(foto ? { foto } : {}),
-      opgehaaldOp: new Date().toISOString(),
-    };
-  });
-  if (items.length > 0 && bron && bron.id) {
-    logRssDatums(bron.id, items);
+  const { feed, hersteld } = await require("./rss-xml").leesFeed(rssParser, tekst);
+  try {
+    const items = (feed.items || []).map((item) => {
+      const foto = haalFotoUitRssItem(item);
+      const tekst = rssInhoud(item);
+      return {
+        bronId: bron.id,
+        bronNaam: bron.naam,
+        categorie: bron.categorie,
+        titel: kiesRssTitel(item),
+        url: item.link || "",
+        samenvatting: tekst,
+        ...(tekst.length >= LIJSTTEKST_GENOEG_TEKENS ? { tekstBron: "rss" } : {}),
+        gepubliceerdOp: item.isoDate || item.pubDate || null,
+        ...(foto ? { foto } : {}),
+        opgehaaldOp: new Date().toISOString(),
+      };
+    });
+    if (items.length > 0 && bron && bron.id) {
+      logRssDatums(bron.id, items);
+      if (hersteld) {
+        require("./leesverslag").meldRssHerstel(bron.id);
+        console.log("[" + bron.id + "] RSS: ingesloten HTML geïsoleerd, alle " + items.length + " berichten opnieuw gelezen.");
+      }
+    }
+    return items;
+  } catch {
+    throw Object.assign(new Error("Fout bij het verwerken van RSS-berichten"), { rssStap: "berichtverwerking" });
   }
-  return items;
 }
 
 // ---------------------------------------------------------------------------

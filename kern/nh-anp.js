@@ -859,6 +859,7 @@ async function draaiBinnenRun(deps) {
         laatstePoging: pogingTijd,
         uitkomst,
         ruweBerichten: gevonden,
+        ...(!fout && leesverslag.rssHersteld(bron.id) ? { rssHtmlHersteld: true } : {}),
         ...(bron.type === "rss" && !fout && leesverslag.cacheDuur(bron.id) !== undefined
           ? { cacheDuurSec: leesverslag.cacheDuur(bron.id) } : {}),
         ...(bron.type === "rss" && !fout && leesverslag.cacheLeeftijd(bron.id) !== undefined

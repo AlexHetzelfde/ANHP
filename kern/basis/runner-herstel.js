@@ -101,6 +101,7 @@ function maakRonde(env, invoer) {
         (fout || meldingen.length) ? m.code : null;
       const documenten = items.map(i => [i.url, require("./overheid").documentUrl(i.url)]).filter(([,doc]) => doc);
       return { id: b.id, url: b.url, ...(documenten.length ? {documenten} : {}), tijd: m?.tijd, items, fout, regels: meldingen, herstel,
+        ...(!fout && verslag.rssHersteld(b.id) ? { rssHtmlHersteld: true } : {}),
         ...(!fout && verslag.filterVoor(b.id) ? { filter: verslag.filterVoor(b.id) } : {}),
         ...(herstel ? { verbindingsfouten: m.mislukt, netwerk: m.netwerk, duurMs: m.duurMs } : {}),
         ...(b.type === "rss" && !fout ? { cacheLeeftijdSec: verslag.cacheLeeftijd(b.id), cacheDuurSec: verslag.cacheDuur(b.id) } : {}),
@@ -126,6 +127,7 @@ function maakRonde(env, invoer) {
       }
       ruwe.push(...r.items);
       if (r.filter?.voor > 0 && !r.fout) verslag.meldFilter(id, r.filter);
+      if (r.rssHtmlHersteld === true) verslag.meldRssHerstel(id);
       if (r.cacheLeeftijdSec !== undefined || r.cacheDuurSec !== undefined) verslag.meldCacheLeeftijd(id, r.cacheLeeftijdSec, r.cacheDuurSec);
       if (r.legeFeed === true && !r.items.length) require("./leesverslag").meldGelezen(id, 0);
       if (r.fout) fouten.set(id, r.fout);

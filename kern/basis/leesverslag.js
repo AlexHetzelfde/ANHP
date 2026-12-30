@@ -29,6 +29,9 @@ const MELDT_LIJST_TYPES = new Set(["rechtspraak-api", "stroomstoringen", "nieuws
 
 // Een gelezen rooster bewijst nog geen enkele concrete evenementdatum.
 const weekroosters = new Set();
+const rssHerstel = new Set();
+function meldRssHerstel(id) { rssHerstel.add(String(id)); }
+function rssHersteld(id) { return rssHerstel.has(String(id)); }
 function meldWeekrooster(id) { weekroosters.add(String(id)); }
 function isWeekrooster(id) { return weekroosters.has(String(id)); }
 
@@ -80,6 +83,7 @@ function vergeetGelezen(bronIds) {
     cacheDuren.delete(String(id));
     cacheLeeftijden.delete(String(id));
     weekroosters.delete(String(id));
+    rssHerstel.delete(String(id));
     lijstFouten.delete(String(id));
   }
 }
@@ -88,4 +92,4 @@ function meldtLijst(type) {
   return MELDT_LIJST_TYPES.has(type);
 }
 
-module.exports = { cacheDuur, meldFilter, filterVoor, meldCacheLeeftijd, cacheLeeftijd, meldWeekrooster, isWeekrooster, meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };
+module.exports = { meldRssHerstel, rssHersteld, cacheDuur, meldFilter, filterVoor, meldCacheLeeftijd, cacheLeeftijd, meldWeekrooster, isWeekrooster, meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };

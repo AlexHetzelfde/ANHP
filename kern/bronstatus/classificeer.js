@@ -31,6 +31,8 @@ const CATEGORIEEN = {
   weekrooster: { tekst: "Weekrooster zonder concrete evenementdatums.", tijdelijk: false, soort: "opbouw", oorzaak: "Weekdagen en kloktijden geven geen zekerheid over een specifieke datum of een uitgevallen activiteit." },
   "api-detail": { tekst: "Detailcontrole bij de API onvolledig.", tijdelijk: true, soort: "controle", oorzaak: "Een deel van de uitspraken kon niet worden opgehaald." },
   "filter-onvolledig": { tekst: "Onvolledige detailgegevens bij het filteren.", tijdelijk: true, soort: "controle", oorzaak: "De lijst geeft mogelijk niet alle relevante plaatsen." },
+  "rss-xml": { tekst: "XML van de feed is onleesbaar.", tijdelijk: false, soort: "opbouw", oorzaak: "De XML-lezer kon de aangeleverde feed niet volledig verwerken." },
+  "rss-verwerking": { tekst: "De omzetting van RSS-berichten is mislukt.", tijdelijk: false, soort: "opbouw", oorzaak: "De feed is gelezen maar de verwerking van de berichten is mislukt." },
   "feed-leeg": { tekst: "Leesbare feed zonder berichten.", tijdelijk: true, soort: "wachten", oorzaak: "De feed zelf bevat geen artikelen." },
   "lijst-leeg": { tekst: "De site antwoordde, maar de scraper zag geen enkele rij in de lijst. De opbouw van de pagina of het rapport is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De lijst of het rapport is anders opgebouwd." },
   "patroon-kwijt": { tekst: "De site antwoordde, maar het onthouden patroon vindt geen berichten meer. De opbouw van de pagina is waarschijnlijk veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De pagina is anders opgebouwd: het patroon dat bij het toevoegen is onthouden past niet meer." },
@@ -55,7 +57,9 @@ function httpCode(tekst) {
 function classificeer(bericht, { blokkade } = {}) {
   const tekst = String(bericht == null ? "" : bericht);
   let categorie;
-  if (/wachtpagina in plaats van/i.test(tekst)) categorie = "wachtpagina";
+  if (/Ongeldige RSS- of Atom-feed .*Fout bij XML/i.test(tekst)) categorie = "rss-xml";
+  else if (/Ongeldige RSS- of Atom-feed .*Fout bij berichtverwerking/i.test(tekst)) categorie = "rss-verwerking";
+  else if (/wachtpagina in plaats van/i.test(tekst)) categorie = "wachtpagina";
   else if (/Mogelijke toegangscontrole in HTML/i.test(tekst)) categorie = "controle-signaal";
   else if (["aws-waf-controle", "cloudflare-controle"].includes(blokkade?.soort) || /(?:AWS WAF|Cloudflare) vraagt een controle \(HTTP /i.test(tekst)) categorie = "webcontrole";
   else if (!tekst.trim()) categorie = "leeg";
@@ -90,6 +94,8 @@ function advies(categorie, { kan, status, aanhoudend } = {}) {
   if (categorie === "weekrooster") return "Zoek een agenda met gedateerde activiteiten of een kalenderfeed.";
   if (categorie === "api-detail") return "Controleer de volgende run. Mislukte uitspraken worden opnieuw geprobeerd.";
   if (categorie === "filter-onvolledig") return "Controleer de detailpagina’s en het beschikbare tijdsbudget.";
+  if (categorie === "rss-xml") return "Controleer de gemelde XML-positie en vergelijk de volgende feedversie.";
+  if (categorie === "rss-verwerking") return "Controleer de omzetting van de berichtvelden in de scraper.";
   if (categorie === "feed-leeg") return "Vergelijk bij aanhoudende leegte de feed met de nieuwspagina van de uitgever.";
   if (categorie === "wachtpagina") return "Vergelijk de volgende run voordat je de ophaalmethode wijzigt.";
   if (categorie === "controle-signaal") return "Controleer het officiële feedadres en vraag de beheerder om uitleg bij herhaling.";

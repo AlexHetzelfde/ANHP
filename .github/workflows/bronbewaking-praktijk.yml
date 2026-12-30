@@ -133,7 +133,7 @@ jobs:
            const b=bronnen[id]
            const d=b?.diagnostiek||{}
            console.log('BRON',JSON.stringify([id,b?.status,d.uitkomst,d.lijstRijen,d.ruweBerichten,d.verwerking?.binnenPublicatievenster,d.nieuwsDetail||d.agendaDetail,b?.reden?.categorie,d.meldingen?.[0]?.slice?.(0,100)]))
-           if(b?.status!=='gezond'||d.filter||d.cacheDuurSec||d.meldingen?.length)console.log('INFO',id,JSON.stringify(d).slice(0,1050))
+           if(b?.status!=='gezond'||d.filter||d.rssHtmlHersteld||d.cacheDuurSec||d.meldingen?.length)console.log('INFO',id,JSON.stringify(d).slice(0,1050))
           }
           for(const [id,b] of Object.entries(bronnen)) {
             if(b.type==="rechtspraak-api") console.log("RECHTSPRAAK",id,b.status,b.laatsteScrape,b.gevonden)

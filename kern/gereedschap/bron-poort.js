@@ -576,11 +576,11 @@ async function voerBrontestUit(bron, opties) {
       geslaagd: false,
       infra,
       ...(verbinding ? { verbinding } : {}),
-      ...(fout.controleSignaal ? { uitgesteld: true } : {}),
+      ...(fout.controleSignaal || fout.rssStap ? { uitgesteld: true } : {}),
       twijfel: false,
       rustig: false,
       aantal: 0,
-      codes: [infra ? "site-onbereikbaar" : "scraper-fout", ...(label !== "onbekend" ? [(fout.fase || "lijst") + "-" + label.toLowerCase().replace(/ /g, "-")] : [])],
+      codes: [fout.rssStap ? "rss-" + fout.rssStap.toLowerCase() : infra ? "site-onbereikbaar" : "scraper-fout", ...(label !== "onbekend" ? [(fout.fase || "lijst") + "-" + label.toLowerCase().replace(/ /g, "-")] : [])],
       redenen: [
         verbinding ? omschrijving(verbinding) + " De ophaalmethode kon niet worden beoordeeld." :
         fout.onverwachteHtml || fout.controleSignaal

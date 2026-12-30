@@ -91,10 +91,15 @@ async function leesLijst(ophalen, verwerken, naam) {
   const tekst = await meting.run(info, ophalen);
   try {
     return await verwerken(tekst, info);
-  } catch {
+  } catch (oorzaak) {
     // De parser kan een stukje van de invoer in zijn foutmelding opnemen.
     const melding = beschrijf(tekst, info);
     const fout = new Error(naam + " (" + melding + ")");
+    if (antwoordvorm(tekst) === "XML-achtig" && ["XML", "feedstructuur", "berichtverwerking"].includes(oorzaak?.rssStap)) {
+      fout.rssStap = oorzaak.rssStap;
+      fout.message += ". Fout bij " + oorzaak.rssStap;
+      if (/^ op regel \d+, kolom \d+$/.test(oorzaak.positie)) fout.message += oorzaak.positie;
+    }
     // Alleen een onverwacht HTML-document bij een geslaagde HTTP-aanvraag.
     // Geen opdrachten uit de pagina uitvoeren of een refresh-link volgen.
     if ([200, 202].includes(info.status) && antwoordvorm(tekst) === "HTML") {

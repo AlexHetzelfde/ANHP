@@ -49,9 +49,10 @@ test("een geldige lege RSS-feed blijft ingepland en een nieuwe publicatie komt Ã
   assert.match(leeg.reden.tekst,/820 minuten/);
   assert.equal(leeg.opeenvolgendFout,0);
   assert.equal(leeg.opeenvolgendLeeg,20);
-  inhoud = item;
+  inhoud = item.replace("<description>", "<description><p>Actueel<br><br></p>");
   const terug = await voerUit();
   assert.equal(terug.status,"gezond");
+  assert.equal(terug.diagnostiek.rssHtmlHersteld,true);
   assert.equal(terug.opeenvolgendLeeg,0);
   assert.equal(terug.diagnostiek.cacheLeeftijdSec,undefined);
   assert.equal(terug.diagnostiek.cacheDuurSec,undefined);
