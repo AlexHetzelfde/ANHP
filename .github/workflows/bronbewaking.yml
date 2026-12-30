@@ -8,7 +8,7 @@ permissions:
 jobs:
   meting:
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: kern
@@ -20,5 +20,6 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps firefox
       - run: node gereedschap/doorlichting.cjs
       - run: node --test tests/ontdekking-blokkade.test.js tests/antwoord.test.js tests/blokkade.test.js tests/rss-keuze.test.js tests/rss-xml.test.js tests/stroomstoringen.test.js tests/bronstatus.test.js tests/bron-integratie.test.js tests/lege-feed-herstel.test.js tests/runner-herstel.test.js tests/bronbewaking.test.js tests/regiofilter.test.js tests/officiele-bronnen.test.js
