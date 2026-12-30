@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-30T03:31:46.315Z",
+  "gegenereerdOp": "2026-12-30T04:01:52.853Z",
   "alertModus": "aan",
   "bronnen": {
     "ibabs-collegeberichten": {
@@ -217,7 +217,7 @@
       "opeenvolgendFout": 0
     },
     "bekendmakingen": {
-      "laatsteScrape": "2026-12-30T03:30:58.396Z",
+      "laatsteScrape": "2026-12-30T04:00:53.894Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-21T08:00:50.331Z",
@@ -409,30 +409,31 @@
         "snelheid": 2.844,
         "nieuw48u": 2
       },
-      "gevonden": 150,
+      "gevonden": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:30:58.396Z",
-        "uitkomst": "berichten-gevonden",
-        "ruweBerichten": 150,
+        "laatstePoging": "2026-12-30T04:00:53.894Z",
+        "uitkomst": "scrape-fout",
+        "ruweBerichten": 0,
         "pogingen": 1,
-        "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "meldingen": [
+          "Scrapen mislukt na 24.7s: HTTP 403 voor https://zoek.officielebekendmakingen.nl/rss?q=(c.product-area==%22officielepublicaties%22)and(dt.creator==%22Zaanstad%22)and((dt.type==%22algemeen%20verbindend%20voorschrift%20(ministeri%C3%ABle%20regeling)%22…"
+        ],
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
-          "opgehaald": 150,
-          "uniekNaSamenvoegen": 149,
-          "naAgendaFilter": 149,
-          "binnenPublicatievenster": 1,
-          "naToekomstfilter": 1,
+          "opgehaald": 0,
+          "uniekNaSamenvoegen": 0,
+          "naAgendaFilter": 0,
+          "binnenPublicatievenster": 0,
+          "naToekomstfilter": 0,
           "detailNodig": 0,
           "detailBinnenLimiet": 0,
           "inBerichtplanning": 0,
           "ongewijzigd": 0
         },
         "kwaliteit": {
-          "links": 150,
+          "links": 0,
           "zonderDatum": 0,
-          "apart": false,
-          "nieuwste": "2026-12-28T23:00:00.000Z"
+          "apart": false
         }
       },
       "laatsteSucces": "2026-12-30T03:30:58.396Z",
@@ -441,16 +442,16 @@
         "url": "https://zoek.officielebekendmakingen.nl/gmb-2026-609445.html",
         "tijd": "2026-12-28T23:00:00.000Z"
       },
-      "opeenvolgendLeeg": 0,
-      "opeenvolgendFout": 0,
+      "opeenvolgendLeeg": 1,
+      "opeenvolgendFout": 1,
       "laatsteFout": {
-        "tijd": "2026-12-29T04:01:10.819Z",
+        "tijd": "2026-12-30T04:01:52.853Z",
         "bericht": "HTTP 403 voor https://zoek.officielebekendmakingen.nl/rss?q=(c.product-area==%22officielepublicaties%22)and(dt.creator==%22Zaanstad%22)and((dt.type==%22algemeen%20verbindend%20voorschrift%20(ministeri%C3%ABle%20regeling)%22)or(dt.type==%22algemeen%2…",
-        "duurSec": 4.9
+        "duurSec": 24.7
       }
     },
     "wetenregelgeving": {
-      "laatsteScrape": "2026-12-30T03:30:58.408Z",
+      "laatsteScrape": "2026-12-30T04:00:53.910Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-21T08:00:50.331Z",
@@ -531,12 +532,12 @@
       },
       "gevonden": 50,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:30:58.408Z",
+        "laatstePoging": "2026-12-30T04:00:53.910Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 50,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
           "opgehaald": 50,
           "uniekNaSamenvoegen": 50,
@@ -555,7 +556,7 @@
           "nieuwste": "2026-12-31T23:00:00.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:30:58.408Z",
+      "laatsteSucces": "2026-12-30T04:00:53.910Z",
       "laatsteBericht": {
         "kop": "Aanwijsbesluit bij Parkeerverordening Zaanstad",
         "url": "https://lokaleregelgeving.overheid.nl/CVDR662470/5",
@@ -607,7 +608,7 @@
       "opeenvolgendFout": 0
     },
     "DeOrkaan": {
-      "laatsteScrape": "2026-12-30T03:30:58.409Z",
+      "laatsteScrape": "2026-12-30T04:00:53.912Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-21T08:00:50.331Z",
@@ -744,12 +745,12 @@
       },
       "gevonden": 12,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:30:58.409Z",
+        "laatstePoging": "2026-12-30T04:00:53.912Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 12,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
           "opgehaald": 12,
           "uniekNaSamenvoegen": 12,
@@ -768,7 +769,7 @@
           "nieuwste": "2026-12-28T23:00:00.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:30:58.409Z",
+      "laatsteSucces": "2026-12-30T04:00:53.912Z",
       "laatsteBericht": {
         "kop": "Decemberhuisjes kijken #11: Jan Steijnstraat, Zaandijk",
         "url": "https://www.deorkaan.nl/decemberhuisjes-kijken-11-jan-steijnstraat-zaandijk/",
@@ -778,16 +779,16 @@
       "opeenvolgendFout": 0
     },
     "zaanstad-moties": {
-      "laatsteScrape": "2026-12-30T03:31:46.315Z",
+      "laatsteScrape": "2026-12-30T04:01:52.853Z",
       "gevonden": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:46.315Z",
+        "laatstePoging": "2026-12-30T04:01:52.853Z",
         "uitkomst": "lijst-gelezen-geen-resultaten",
         "ruweBerichten": 0,
         "lijstRijen": 500,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
           "opgehaald": 0,
           "uniekNaSamenvoegen": 0,
@@ -807,7 +808,7 @@
       },
       "meldtLijst": true,
       "gezien": 500,
-      "laatsteLijstGelezen": "2026-12-30T03:31:46.315Z",
+      "laatsteLijstGelezen": "2026-12-30T04:01:52.853Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteSucces": "2026-12-24T09:01:23.747Z",
       "laatsteBericht": {
@@ -815,7 +816,7 @@
         "url": "https://zaanstad.bestuurlijkeinformatie.nl/Reports/Item/34c227a4-e3cb-4d95-a5f3-92291c587ea4",
         "tijd": "2026-12-24T09:01:26.739Z"
       },
-      "opeenvolgendLeeg": 178,
+      "opeenvolgendLeeg": 179,
       "opeenvolgendFout": 0,
       "laatsteFout": {
         "tijd": "2026-12-23T11:47:08.953Z",
@@ -824,16 +825,16 @@
       }
     },
     "zaanstad-schriftelijke-vragen": {
-      "laatsteScrape": "2026-12-30T03:31:46.315Z",
+      "laatsteScrape": "2026-12-30T04:01:52.853Z",
       "gevonden": 0,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:46.315Z",
+        "laatstePoging": "2026-12-30T04:01:52.853Z",
         "uitkomst": "lijst-gelezen-geen-resultaten",
         "ruweBerichten": 0,
         "lijstRijen": 300,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
           "opgehaald": 0,
           "uniekNaSamenvoegen": 0,
@@ -853,7 +854,7 @@
       },
       "meldtLijst": true,
       "gezien": 300,
-      "laatsteLijstGelezen": "2026-12-30T03:31:46.315Z",
+      "laatsteLijstGelezen": "2026-12-30T04:01:52.853Z",
       "opeenvolgendZonderLijst": 0,
       "laatsteSucces": "2026-12-22T14:00:56.587Z",
       "laatsteBericht": {
@@ -861,7 +862,7 @@
         "url": "https://zaanstad.bestuurlijkeinformatie.nl/Reports/Item/a228fdfb-2484-4823-baab-682bcdf89953",
         "tijd": "2026-12-22T14:01:01.584Z"
       },
-      "opeenvolgendLeeg": 222,
+      "opeenvolgendLeeg": 223,
       "opeenvolgendFout": 0,
       "laatsteFout": {
         "tijd": "2026-12-22T15:01:04.629Z",
@@ -870,16 +871,16 @@
       }
     },
     "zaanstad-camera": {
-      "laatsteScrape": "2026-12-30T03:31:46.315Z",
+      "laatsteScrape": "2026-12-30T04:01:52.853Z",
       "gevonden": 1,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:46.315Z",
+        "laatstePoging": "2026-12-30T04:01:52.853Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 1,
         "lijstRijen": 91,
-        "pogingen": 1,
+        "pogingen": 2,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
           "opgehaald": 1,
           "uniekNaSamenvoegen": 1,
@@ -900,14 +901,15 @@
       },
       "meldtLijst": true,
       "gezien": 91,
-      "laatsteLijstGelezen": "2026-12-30T03:31:46.315Z",
+      "laatsteLijstGelezen": "2026-12-30T04:01:52.853Z",
       "opeenvolgendZonderLijst": 0,
-      "laatsteSucces": "2026-12-30T03:31:46.315Z",
+      "laatsteSucces": "2026-12-30T04:01:52.853Z",
       "laatsteBericht": {
         "kop": "Aanwijzingsbesluit verlenging tijdelijk cameratoezicht Elzenstraat in Wormerveer",
         "url": "https://zoek.officielebekendmakingen.nl/gmb-2026-612437.html",
         "tijd": "2026-12-28T23:00:00.000Z"
       },
+      "pogingen": 2,
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
       "laatsteFout": {
@@ -2884,7 +2886,7 @@
       }
     },
     "regiozaanstad": {
-      "laatsteScrape": "2026-12-30T03:30:58.410Z",
+      "laatsteScrape": "2026-12-30T04:00:53.913Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-21T08:00:50.331Z",
@@ -2957,41 +2959,49 @@
         "snelheid": 1.881,
         "nieuw48u": 2
       },
-      "gevonden": 0,
+      "gevonden": 27,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:30:58.410Z",
-        "uitkomst": "scrape-fout",
-        "ruweBerichten": 0,
+        "laatstePoging": "2026-12-30T04:00:53.913Z",
+        "uitkomst": "berichten-gevonden",
+        "ruweBerichten": 27,
         "pogingen": 1,
-        "meldingen": [
-          "Scrapen mislukt na 0.7s: Wachtpagina in plaats van een lijst (HTML, 12266 bytes, wachtpagina)."
-        ],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "meldingen": [],
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
-          "opgehaald": 0,
-          "uniekNaSamenvoegen": 0,
-          "naAgendaFilter": 0,
-          "binnenPublicatievenster": 0,
-          "naToekomstfilter": 0,
-          "detailNodig": 0,
-          "detailBinnenLimiet": 0,
+          "opgehaald": 27,
+          "uniekNaSamenvoegen": 21,
+          "naAgendaFilter": 21,
+          "binnenPublicatievenster": 2,
+          "naToekomstfilter": 2,
+          "detailNodig": 2,
+          "detailBinnenLimiet": 2,
           "inBerichtplanning": 0,
-          "ongewijzigd": 0
+          "ongewijzigd": 2
         },
         "kwaliteit": {
-          "links": 0,
+          "links": 21,
           "zonderDatum": 0,
-          "apart": false
+          "apart": false,
+          "nieuwste": "2026-12-29T14:00:26.000Z"
+        },
+        "nieuwsDetail": {
+          "totaal": 2,
+          "opgehaald": 2,
+          "metTekst": 2,
+          "geenTekst": 0,
+          "fouten": 0,
+          "overgeslagen": 0,
+          "metFoto": 2
         }
       },
-      "laatsteSucces": "2026-12-30T03:00:52.401Z",
+      "laatsteSucces": "2026-12-30T04:00:53.913Z",
       "laatsteBericht": {
         "kop": "Villa aan Prins Hendrikkade in Zaandam te koop",
         "url": "https://regiozaanstad.nl/villa-prins-hendrikkade-zaandam-te-koop/",
         "tijd": "2026-12-29T14:00:26.000Z"
       },
-      "opeenvolgendLeeg": 1,
-      "opeenvolgendFout": 1,
+      "opeenvolgendLeeg": 0,
+      "opeenvolgendFout": 0,
       "laatsteFout": {
         "tijd": "2026-12-30T03:31:46.315Z",
         "bericht": "Wachtpagina in plaats van een lijst (HTML, 12266 bytes, wachtpagina).",
@@ -3071,7 +3081,7 @@
       }
     },
     "dekrommenieer": {
-      "laatsteScrape": "2026-12-30T03:30:59.102Z",
+      "laatsteScrape": "2026-12-30T04:00:55.074Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-21T08:00:50.331Z",
@@ -3168,12 +3178,12 @@
       },
       "gevonden": 50,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:30:59.102Z",
+        "laatstePoging": "2026-12-30T04:00:55.074Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 50,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
           "opgehaald": 50,
           "uniekNaSamenvoegen": 50,
@@ -3192,7 +3202,7 @@
           "nieuwste": "2026-12-29T12:38:00.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:30:59.102Z",
+      "laatsteSucces": "2026-12-30T04:00:55.074Z",
       "laatsteBericht": {
         "kop": "Dringende oproep: 30-jarige Sekthy Prawirodirdjo vermist, mogelijk in Krommenie",
         "url": "https://www.dekrommenieer.nl/nieuws/algemeen/15465/dringende-oproep-30-jarige-sekthy-prawirodirdjo-vermist-mogel",
@@ -4066,7 +4076,7 @@
       }
     },
     "fietsersbond-zaanstreek": {
-      "laatsteScrape": "2026-12-30T03:30:59.973Z",
+      "laatsteScrape": "2026-12-30T04:00:55.445Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-24T08:06:57.295Z",
@@ -4090,12 +4100,12 @@
       },
       "gevonden": 10,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:30:59.973Z",
+        "laatstePoging": "2026-12-30T04:00:55.445Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 10,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
           "opgehaald": 10,
           "uniekNaSamenvoegen": 10,
@@ -4114,7 +4124,7 @@
           "nieuwste": "2026-10-25T05:10:46.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:30:59.973Z",
+      "laatsteSucces": "2026-12-30T04:00:55.445Z",
       "laatsteBericht": {
         "kop": "Fietsersbond maakt bezwaar tegen verwijderen poller in centrum Zaandam",
         "url": "https://zaanstreek.fietsersbond.nl/2026/10/25/fietsersbond-maakt-bezwaar-tegen-verwijderen-poller-in-centrum-zaandam/",
@@ -4124,7 +4134,7 @@
       "opeenvolgendFout": 0
     },
     "brandweer-zaanstreek-waterland": {
-      "laatsteScrape": "2026-12-30T03:31:00.159Z",
+      "laatsteScrape": "2026-12-30T04:00:55.672Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-26T10:01:09.021Z",
@@ -4142,18 +4152,18 @@
         "snelheid": 0,
         "nieuw48u": 0
       },
-      "gevonden": 0,
+      "gevonden": 6,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:00.159Z",
-        "uitkomst": "geen-resultaten",
-        "ruweBerichten": 0,
+        "laatstePoging": "2026-12-30T04:00:55.672Z",
+        "uitkomst": "berichten-gevonden",
+        "ruweBerichten": 6,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
-          "opgehaald": 0,
-          "uniekNaSamenvoegen": 0,
-          "naAgendaFilter": 0,
+          "opgehaald": 6,
+          "uniekNaSamenvoegen": 6,
+          "naAgendaFilter": 6,
           "binnenPublicatievenster": 0,
           "naToekomstfilter": 0,
           "detailNodig": 0,
@@ -4162,22 +4172,23 @@
           "ongewijzigd": 0
         },
         "kwaliteit": {
-          "links": 0,
+          "links": 6,
           "zonderDatum": 0,
-          "apart": false
+          "apart": false,
+          "nieuwste": "2026-08-09T22:00:00.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:00:54.300Z",
+      "laatsteSucces": "2026-12-30T04:00:55.672Z",
       "laatsteBericht": {
         "kop": "Van brandweerboot tot spuitspelletjes: beleef de Open Dag in Kwadijk",
         "url": "https://www.brandweer.nl/nieuws/van-brandweerboot-tot-spuitspelletjes-beleef-de-open-dag-in-kwadijk/",
         "tijd": "2026-08-09T22:00:00.000Z"
       },
-      "opeenvolgendLeeg": 1,
+      "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0
     },
     "cultuurbedrijf-zaanstad": {
-      "laatsteScrape": "2026-12-30T03:31:01.017Z",
+      "laatsteScrape": "2026-12-30T04:00:56.275Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-27T19:01:13.412Z",
@@ -4211,12 +4222,12 @@
       },
       "gevonden": 20,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:01.017Z",
+        "laatstePoging": "2026-12-30T04:00:56.275Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 20,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
           "opgehaald": 20,
           "uniekNaSamenvoegen": 20,
@@ -4235,7 +4246,7 @@
           "nieuwste": "2026-12-18T10:58:05.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:31:01.017Z",
+      "laatsteSucces": "2026-12-30T04:00:56.275Z",
       "laatsteBericht": {
         "kop": "Vacatures bij Brak en Noor",
         "url": "https://www.fluxus.nl/vacatures-bij-brak-en-noor/",
@@ -4290,7 +4301,7 @@
       "opeenvolgendFout": 0
     },
     "ovzz-nieuws": {
-      "laatsteScrape": "2026-12-30T03:31:01.142Z",
+      "laatsteScrape": "2026-12-30T04:00:57.166Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-27T19:01:13.412Z",
@@ -4324,12 +4335,12 @@
       },
       "gevonden": 20,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:01.142Z",
+        "laatstePoging": "2026-12-30T04:00:57.166Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 20,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
           "opgehaald": 20,
           "uniekNaSamenvoegen": 20,
@@ -4348,7 +4359,7 @@
           "nieuwste": "2026-12-18T05:19:21.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:31:01.142Z",
+      "laatsteSucces": "2026-12-30T04:00:57.166Z",
       "laatsteBericht": {
         "kop": "Ledenvoordeel: maak kennis met Event Assistent!",
         "url": "https://ovzz.nl/ledenvoordeel-maak-kennis-met-event-assistent/",
@@ -4436,7 +4447,7 @@
       }
     },
     "de-lorzie": {
-      "laatsteScrape": "2026-12-30T03:31:01.957Z",
+      "laatsteScrape": "2026-12-30T04:00:57.789Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-27T19:01:13.412Z",
@@ -4468,20 +4479,18 @@
         "snelheid": 0,
         "nieuw48u": 0
       },
-      "gevonden": 0,
+      "gevonden": 20,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:01.957Z",
-        "uitkomst": "scrape-fout",
-        "ruweBerichten": 0,
+        "laatstePoging": "2026-12-30T04:00:57.789Z",
+        "uitkomst": "berichten-gevonden",
+        "ruweBerichten": 20,
         "pogingen": 1,
-        "meldingen": [
-          "Scrapen mislukt na 0.3s: Geen geldige JSON van de WordPress REST API (HTTP 200, text/html, HTML, 12203 bytes, wachtpagina). Wachtpagina in plaats van een lijst. Geen reserve geprobeerd."
-        ],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "meldingen": [],
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
-          "opgehaald": 0,
-          "uniekNaSamenvoegen": 0,
-          "naAgendaFilter": 0,
+          "opgehaald": 20,
+          "uniekNaSamenvoegen": 20,
+          "naAgendaFilter": 20,
           "binnenPublicatievenster": 0,
           "naToekomstfilter": 0,
           "detailNodig": 0,
@@ -4490,19 +4499,20 @@
           "ongewijzigd": 0
         },
         "kwaliteit": {
-          "links": 0,
+          "links": 20,
           "zonderDatum": 0,
-          "apart": true
+          "apart": true,
+          "nieuwste": "2026-11-04T21:13:36.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:00:55.711Z",
+      "laatsteSucces": "2026-12-30T04:00:57.789Z",
       "laatsteBericht": {
         "kop": "Vogelwacht",
         "url": "https://buurtcentrum-delorzie.nl/2026/11/04/vogelwacht/",
         "tijd": "2026-11-04T21:13:36.000Z"
       },
-      "opeenvolgendLeeg": 1,
-      "opeenvolgendFout": 1,
+      "opeenvolgendLeeg": 0,
+      "opeenvolgendFout": 0,
       "laatsteFout": {
         "tijd": "2026-12-30T03:31:46.315Z",
         "bericht": "Geen geldige JSON van de WordPress REST API (HTTP 200, text/html, HTML, 12203 bytes, wachtpagina). Wachtpagina in plaats van een lijst. Geen reserve geprobeerd.",
@@ -4510,7 +4520,7 @@
       }
     },
     "de-pelikaan": {
-      "laatsteScrape": "2026-12-30T03:31:02.113Z",
+      "laatsteScrape": "2026-12-30T04:00:58.213Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-27T19:01:13.412Z",
@@ -4542,20 +4552,18 @@
         "snelheid": 0,
         "nieuw48u": 0
       },
-      "gevonden": 0,
+      "gevonden": 20,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:02.113Z",
-        "uitkomst": "scrape-fout",
-        "ruweBerichten": 0,
+        "laatstePoging": "2026-12-30T04:00:58.213Z",
+        "uitkomst": "berichten-gevonden",
+        "ruweBerichten": 20,
         "pogingen": 1,
-        "meldingen": [
-          "Scrapen mislukt na 0.4s: Geen geldige JSON van de WordPress REST API (HTTP 200, text/html, HTML, 12380 bytes, wachtpagina). Wachtpagina in plaats van een lijst. Geen reserve geprobeerd."
-        ],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "meldingen": [],
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
-          "opgehaald": 0,
-          "uniekNaSamenvoegen": 0,
-          "naAgendaFilter": 0,
+          "opgehaald": 20,
+          "uniekNaSamenvoegen": 20,
+          "naAgendaFilter": 20,
           "binnenPublicatievenster": 0,
           "naToekomstfilter": 0,
           "detailNodig": 0,
@@ -4564,19 +4572,20 @@
           "ongewijzigd": 0
         },
         "kwaliteit": {
-          "links": 0,
+          "links": 20,
           "zonderDatum": 0,
-          "apart": false
+          "apart": false,
+          "nieuwste": "2026-12-11T10:15:16.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:00:55.810Z",
+      "laatsteSucces": "2026-12-30T04:00:58.213Z",
       "laatsteBericht": {
         "kop": "Terugblik: De grote crea beurs",
         "url": "https://buurtcentrumdepelikaan.nl/de-grote-creabeurs/",
         "tijd": "2026-12-11T10:15:16.000Z"
       },
-      "opeenvolgendLeeg": 1,
-      "opeenvolgendFout": 1,
+      "opeenvolgendLeeg": 0,
+      "opeenvolgendFout": 0,
       "laatsteFout": {
         "tijd": "2026-12-30T03:31:46.315Z",
         "bericht": "Geen geldige JSON van de WordPress REST API (HTTP 200, text/html, HTML, 12380 bytes, wachtpagina). Wachtpagina in plaats van een lijst. Geen reserve geprobeerd.",
@@ -4584,7 +4593,7 @@
       }
     },
     "fronik-buurtboerderij": {
-      "laatsteScrape": "2026-12-30T03:31:02.149Z",
+      "laatsteScrape": "2026-12-30T04:00:58.468Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-27T19:01:13.412Z",
@@ -4616,20 +4625,18 @@
         "snelheid": 0,
         "nieuw48u": 0
       },
-      "gevonden": 0,
+      "gevonden": 20,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:02.149Z",
-        "uitkomst": "scrape-fout",
-        "ruweBerichten": 0,
+        "laatstePoging": "2026-12-30T04:00:58.468Z",
+        "uitkomst": "berichten-gevonden",
+        "ruweBerichten": 20,
         "pogingen": 1,
-        "meldingen": [
-          "Scrapen mislukt na 0.4s: Geen geldige JSON van de WordPress REST API (HTTP 200, text/html, HTML, 12233 bytes, wachtpagina). Wachtpagina in plaats van een lijst. Geen reserve geprobeerd."
-        ],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "meldingen": [],
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
-          "opgehaald": 0,
-          "uniekNaSamenvoegen": 0,
-          "naAgendaFilter": 0,
+          "opgehaald": 20,
+          "uniekNaSamenvoegen": 20,
+          "naAgendaFilter": 20,
           "binnenPublicatievenster": 0,
           "naToekomstfilter": 0,
           "detailNodig": 0,
@@ -4638,19 +4645,20 @@
           "ongewijzigd": 0
         },
         "kwaliteit": {
-          "links": 0,
+          "links": 20,
           "zonderDatum": 0,
-          "apart": false
+          "apart": false,
+          "nieuwste": "2026-10-13T08:19:53.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:00:55.895Z",
+      "laatsteSucces": "2026-12-30T04:00:58.468Z",
       "laatsteBericht": {
         "kop": "Brandweeroefening op de Fronik",
         "url": "https://www.fronikboerderij.nl/nieuws/hart-en-zieldag-2-2/",
         "tijd": "2026-10-13T08:19:53.000Z"
       },
-      "opeenvolgendLeeg": 1,
-      "opeenvolgendFout": 1,
+      "opeenvolgendLeeg": 0,
+      "opeenvolgendFout": 0,
       "laatsteFout": {
         "tijd": "2026-12-30T03:31:46.315Z",
         "bericht": "Geen geldige JSON van de WordPress REST API (HTTP 200, text/html, HTML, 12233 bytes, wachtpagina). Wachtpagina in plaats van een lijst. Geen reserve geprobeerd.",
@@ -4658,7 +4666,7 @@
       }
     },
     "wormerveer-heeft-meer": {
-      "laatsteScrape": "2026-12-30T03:31:02.287Z",
+      "laatsteScrape": "2026-12-30T04:00:59.261Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-27T21:01:46.037Z",
@@ -4672,20 +4680,18 @@
         "snelheid": 0,
         "nieuw48u": 0
       },
-      "gevonden": 0,
+      "gevonden": 2,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:02.287Z",
-        "uitkomst": "scrape-fout",
-        "ruweBerichten": 0,
+        "laatstePoging": "2026-12-30T04:00:59.261Z",
+        "uitkomst": "berichten-gevonden",
+        "ruweBerichten": 2,
         "pogingen": 1,
-        "meldingen": [
-          "Generieke lijst-scraper mislukt: Wachtpagina in plaats van een lijst (HTML, 12064 bytes, wachtpagina)."
-        ],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "meldingen": [],
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
-          "opgehaald": 0,
-          "uniekNaSamenvoegen": 0,
-          "naAgendaFilter": 0,
+          "opgehaald": 2,
+          "uniekNaSamenvoegen": 2,
+          "naAgendaFilter": 2,
           "binnenPublicatievenster": 0,
           "naToekomstfilter": 0,
           "detailNodig": 0,
@@ -4694,19 +4700,20 @@
           "ongewijzigd": 0
         },
         "kwaliteit": {
-          "links": 0,
+          "links": 2,
           "zonderDatum": 0,
-          "apart": false
+          "apart": false,
+          "nieuwste": "2026-10-16T09:39:45.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:00:56.116Z",
+      "laatsteSucces": "2026-12-30T04:00:59.261Z",
       "laatsteBericht": {
         "kop": "31 oktober: Truckrun by Night door Wormerveer",
         "url": "https://wormerveerheeftmeer.nl/1-oktober-truckrun-by-night-door-wormerveer/?utm_source=rss&utm_medium=rss&utm_campaign=1-oktober-truckrun-by-night-door-wormerveer",
         "tijd": "2026-10-16T09:39:45.000Z"
       },
-      "opeenvolgendLeeg": 1,
-      "opeenvolgendFout": 1,
+      "opeenvolgendLeeg": 0,
+      "opeenvolgendFout": 0,
       "laatsteFout": {
         "tijd": "2026-12-30T03:31:46.315Z",
         "bericht": "Generieke lijst-scraper mislukt: Wachtpagina in plaats van een lijst (HTML, 12064 bytes, wachtpagina).",
@@ -4714,7 +4721,7 @@
       }
     },
     "wormerveer-zuid-buurkracht": {
-      "laatsteScrape": "2026-12-30T03:31:02.550Z",
+      "laatsteScrape": "2026-12-30T04:01:00.017Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-27T19:01:13.412Z",
@@ -4733,12 +4740,12 @@
       },
       "gevonden": 5,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:02.550Z",
+        "laatstePoging": "2026-12-30T04:01:00.017Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 5,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
           "opgehaald": 5,
           "uniekNaSamenvoegen": 5,
@@ -4757,7 +4764,7 @@
           "nieuwste": "2027-11-26T23:00:00.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:31:02.550Z",
+      "laatsteSucces": "2026-12-30T04:01:00.017Z",
       "laatsteBericht": {
         "kop": "Afvalprikken 27 november 2027",
         "url": "https://wormerveerzuid.buurkracht-online.nl/project/683/afvalprikken-27-november-2027/",
@@ -4767,7 +4774,7 @@
       "opeenvolgendFout": 0
     },
     "de-wessaner": {
-      "laatsteScrape": "2026-12-30T03:31:02.552Z",
+      "laatsteScrape": "2026-12-30T04:01:00.712Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-27T19:01:13.412Z",
@@ -4782,12 +4789,12 @@
       },
       "gevonden": 1,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T03:31:02.552Z",
+        "laatstePoging": "2026-12-30T04:01:00.712Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 1,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52671449141",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52675421694",
         "verwerking": {
           "opgehaald": 1,
           "uniekNaSamenvoegen": 1,
@@ -4806,7 +4813,7 @@
           "nieuwste": "2026-12-10T10:32:00.000Z"
         }
       },
-      "laatsteSucces": "2026-12-30T03:31:02.552Z",
+      "laatsteSucces": "2026-12-30T04:01:00.712Z",
       "laatsteBericht": {
         "kop": "Nieuwsjaars receptie 11 Januari 2027",
         "url": "https://westzaan.nl/nieuwsjaars-receptie-11-januari-2027/",
@@ -5140,7 +5147,7 @@
       "nieuw": 0,
       "update": 0,
       "opnieuw": 0,
-      "ongewijzigd": 0,
+      "ongewijzigd": 2,
       "seed": 0
     },
     "cluster": {
@@ -5281,7 +5288,7 @@
     "besluitenlijst": {
       "modus": "schaduw",
       "vergaderingen": 2,
-      "gecontroleerd": 1,
+      "gecontroleerd": 0,
       "besluitenlijstGevonden": 0,
       "aiGevraagd": 0,
       "alineasAI": 0,
