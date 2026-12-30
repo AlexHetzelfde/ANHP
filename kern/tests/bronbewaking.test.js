@@ -102,3 +102,44 @@ test("een andere gele melding krijgt haar eigen begintijd", () => {
   const uit = bouwBronstatus({ bronnen:[b], status, vorige, nu, kan:()=>null });
   assert.equal(uit.bronnen.rooster.sinds,nu.toISOString());
 });
+
+test("HTTP 200 met een wachtpagina geldt niet als bewezen ophaalroute", async t => {
+  const h = require("../basis/hulpmiddelen");
+  h.wisHostRoutes();
+  t.after(()=>h.wisHostRoutes());
+  const host = "wachttest.invalid";
+  const scherm = "<html><title>Even geduld…</title><svg><title>Loader</title></svg></html>";
+  const fetch = t.mock.method(global,"fetch",async()=>new Response(scherm));
+  const html = await h.haalOp("https://"+host+"/",1,{identificeerAnhp:true,alternatieven:true});
+  assert.equal(html,scherm);
+  assert.equal(fetch.mock.callCount(),1);
+  assert.ok(!h.gelukteHosts("anhp-user-agent").includes(host));
+  assert.ok(!h.gelukteHosts("direct").includes(host));
+  assert.throws(()=>require("../basis/antwoord").controleerLijst(html),/Wachtpagina/);
+});
+
+test("alleen verschillende hosts met een wachtpagina in dezelfde run tellen mee", () => {
+  const { bouwBronstatus } = require("../bronstatus");
+  const bronnen = ["een","een","twee","drie","vier"].map((host,i)=>({id:String(i),url:"https://"+host+".invalid/"+i}));
+  const status = { bronnen: Object.fromEntries(bronnen.map(({id})=>[id,{
+    laatsteScrape:"2026-12-30",opeenvolgendFout:1,
+    laatsteFout:{bericht:id==="4"?"HTTP 500":"Wachtpagina in plaats van een lijst."},
+    diagnostiek:{actionsRunUrl:id==="3"?"ander":"dezelfde"}
+  }])) };
+  const b = bouwBronstatus({bronnen,status,kan:()=>null}).bronnen;
+  assert.equal(b["0"].diagnostiek.hostsMetWachtpagina,2);
+  assert.equal(b["2"].diagnostiek.hostsMetWachtpagina,2);
+  assert.equal(b["3"].diagnostiek.hostsMetWachtpagina,undefined);
+  assert.equal(b["4"].diagnostiek.hostsMetWachtpagina,undefined);
+});
+
+test("brontest herkent een leeg gebied en vraagt geen vervanging van de methode", async t => {
+  const { testBron } = require("../gereedschap/bron-poort");
+  let html = lijst;
+  t.mock.method(global,"fetch",async url=>new Response(url===bron.url?html:'<p>Deze melding gaat over <a>Elders</a></p>'));
+  const uit = await testBron(bron);
+  assert.equal(uit.uitgesteld,true);
+  assert.deepEqual(uit.codes,["lijst-gefilterd"]);
+  html = leeg;
+  assert.deepEqual((await testBron(bron)).codes,["lijst-bevestigd-leeg"]);
+});

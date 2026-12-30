@@ -118,6 +118,27 @@ function bouwBronstatus({ bronnen, status, vorige, records, nu, kan = standaardK
     const sleutel = oordeel === "letop" ? "letOp" : oordeel;
     teller[sleutel] += 1;
   }
+  // Alleen gelijke meldingen uit dezelfde run en gemeente vergelijken.
+  // Een gedeeld tijdstip bewijst geen gedeelde oorzaak.
+  const groepen = new Map();
+  for (const b of Object.values(uit)) {
+    const run = b.diagnostiek?.actionsRunUrl;
+    if (!run || !b.url || b.reden?.categorie !== "wachtpagina") continue;
+    let host;
+    try { host = new URL(b.url).hostname; } catch { continue; }
+    if (!host) continue;
+    if (!groepen.has(run)) groepen.set(run, { hosts: new Set(), bronnen: [] });
+    const groep = groepen.get(run);
+    groep.hosts.add(host);
+    groep.bronnen.push(b);
+  }
+  for (const { hosts, bronnen } of groepen.values()) {
+    if (hosts.size < 2) continue;
+    for (const b of bronnen) {
+      b.diagnostiek.hostsMetWachtpagina = hosts.size;
+      b.reden.tekst += " In dezelfde run ontvingen we op " + hosts.size + " verschillende hosts een wachtpagina.";
+    }
+  }
   return { gegenereerdOp: tijdstip, samenvatting: teller, bronnen: uit };
 }
 

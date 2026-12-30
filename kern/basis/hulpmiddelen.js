@@ -678,6 +678,19 @@ async function haalViaRelay(url, opties, timeoutMs) {
   return eenVerzoek(doel, { headers: { "X-Relay-Token": token, "Accept": accept } }, timeoutMs, url);
 }
 
+// Een HTTP 200 met een controle- of wachtpagina bewijst geen werkende route.
+// Geef het antwoord ongewijzigd aan de parser voor de juiste foutcategorie.
+// Sla de route niet op en probeer bij een controlescherm geen volgende route.
+function bruikbaarRouteAntwoord(tekst) {
+  if (typeof tekst !== "string" || !tekst.trim()) return false;
+  try {
+    require("./antwoord").controleerLijst(tekst);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs, standaardHeaders, dispatcher, vasteRoute) {
   const probeerd = [];
   const stil = Boolean(opties.stil);
@@ -688,6 +701,7 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
     try {
       const { haalViaFirefox } = require("./firefox-ophalen");
       const tekst = await haalViaFirefox(url, { ...opties, timeoutMs });
+      if (!bruikbaarRouteAntwoord(tekst)) return { tekst };
       registreerSucces(hostname, "firefox", url);
       hostRoutes.set(hostname, "firefox");
       // Artikelpagina's staan geregeld op het hoofddomein terwijl de nieuwslijst op een subdomein staat.
@@ -709,6 +723,7 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
       const fetchOpties = { headers: { ...standaardHeaders, ...browserHeaders(url), ...(opties.headers || {}) } };
       if (dispatcher) fetchOpties.dispatcher = dispatcher;
       const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
+      if (!bruikbaarRouteAntwoord(tekst)) return { tekst };
       registreerSucces(hostname, "browser-headers", url);
       hostRoutes.set(hostname, "browser-headers");
       if (!stil) console.log(`Route "browser-headers" werkte voor ${hostname} (direct was geweigerd: ${fout.blokkade.soort}).`);
@@ -728,6 +743,7 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
       const fetchOpties = { headers: { ...standaardHeaders, ...(opties.headers || {}), "User-Agent": ANHP_USER_AGENT } };
       if (dispatcher) fetchOpties.dispatcher = dispatcher;
       const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
+      if (!bruikbaarRouteAntwoord(tekst)) return { tekst };
       registreerSucces(hostname, "anhp-user-agent", url);
       hostRoutes.set(hostname, "anhp-user-agent");
       // Bewaar de route ook op het registrabele hoofddomein: lijst- en artikelpagina's kunnen
@@ -748,6 +764,7 @@ async function probeerAlternatieveRoutes(url, hostname, fout, opties, timeoutMs,
     probeerd.push("relay");
     try {
       const tekst = await haalViaRelay(url, opties, timeoutMs);
+      if (!bruikbaarRouteAntwoord(tekst)) return { tekst };
       registreerSucces(hostname, "relay", url);
       hostRoutes.set(hostname, "relay");
       if (!stil) console.log(`Route "relay" werkte voor ${hostname} (direct was geweigerd: ${fout.blokkade.soort}).`);
@@ -819,6 +836,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
     try {
       const { haalViaFirefox } = require("./firefox-ophalen");
       const tekst = await haalViaFirefox(url, { ...opties, browser: opties.browser || hostBrowserOpties.get(hostname) || undefined, timeoutMs });
+      if (!bruikbaarRouteAntwoord(tekst)) return tekst;
       registreerSucces(hostname, "firefox", url);
       if (!gemeldeFirefoxHosts.has(hostname)) {
         gemeldeFirefoxHosts.add(hostname);
@@ -839,6 +857,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
   if (vasteRoute === "relay" && relayBeschikbaar()) {
     try {
       const tekst = await haalViaRelay(url, opties, timeoutMs);
+      if (!bruikbaarRouteAntwoord(tekst)) return tekst;
       registreerSucces(hostname, "relay", url);
       return tekst;
     } catch (relayFout) {
@@ -860,6 +879,7 @@ async function haalOpEcht(url, pogingen = 3, opties = {}) {
       if (dispatcher) fetchOpties.dispatcher = dispatcher;
       const tekst = await eenVerzoek(url, fetchOpties, timeoutMs);
       const gebruikteRoute = ["browser-headers", "anhp-user-agent"].includes(vasteRoute) ? vasteRoute : "direct";
+      if (!bruikbaarRouteAntwoord(tekst)) return tekst;
       registreerSucces(hostname, gebruikteRoute, url);
       if (opties.identificeerAnhp && gebruikteRoute === "anhp-user-agent") zetHostRoute(hostname, gebruikteRoute);
       return tekst;

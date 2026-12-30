@@ -91,11 +91,13 @@ function registreerbaarDomein(url) {
   }
 }
 
-async function draaiScraper(bron, bijLegeFeed, bijWeekrooster) {
+async function draaiScraper(bron, opties = {}) {
+  const { bijLegeFeed, bijWeekrooster, bijLeegFilter } = typeof opties === "function" ? { bijLegeFeed: opties } : opties;
   const scraper = scraperVoorType(bron.type);
   if (!scraper) throw new Error(`Onbekend brontype "${bron.type}"`);
   // Alleen bij de brontest mogen oudere voorbeelden worden opgehaald.
   if (bron.type === "rss") return scraper(bron, { bijLegeFeed });
+  if (bron.type === "stroomstoringen") return scraper(bron, { bijLeegFilter });
   if (bron.type === "nieuws-sitemap") return scraper(bron, require("../scrapers/nieuws-sitemap").PROEF);
   // De dagrun vangt logregels op. De brontest heeft de oorspronkelijke fout nodig.
   if (["generieke-lijst", "wordpress-html"].includes(bron.type)) return scraper(bron, { meldOphaalfout: true, bijWeekrooster });
@@ -543,9 +545,16 @@ async function voerBrontestUit(bron, opties) {
   try {
     let legeFeed;
     let weekrooster = false;
-    berichten = await draaiScraper(bron,
-      (cacheLeeftijdSec, cacheDuurSec) => { legeFeed = { cacheLeeftijdSec, cacheDuurSec }; },
-      () => { weekrooster = true; });
+    let filter;
+    berichten = await draaiScraper(bron, {
+      bijLegeFeed(cacheLeeftijdSec, cacheDuurSec) { legeFeed = { cacheLeeftijdSec, cacheDuurSec }; },
+      bijWeekrooster() { weekrooster = true; },
+      bijLeegFilter(code, reden) { filter = { code, reden }; },
+    });
+    if (filter && !berichten.length) {
+      return { ...beoordeelResultaat(bron, berichten, opties), uitgesteld: true,
+        codes: [filter.code], redenen: [filter.reden] };
+    }
     if (weekrooster && !berichten.length) {
       return { ...beoordeelResultaat(bron, berichten, opties), uitgesteld: true,
         codes: ["weekrooster"], redenen: [require("../basis/weekrooster").uitleg] };

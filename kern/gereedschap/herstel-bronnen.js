@@ -452,6 +452,8 @@ async function herstelEen(bron, gezondheid, aanleiding) {
   }
 
   if (bron.rustig && !uit.bron.rustig) uit.bron.rustig = true;
+  // De onderwerpkeuze hoort bij de bron, onafhankelijk van de nieuwe ophaalmethode.
+  if (bron.filterTermen && !uit.bron.filterTermen) uit.bron.filterTermen = bron.filterTermen;
 
   if (bronNaarTekst(uit.bron) === bronNaarTekst(bron)) {
     if (GELIJKE_BEWEZEN_METHODE_VOLDOET.has(aanleiding.soort)) {

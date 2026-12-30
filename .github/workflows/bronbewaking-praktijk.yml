@@ -110,9 +110,13 @@ jobs:
           }
           NODE
           for browser in firefox chromium; do
-            if grep -R --include='*.json' "\"ophaalroute\": \"$browser\"" ../gemeenten/ >/dev/null; then npx playwright install --with-deps "$browser"; fi
+            if node -e 'const g=require("./basis/gemeenten"); process.exit([...g.bronnenVoor(),...g.bewijsBronnen()].some(b=>b.ophaalroute===process.argv[1])?0:1)' "$browser"; then
+              npx playwright install --with-deps "$browser"
+            fi
           done
-          NHANP_INVOER="$RUNNER_TEMP/in/lijsten.json" node nh-anp.js
+        # Alleen de tijdelijke checkout wordt bijgewerkt.
+      - name: Bronnen en detailpagina’s meten
+        run: NHANP_INVOER="$RUNNER_TEMP/in/lijsten.json" node nh-anp.js
       - run: |
           node <<'NODE'
           const g=process.env.NHANP_GEMEENTE
@@ -134,6 +138,8 @@ jobs:
           for(const [id,b] of Object.entries(bronnen)) {
             if(b.type==="rechtspraak-api") console.log("RECHTSPRAAK",id,b.status,b.laatsteScrape,b.gevonden)
           }
+          const wacht = Object.values(bronnen).filter(b=>b.reden?.categorie==="wachtpagina")
+          console.log("WACHTPAGINA",wacht.map(b=>b.id),wacht[0]?.diagnostiek?.hostsMetWachtpagina)
           assert.ok(!ids.some(id=>id.startsWith('hhnk-')))
           assert.ok(ids.every(id=>bronnen[id]?.diagnostiek?.actionsRunUrl?.endsWith("/"+process.env.GITHUB_RUN_ID)))
           assert.equal(new Set(berichten.map(b=>b.id)).size,berichten.length)

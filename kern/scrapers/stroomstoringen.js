@@ -294,6 +294,7 @@ async function scrapeStroomstoringen(bron, deps = {}) {
     }
     meldGelezen(bron.id, 0);
     meldFilter(bron.id, { voor: 0, na: 0, bevestigdLeeg: true });
+    deps.bijLeegFilter?.("lijst-bevestigd-leeg", "Herkenbare lege lijst. Er zijn geen actuele meldingen om de regioselectie te testen.");
     console.log("[" + bron.id + "] Lege storingslijst herkend.");
     return [];
   }
@@ -342,6 +343,10 @@ async function scrapeStroomstoringen(bron, deps = {}) {
       `${lijst.length > MAX_DETAILS ? `, alleen de eerste ${MAX_DETAILS} detailpagina's gelezen` : ""}.`
   );
   meldFilter(bron.id, { voor: lijst.length, na: berichten.length, zonderDetail });
+  if (!berichten.length) {
+    if (zonderDetail) deps.bijLeegFilter?.("filter-onvolledig", "Bij " + zonderDetail + " van " + lijst.length + " rijen ontbreken detailgegevens voor de regioselectie.");
+    else deps.bijLeegFilter?.("lijst-gefilterd", "De lijst is gelezen. Geen van de " + lijst.length + " meldingen viel binnen het ingestelde gebied.");
+  }
   return berichten;
 }
 
