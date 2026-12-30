@@ -1,296 +1,7 @@
 {
-  "gegenereerdOp": "2026-12-30T10:31:17.868Z",
+  "gegenereerdOp": "2026-12-30T11:01:26.988Z",
   "uitleg": "Per run per onderdeel: tellers (optellend), waarden (meting van die run), voorbeelden en regels. De laatste 24 runs hebben voorbeelden en regels; 'dagen' telt de tellers per dag op.",
   "runs": [
-    {
-      "tijd": "2026-12-28T23:00:53.081Z",
-      "duurMs": 9472,
-      "onderdelen": {
-        "spelling": {
-          "tellers": {},
-          "waarden": {}
-        },
-        "ai": {
-          "tellers": {},
-          "waarden": {
-            "modellenBeschikbaar": [
-              "gemini-2.5-flash",
-              "gemini-2.5-flash-lite",
-              "gemini-2.5-pro",
-              "gemini-3-flash-preview",
-              "gemini-3.1-flash-lite",
-              "gemini-3.1-flash-lite-preview",
-              "gemini-3.1-pro-preview",
-              "gemini-3.1-pro-preview-customtools",
-              "gemini-3.5-flash",
-              "gemini-3.5-flash-lite",
-              "gemini-3.6-flash",
-              "gemini-3.7-flash",
-              "gemini-3.8-flash",
-              "gemini-flash-latest",
-              "gemini-flash-lite-latest",
-              "gemini-pro-latest",
-              "nano-banana-pro-preview"
-            ],
-            "perModelVandaag": {
-              "gemini-3.5-flash-lite": 9,
-              "gemini-3.1-flash-lite": 2,
-              "gemini-2.5-flash-lite": 0,
-              "gemini-3.8-flash": 0,
-              "gemini-3.6-flash": 0
-            }
-          }
-        },
-        "officiele-bronnen": {
-          "tellers": {},
-          "waarden": {
-            "statistiek": {
-              "rechtspraakIndex": 44,
-              "rechtspraakNieuw": 0,
-              "rechtspraakVerwerkt": 0,
-              "rechtspraakOudGenegeerd": 0,
-              "rechtspraakNieuwsBuitenVenster": 0,
-              "rechtspraakFouten": [],
-              "raadVanStateNieuws": 0,
-              "rechtbankNoordHollandNieuws": 0,
-              "tweedeKamerIndex": 169,
-              "tweedeKamerNieuw": 0,
-              "tweedeKamerVerwerkt": 0,
-              "tweedeKamerRelevant": 0,
-              "tweedeKamerOudGenegeerd": 163,
-              "tweedeKamerFouten": []
-            }
-          }
-        },
-        "bronnen": {
-          "tellers": {
-            "gescrapet": 5,
-            "fout": 0,
-            "leegZonderFout": 1
-          },
-          "waarden": {
-            "leegZonderFoutLijst": [
-              "vervoerregio-overzichten"
-            ],
-            "lijstGezien": {
-              "vervoerregio-overzichten": 10
-            },
-            "bronstatus": {
-              "totaal": 15,
-              "gezond": 14,
-              "letOp": 0,
-              "stuk": 1,
-              "onbekend": 0
-            }
-          }
-        },
-        "agenda-stap": {
-          "tellers": {},
-          "waarden": {
-            "nieuw": 0,
-            "metSignaal": 0,
-            "zonderSignaal": 0,
-            "wachtendVooraf": 0,
-            "aanAI": 0,
-            "klaar": 0,
-            "punten": 0,
-            "verledenGefilterd": 0,
-            "teruggezet": 0,
-            "fouten": 0,
-            "mislukt": 0,
-            "geenTekst": 0,
-            "verlopen": 11,
-            "aiReden": null,
-            "nogOpen": 0
-          }
-        },
-        "agenda-claim": {
-          "tellers": {
-            "metTegenbewijs": 0,
-            "kandidaten": 0
-          },
-          "waarden": {}
-        },
-        "agenda-filter": {
-          "tellers": {},
-          "waarden": {
-            "dooruitsluitingGenegeerd": 0
-          }
-        },
-        "agenda-register": {
-          "tellers": {
-            "nieuw": 0,
-            "opgeruimd": 0
-          },
-          "waarden": {
-            "evenementen": 0
-          }
-        },
-        "tekst": {
-          "tellers": {
-            "oudeBestandenOvergezet": 0,
-            "dagbestandenVerwijderd": 1,
-            "bytesVerwijderd": 18846
-          },
-          "waarden": {
-            "oudsteDagbestand": "2026-12-15",
-            "dekkingPct": 100,
-            "berichtenZonderTekst": 0,
-            "dekkingPerBron": {
-              "stroomstoringkaart": {
-                "berichten": 1,
-                "metTekst": 1,
-                "pct": 100,
-                "gemTekens": 289
-              },
-              "rechtspraak-noord-holland": {
-                "berichten": 2,
-                "metTekst": 2,
-                "pct": 100,
-                "gemTekens": 9241
-              },
-              "vng-nieuws": {
-                "berichten": 6,
-                "metTekst": 6,
-                "pct": 100,
-                "gemTekens": 1110
-              },
-              "omgevingsdienstnoordzeekanaal": {
-                "berichten": 1,
-                "metTekst": 1,
-                "pct": 100,
-                "gemTekens": 3602
-              },
-              "hhnk-nieuws": {
-                "berichten": 2,
-                "metTekst": 2,
-                "pct": 100,
-                "gemTekens": 1673
-              },
-              "nh-actueel": {
-                "berichten": 1,
-                "metTekst": 1,
-                "pct": 100,
-                "gemTekens": 1651
-              },
-              "vervoerregio-overzichten": {
-                "berichten": 2,
-                "metTekst": 2,
-                "pct": 100,
-                "gemTekens": 11265
-              }
-            }
-          }
-        },
-        "jubileum": {
-          "tellers": {
-            "nieuwsRood": 0,
-            "agendaRood": 0,
-            "uitgesloten": 0,
-            "alRoodDoorPrioriteit": 0
-          },
-          "waarden": {}
-        },
-        "bronRood": {
-          "tellers": {
-            "rood": 0,
-            "alRood": 0
-          },
-          "waarden": {}
-        },
-        "samengesteld": {
-          "tellers": {},
-          "waarden": {
-            "modus": "aan",
-            "stats": {
-              "stukken": 0,
-              "groepen": 0,
-              "nieuw": 0,
-              "bijgewerkt": 0,
-              "ongewijzigd": 0,
-              "afgewezenEerder": 0,
-              "aiGevraagd": 0,
-              "aiNee": 0,
-              "afgekeurd": 0,
-              "uitgesteld": 0,
-              "geenAI": 0
-            }
-          }
-        },
-        "besluitenlijst": {
-          "tellers": {},
-          "waarden": {
-            "modus": "schaduw",
-            "stats": {
-              "vergaderingen": 0,
-              "gecontroleerd": 0,
-              "besluitenlijstGevonden": 0,
-              "aiGevraagd": 0,
-              "alineasAI": 0,
-              "alineasCode": 0,
-              "afgekeurd": 0,
-              "klaar": 0,
-              "fouten": 0
-            }
-          }
-        },
-        "verslag": {
-          "tellers": {},
-          "waarden": {
-            "modus": "schaduw",
-            "stats": {
-              "vergaderingen": 0,
-              "gecontroleerd": 0,
-              "verslagGevonden": 0,
-              "aiGevraagd": 0,
-              "onderwerpen": 0,
-              "berichten": 0,
-              "overgeslagen": 0,
-              "afgekeurd": 0,
-              "klaar": 0,
-              "fouten": 0
-            }
-          }
-        },
-        "dossiers": {
-          "tellers": {
-            "stubsNieuw": 0,
-            "stubsVerlopen": 0,
-            "aiControles": 0,
-            "aiJa": 0,
-            "aiNee": 0,
-            "aiFout": 0,
-            "nieuweDossiers": 0,
-            "nieuweDossiersRegels": 0,
-            "ankerAfgeleid": 0,
-            "ankerOntbreekt": 0,
-            "itemsOpgeruimd": 0,
-            "itemsToegevoegd": 0,
-            "agendaToegevoegd": 0,
-            "regioItemsToegevoegd": 0
-          },
-          "waarden": {
-            "stubsTotaal": 175,
-            "stubsSignalering": 0,
-            "stubsRegio": 0,
-            "verhalen": 0,
-            "kandidaten": 0,
-            "dossiersActief": 0,
-            "modus": "aan"
-          }
-        },
-        "run": {
-          "tellers": {},
-          "waarden": {
-            "berichten": 17,
-            "agendaItems": 7,
-            "aiVerzoeken": 0,
-            "geminiDagGebruikt": "11/26",
-            "duurSeconden": 9
-          }
-        }
-      }
-    },
     {
       "tijd": "2026-12-28T23:30:49.727Z",
       "duurMs": 6186,
@@ -13724,11 +13435,7 @@
       "onderdelen": {
         "spelling": {
           "tellers": {},
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": [
-            "Nederlands woordenboek geladen."
-          ]
+          "waarden": {}
         },
         "ai": {
           "tellers": {},
@@ -13759,11 +13466,7 @@
               "gemini-3.8-flash": 0,
               "gemini-3.6-flash": 0
             }
-          },
-          "voorbeelden": [],
-          "regels": [
-            "Google kent 57 modellen; Flash/Pro: gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-3.1-flash-lite-preview, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.…"
-          ]
+          }
         },
         "officiele-bronnen": {
           "tellers": {},
@@ -13784,9 +13487,7 @@
               "tweedeKamerOudGenegeerd": 314,
               "tweedeKamerFouten": []
             }
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "bronnen": {
           "tellers": {
@@ -13810,9 +13511,7 @@
               "stuk": 2,
               "onbekend": 0
             }
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "agenda-stap": {
           "tellers": {},
@@ -13832,26 +13531,20 @@
             "verlopen": 8,
             "aiReden": null,
             "nogOpen": 0
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "agenda-claim": {
           "tellers": {
             "metTegenbewijs": 0,
             "kandidaten": 0
           },
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": []
+          "waarden": {}
         },
         "agenda-filter": {
           "tellers": {},
           "waarden": {
             "dooruitsluitingGenegeerd": 0
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "agenda-register": {
           "tellers": {
@@ -13860,9 +13553,7 @@
           },
           "waarden": {
             "evenementen": 0
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "tekst": {
           "tellers": {
@@ -13906,11 +13597,7 @@
                 "gemTekens": 11265
               }
             }
-          },
-          "voorbeelden": [],
-          "regels": [
-            "Dekking volledige tekst: 8/8 berichten (100%)."
-          ]
+          }
         },
         "jubileum": {
           "tellers": {
@@ -13919,18 +13606,14 @@
             "uitgesloten": 0,
             "alRoodDoorPrioriteit": 0
           },
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": []
+          "waarden": {}
         },
         "bronRood": {
           "tellers": {
             "rood": 0,
             "alRood": 0
           },
-          "waarden": {},
-          "voorbeelden": [],
-          "regels": []
+          "waarden": {}
         },
         "samengesteld": {
           "tellers": {},
@@ -13949,9 +13632,7 @@
               "uitgesteld": 0,
               "geenAI": 0
             }
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "besluitenlijst": {
           "tellers": {},
@@ -13968,9 +13649,7 @@
               "klaar": 0,
               "fouten": 0
             }
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "verslag": {
           "tellers": {},
@@ -13988,9 +13667,7 @@
               "klaar": 0,
               "fouten": 0
             }
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "dossiers": {
           "tellers": {
@@ -14017,9 +13694,7 @@
             "kandidaten": 0,
             "dossiersActief": 0,
             "modus": "aan"
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         },
         "run": {
           "tellers": {},
@@ -14029,9 +13704,7 @@
             "aiVerzoeken": 0,
             "geminiDagGebruikt": 2,
             "duurSeconden": 14
-          },
-          "voorbeelden": [],
-          "regels": []
+          }
         }
       }
     },
@@ -21426,6 +21099,392 @@
           "regels": []
         }
       }
+    },
+    {
+      "tijd": "2026-12-30T11:01:26.988Z",
+      "duurMs": 25264,
+      "onderdelen": {
+        "spelling": {
+          "tellers": {
+            "gecontroleerd": 2,
+            "ok": 2
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": [
+            "Nederlands woordenboek geladen."
+          ]
+        },
+        "ai": {
+          "tellers": {},
+          "waarden": {
+            "modellenBeschikbaar": [
+              "gemini-2.5-flash",
+              "gemini-2.5-flash-lite",
+              "gemini-2.5-pro",
+              "gemini-3-flash-preview",
+              "gemini-3.1-flash-lite",
+              "gemini-3.1-flash-lite-preview",
+              "gemini-3.1-pro-preview",
+              "gemini-3.1-pro-preview-customtools",
+              "gemini-3.5-flash",
+              "gemini-3.5-flash-lite",
+              "gemini-3.6-flash",
+              "gemini-3.7-flash",
+              "gemini-3.8-flash",
+              "gemini-flash-latest",
+              "gemini-flash-lite-latest",
+              "gemini-pro-latest",
+              "nano-banana-pro-preview"
+            ],
+            "perModelVandaag": {
+              "gemini-3.5-flash-lite": 2,
+              "gemini-3.1-flash-lite": 0,
+              "gemini-2.5-flash-lite": 0,
+              "gemini-3.8-flash": 0,
+              "gemini-3.6-flash": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": [
+            "Google kent 57 modellen; Flash/Pro: gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-3.1-flash-lite-preview, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.…"
+          ]
+        },
+        "officiele-bronnen": {
+          "tellers": {},
+          "waarden": {
+            "statistiek": {
+              "rechtspraakIndex": 462,
+              "rechtspraakNieuw": 24,
+              "rechtspraakVerwerkt": 24,
+              "rechtspraakOudGenegeerd": 15,
+              "rechtspraakNieuwsBuitenVenster": 0,
+              "rechtspraakFouten": [],
+              "raadVanStateNieuws": 2,
+              "rechtbankNoordHollandNieuws": 0,
+              "tweedeKamerIndex": 362,
+              "tweedeKamerNieuw": 1,
+              "tweedeKamerVerwerkt": 1,
+              "tweedeKamerRelevant": 0,
+              "tweedeKamerOudGenegeerd": 350,
+              "tweedeKamerFouten": []
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "bronnen": {
+          "tellers": {
+            "gescrapet": 2,
+            "fout": 0,
+            "leegZonderFout": 2
+          },
+          "waarden": {
+            "leegZonderFoutLijst": [
+              "vervoerregio-overzichten",
+              "stroomstoringkaart"
+            ],
+            "lijstGezien": {
+              "vervoerregio-overzichten": 10
+            },
+            "bronstatus": {
+              "totaal": 15,
+              "gezond": 13,
+              "letOp": 0,
+              "stuk": 2,
+              "onbekend": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "agenda-stap": {
+          "tellers": {},
+          "waarden": {
+            "nieuw": 0,
+            "metSignaal": 0,
+            "zonderSignaal": 0,
+            "wachtendVooraf": 0,
+            "aanAI": 0,
+            "klaar": 0,
+            "punten": 0,
+            "verledenGefilterd": 0,
+            "teruggezet": 0,
+            "fouten": 0,
+            "mislukt": 0,
+            "geenTekst": 0,
+            "verlopen": 0,
+            "aiReden": null,
+            "nogOpen": 0
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "tekst": {
+          "tellers": {
+            "aangeboden": 4,
+            "geschreven": 4,
+            "teOudOvergeslagen": 0,
+            "leegOvergeslagen": 0,
+            "rommelRegelsWeg": 0,
+            "alineasHerleid": 4,
+            "titelHerhalingWeg": 0,
+            "methode-rechtspraak-api": 2,
+            "methode-lijst": 2,
+            "oudeBestandenOvergezet": 0,
+            "dagbestandenVerwijderd": 0,
+            "bytesVerwijderd": 0
+          },
+          "waarden": {
+            "oudsteDagbestand": "2026-12-16",
+            "dekkingPct": 92,
+            "berichtenZonderTekst": 1,
+            "dekkingPerBron": {
+              "raad-van-state": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 21467
+              },
+              "hhnk-nieuws": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 663
+              },
+              "rechtspraak-noord-holland": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 9241
+              },
+              "tweede-kamer": {
+                "berichten": 1,
+                "metTekst": 0,
+                "pct": 0,
+                "gemTekens": 0
+              },
+              "vng-nieuws": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 2243
+              },
+              "omgevingsdienstnoordzeekanaal": {
+                "berichten": 1,
+                "metTekst": 1,
+                "pct": 100,
+                "gemTekens": 3602
+              },
+              "vervoerregio-overzichten": {
+                "berichten": 2,
+                "metTekst": 2,
+                "pct": 100,
+                "gemTekens": 11265
+              }
+            }
+          },
+          "voorbeelden": [
+            {
+              "bron": "Raad van State",
+              "methode": "rechtspraak-api",
+              "kop": "ECLI:NL:RVS:2026:7748 Raad van State , 30-12-2026 / 202503608/1/R1",
+              "tekensVoor": 23367,
+              "tekensNa": 23406,
+              "alineas": 40,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": true,
+              "begin": "ECLI:NL:RVS:2026:7748 text/xml public 2026-12-30T11:51:55 2026-12-30 Raad voor de Rechtspraak nl Raad van State 2026-12-30 202503608/1/R1 Uitspraak Hoger beroep NL Bestuursrecht Eerste aanleg: ECLI:NL:RBNHO:2025:8648, Me",
+              "eind": "som vast. De artikelen 611c en 611g van het Wetboek van Burgerlijke Rechtsvordering zijn van overeenkomstige toepassing."
+            },
+            {
+              "bron": "raad-van-state",
+              "methode": "lijst",
+              "kop": "ECLI:NL:RVS:2026:7748 Raad van State , 30-12-2026 / 202503608/1/R1",
+              "tekensVoor": 23367,
+              "tekensNa": 23406,
+              "alineas": 40,
+              "rommelRegelsWeg": 0,
+              "alineasHerleid": true,
+              "begin": "ECLI:NL:RVS:2026:7748 text/xml public 2026-12-30T11:51:55 2026-12-30 Raad voor de Rechtspraak nl Raad van State 2026-12-30 202503608/1/R1 Uitspraak Hoger beroep NL Bestuursrecht Eerste aanleg: ECLI:NL:RBNHO:2025:8648, Me",
+              "eind": "som vast. De artikelen 611c en 611g van het Wetboek van Burgerlijke Rechtsvordering zijn van overeenkomstige toepassing."
+            }
+          ],
+          "regels": [
+            "Dekking volledige tekst: 11/12 berichten (92%)."
+          ]
+        },
+        "agenda-claim": {
+          "tellers": {
+            "metTegenbewijs": 0,
+            "kandidaten": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "agenda-filter": {
+          "tellers": {},
+          "waarden": {
+            "dooruitsluitingGenegeerd": 0
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "agenda-register": {
+          "tellers": {
+            "nieuw": 0,
+            "opgeruimd": 0
+          },
+          "waarden": {
+            "evenementen": 0
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "jubileum": {
+          "tellers": {
+            "nieuwsRood": 0,
+            "agendaRood": 0,
+            "uitgesloten": 0,
+            "alRoodDoorPrioriteit": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "bronRood": {
+          "tellers": {
+            "rood": 0,
+            "alRood": 0
+          },
+          "waarden": {},
+          "voorbeelden": [],
+          "regels": []
+        },
+        "samengesteld": {
+          "tellers": {},
+          "waarden": {
+            "modus": "aan",
+            "stats": {
+              "stukken": 0,
+              "groepen": 0,
+              "nieuw": 0,
+              "bijgewerkt": 0,
+              "ongewijzigd": 0,
+              "afgewezenEerder": 0,
+              "aiGevraagd": 0,
+              "aiNee": 0,
+              "afgekeurd": 0,
+              "uitgesteld": 0,
+              "geenAI": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "besluitenlijst": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 0,
+              "gecontroleerd": 0,
+              "besluitenlijstGevonden": 0,
+              "aiGevraagd": 0,
+              "alineasAI": 0,
+              "alineasCode": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "verslag": {
+          "tellers": {},
+          "waarden": {
+            "modus": "schaduw",
+            "stats": {
+              "vergaderingen": 0,
+              "gecontroleerd": 0,
+              "verslagGevonden": 0,
+              "aiGevraagd": 0,
+              "onderwerpen": 0,
+              "berichten": 0,
+              "overgeslagen": 0,
+              "afgekeurd": 0,
+              "klaar": 0,
+              "fouten": 0
+            }
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "dossiers": {
+          "tellers": {
+            "stubsNieuw": 2,
+            "stubsVerlopen": 0,
+            "aiControles": 0,
+            "aiJa": 0,
+            "aiNee": 0,
+            "aiFout": 0,
+            "nieuweDossiers": 0,
+            "nieuweDossiersRegels": 0,
+            "ankerAfgeleid": 0,
+            "ankerOntbreekt": 0,
+            "itemsOpgeruimd": 0,
+            "itemsToegevoegd": 0,
+            "agendaToegevoegd": 0,
+            "regioItemsToegevoegd": 0
+          },
+          "waarden": {
+            "stubsTotaal": 181,
+            "stubsSignalering": 0,
+            "stubsRegio": 0,
+            "verhalen": 0,
+            "kandidaten": 0,
+            "dossiersActief": 0,
+            "modus": "aan"
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "run": {
+          "tellers": {},
+          "waarden": {
+            "berichten": 13,
+            "agendaItems": 7,
+            "aiVerzoeken": 2,
+            "geminiDagGebruikt": 2,
+            "duurSeconden": 25
+          },
+          "voorbeelden": [],
+          "regels": []
+        },
+        "aiVerbruik": {
+          "tellers": {},
+          "waarden": {
+            "verbruikDezeRun": [
+              {
+                "taak": "nieuwsdienst",
+                "model": "gemini-3.5-flash-lite",
+                "verzoeken": 2,
+                "tokensIn": 5788,
+                "tokensUit": 192,
+                "tokensDenk": 0,
+                "piekVerzoekenPerMinuut": 2,
+                "piekTokensPerMinuut": 5788
+              }
+            ]
+          },
+          "voorbeelden": [],
+          "regels": [
+            "Verbruik deze run: gemini-3.5-flash-lite [nieuwsdienst]: 2 verzoek(en), 5788 tokens in, 192 uit, piek 2/min en 5788 tokens/min."
+          ]
+        }
+      }
     }
   ],
   "dagen": {
@@ -22359,18 +22418,18 @@
       }
     },
     "2026-12-30": {
-      "runs": 22,
+      "runs": 23,
       "tellers": {
         "spelling": {
-          "gecontroleerd": 1,
-          "ok": 1
+          "gecontroleerd": 3,
+          "ok": 3
         },
         "ai": {},
         "officiele-bronnen": {},
         "bronnen": {
-          "gescrapet": 72,
+          "gescrapet": 74,
           "fout": 5,
-          "leegZonderFout": 58,
+          "leegZonderFout": 60,
           "ritmeVeranderd": 1
         },
         "agenda-stap": {},
@@ -22387,14 +22446,15 @@
           "oudeBestandenOvergezet": 0,
           "dagbestandenVerwijderd": 0,
           "bytesVerwijderd": 0,
-          "aangeboden": 1,
-          "geschreven": 1,
+          "aangeboden": 5,
+          "geschreven": 5,
           "teOudOvergeslagen": 0,
           "leegOvergeslagen": 0,
           "rommelRegelsWeg": 0,
-          "alineasHerleid": 0,
+          "alineasHerleid": 4,
           "titelHerhalingWeg": 0,
-          "methode-lijst": 1
+          "methode-lijst": 3,
+          "methode-rechtspraak-api": 2
         },
         "jubileum": {
           "nieuwsRood": 0,
@@ -22410,7 +22470,7 @@
         "besluitenlijst": {},
         "verslag": {},
         "dossiers": {
-          "stubsNieuw": 2,
+          "stubsNieuw": 4,
           "stubsVerlopen": 0,
           "aiControles": 0,
           "aiJa": 0,
