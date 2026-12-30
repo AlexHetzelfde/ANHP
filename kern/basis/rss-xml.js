@@ -49,15 +49,16 @@ function isoleerHtml(xml) {
   return { xml: delen.join(""), aantal };
 }
 
-async function leesFeed(parser, xml) {
+// Na een parseerfout mag de XML-lezer geen toestand met andere feeds delen.
+async function leesFeed(maakParser, xml) {
   try {
-    return { feed: await parser.parseString(xml), hersteld: false };
+    return { feed: await maakParser().parseString(xml), hersteld: false };
   } catch (e) {
     if (/^(?:Unexpected close tag|Unmatched closing tag|Invalid character (?:in entity name|entity)|Unquoted attribute value|Invalid attribute name)/.test(e.message)) {
       const herstel = isoleerHtml(xml);
       if (herstel) {
         try {
-          const feed = await parser.parseString(herstel.xml);
+          const feed = await maakParser().parseString(herstel.xml);
           if (feed.items?.length === herstel.aantal) return { feed, hersteld: true };
         } catch { /* Ook de tweede lezing moet volledig slagen. */ }
       }

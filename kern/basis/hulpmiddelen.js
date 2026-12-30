@@ -17,7 +17,7 @@
 
 const cheerio = require("cheerio");
 const Parser = require("rss-parser");
-const rssParser = new Parser({
+const maakRssParser = () => new Parser({
   customFields: {
     item: [
       ["media:content", "mediaContent", { keepArray: true }],
@@ -1158,7 +1158,7 @@ function rssInhoud(item) {
 }
 
 async function parseerRssTekst(tekst, bron) {
-  const { feed, hersteld } = await require("./rss-xml").leesFeed(rssParser, tekst);
+  const { feed, hersteld } = await require("./rss-xml").leesFeed(maakRssParser, tekst);
   try {
     const items = (feed.items || []).map((item) => {
       const foto = haalFotoUitRssItem(item);

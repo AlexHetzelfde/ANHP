@@ -30,6 +30,7 @@ test("herstelt alleen ingebedde HTML en behoudt drie aparte artikelen", async ()
 test("weigert afgebroken XML en dubbelzinnige veldgrenzen", async () => {
   for (const [nr,fout] of [xml.slice(0,-12),xml.replace("</description>",""),xml.replace("</item>",""),xml.replace("<br>","<guid>nieuw</guid><br>"),xml.replace("</title>","</link>")].entries()) {
     await assert.rejects(parseerRssTekst(fout,b), "Defecte variant " + nr);
+    assert.equal((await parseerRssTekst(xml,b)).length,3);
   }
 });
 test("ontdekken en automatisch controleren gebruiken dezelfde herstelde feed", async t=>{
