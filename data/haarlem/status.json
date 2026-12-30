@@ -1,9 +1,9 @@
 {
-  "gegenereerdOp": "2026-12-30T12:12:19.107Z",
+  "gegenereerdOp": "2026-12-30T12:29:21.010Z",
   "alertModus": "aan",
   "bronnen": {
     "haarlem-nieuws-en-mededelingen": {
-      "laatsteScrape": "2026-12-30T06:01:10.129Z",
+      "laatsteScrape": "2026-12-30T12:28:34.119Z",
       "ritme": {
         "niveau": "rustig",
         "sinds": "2026-12-21T08:00:52.381Z",
@@ -27,17 +27,17 @@
           "b37fca1463": "2026-12-29"
         },
         "laatsteNieuw": "2026-12-29T18:31:09.155Z",
-        "snelheid": 0.163,
+        "snelheid": 0.156,
         "nieuw48u": 1
       },
       "gevonden": 10,
       "diagnostiek": {
-        "laatstePoging": "2026-12-30T06:01:10.129Z",
+        "laatstePoging": "2026-12-30T12:28:34.119Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 10,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52691080372",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/52749932950",
         "verwerking": {
           "opgehaald": 10,
           "uniekNaSamenvoegen": 10,
@@ -46,14 +46,14 @@
           "naToekomstfilter": 1,
           "detailNodig": 1,
           "detailBinnenLimiet": 1,
-          "inBerichtplanning": 0,
-          "ongewijzigd": 1
+          "inBerichtplanning": 1,
+          "ongewijzigd": 0
         },
         "kwaliteit": {
           "links": 10,
           "zonderDatum": 0,
           "apart": false,
-          "nieuwste": "2026-12-29T12:00:00.000Z"
+          "nieuwste": "2026-12-30T12:00:00.000Z"
         },
         "nieuwsDetail": {
           "totaal": 1,
@@ -65,11 +65,11 @@
           "metFoto": 1
         }
       },
-      "laatsteSucces": "2026-12-30T06:01:10.129Z",
+      "laatsteSucces": "2026-12-30T12:28:34.119Z",
       "laatsteBericht": {
-        "kop": "Betalingen vertraagd door bankstoring",
+        "kop": "Tijdelijke oplossing voor uitbetaling uitkeringen en leefgeld",
         "url": "https://haarlem.nl/betalingen-vertraagd-door-bankstoring",
-        "tijd": "2026-12-29T12:00:00.000Z"
+        "tijd": "2026-12-30T12:00:00.000Z"
       },
       "opeenvolgendLeeg": 0,
       "opeenvolgendFout": 0,
@@ -83,7 +83,7 @@
   "bronnenZonderRubriek": [],
   "gemini": {
     "dag": "2026-12-30",
-    "gebruikt": 0,
+    "gebruikt": 1,
     "wachtTot": null,
     "wachtPerKlasse": {
       "licht": null,
@@ -92,8 +92,10 @@
     "fouten": [],
     "modellen": {
       "gemini-3.5-flash-lite": {
-        "gebruikt": 0,
-        "wachtTot": null
+        "gebruikt": 1,
+        "wachtTot": null,
+        "tokensIn": 1949,
+        "tokensUit": 212
       },
       "gemini-3.1-flash-lite": {
         "gebruikt": 0,
@@ -101,7 +103,7 @@
       }
     },
     "aliassen": {},
-    "verzoekenDezeRun": 0
+    "verzoekenDezeRun": 1
   },
   "clusterBeslissingen": {},
   "kwaliteit": {
@@ -239,6 +241,21 @@
       "tagBron": 0,
       "tagGeen": 0,
       "runs": 1
+    },
+    "2026-12-30": {
+      "verzoeken": 1,
+      "berichten": 1,
+      "ok": 1,
+      "analyseOk": 0,
+      "cijfersAfgekeurd": 0,
+      "onvoldoende": 0,
+      "fout": 0,
+      "overgeslagen": 0,
+      "tagAi": 1,
+      "tagTrefwoord": 0,
+      "tagBron": 0,
+      "tagGeen": 0,
+      "runs": 1
     }
   },
   "laatsteRun": {
@@ -258,7 +275,7 @@
     },
     "berichten": {
       "nieuw": 0,
-      "update": 0,
+      "update": 1,
       "opnieuw": 0,
       "ongewijzigd": 0,
       "seed": 0
@@ -272,7 +289,7 @@
       "uitgesteld": 0,
       "clusters": 0
     },
-    "alerts": 1,
+    "alerts": 0,
     "stroomOpgelost": {
       "gecontroleerd": 0,
       "opgelost": 0,
@@ -280,9 +297,9 @@
       "onzeker": 0
     },
     "agendaSignalering": {
-      "nieuw": 0,
+      "nieuw": 1,
       "metSignaal": 0,
-      "zonderSignaal": 0,
+      "zonderSignaal": 1,
       "wachtendVooraf": 0,
       "aanAI": 0,
       "klaar": 0,
@@ -314,8 +331,8 @@
       "formule": "v4-22806000",
       "routes": "r1-d87012d6",
       "tekst": {
-        "werklijst": 0,
-        "lokaal": 0,
+        "werklijst": 1,
+        "lokaal": 1,
         "opgehaald": 0,
         "mislukt": 0,
         "uitgesteld": 0
@@ -433,6 +450,20 @@
       "agendaToegevoegd": 0,
       "regioItemsToegevoegd": 0,
       "dossiersActief": 0
+    },
+    "kwaliteit": {
+      "verzoeken": 1,
+      "berichten": 1,
+      "ok": 1,
+      "analyseOk": 0,
+      "cijfersAfgekeurd": 0,
+      "onvoldoende": 0,
+      "fout": 0,
+      "overgeslagen": 0,
+      "tagAi": 1,
+      "tagTrefwoord": 0,
+      "tagBron": 0,
+      "tagGeen": 0
     }
   }
 }
