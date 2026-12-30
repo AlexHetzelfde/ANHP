@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-30T17:01:46.673Z",
+  "gegenereerdOp": "2026-12-30T17:31:52.440Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -607,30 +607,38 @@
       }
     },
     {
-      "id": "s-f578d46b22-v1",
+      "id": "s-f578d46b22-v2",
       "groepId": "s-f578d46b22",
-      "versie": 1,
-      "url": "https://zaanstad.nieuws.nl/gemeente/zesde-verlenging-cameratoezicht-elzenstraat-wormerveer",
-      "kop": "Cameratoezicht Elzenstraat in Wormerveer voor zesde keer verlengd",
-      "tekst": "Burgemeester Jan Hamming heeft in overleg met de politie en het Openbaar Ministerie het tijdelijke cameratoezicht in de Elzenstraat in Wormerveer voor de zesde keer verlengd. De camera blijft er in ieder geval tot en met 26 januari hangen. Het toezicht werd op 15 juli ingesteld na een schietincident bij een woning, waarna er verdachte situaties in en rond de straat zijn vastgesteld.\n\nRond de beschieting verscheen onlangs een 28-jarige man uit Bussum voor de rechter omdat hij de schutter zou hebben gefaciliteerd als chauffeur. De strafzaak tegen de vermoedelijke schutter, een 18-jarige man uit Leiden, begint naar verwachting volgende maand of begin februari.",
+      "versie": 2,
+      "url": "https://www.deorkaan.nl/cameratoezicht-elzenstraat-in-wormerveer-weer-verlengd/",
+      "kop": "Cameratoezicht Elzenstraat in Wormerveer verlengd tot en met 26 januari",
+      "tekst": "Burgemeester Jan Hamming van Zaanstad heeft in overleg met de politie en het Openbaar Ministerie het tijdelijke cameratoezicht in de Elzenstraat in Wormerveer verlengd tot en met 26 januari. Aanleiding voor het besluit zijn verdachte situaties die na een beschieting van een woning zijn vastgesteld in en rond de straat.\n\nHet toezicht werd in juli ingesteld nadat een woning overdag werd beschoten. De strafzaak tegen de vermoedelijke schutter, een 18-jarige man uit Leiden, begint naar verwachting volgende maand of begin februari.",
       "rubriek": "REC",
       "tagBron": "ai",
       "herkomst": "signaal",
       "prio": 3,
       "tijd": "2026-12-30T13:01:42.694Z",
+      "bijgewerktOp": "2026-12-30T17:31:52.440Z",
       "heeftTijd": true,
-      "woorden": 104,
+      "woorden": 81,
       "afgekapt": false,
       "bronId": "samengesteld",
       "bronNaam": "Samengesteld nieuws",
       "ai": true,
       "controle": "samengesteld-ok",
       "eerstGezienOp": "2026-12-30T13:01:42.694Z",
-      "gecontroleerdOp": "2026-12-30T13:01:42.694Z",
-      "bronTitel": "Cameratoezicht Elzenstraat in Wormerveer voor zesde keer verlengd",
-      "bronLengte": 665,
+      "gecontroleerdOp": "2026-12-30T17:31:52.440Z",
+      "bronTitel": "Cameratoezicht Elzenstraat in Wormerveer verlengd tot en met 26 januari",
+      "bronLengte": 532,
       "samengesteld": {
         "bronnen": [
+          {
+            "bronId": "DeOrkaan",
+            "bronNaam": "De Orkaan",
+            "url": "https://www.deorkaan.nl/cameratoezicht-elzenstraat-in-wormerveer-weer-verlengd/",
+            "titel": "Cameratoezicht Elzenstraat in Wormerveer weer verlengd",
+            "datum": "2026-12-29T23:00:00.000Z"
+          },
           {
             "bronId": "zaanstad-nieuws",
             "bronNaam": "Zaanstad Nieuws",
@@ -646,9 +654,9 @@
             "datum": "2026-12-30T12:31:17.000Z"
           }
         ],
-        "eerste": "2026-12-30T12:00:00.000Z",
+        "eerste": "2026-12-29T23:00:00.000Z",
         "laatste": "2026-12-30T12:31:17.000Z",
-        "model": "gemini-3.6-flash"
+        "model": "gemini-3.8-flash"
       },
       "clusterId": "578e9fb1d5"
     },
@@ -971,7 +979,8 @@
       },
       "checklistBron": "ai",
       "analyse": true,
-      "alleenAgenda": true
+      "alleenAgenda": true,
+      "tagVersie": 2
     },
     {
       "id": "c97c6976a8-v1",
@@ -1024,7 +1033,8 @@
       "agendapuntenBron": "ai",
       "agendaIds": [
         "d379edf05b"
-      ]
+      ],
+      "tagVersie": 2
     },
     {
       "id": "a99266ec46-v1",
@@ -1100,7 +1110,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-30T15:02:11.286Z",
-      "gecontroleerdOp": "2026-12-30T15:02:11.286Z",
+      "gecontroleerdOp": "2026-12-30T17:31:52.440Z",
       "bronTitel": "Meisje (7) zonder leerlingenvervoer: rechter geeft Zaanstad voorlopig gelijk",
       "bronLengte": 3845,
       "checklist": {
@@ -1180,7 +1190,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-30T13:01:42.694Z",
-      "gecontroleerdOp": "2026-12-30T15:02:11.286Z",
+      "gecontroleerdOp": "2026-12-30T17:31:52.440Z",
       "bronTitel": "Vuurwerkvrij… maar waar laat je de hondenpoep?",
       "bronLengte": 1880,
       "checklist": {
@@ -1260,7 +1270,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-30T11:01:39.199Z",
-      "gecontroleerdOp": "2026-12-30T15:02:11.286Z",
+      "gecontroleerdOp": "2026-12-30T17:31:52.440Z",
       "bronTitel": "Na 199 dagen stopt Peter Hazes als wethouder van Oostzaan",
       "bronLengte": 2349,
       "checklist": {
@@ -1300,7 +1310,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-30T11:01:39.199Z",
-      "gecontroleerdOp": "2026-12-30T15:02:11.286Z",
+      "gecontroleerdOp": "2026-12-30T17:31:52.440Z",
       "bronTitel": "Overleden in 2026…",
       "bronLengte": 3077,
       "checklist": {
@@ -1340,7 +1350,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-30T10:31:34.478Z",
-      "gecontroleerdOp": "2026-12-30T15:02:11.286Z",
+      "gecontroleerdOp": "2026-12-30T17:31:52.440Z",
       "bronTitel": "2026 in 100 foto’s, deel 10: Menno de Haas",
       "bronLengte": 1884,
       "checklist": {
@@ -1423,7 +1433,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-30T08:31:33.377Z",
-      "gecontroleerdOp": "2026-12-30T15:02:11.286Z",
+      "gecontroleerdOp": "2026-12-30T17:31:52.440Z",
       "bronTitel": "Feestdagen van toen #7: vergeet de vogels niet!",
       "bronLengte": 5989,
       "checklist": {
