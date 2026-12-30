@@ -26,9 +26,9 @@ const BEWAAR_RECHT = 1200;
 const BEWAAR_VERWERKT = 12000;
 
 const RECHTSPRAAK_INSTANTIES = [
-  { uri: "http://standaarden.overheid.nl/owms/terms/Rechtbank_Noord-Holland", naam: "Rechtbank Noord-Holland" },
+  { uri: "http://standaarden.overheid.nl/owms/terms/Rechtbank_Noord-Holland", naam: "Rechtbank Noord-Holland", bronId: "rechtspraak-noord-holland" },
   { uri: "http://standaarden.overheid.nl/owms/terms/Rechtbank_Amsterdam", naam: "Rechtbank Amsterdam" },
-  { uri: "http://standaarden.overheid.nl/owms/terms/Raad_van_State", naam: "Raad van State" },
+  { uri: "http://standaarden.overheid.nl/owms/terms/Raad_van_State", naam: "Raad van State", bronId: "raad-van-state" },
   { uri: "http://standaarden.overheid.nl/owms/terms/Gerechtshof_Amsterdam", naam: "Gerechtshof Amsterdam" },
 ];
 
@@ -129,9 +129,12 @@ function eersteNietLeeg(lijst, fallback = "") {
   return lijst.find((x) => String(x || "").trim()) || fallback;
 }
 
-function parseIndexFeed(xml, instantie = "") {
+function parseIndexFeed(xml, instantie = "", meting) {
   const $ = cheerio.load(String(xml || ""), { xmlMode: true });
   const uit = [];
+  if (meting && !$.root().children().first().is("feed")) {
+    throw new Error("Geen herkenbare Atom-lijst in de Rechtspraak-API.");
+  }
   $("entry").each((_, entry) => {
     const node = $(entry);
     const id = node.children("id").first().text().trim() || node.find("id").first().text().trim();
@@ -146,6 +149,13 @@ function parseIndexFeed(xml, instantie = "") {
       instantie,
     });
   });
+  if (meting) {
+    // Een ontbrekende ECLI mag andere uitspraken niet uit de verwerking halen.
+    const zonderNummer = $("entry").length - uit.length;
+    if (zonderNummer && !uit.length) throw new Error("Opbouw van de Rechtspraak-lijst veranderd, uitspraak zonder herkenbaar nummer.");
+    if (zonderNummer) meting.zonderNummer = zonderNummer;
+    meting.rijen = uit.length;
+  }
   return uit;
 }
 
@@ -412,6 +422,8 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
   const vanaf = vanafVoorZoekvenster(staat.startVanaf, nu, RECHTSPRAAK_TERMIJN_DAGEN).slice(0, 19);
   const kandidaten = new Map();
   for (const instantie of RECHTSPRAAK_INSTANTIES) {
+    const meting = { detailFouten: 0 };
+    if (instantie.bronId) statistiek.lijsten[instantie.bronId] = meting;
     try {
       const params = new URLSearchParams({
         modified: vanaf,
@@ -422,7 +434,11 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
         creator: instantie.uri,
       });
       const xml = await haalTekst(RECHTSPRAAK_ZOEK + "?" + params.toString(), fetchFn);
-      for (const item of parseIndexFeed(xml, instantie.naam)) {
+      const items = parseIndexFeed(xml, instantie.naam, meting);
+      if (meting.zonderNummer) {
+        statistiek.rechtspraakFouten.push(instantie.naam + " heeft " + meting.zonderNummer + " rij(en) zonder herkenbaar nummer.");
+      }
+      for (const item of items) {
         // De index kan ook oudere uitspraken tonen die later zijn aangepast.
         // Alleen items die sinds het startpunt zijn gewijzigd, zijn nieuw voor NH-ANP.
         if (!valtNaStart(item.gewijzigdOp, staat.startVanaf)) continue;
@@ -430,6 +446,7 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
         if (!eerder || String(item.gewijzigdOp) > String(eerder.gewijzigdOp)) kandidaten.set(item.ecli, item);
       }
     } catch (fout) {
+      meting.fout = fout.message;
       statistiek.rechtspraakFouten.push(instantie.naam + ": " + fout.message);
     }
   }
@@ -479,13 +496,14 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
             statistiek.rechtspraakNieuwsBuitenVenster++;
           } else {
             const isRvs = item.raadVanState;
+            const bronNaam = isRvs ? "Raad van State" : "Rechtbank Noord-Holland";
             statistiek.uitspraakNieuwsberichten.push(maakUitspraakNieuwsBericht({
               url: item.url,
               titel: item.titel,
               tekst: uitspraak.tekst || uitspraak.samenvatting,
               gepubliceerdOp: nieuwsDatum,
-              bronId: isRvs ? "raad-van-state" : "rechtspraak-noord-holland",
-              bronNaam: isRvs ? "Raad van State" : "Rechtbank Noord-Holland",
+              bronId: RECHTSPRAAK_INSTANTIES.find(i => i.naam === bronNaam).bronId,
+              bronNaam,
               gemeenten: gekoppeldeGemeenten,
               ecli: item.ecli,
             }, nu));
@@ -498,6 +516,8 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
       if (isNieuwsInstantie(basis)) staat.rechtspraakNieuwsVerwerkt[basis.ecli] = basis.gewijzigdOp || "onbekend";
       statistiek.rechtspraakVerwerkt++;
     } catch (fout) {
+      const id = RECHTSPRAAK_INSTANTIES.find(i => i.naam === basis.instantie)?.bronId;
+      if (id) statistiek.lijsten[id].detailFouten++;
       statistiek.rechtspraakFouten.push(basis.ecli + ": " + fout.message);
     }
     await slaap(120);
@@ -598,6 +618,7 @@ async function verzamelOfficieleBronnen(opties = {}) {
   const rechtHuidig = opties.recht && Array.isArray(opties.recht.items) ? opties.recht.items : [];
   const recht = new Map(rechtHuidig.filter((x) => x && x.ecli).map((x) => [x.ecli, x]));
   const statistiek = {
+    lijsten: {},
     rechtspraakIndex: 0,
     rechtspraakNieuw: 0,
     rechtspraakVerwerkt: 0,
@@ -626,6 +647,7 @@ async function verzamelOfficieleBronnen(opties = {}) {
   return {
     staat: beperkStaat(staat),
     recht: { gegenereerdOp: nu.toISOString(), items: rechtItems },
+    lijsten: statistiek.lijsten,
     nieuwsrecords: statistiek.nieuwsrecords,
     uitspraakNieuwsberichten: statistiek.uitspraakNieuwsberichten,
     statistiek: {

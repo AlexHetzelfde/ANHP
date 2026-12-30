@@ -977,12 +977,23 @@ function bronDiagnostiekHtml(bron) {
     "scrape-fout": "De scrape is met een fout geëindigd.",
     "berichten-met-meldingen": "Er zijn berichten gevonden, maar de scraper meldde ook problemen.",
     "berichten-gevonden": "De scraper heeft berichten teruggegeven.",
+    "lijst-gefilterd": "De lijst is gelezen. Geen enkele rij voldeed aan het filter.",
+    "lijst-bevestigd-leeg": "De lijst is herkenbaar en bevat geen actuele meldingen.",
+    "weekrooster": "De agenda toont een weekrooster zonder concrete evenementdatums.",
+    "feed-leeg": "De RSS- of Atom-feed is leesbaar en bevat geen berichten.",
     "lijst-gelezen-geen-nieuwe-links": "De lijst is gelezen. Alle links waren al bekend.",
     "lijst-gelezen-geen-resultaten": "De lijst is gelezen, maar de scraper gaf daarna geen berichten terug (bijvoorbeeld door filters).",
     "melding-zonder-resultaten": "De scraper meldde een probleem en gaf geen berichten terug.",
     "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
   };
   const feiten = [];
+  if (Number.isSafeInteger(d.cacheLeeftijdSec)) feiten.push(["Leeftijd RSS-antwoord", duurTekst(Math.floor(d.cacheLeeftijdSec / 60))]);
+  if (Number.isSafeInteger(d.cacheDuurSec)) feiten.push(["Opgegeven cacheduur", d.cacheDuurSec % 60 === 0 ? duurTekst(d.cacheDuurSec / 60) : d.cacheDuurSec + " seconden"]);
+  if (Number.isSafeInteger(d.hostsMetWachtpagina)) feiten.push(["Hosts met een wachtpagina in deze run", String(d.hostsMetWachtpagina)]);
+  if (d.filter) {
+    feiten.push(["Na het filter", d.filter.na + " van " + d.filter.voor]);
+    if (d.filter.zonderDetail) feiten.push(["Zonder detailgegevens", String(d.filter.zonderDetail)]);
+  }
   if (d.reserveMislukt?.type) {
     feiten.push(["Hoofdmethode mislukt", d.reserveMislukt.hoofd]);
     feiten.push(["Reserve ook mislukt", d.reserveMislukt.type + " (" + d.reserveMislukt.reden + ")"]);
@@ -1132,7 +1143,7 @@ function renderBronstatus() {
   const s = view.samenvatting || {};
   vak.innerHTML = `
     <h2>Bronstatus</h2>
-    <p class="uitleg">Elk uur wordt gecontroleerd of de bronnen nog berichten opleveren. Een bron heet <strong>let op</strong> als hij een paar keer achter elkaar niets opleverde en <strong>stuk</strong> als dat langer duurt. Een bron zonder bericht kan ook gewoon een rustige bron zijn: kijk bij het laatste goede bericht of dat nog klopt. Bijgewerkt ${escapeHtml(formatteerDatum(view.gegenereerdOp))}.</p>
+    <p class="uitleg">Elke bron heeft een eigen controleschema. Een leesbare lijst zonder relevante berichten kan gezond zijn. Bij <strong>let op</strong> is de controle onvolledig of vraagt de inhoud aandacht. Bij <strong>stuk</strong> lukt het herhaaldelijk niet om de bron te lezen of berichten te vinden. Bijgewerkt ${escapeHtml(formatteerDatum(view.gegenereerdOp))}.</p>
     <p class="bronstatus-samenvatting"><strong>${s.stuk || 0}</strong> stuk · <strong>${s.letOp || 0}</strong> let op · <strong>${s.gezond || 0}</strong> gezond</p>
     ${stuk.length || letop.length ? [...stuk, ...letop].map(bronKaartHtml).join("") : '<p class="bronstatus-allesgoed">Alle bronnen doen het.</p>'}
     ${gezond.length ? `<details class="bronstatus-gezond"><summary>Gezonde bronnen (${gezond.length})</summary><ul>${gezond.map((b) => `<li><span>${escapeHtml(b.naam)}</span> <span class="bronstatus-klein">laatst opgehaald ${escapeHtml(formatteerDatum(b.laatsteScrape))}${b.laatsteBericht && b.laatsteBericht.kop ? `, laatste bericht: ${escapeHtml(b.laatsteBericht.kop)}` : ""}</span>${bronDiagnostiekHtml(b)}</li>`).join("")}</ul></details>` : ""}`;
@@ -2263,7 +2274,8 @@ function renderStatusregel() {
       }
     } else {
       const bronnen = state.status.bronnen && typeof state.status.bronnen === "object" ? Object.values(state.status.bronnen) : [];
-      const leeg = bronnen.filter((b) => b && Number(b.opeenvolgendLeeg) >= 3).length;
+      const leeg = bronnen.filter(b => b && (Number(b.opeenvolgendFout) >= 3 ||
+        (b.diagnostiek?.uitkomst !== "lijst-gefilterd" && Number(b.meldtLijst ? b.opeenvolgendZonderLijst : b.opeenvolgendLeeg) >= 3))).length;
       if (leeg > 0) delen.push(`${leeg} ${leeg === 1 ? "bron levert" : "bronnen leverden"} drie runs achter elkaar niets op`);
     }
   }

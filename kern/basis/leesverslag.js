@@ -6,8 +6,8 @@
 // publiceert (moties, schriftelijke vragen, cameratoezicht) levert dan maandenlang 0 op terwijl
 // de scraper de lijst prima leest, en kreeg toch het label "stuk". Een scraper die dit bestand
 // gebruikt meldt na het lezen van de lijst hoeveel rijen hij zag, VÓÓR alle filters (leeftijd,
-// vergaderdatum, "al bekend", onderwerp). Zie 0 rijen = de lijst is niet gelezen of de pagina is
-// veranderd. Zie N > 0 rijen en geen nieuwe berichten = de bron werkt, er is alleen geen nieuws.
+// vergaderdatum, "al bekend", onderwerp). Zonder positief leegtebewijs duiden nul rijen op een
+// onleesbare lijst. Positieve aantallen zonder nieuwe berichten wijzen op een werkende bron.
 //
 // Een scraper doet dit in één regel, op het moment dat de lijst is ingelezen en omgezet:
 //
@@ -25,10 +25,13 @@
 
 // Brontypes die hun lijst melden. Voor alle andere types blijft de oude beoordeling gelden
 // (aantal lege scrapes achter elkaar), want daar is "0 berichten" meestal ook echt "niets gelezen".
-const MELDT_LIJST_TYPES = new Set(["nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
+const MELDT_LIJST_TYPES = new Set(["rechtspraak-api", "stroomstoringen", "nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
 
 // Een gelezen rooster bewijst nog geen enkele concrete evenementdatum.
 const weekroosters = new Set();
+const rssHerstel = new Set();
+function meldRssHerstel(id) { rssHerstel.add(String(id)); }
+function rssHersteld(id) { return rssHerstel.has(String(id)); }
 function meldWeekrooster(id) { weekroosters.add(String(id)); }
 function isWeekrooster(id) { return weekroosters.has(String(id)); }
 
@@ -37,13 +40,27 @@ const lijstFouten = new Map();
 function meldLijstFout(id, bericht) { lijstFouten.set(String(id), bericht); }
 function lijstFout(id) { return lijstFouten.get(String(id)); }
 
-// Alleen de geschatte leeftijd van het ontvangen RSS-antwoord, nooit alle headers.
+// Alleen leeftijd en opgegeven cacheduur van het RSS-antwoord, nooit alle headers.
 const cacheLeeftijden = new Map();
-function meldCacheLeeftijd(id, seconden) {
+const cacheDuren = new Map();
+function cacheDuur(id) { return cacheDuren.get(String(id)); }
+function meldCacheLeeftijd(id, seconden, duur) {
+  if (Number.isSafeInteger(duur) && duur >= 0) cacheDuren.set(String(id), duur);
+  else cacheDuren.delete(String(id));
   if (Number.isSafeInteger(seconden) && seconden >= 0) cacheLeeftijden.set(String(id), seconden);
   else cacheLeeftijden.delete(String(id));
 }
 function cacheLeeftijd(id) { return cacheLeeftijden.get(String(id)); }
+
+// Aantallen vóór en na een inhoudelijk filter. Een expliciete nul mag alleen
+// als de scraper de lege toestand van de bron positief heeft herkend.
+const filters = new Map();
+function meldFilter(id, { voor, na, zonderDetail = 0, bevestigdLeeg = false }) {
+  if (![voor, na, zonderDetail].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      na > voor || zonderDetail > voor || (!voor && bevestigdLeeg !== true)) return;
+  filters.set(String(id), { voor, na, zonderDetail, bevestigdLeeg: voor === 0 });
+}
+function filterVoor(id) { return filters.get(String(id)); }
 
 const gezien = new Map(); // bron-id -> aantal rijen in de lijst, deze run
 
@@ -61,9 +78,12 @@ function neemGelezen(bronId) {
 /** Wis oude meldingen vóór een (nieuwe) scrape van deze bronnen. */
 function vergeetGelezen(bronIds) {
   for (const id of bronIds || []) {
+    filters.delete(String(id));
     gezien.delete(String(id));
+    cacheDuren.delete(String(id));
     cacheLeeftijden.delete(String(id));
     weekroosters.delete(String(id));
+    rssHerstel.delete(String(id));
     lijstFouten.delete(String(id));
   }
 }
@@ -72,4 +92,4 @@ function meldtLijst(type) {
   return MELDT_LIJST_TYPES.has(type);
 }
 
-module.exports = { meldCacheLeeftijd, cacheLeeftijd, meldWeekrooster, isWeekrooster, meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };
+module.exports = { meldRssHerstel, rssHersteld, cacheDuur, meldFilter, filterVoor, meldCacheLeeftijd, cacheLeeftijd, meldWeekrooster, isWeekrooster, meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };

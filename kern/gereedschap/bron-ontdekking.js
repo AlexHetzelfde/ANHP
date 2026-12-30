@@ -180,8 +180,13 @@ async function probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag })
       // Ook op feed-adressen moeten de centrale 401/403-fallbacks kunnen werken. Sommige sites
       // sluiten de nieuwspagina af, maar laten hun RSS-feed alleen met een alternatieve User-Agent lezen.
       tekst = await haalOp(feedUrl, 1, { stil: true });
-    } catch {
+    } catch (fout) {
+      if (fout.blokkade?.soort === "anubis-uitdaging" || fout.blokkade?.stopHerhaling) return null;
       continue;
+    }
+    if (require("../basis/antwoord").onderbreekFeedzoektocht(tekst)) {
+      log.log("Wachtpagina bij het controleren van een feed. Geen volgende feedpaden geprobeerd.");
+      return null;
     }
     if (!tekst || !/<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000))) continue;
     log.log(`  Feed gevonden: ${feedUrl} (${tekst.length} tekens)`);
@@ -758,6 +763,13 @@ async function ontdekBronIntern(opties) {
         };
       }
 
+      // Een openbare feed kan wel leesbaar zijn als de nieuwspagina een
+      // controle toont. Zonder bewezen feed geen generiek recept opslaan.
+      if (blokkade?.soort === "anubis-uitdaging") {
+        return { bron: null, oordeel: null, verslag, platform: platformInfo,
+          fout: blokkade.tekst + ". Broncontrole uitgesteld.", uitgesteld: true, blokkade };
+      }
+
       log.log("  Geen ophaalmethode bewezen. De pagina kon niet worden gelezen.");
       const bron = {
         ...basis,
@@ -1083,6 +1095,10 @@ async function ontdekBronIntern(opties) {
       let dubbel = 0;
       for (const feedUrl of feeds) {
         const tekst = await probeerTekst(feedUrl);
+        if (require("../basis/antwoord").onderbreekFeedzoektocht(tekst)) {
+          log.log("Wachtpagina op een feedadres. Geen volgende feedpaden geprobeerd.");
+          break;
+        }
         if (!tekst || !/<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000))) continue;
         const inhoud = crypto.createHash("sha1").update(tekst.replace(/\s+/g, " ").slice(0, 4000)).digest("hex");
         if (geprobeerd.has(inhoud)) {

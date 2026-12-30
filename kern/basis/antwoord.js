@@ -7,8 +7,18 @@ function noteerAntwoord(response) {
   if (!info) return;
   info.status = response.status;
   // Age beschrijft het HTTP-antwoord, niet de leeftijd van een publicatie.
+  delete info.cacheLeeftijdSec;
+  delete info.cacheDuurSec;
   const age = response.headers?.get?.("age");
   if (/^[0-9]{1,10}$/.test(age)) info.cacheLeeftijdSec = Number(age);
+  // Alleen de door de uitgever opgegeven gedeelde cacheduur. Geen opgeslagen headers.
+  const beleid = String(response.headers?.get?.("cache-control") || "").split(",").map(s => s.trim());
+  const gedeeld = beleid.some(s => /^s-maxage\b/i.test(s));
+  const regels = beleid.filter(s => (gedeeld ? /^s-maxage\b/i : /^max-age\b/i).test(s));
+  const duur = regels.length === 1 && regels[0].match(/^[\w-]+\s*=\s*(?:"(\d{1,10})"|(\d{1,10}))$/);
+  if (duur && !beleid.some(s => /^(?:no-store|no-cache|private)\b/i.test(s))) {
+    info.cacheDuurSec = Number(duur[1] || duur[2]);
+  }
   const type = response.headers?.get?.("content-type")?.split(";")[0].trim().toLowerCase();
   if (/^[a-z0-9.+-]+\/[a-z0-9.+-]{1,60}$/.test(type)) info.type = type;
 }
@@ -34,12 +44,25 @@ function antwoordvorm(tekst) {
     : /^[\[{]/.test(begin) ? "JSON-achtig" : begin.startsWith("<") ? "XML-achtig" : "overige tekst";
 }
 
-// Sommige domeinen antwoorden met HTTP 200 en een laadscherm. Alleen de
-// combinatie van een wachttitel en loader telt, nooit losse tekst in een artikel.
+// Nooit op bestandsgrootte of het woord "loader" in een artikel afgaan.
+// Dezelfde lege laadpagina komt ook voor met een andere of vertaalde titel.
 function wachtpagina(tekst) {
-  return /<title\b[^>]*>\s*even geduld(?:…|\.{3}|&hellip;)?\s*(?:loader\s*)?<\/title>/i.test(tekst) &&
-    /<title\b[^>]*>[^<]*loader\s*<\/title>/i.test(tekst) &&
-    !/<(?:article|main|rss|feed)\b/i.test(tekst);
+  if (!/<title\b[^>]*>[^<]*loader\s*<\/title>/i.test(tekst) ||
+      /<(?:article|main|rss|feed)\b/i.test(tekst)) return false;
+  if (/<title\b[^>]*>\s*(?:even geduld|een ogenblik geduld|please wait|just a moment)(?:…|\.{3}|&hellip;|&#8230;)?\s*(?:loader\s*)?<\/title>/i.test(tekst)) return true;
+  if (!/<svg\b/i.test(tekst) || !/<script\b/i.test(tekst)) return false;
+  const $ = require("cheerio").load(tekst);
+  if (!$("head title").length || $("script").length < 2 ||
+      $("p,a,form,time,h1,h2,h3,ul,ol,table,iframe,[itemprop],[datetime],script[type='application/ld+json']").length) return false;
+  if (!$("svg title").toArray().some(el => /^loader$/i.test($(el).text().trim()))) return false;
+  $("script,style,svg,noscript,template").remove();
+  return $("body").text().replace(/\s+/g, " ").trim().length < 180;
+}
+
+// Een wachtpagina op een vermoedelijk feedadres is geen ontbrekende feed.
+// Stop met het raden van paden. De al gelezen lijst zelf kan nog bruikbaar zijn.
+function onderbreekFeedzoektocht(tekst) {
+  return typeof tekst === "string" && antwoordvorm(tekst) === "HTML" && wachtpagina(tekst);
 }
 
 function beschrijf(tekst, info = {}) {
@@ -81,10 +104,15 @@ async function leesLijst(ophalen, verwerken, naam) {
   const tekst = await meting.run(info, ophalen);
   try {
     return await verwerken(tekst, info);
-  } catch {
+  } catch (oorzaak) {
     // De parser kan een stukje van de invoer in zijn foutmelding opnemen.
     const melding = beschrijf(tekst, info);
     const fout = new Error(naam + " (" + melding + ")");
+    if (antwoordvorm(tekst) === "XML-achtig" && ["XML", "feedstructuur", "berichtverwerking"].includes(oorzaak?.rssStap)) {
+      fout.rssStap = oorzaak.rssStap;
+      fout.message += ". Fout bij " + oorzaak.rssStap;
+      if (/^ op regel \d+, kolom \d+$/.test(oorzaak.positie)) fout.message += oorzaak.positie;
+    }
     // Alleen een onverwacht HTML-document bij een geslaagde HTTP-aanvraag.
     // Geen opdrachten uit de pagina uitvoeren of een refresh-link volgen.
     if ([200, 202].includes(info.status) && antwoordvorm(tekst) === "HTML") {
@@ -114,4 +142,4 @@ function controleerLijst(html) {
   if (vorm.endsWith(", storingspagina")) throw new Error("Storingspagina in plaats van de nieuwslijst.");
 }
 
-module.exports = { metResponsCache, heeftControleSignaal, controleerLijst, beschrijf, leesLijst, noteerAntwoord, controleerArtikel };
+module.exports = { onderbreekFeedzoektocht, metResponsCache, heeftControleSignaal, controleerLijst, beschrijf, leesLijst, noteerAntwoord, controleerArtikel };

@@ -54,7 +54,10 @@ async function leesGezondheid() {
     for (const [id, b] of Object.entries((status && status.bronnen) || {})) {
       uit[id] = {
         gevonden: b.gevonden || 0,
-        opeenvolgendGeenBerichten: b.opeenvolgendLeeg || 0,
+        // Tel ontbrekende lijsten vanaf de eerste mislukte lezing, ook na een lange rustige periode.
+        opeenvolgendGeenBerichten: b.meldtLijst && Number.isSafeInteger(b.opeenvolgendZonderLijst)
+          ? b.opeenvolgendZonderLijst : b.opeenvolgendLeeg || 0,
+        uitkomst: b.diagnostiek?.uitkomst,
         opeenvolgendFout: b.opeenvolgendFout || 0,
         reden: duidingen[id] && duidingen[id].reden ? duidingen[id].reden : null,
       };
@@ -65,13 +68,22 @@ async function leesGezondheid() {
   }
 }
 
-const aantalLeeg = (gezondheid, id) => (gezondheid[id] && gezondheid[id].opeenvolgendGeenBerichten) || 0;
+function aantalLeeg(gezondheid, id) {
+  const b = gezondheid[id];
+  if (!b) return 0;
+  if (!b.opeenvolgendFout && (["feed-leeg", "weekrooster", "lijst-gefilterd", "lijst-bevestigd-leeg",
+      "lijst-gelezen-geen-nieuwe-links", "lijst-gelezen-geen-resultaten"].includes(b.uitkomst) ||
+      (!b.uitkomst && ["feed-leeg", "weekrooster"].includes(b.reden?.categorie)))) return 0;
+  return b.opeenvolgendGeenBerichten || 0;
+}
 const aantalGeenVenster = (gezondheid, id) => (gezondheid[id] && gezondheid[id].opeenvolgendGeenBinnenVenster) || 0;
 
 function aanleidingVoor(gezondheid, bron) {
   const laatste = gezondheid[bron.id];
-  if (["feed-leeg", "weekrooster"].includes(laatste?.reden?.categorie)) return null;
   const blokkade = laatste && laatste.reden && laatste.reden.blokkade;
+  // De nieuwsdienst blijft meten. Een controlescherm zegt niets over de
+  // bruikbaarheid van de opgeslagen selectors of het adres van de feed.
+  if (laatste?.reden?.categorie === "wachtpagina" || blokkade?.soort === "anubis-uitdaging") return null;
   if (
     laatste &&
     laatste.reden &&
@@ -443,6 +455,8 @@ async function herstelEen(bron, gezondheid, aanleiding) {
   }
 
   if (bron.rustig && !uit.bron.rustig) uit.bron.rustig = true;
+  // De onderwerpkeuze hoort bij de bron, onafhankelijk van de nieuwe ophaalmethode.
+  if (bron.filterTermen && !uit.bron.filterTermen) uit.bron.filterTermen = bron.filterTermen;
 
   if (bronNaarTekst(uit.bron) === bronNaarTekst(bron)) {
     if (GELIJKE_BEWEZEN_METHODE_VOLDOET.has(aanleiding.soort)) {

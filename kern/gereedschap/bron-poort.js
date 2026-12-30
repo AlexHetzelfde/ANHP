@@ -91,14 +91,16 @@ function registreerbaarDomein(url) {
   }
 }
 
-async function draaiScraper(bron, bijLegeFeed) {
+async function draaiScraper(bron, opties = {}) {
+  const { bijLegeFeed, bijWeekrooster, bijLeegFilter } = typeof opties === "function" ? { bijLegeFeed: opties } : opties;
   const scraper = scraperVoorType(bron.type);
   if (!scraper) throw new Error(`Onbekend brontype "${bron.type}"`);
   // Alleen bij de brontest mogen oudere voorbeelden worden opgehaald.
   if (bron.type === "rss") return scraper(bron, { bijLegeFeed });
+  if (bron.type === "stroomstoringen") return scraper(bron, { bijLeegFilter });
   if (bron.type === "nieuws-sitemap") return scraper(bron, require("../scrapers/nieuws-sitemap").PROEF);
   // De dagrun vangt logregels op. De brontest heeft de oorspronkelijke fout nodig.
-  if (["generieke-lijst", "wordpress-html"].includes(bron.type)) return scraper(bron, { meldOphaalfout: true });
+  if (["generieke-lijst", "wordpress-html"].includes(bron.type)) return scraper(bron, { meldOphaalfout: true, bijWeekrooster });
   return scraper(bron, new Set());
 }
 
@@ -542,13 +544,28 @@ async function voerBrontestUit(bron, opties) {
   if (bron && bron.id) wisPaginaVerloop(bron.id);
   try {
     let legeFeed;
-    berichten = await draaiScraper(bron, cacheLeeftijdSec => { legeFeed = { cacheLeeftijdSec }; });
+    let weekrooster = false;
+    let filter;
+    berichten = await draaiScraper(bron, {
+      bijLegeFeed(cacheLeeftijdSec, cacheDuurSec) { legeFeed = { cacheLeeftijdSec, cacheDuurSec }; },
+      bijWeekrooster() { weekrooster = true; },
+      bijLeegFilter(code, reden) { filter = { code, reden }; },
+    });
+    if (filter && !berichten.length) {
+      return { ...beoordeelResultaat(bron, berichten, opties), uitgesteld: true,
+        codes: [filter.code], redenen: [filter.reden] };
+    }
+    if (weekrooster && !berichten.length) {
+      return { ...beoordeelResultaat(bron, berichten, opties), uitgesteld: true,
+        codes: ["weekrooster"], redenen: [require("../basis/weekrooster").uitleg] };
+    }
     if (legeFeed && !berichten.length) {
       const oordeel = beoordeelResultaat(bron, berichten, opties);
       const leeftijd = legeFeed.cacheLeeftijdSec;
+      const duur = Number.isSafeInteger(legeFeed.cacheDuurSec) ? " Opgegeven cacheduur " + legeFeed.cacheDuurSec + " seconden." : "";
       const cache = Number.isSafeInteger(leeftijd) ? " De cache meldt een antwoord van " + leeftijd + " seconden oud." : "";
       return { ...oordeel, uitgesteld: true, codes: ["feed-leeg"],
-        redenen: ["De feed is leesbaar maar bevat geen berichten. Probeer het opnieuw zodra er een bericht verschijnt." + cache] };
+        redenen: ["De feed is leesbaar maar bevat geen berichten. Probeer het opnieuw zodra er een bericht verschijnt." + cache + duur] };
     }
   } catch (fout) {
     const label = foutLabel(fout);
@@ -559,11 +576,11 @@ async function voerBrontestUit(bron, opties) {
       geslaagd: false,
       infra,
       ...(verbinding ? { verbinding } : {}),
-      ...(fout.controleSignaal ? { uitgesteld: true } : {}),
+      ...(fout.controleSignaal || fout.rssStap || fout.blokkade?.soort === "anubis-uitdaging" ? { uitgesteld: true } : {}),
       twijfel: false,
       rustig: false,
       aantal: 0,
-      codes: [infra ? "site-onbereikbaar" : "scraper-fout", ...(label !== "onbekend" ? [(fout.fase || "lijst") + "-" + label.toLowerCase().replace(/ /g, "-")] : [])],
+      codes: [fout.rssStap ? "rss-" + fout.rssStap.toLowerCase() : infra ? "site-onbereikbaar" : "scraper-fout", ...(label !== "onbekend" ? [(fout.fase || "lijst") + "-" + label.toLowerCase().replace(/ /g, "-")] : [])],
       redenen: [
         verbinding ? omschrijving(verbinding) + " De ophaalmethode kon niet worden beoordeeld." :
         fout.onverwachteHtml || fout.controleSignaal

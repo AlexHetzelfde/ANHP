@@ -10,7 +10,7 @@
 // Twee manieren om te oordelen:
 //  - Bronnen die hun lijst melden (tellers.meldtLijst, zie basis/leesverslag.js): "geen nieuws" is
 //    gezond zolang de scraper rijen in de lijst blijft zien. Stuk wordt het pas bij fouten, of als
-//    de lijst zelf niet meer te lezen is (geen enkele rij).
+//    de lijst zelf niet meer te lezen is. Een bevestigde lege lijst is ook leesbaar.
 //  - Alle andere bronnen: het aantal lege scrapes achter elkaar, met drempels per niveau van het ritme (actief,
 //    rustig, extreem rustig; zie basis/bronritme.js).
 
@@ -29,8 +29,7 @@ const LEEG = {
   extreem: { letOp: 30, stuk: 60 }, // extreem rustige bronnen (1x per dag, minder dan ~1 bericht per 10 dagen)
 };
 // Bronnen die hun lijst melden (basis/leesverslag.js): daar gaat het niet om nieuws maar om de vraag
-// of de scraper de lijst nog kan lezen. Een lijst zonder één rij is nooit "rustig": de pagina of het
-// rapport is veranderd, of de scraper kwam er niet meer bij. Daarom één drempel, ook voor rustige bronnen.
+// of de scraper de lijst nog kan lezen. Gebruik dezelfde drempel voor rustige en actieve bronnen.
 const LIJST = { letOp: 3, stuk: 10 }; // aantal scrapes achter elkaar zonder één gelezen rij
 
 // Korte, leesbare tijd in Amsterdamse tijd ("20 dec 13:50") voor in de uitleg.
@@ -114,13 +113,29 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
     return { status: "letop", reden: { categorie: "weekrooster", tijdelijk: false,
       tekst: CATEGORIEEN.weekrooster.tekst } };
   }
+  if (tellers.diagnostiek?.apiZonderNummer > 0) {
+    const { apiZonderNummer, apiDetailFouten } = tellers.diagnostiek;
+    return { status: "letop", reden: { categorie: "api-index", tijdelijk: true,
+      tekst: "De index bevat " + apiZonderNummer + " rij(en) zonder herkenbaar nummer. Die zijn overgeslagen." +
+        (apiDetailFouten ? " Daarnaast zijn " + apiDetailFouten + " detailcontroles mislukt." : "") } };
+  }
+  if (tellers.diagnostiek?.apiDetailFouten > 0) {
+    return { status: "letop", reden: { categorie: "api-detail", tijdelijk: true,
+      tekst: "De index is gelezen. Aantal mislukte detailcontroles " + tellers.diagnostiek.apiDetailFouten + "." } };
+  }
+  const filter = tellers.diagnostiek?.filter;
+  if (filter?.zonderDetail > 0) {
+    return { status: "letop", reden: { categorie: "filter-onvolledig", tijdelijk: true,
+      tekst: "Voor " + filter.zonderDetail + " van " + filter.voor + " rijen ontbreken details. Het filter kan daardoor berichten missen." } };
+  }
+  if (filter?.voor > 0 && filter.na === 0) return { status: "gezond", reden: null };
   // Een kwaliteitswaarschuwing start geen automatische vervanging.
   const k = tellers.diagnostiek?.kwaliteit;
   if (!agenda && k?.aantal >= 3 && CATEGORIEEN[k.categorie]?.soort === "controle") {
     const { tekst, tijdelijk } = CATEGORIEEN[k.categorie];
     return { status: "letop", reden: { categorie: k.categorie, tekst, tijdelijk, aantal: k.aantal } };
   }
-  // Bron die zijn lijst meldt: "geen nieuws" is hier gewoon gezond. Alleen een lijst zonder rijen niet.
+  // Een gemelde lijst kan ook aantoonbaar leeg zijn.
   if (tellers.meldtLijst === true) {
     const zonderLijst = Number(tellers.opeenvolgendZonderLijst) || 0;
     if (zonderLijst < LIJST.letOp) return { status: "gezond", reden: null };
@@ -140,10 +155,15 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
   }
   if (tellers.diagnostiek?.uitkomst === "feed-leeg" && leeg >= drempel.letOp) {
     const leeftijd = tellers.diagnostiek.cacheLeeftijdSec;
+    const duur = tellers.diagnostiek.cacheDuurSec;
+    const controle = Number.isSafeInteger(duur) && duur > 0 && Number.isSafeInteger(leeftijd)
+      ? leeftijd >= duur ? " De opgegeven cacheduur is verstreken. Vergelijk met de nieuwspagina."
+        : " Resterende cacheduur bij de meting ongeveer " + Math.ceil((duur - leeftijd) / 60) + " minuten."
+      : "";
     const cache = Number.isSafeInteger(leeftijd) && leeftijd >= 60
       ? " De cache meldt een antwoord van " + Math.floor(leeftijd / 60) + " minuten oud." : "";
     return { status: "letop", reden: { categorie: "feed-leeg", tijdelijk: true, aantal: leeg,
-      tekst: "De feed is leesbaar maar bevat geen berichten." + cache } };
+      tekst: "De feed is leesbaar maar bevat geen berichten." + cache + controle } };
   }
   // Een eerder werkend selectorrecept met nul resultaten verdient meteen
   // aandacht. Bij herhaling blijven de gewone escalatiedrempels gelden.
