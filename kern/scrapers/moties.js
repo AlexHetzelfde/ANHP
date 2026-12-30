@@ -526,6 +526,7 @@ async function scrapeMoties(bron) {
       samenvatting: bouwSamenvatting(motie, stemming, { aanleiding: strekking.aanleiding, tekst: strekking.strekking }),
       // Het moment waarop NH-ANP de indiening of een nieuwe status zag.
       gepubliceerdOp: nu.toISOString(),
+      publicatie: { methode: "waarneming", precisie: "waarneming", documentDatum: motie.registratie },
       opgehaaldOp: nu.toISOString(),
       stemming,
       strekking: { tekst: strekking.strekking, aanleiding: strekking.aanleiding, bron: strekking.bron },

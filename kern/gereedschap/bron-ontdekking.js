@@ -368,6 +368,10 @@ async function naBewerking(uit, opties) {
   } catch (fout) {
     log.log("Extra controle van de artikeltekst mislukt: " + fout.message);
   }
+  if (uit.bron.type === "rss" && uit.oordeel?.rssKlok === "Europe/Amsterdam") {
+    uit.bron.rssKlok = uit.oordeel.rssKlok;
+    uit.info = [...(uit.info || []), "De RSS-klok is op meerdere artikelen gecontroleerd. De run leest deze als Nederlandse tijd."];
+  }
   if (uit.bron.reserveLijst) {
     if (!reservelijst.geschikt(uit.bron)) delete uit.bron.reserveLijst;
     else {

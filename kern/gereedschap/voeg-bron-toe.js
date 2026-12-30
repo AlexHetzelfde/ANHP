@@ -207,6 +207,9 @@ async function verwerk(regel, basisCtx, uit) {
       uit.reden = "Bestaande bron behouden. " + oordeel.redenen.join(" ");
       return;
     }
+    if (oordeel.rssKlok && oordeel.rssKlok !== bestaand.rssKlok) {
+      uit.waarschuwingen.push("Afwijkende RSS-klok bevestigd. Gebruik Bron herstellen om deze broninstelling bij te werken.");
+    }
     if (oordeel.geslaagd && !vervang && voorbeeld) {
       await werkDetailSelectorBij({ regel, voorbeeld, id, bestaand, oordeel, ctx, uit });
       return;
@@ -440,6 +443,9 @@ async function verwerk(regel, basisCtx, uit) {
     gevonden.bron.eersteRun = { issue: instellingen.issueNummer, sinds: new Date().toISOString().slice(0, 10) };
   }
 
+  if (bestaand?.rssKlok && gevonden.bron.type === "rss" && gevonden.bron.url === bestaand.url) {
+    gevonden.bron.rssKlok ||= bestaand.rssKlok;
+  }
   if (bestaand && bestaand.rustig && !gevonden.bron.rustig) gevonden.bron.rustig = true;
   if (bestaand && bestaand.filterTermen && !gevonden.bron.filterTermen) gevonden.bron.filterTermen = bestaand.filterTermen;
 

@@ -872,8 +872,10 @@ function renderRecht() {
   }
   vak.innerHTML = '<section class="recht-overzicht-kop"><p class="recht-bovenregel">NH-ANP · JURIDISCHE UITSPRAKEN</p><h2>Recht</h2><p class="uitleg">Gepubliceerde uitspraken met een relatie tot ' + escapeHtml(voor) + '. De uitspraak opent bij de oorspronkelijke publicatie.</p><p class="recht-aantal">' + items.length + (items.length === 1 ? ' uitspraak' : ' uitspraken') + '</p></section>' +
     '<ul class="recht-lijst">' + items.map((item) => {
-      const datum = item.datumPublicatie || item.datumUitspraak;
-      const meta = [item.instantie, datum ? formatteerDatum(datum) : '', item.ecli].filter(Boolean).map(escapeHtml).join(' · ');
+      const dag = iso => new Date(iso).toLocaleDateString("nl-NL", { timeZone: TIJDZONE, day: "numeric", month: "short", year: "numeric" });
+      const meta = [item.instantie, item.datumUitspraak && "Uitspraak " + dag(item.datumUitspraak),
+        item.datumPublicatie && "Gepubliceerd " + dag(item.datumPublicatie),
+        item.afwijkendeUitgifte && "Publicatiedatum onzeker", item.ecli].filter(Boolean).map(escapeHtml).join(" · ");
       const label = item.raadVanState ? 'Raad van State' : 'Rechtspraak';
       const url = veiligeUrl(item.url || '');
       return '<li class="recht-item"><div class="recht-item-meta"><span class="recht-label">' + escapeHtml(label) + '</span><span>' + meta + '</span></div><h3><a href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' + escapeHtml(item.titel || item.ecli || 'Uitspraak') + '</a></h3>' +
@@ -1013,6 +1015,12 @@ function bronDiagnostiekHtml(bron) {
   if (d.reserveLijst?.type) {
     feiten.push(["Reservelijst gebruikt", d.reserveLijst.type]);
     feiten.push(["Reden voor overschakelen", d.reserveLijst.reden]);
+  }
+  if (d.publicatie) {
+    const p = d.publicatie;
+    feiten.push(["Publicatiedatums", p.metTijd + " met tijd, " + p.alleenDag + " alleen dag, " + p.geschat + " geschat"]);
+    if (p.toekomst) feiten.push(["Later dan het ophaalmoment", String(p.toekomst)]);
+    if (p.gemeten) feiten.push(["Publicatie tot ophalen", "Hoogstens " + p.langsteMinuten + " min bij " + p.gemeten + " nieuwe berichten met tijd"]);
   }
   if (d.runnerHerstel) {
     feiten.push(["Herstelpoging", "Op een tweede GitHub-runner"]);
@@ -1762,6 +1770,13 @@ function popupMetaRegel(r) {
     : d.toLocaleDateString("nl-NL", { weekday: "long", day: "2-digit", month: "long", year: "numeric", timeZone: TIJDZONE });
   const delen = [dag];
   if (r.heeftTijd) delen.push(tijdVan(r.tijd));
+  if (["documentdatum", "ibabs-document"].includes(r.publicatie?.methode)) delen.push("Documentdatum");
+  if (r.publicatie?.methode === "waarneming") {
+    delen.push("Gesignaleerd door ANHP");
+    if (r.publicatie.documentDatum) delen.push("Document " + datumKort(r.publicatie.documentDatum.slice(0, 10)));
+  }
+  if (r.opgehaaldOp && r.publicatie?.methode !== "waarneming") delen.push("Opgehaald " + formatteerDatum(r.opgehaaldOp));
+  if (r.publicatie?.correctie) delen.push("Tijdzone gecorrigeerd naar Nederlandse tijd");
   delen.push(r.bronNaam || "bron onbekend");
   if (bronStukTekst(r.bronId)) delen.push("⚠ bron werkt nu niet goed");
   delen.push(`Prio: ${Number.isInteger(r.prio) ? r.prio : 3}`);

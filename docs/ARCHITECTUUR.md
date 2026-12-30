@@ -155,15 +155,18 @@ geheugen verloren). Beide kunnen weg zodra alle omgevingen gemigreerd zijn.
 
 ## Ritme van een bron: actief, rustig, extreem rustig
 
-NH-ANP scrapet niet elke bron elke run. Hoe vaak een bron aan de beurt komt bepaalt `kern/basis/bronritme.js`
-zelf, per bron en bij elke run opnieuw. Er is niets per bron of per gemeente in te stellen: elke bron in elk
-bronbestand (van welke gemeente ook, of `_regio`) wordt vanzelf meegenomen, ook een bron die later wordt toegevoegd.
+De nieuwsdienst controleert nieuws- en signaleringsbronnen bij elke reguliere halfuurrun.
+Het actieve interval van 25 minuten voorkomt dubbel werk bij kort opeenvolgende runs.
+Het gemeten publicatietempo blijft beschikbaar voor de bronbewaking. Het vertraagt een
+gezonde nieuwsbron nooit. Dit geldt ook na toevoegen of herstellen. Na herhaalde fouten
+neemt de pauze toe tot maximaal zes uur. Agendabronnen behouden hun dagelijkse ritme.
 
-| Niveau | Hoe vaak | Wanneer |
-|---|---|---|
-| `actief` | elke run (uurlijks) | begin van elke bron, en zolang de bron regelmatig plaatst |
-| `rustig` | 2x per dag (elke 12 uur) | de bron plaatst weinig |
-| `extreem-rustig` | 1x per dag (elke 24 uur) | de bron plaatst nog minder |
+Bij RSS, WordPress en nieuwslijsten bewaren we waar mogelijk het bronveld, de tijdzone,
+de precisie en het ophaalmoment. Een datum zonder klok telt niet mee voor de gemeten
+vertraging. Een verschil van meer dan een uur zegt op zichzelf niets over de oorzaak.
+Bij een RSS-feed die Nederlandse tijd als UTC doorgeeft, moeten minstens drie verschillende
+artikelkoppen dezelfde fout bevestigen voor een blijvende instelling. De controle gebruikt
+de Nederlandse zomertijd en wintertijd. Recht bewaart uitspraak en publicatie apart.
 
 **De formule.** Bij elke geslaagde scrape telt NH-ANP de *nieuwe* berichten (nog niet eerder gezien, en niet ouder
 dan 3 dagen) per kalenderdag, en bewaart dat 28 dagen in `status.json` (`bronnen.<id>.ritme`). Daaruit komt een

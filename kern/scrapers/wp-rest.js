@@ -78,7 +78,7 @@ async function scrapeWpRest(bron) {
         url: item.link || "",
         samenvatting: platteTekst(item.excerpt && item.excerpt.rendered).slice(0, 600),
         ...(foto ? { foto } : {}),
-        gepubliceerdOp: isNaN(datum.getTime()) ? null : datum.toISOString(),
+        ...require("../basis/publicatietijd").leesTijd(datumGmt || item.date, datum, datumGmt ? "wp-gmt" : "wp-lokaal"),
         opgehaaldOp: new Date().toISOString(),
       };
     })

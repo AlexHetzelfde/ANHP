@@ -1166,15 +1166,21 @@ async function parseerRssTekst(tekst, bron) {
     const items = (feed.items || []).map((item) => {
       const foto = haalFotoUitRssItem(item);
       const tekst = rssInhoud(item);
+      const klok = require("./publicatietijd");
+      const tijd = klok.leesTijd(item.pubDate || item.isoDate, item.isoDate || item.pubDate, "rss");
+      if (bron.soort !== "agenda") {
+        tijd.samenvatting = tekst;
+        klok.corrigeerFeed(tijd, bron.rssKlok);
+      }
       return {
         bronId: bron.id,
         bronNaam: bron.naam,
         categorie: bron.categorie,
         titel: kiesRssTitel(item),
         url: item.link || "",
+        ...tijd,
         samenvatting: tekst,
         ...(tekst.length >= LIJSTTEKST_GENOEG_TEKENS ? { tekstBron: "rss" } : {}),
-        gepubliceerdOp: item.isoDate || item.pubDate || null,
         ...(foto ? { foto } : {}),
         opgehaaldOp: new Date().toISOString(),
       };

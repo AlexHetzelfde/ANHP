@@ -361,6 +361,7 @@ async function scrapeIbabsDashboard(bron) {
       url: verrijkt.url,
       samenvatting: verrijkt.samenvatting,
       gepubliceerdOp: verrijkt.gepubliceerdOp,
+      publicatie: { precisie: "dag", methode: "ibabs-document", origineel: verrijkt.datumTekst, tijdzone: "Europe/Amsterdam" },
       opgehaaldOp: new Date().toISOString(),
       documentInhoudOpgehaald: verrijkt.documentInhoudOpgehaald,
       ruimVenster: true,

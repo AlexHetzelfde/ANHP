@@ -404,6 +404,11 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     console.log(`  Test van de bestaande methode kon niet worden afgerond: ${fout.message}. Opnieuw ontdekken...`);
   }
   if (!bron.onbevestigd && isBestaandeBronBewezen(bestaandeTest)) {
+    if (bron.type === "rss" && bestaandeTest.rssKlok && bron.rssKlok !== bestaandeTest.rssKlok) {
+      const nieuw = { ...bron, rssKlok: bestaandeTest.rssKlok };
+      const detail = await maakPullRequest(bron, nieuw, { oordeel: bestaandeTest, verslag: [] }, gezondheid, aanleiding);
+      return { id: bron.id, uitkomst: detail.startsWith("issue") ? "issue" : "pull request", detail };
+    }
     const voorbeelden = voorbeeldRegels(bestaandeTest, 3);
     const melding = `De bestaande scraper is opnieuw bewezen met ${bestaandeTest.aantal} bericht(en). Geen wijziging nodig; herontdekking via een andere pagina is overgeslagen.`;
     console.log(`  ${melding}`);
@@ -464,6 +469,9 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, uit, gezondheid, reden, aanleiding) };
   }
 
+  if (bron?.rssKlok && uit.bron.type === "rss" && uit.bron.url === bron.url) {
+    uit.bron.rssKlok ||= bron.rssKlok;
+  }
   if (bron.rustig && !uit.bron.rustig) uit.bron.rustig = true;
   // De onderwerpkeuze hoort bij de bron, onafhankelijk van de nieuwe ophaalmethode.
   if (bron.filterTermen && !uit.bron.filterTermen) uit.bron.filterTermen = bron.filterTermen;

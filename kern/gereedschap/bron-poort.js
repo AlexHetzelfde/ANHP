@@ -451,6 +451,13 @@ async function controleerTekst(oordeel, bron, opties = {}) {
   const s = perBron[bron.id] || { totaal: monsters.length, metTekst: 0, metFoto: 0, opgehaald: 0, geenTekst: 0, fouten: 0, overgeslagen: 0 };
 
   let metTekst = 0;
+  if (bron.type === "rss" && bron.soort !== "agenda") {
+    const proef = require("../basis/publicatietijd").toetsFeed(monsters);
+    if (proef.bewezen) {
+      oordeel.rssKlok = "Europe/Amsterdam";
+      oordeel.waarschuwingen.push("Nederlandse kloktijd als UTC in " + proef.aantal + " verschillende artikelkoppen.");
+    }
+  }
   monsters.forEach((m, i) => {
     const tekens = (m.samenvatting || "").length;
     oordeel.geldig[indexen[i]].tekstTekens = tekens;
@@ -602,6 +609,13 @@ async function voerBrontestUit(bron, opties) {
     detail = await vulSteekproefAanvullend(berichten, { haalHtml: opties.haalHtml, pauzeMs: opties.tekstPauzeMs });
   }
   const oordeel = beoordeelResultaat(bron, berichten, opties);
+  if (bron.soort !== "agenda") {
+    const klok = require("../basis/publicatietijd");
+    const meting = klok.meet(berichten);
+    oordeel.statistieken.publicatie = meting;
+    if (meting.toekomst) oordeel.waarschuwingen.push(meting.toekomst + " publicatietijd(en) liggen na de ophaaltijd. Controleer de tijdzone.");
+    if (bron.type === "rss" && klok.toetsFeed(berichten).bewezen) oordeel.rssKlok = "Europe/Amsterdam";
+  }
   if (detail && detail.steekproef > 0 && detail.fouten === detail.steekproef) oordeel.infra = true;
   if (oordeel.geslaagd && !opties.zonderTekstControle && !opties.feedModus) {
     try {
@@ -621,6 +635,8 @@ function voorbeeldRegels(oordeel, aantal = 3) {
     .slice(0, aantal)
     .map((b, i) => {
       const delen = [`datum: ${kalenderdagAmsterdam(b.gepubliceerdOp) || "geen"}`];
+      if (b.publicatie) delen.push(b.publicatie.precisie === "dag" ? "geen kloktijd" :
+        "tijd: " + new Date(b.gepubliceerdOp).toLocaleTimeString("nl-NL", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit" }) + " NL");
       if (b.tekstTekens !== undefined) delen.push(`tekst: ${b.tekstTekens} tekens`);
       delen.push(`foto: ${b.foto ? "ja" : "nee"}`);
       return `  ${i + 1}. "${b.titel}" (${delen.join(", ")}) ${b.url}`;

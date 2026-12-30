@@ -76,7 +76,8 @@ if (require.main === module) {
 }
 
 const gemeentenModule = require("./basis/gemeenten");
-const bronnen = gemeentenModule.bronnenVoor();
+const bronnen = gemeentenModule.bronnenVoor().map(b => ({ ...b, nieuwsdienst: b.soort !== "agenda" }));
+const publicatietijd = require("./basis/publicatietijd");
 const { RUBRIEKEN, isBekendeBron, profielVoor } = require("./basis/rubrieken");
 const { tagsVoorPrompt, TAG_VERSIE, kiesTagUitTekst } = require("./verwerking/tags");
 const { koppelDossiers } = require("./verwerking/koppel");
@@ -219,9 +220,8 @@ async function leesStatus() {
   };
 }
 
-// Hoe vaak een bron aan de beurt komt. Dat volgt het ritme van de bron (basis/bronritme.js), dat elke run
-// opnieuw wordt beoordeeld: actief = elke run, rustig = 2x per dag, extreem rustig = 1x per dag. Een nieuwe
-// bron begint actief. Agendabronnen houden hun vaste dagelijkse ritme; een bron met nooitVertragen blijft actief.
+// De nieuwsdienst blijft actief, ook als het gemeten publicatietempo daalt.
+// Agendabronnen behouden hun dagelijkse ritme.
 // Het oude vlaggetje "rustig" in een bronbestand bepaalt dit niet meer.
 // Geeft een bron een FOUT, dan wordt het interval langer (x2, x4, x8), zodat een kapotte of trage bron niet
 // elke run tijd kost. Een lege scrape zonder fout is geen reden: dat is het onderwerp van het ritme.
@@ -1007,6 +1007,9 @@ async function draaiBinnenRun(deps) {
   let bestaand = (Array.isArray(berichtenBestand.berichten) ? berichtenBestand.berichten : [])
     .filter((r) => r.bronId !== "samengesteld" && r.bronId !== "besluitenlijst" && r.bronId !== "verslag")
     .map(migreerBericht);
+  const hersteldeTijden = await publicatietijd.herstelKaarten(bestaand, bronPerId,
+    dag => tekstarchief.leesDag(path.join(gedeeld.DATA_MAP, "teksten"), dag));
+  if (hersteldeTijden) runLog.tel("bronnen", "hersteldePublicatietijden", hersteldeTijden);
 
   // Opgeloste stroomstoringen (stroom-ernst.js): een storing die niet meer op de lijst staat en
   // waarvan de detailpagina zegt dat hij is opgelost, gaat uit de stroom. In tests (eigen scrape)
@@ -1087,6 +1090,8 @@ async function draaiBinnenRun(deps) {
     }
   }
 
+  // De artikelkop kan inmiddels meer bewijs bevatten dan de feed zelf.
+  for (const b of teTekstGekapt) publicatietijd.corrigeerFeed(b, bronPerId[b.bronId]?.rssKlok);
   const feedItems = await leesJson("feed.json", []);
   const {
     nieuwe,
@@ -1099,6 +1104,19 @@ async function draaiBinnenRun(deps) {
     nu,
   });
   meetVerwerkingsfase("inBerichtplanning", nieuwe.map((n) => n.record));
+  for (const b of gecontroleerd) {
+    const d = status.bronnen[b.id]?.diagnostiek;
+    if (!d || b.soort === "agenda") continue;
+    const meting = publicatietijd.meet(ruwePerBron[b.id] || []);
+    const eerste = nieuwe.map(n => n.record).filter(r => r.bronId === b.id && r.versie === 1 && !r.seed &&
+      r.eerstGezienOp === nu.toISOString() && r.publicatie?.precisie === "minuut" && r.heeftTijd && r.opgehaaldOp);
+    const minuten = eerste.map(r => Math.round((Date.parse(r.opgehaaldOp) - Date.parse(r.tijd)) / 60000))
+      .filter(m => Number.isFinite(m) && m >= 0);
+    d.publicatie = { ...meting, gemeten: minuten.length, langsteMinuten: minuten.length ? Math.max(...minuten) : null };
+    if (meting.toekomst || d.publicatie.langsteMinuten > 60) {
+      runLog.regel("bronnen", "[" + b.id + "] Controleer publicatietijden " + JSON.stringify(d.publicatie));
+    }
+  }
   meetVerwerkingsfase("ongewijzigd", bijgewerkteControle);
   console.log(
     `Berichten: ${planStats.nieuw} nieuw, ${planStats.update} nieuwe versie(s), ${

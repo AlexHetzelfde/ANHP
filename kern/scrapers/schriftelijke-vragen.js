@@ -528,6 +528,7 @@ async function scrapeSchriftelijkeVragen(bron) {
       samenvatting: bouwSamenvatting(vraag, vraagObject, teksten, velden),
       // Het moment waarop NH-ANP de publicatie of het antwoord zag.
       gepubliceerdOp: nu.toISOString(),
+      publicatie: { methode: "waarneming", precisie: "waarneming", documentDatum: vraagObject.datumAntwoord || vraagObject.datumVraag },
       opgehaaldOp: nu.toISOString(),
       documentInhoudOpgehaald: teksten.length > 0,
       tekstBron: "artikel",

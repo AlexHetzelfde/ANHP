@@ -797,7 +797,10 @@ function maakBerichtRecord(b, profiel, versie, tekst, nu, opties = {}) {
     tijd: isUpdate ? nu.toISOString() : b.gepubliceerdOp,
     // Een datum uit de datumketen ("eerste gezien", zie basis/eerste-gezien.js) is het moment waarop wij het bericht zagen,
     // niet de publicatietijd: geen kloktijd tonen en het markeren, zodat niemand het voor een publicatiedatum aanziet.
-    heeftTijd: isUpdate ? true : b.datumBron === "eerste-gezien" ? false : heeftEchteTijd(b.gepubliceerdOp),
+    heeftTijd: isUpdate || (b.datumBron !== "eerste-gezien" &&
+      (b.publicatie ? b.publicatie.precisie === "minuut" : heeftEchteTijd(b.gepubliceerdOp))),
+    ...(b.publicatie && b.datumBron !== "eerste-gezien" ? { publicatie: { ...b.publicatie, tijd: b.gepubliceerdOp } } : {}),
+    ...(Number.isFinite(Date.parse(b.opgehaaldOp)) ? { opgehaaldOp: b.opgehaaldOp } : {}),
     ...(b.datumBron === "eerste-gezien" && !isUpdate ? { tijdGeschat: true } : {}),
     woorden: opties.seed || !tekst ? null : aantalWoorden(tekst),
     afgekapt: tekst.length >= AFGEKAPT_VANAF_TEKENS,

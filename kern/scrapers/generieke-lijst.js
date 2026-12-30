@@ -135,7 +135,8 @@ function probeerGeneriekePatronen($, bron, opties = {}) {
         samenvatting: $(el).find("p").first().text().trim().slice(0, 400),
         ...(foto ? { foto } : {}),
         // bron.datumUitUrl: de datum staat in het pad van het bericht (bewezen bij het toevoegen), alleen als de lijst er geen geeft.
-        gepubliceerdOp: datum.start || (bron.datumUitUrl ? haalDatumUitUrlPad(berichtUrl) : null),
+        ...require("../basis/publicatietijd").leesTijd(datumTekst,
+          datum.start || (bron.datumUitUrl ? haalDatumUitUrlPad(berichtUrl) : null), "lijst"),
         ...(datum.start && datum.eind ? { eindDatum: datum.eind } : {}),
         opgehaaldOp: new Date().toISOString(),
       });
