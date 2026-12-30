@@ -22,6 +22,7 @@ async function scrapeWordpress(bron, opties) {
   let html;
   try {
     html = await haalOp(bron.url);
+    require("../basis/antwoord").controleerLijst(html);
   } catch (fout) {
     if (opties?.meldOphaalfout) throw fout;
     console.error(`[${bron.id}] Kon de pagina niet ophalen: ${fout.message}${oorzaakTekst(fout)}`);
@@ -35,6 +36,11 @@ async function scrapeWordpress(bron, opties) {
     const pogingen = i < MAX_KANDIDATEN_MET_RETRY ? 2 : 1;
     try {
       const feedTekst = await haalOp(feedUrl, pogingen, { stil: true });
+      if (require("../basis/antwoord").onderbreekFeedzoektocht(feedTekst)) {
+        console.log("[" + bron.id + "] Wachtpagina op een feedadres. Gebruik de al opgehaalde lijst.");
+        kandidaten.length = i + 1;
+        break;
+      }
       if (!/<(rss|feed|rdf:RDF)[\s>]/i.test(feedTekst.slice(0, 2000))) continue;
       const items = await parseerRssTekst(feedTekst, bron);
       if (items.length > 0) {

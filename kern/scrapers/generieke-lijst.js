@@ -67,6 +67,11 @@ async function scrapeGeneriekeLijst(bron, opties) {
       const pogingen = i < MAX_KANDIDATEN_MET_RETRY ? 2 : 1;
       try {
         const feedTekst = await haalOp(feedUrl, pogingen, { stil: true });
+        if (require("../basis/antwoord").onderbreekFeedzoektocht(feedTekst)) {
+          console.log("[" + bron.id + "] Wachtpagina op een feedadres. Gebruik de al opgehaalde lijst.");
+          kandidaten.length = i + 1;
+          break;
+        }
         // Soft 404-bescherming: HTML terugkrijgen waar een feed verwacht werd.
         if (!/<(rss|feed|rdf:RDF)[\s>]/i.test(feedTekst.slice(0, 2000))) continue;
         const items = await parseerRssTekst(feedTekst, bron);

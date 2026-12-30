@@ -183,6 +183,10 @@ async function probeerFeedZonderPagina({ url, basis, soortKeuze, log, verslag })
     } catch {
       continue;
     }
+    if (require("../basis/antwoord").onderbreekFeedzoektocht(tekst)) {
+      log.log("Wachtpagina bij het controleren van een feed. Geen volgende feedpaden geprobeerd.");
+      return null;
+    }
     if (!tekst || !/<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000))) continue;
     log.log(`  Feed gevonden: ${feedUrl} (${tekst.length} tekens)`);
     const oordeel = await testBron({ ...basis, type: "rss", url: feedUrl }, { feedModus: true, siteUrl: url });
@@ -723,6 +727,11 @@ async function ontdekBronIntern(opties) {
     // De dagelijkse scraper gebruikt alleen een route die eerder expliciet is bewezen en opgeslagen.
     html = await haalOp(url, 3, { firefoxFallback: true, browser: opties.browser || undefined });
   } catch (fout) {
+    if (fout.blokkade?.soort === "anubis-uitdaging") {
+      const reden = fout.blokkade.tekst + ". Broncontrole uitgesteld.";
+      verslag.push({ stap: "pagina-ophalen", kandidaat: url, uitkomst: "onbewezen", redenen: [reden], waarschuwingen: [], aantal: 0 });
+      return { bron: null, oordeel: null, verslag, platform: platformInfo, fout: reden, uitgesteld: true, blokkade: fout.blokkade };
+    }
     // Bij een bevestigde verbindingsfout helpt het niet om een reeks paden
     // op dezelfde host te raden. Zonder antwoord is ook het brontype onbekend.
     const verbinding = verbindingsfout(fout);
@@ -1083,6 +1092,10 @@ async function ontdekBronIntern(opties) {
       let dubbel = 0;
       for (const feedUrl of feeds) {
         const tekst = await probeerTekst(feedUrl);
+        if (require("../basis/antwoord").onderbreekFeedzoektocht(tekst)) {
+          log.log("Wachtpagina op een feedadres. Geen volgende feedpaden geprobeerd.");
+          break;
+        }
         if (!tekst || !/<(rss|feed|rdf:RDF)[\s>]/i.test(tekst.slice(0, 2000))) continue;
         const inhoud = crypto.createHash("sha1").update(tekst.replace(/\s+/g, " ").slice(0, 4000)).digest("hex");
         if (geprobeerd.has(inhoud)) {

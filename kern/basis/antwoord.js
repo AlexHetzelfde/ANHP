@@ -47,9 +47,15 @@ function antwoordvorm(tekst) {
 // Sommige domeinen antwoorden met HTTP 200 en een laadscherm. Alleen de
 // combinatie van een wachttitel en loader telt, nooit losse tekst in een artikel.
 function wachtpagina(tekst) {
-  return /<title\b[^>]*>\s*even geduld(?:…|\.{3}|&hellip;)?\s*(?:loader\s*)?<\/title>/i.test(tekst) &&
+  return /<title\b[^>]*>\s*(?:even geduld|een ogenblik geduld|please wait|just a moment)(?:…|\.{3}|&hellip;|&#8230;)?\s*(?:loader\s*)?<\/title>/i.test(tekst) &&
     /<title\b[^>]*>[^<]*loader\s*<\/title>/i.test(tekst) &&
     !/<(?:article|main|rss|feed)\b/i.test(tekst);
+}
+
+// Een wachtpagina op een vermoedelijk feedadres is geen ontbrekende feed.
+// Stop met het raden van paden. De al gelezen lijst zelf kan nog bruikbaar zijn.
+function onderbreekFeedzoektocht(tekst) {
+  return typeof tekst === "string" && antwoordvorm(tekst) === "HTML" && wachtpagina(tekst);
 }
 
 function beschrijf(tekst, info = {}) {
@@ -129,4 +135,4 @@ function controleerLijst(html) {
   if (vorm.endsWith(", storingspagina")) throw new Error("Storingspagina in plaats van de nieuwslijst.");
 }
 
-module.exports = { metResponsCache, heeftControleSignaal, controleerLijst, beschrijf, leesLijst, noteerAntwoord, controleerArtikel };
+module.exports = { onderbreekFeedzoektocht, metResponsCache, heeftControleSignaal, controleerLijst, beschrijf, leesLijst, noteerAntwoord, controleerArtikel };

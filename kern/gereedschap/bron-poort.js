@@ -576,7 +576,7 @@ async function voerBrontestUit(bron, opties) {
       geslaagd: false,
       infra,
       ...(verbinding ? { verbinding } : {}),
-      ...(fout.controleSignaal || fout.rssStap ? { uitgesteld: true } : {}),
+      ...(fout.controleSignaal || fout.rssStap || fout.blokkade?.soort === "anubis-uitdaging" ? { uitgesteld: true } : {}),
       twijfel: false,
       rustig: false,
       aantal: 0,

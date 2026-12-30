@@ -81,6 +81,9 @@ const aantalGeenVenster = (gezondheid, id) => (gezondheid[id] && gezondheid[id].
 function aanleidingVoor(gezondheid, bron) {
   const laatste = gezondheid[bron.id];
   const blokkade = laatste && laatste.reden && laatste.reden.blokkade;
+  // De nieuwsdienst blijft meten. Een controlescherm zegt niets over de
+  // bruikbaarheid van de opgeslagen selectors of het adres van de feed.
+  if (laatste?.reden?.categorie === "wachtpagina" || blokkade?.soort === "anubis-uitdaging") return null;
   if (
     laatste &&
     laatste.reden &&

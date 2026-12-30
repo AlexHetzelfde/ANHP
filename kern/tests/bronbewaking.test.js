@@ -143,3 +143,32 @@ test("brontest herkent een leeg gebied en vraagt geen vervanging van de methode"
   html = leeg;
   assert.deepEqual((await testBron(bron)).codes,["lijst-bevestigd-leeg"]);
 });
+
+test("wachtpagina bij WordPress stopt de zoektocht, een echt artikel blijft leesbaar", async t => {
+  const { testBron }=require("../gereedschap/bron-poort");
+  const { controleerLijst }=require("../basis/antwoord");
+  const scherm="<html><title>Please wait...</title><body><svg><title>Loader</title></svg></body></html>";
+  const fetch=t.mock.method(global,"fetch",async()=>new Response(scherm));
+  const b={id:"wp-wacht",url:"https://wp-wacht.invalid/",type:"wordpress-html"};
+  const o=await testBron(b);
+  assert.equal(o.uitgesteld,true);
+  assert.equal(fetch.mock.callCount(),1);
+  assert.doesNotThrow(()=>controleerLijst(scherm.replace("<body>","<body><main>Nieuws</main>")));
+  assert.doesNotThrow(()=>controleerLijst("<html><title>Please wait...</title><p>Artikel</p></html>"));
+});
+
+test("een laadscherm op het eerste feedadres laat de echte HTML-lijst intact", async t=>{
+  const {scrapeWordpress}=require("../scrapers/wordpress-html");
+  const b={id:"wp-voorbeeld",url:"https://voorbeeld-wp.invalid/nieuws/",type:"wordpress-html"};
+  const lijst='<html><body><article><h2><a href="/brug">De brug gaat open</a></h2><time datetime="2026-12-29">29 december</time></article></body></html>';
+  const fetch=t.mock.method(global,"fetch",async url=>new Response(url===b.url?lijst:'<html><title>Even geduld…</title><svg><title>Loader</title></svg></html>'));
+  const r=await scrapeWordpress(b,{meldOphaalfout:true});
+  assert.equal(fetch.mock.callCount(),2);
+  assert.equal(r[0].titel,"De brug gaat open");
+});
+
+test("een menselijke controle of laadscherm leidt niet tot automatische vervanging",()=>{
+  for(const reden of [{categorie:"wachtpagina"},{categorie:"vaste-blokkade",blokkade:{soort:"anubis-uitdaging"}}]){
+    assert.equal(aanleidingVoor({[bron.id]:{reden,opeenvolgendFout:12,opeenvolgendGeenBerichten:12}},bron),null);
+  }
+});
