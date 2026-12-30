@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-30T12:30:10.470Z",
+  "gegenereerdOp": "2026-12-30T13:01:42.694Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -517,6 +517,52 @@
   ],
   "berichten": [
     {
+      "id": "s-f578d46b22-v1",
+      "groepId": "s-f578d46b22",
+      "versie": 1,
+      "url": "https://zaanstad.nieuws.nl/gemeente/zesde-verlenging-cameratoezicht-elzenstraat-wormerveer",
+      "kop": "Cameratoezicht Elzenstraat in Wormerveer voor zesde keer verlengd",
+      "tekst": "Burgemeester Jan Hamming heeft in overleg met de politie en het Openbaar Ministerie het tijdelijke cameratoezicht in de Elzenstraat in Wormerveer voor de zesde keer verlengd. De camera blijft er in ieder geval tot en met 26 januari hangen. Het toezicht werd op 15 juli ingesteld na een schietincident bij een woning, waarna er verdachte situaties in en rond de straat zijn vastgesteld.\n\nRond de beschieting verscheen onlangs een 28-jarige man uit Bussum voor de rechter omdat hij de schutter zou hebben gefaciliteerd als chauffeur. De strafzaak tegen de vermoedelijke schutter, een 18-jarige man uit Leiden, begint naar verwachting volgende maand of begin februari.",
+      "rubriek": "REC",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-30T13:01:42.694Z",
+      "heeftTijd": true,
+      "woorden": 104,
+      "afgekapt": false,
+      "bronId": "samengesteld",
+      "bronNaam": "Samengesteld nieuws",
+      "ai": true,
+      "controle": "samengesteld-ok",
+      "eerstGezienOp": "2026-12-30T13:01:42.694Z",
+      "gecontroleerdOp": "2026-12-30T13:01:42.694Z",
+      "bronTitel": "Cameratoezicht Elzenstraat in Wormerveer voor zesde keer verlengd",
+      "bronLengte": 665,
+      "samengesteld": {
+        "bronnen": [
+          {
+            "bronId": "zaanstad-nieuws",
+            "bronNaam": "Zaanstad Nieuws",
+            "url": "https://zaanstad.nieuws.nl/gemeente/zesde-verlenging-cameratoezicht-elzenstraat-wormerveer",
+            "titel": "Zesde verlenging cameratoezicht Elzenstraat Wormerveer",
+            "datum": "2026-12-30T12:00:00.000Z"
+          },
+          {
+            "bronId": "regiozaanstad",
+            "bronNaam": "regiozaanstad",
+            "url": "https://regiozaanstad.nl/cameratoezicht-elzenstraat-wormerveer-opnieuw-verlengd/",
+            "titel": "Cameratoezicht Elzenstraat in Wormerveer opnieuw verlengd",
+            "datum": "2026-12-30T12:31:17.000Z"
+          }
+        ],
+        "eerste": "2026-12-30T12:00:00.000Z",
+        "laatste": "2026-12-30T12:31:17.000Z",
+        "model": "gemini-3.6-flash"
+      },
+      "clusterId": "578e9fb1d5"
+    },
+    {
       "id": "68b781350d-v1",
       "groepId": "68b781350d",
       "versie": 1,
@@ -705,6 +751,45 @@
       "tagVersie": 2
     },
     {
+      "id": "0bfcba615f-v1",
+      "groepId": "0bfcba615f",
+      "versie": 1,
+      "url": "https://regiozaanstad.nl/cameratoezicht-elzenstraat-wormerveer-opnieuw-verlengd/",
+      "kop": "Cameratoezicht Elzenstraat in Wormerveer opnieuw verlengd",
+      "tekst": null,
+      "rubriek": "GEM",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-30T12:31:17.000Z",
+      "heeftTijd": true,
+      "woorden": 282,
+      "afgekapt": false,
+      "bronId": "regiozaanstad",
+      "bronNaam": "regiozaanstad",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-30T13:01:42.694Z",
+      "gecontroleerdOp": "2026-12-30T13:01:42.694Z",
+      "bronTitel": "Cameratoezicht Elzenstraat in Wormerveer opnieuw verlengd",
+      "bronLengte": 1832,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
+    },
+    {
       "id": "242da4e0f7-v2",
       "groepId": "242da4e0f7",
       "versie": 2,
@@ -755,7 +840,47 @@
       "agendapuntenBron": "ai",
       "agendaIds": [
         "476ef89d96"
-      ]
+      ],
+      "tagVersie": 2
+    },
+    {
+      "id": "adb3586d9e-v1",
+      "groepId": "adb3586d9e",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/vuurwerkvrij-maar-waar-laat-je-de-hondenpoep/",
+      "kop": "Vuurwerkvrij… maar waar laat je de hondenpoep?",
+      "tekst": null,
+      "rubriek": "GEM",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-29T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 307,
+      "afgekapt": false,
+      "bronId": "DeOrkaan",
+      "bronNaam": "De Orkaan",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-30T13:01:42.694Z",
+      "gecontroleerdOp": "2026-12-30T13:01:42.694Z",
+      "bronTitel": "Vuurwerkvrij… maar waar laat je de hondenpoep?",
+      "bronLengte": 1880,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": 700,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
     },
     {
       "id": "94c995e406-v1",
@@ -817,7 +942,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-30T11:01:39.199Z",
-      "gecontroleerdOp": "2026-12-30T11:01:39.199Z",
+      "gecontroleerdOp": "2026-12-30T13:01:42.694Z",
       "bronTitel": "Na 199 dagen stopt Peter Hazes als wethouder van Oostzaan",
       "bronLengte": 2349,
       "checklist": {
@@ -857,7 +982,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-30T11:01:39.199Z",
-      "gecontroleerdOp": "2026-12-30T11:01:39.199Z",
+      "gecontroleerdOp": "2026-12-30T13:01:42.694Z",
       "bronTitel": "Overleden in 2026…",
       "bronLengte": 3077,
       "checklist": {
@@ -897,7 +1022,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-30T10:31:34.478Z",
-      "gecontroleerdOp": "2026-12-30T10:31:34.478Z",
+      "gecontroleerdOp": "2026-12-30T13:01:42.694Z",
       "bronTitel": "2026 in 100 foto’s, deel 10: Menno de Haas",
       "bronLengte": 1884,
       "checklist": {
@@ -980,7 +1105,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-30T08:31:33.377Z",
-      "gecontroleerdOp": "2026-12-30T10:31:34.478Z",
+      "gecontroleerdOp": "2026-12-30T13:01:42.694Z",
       "bronTitel": "Feestdagen van toen #7: vergeet de vogels niet!",
       "bronLengte": 5989,
       "checklist": {
@@ -1150,7 +1275,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-29T14:01:14.205Z",
-      "gecontroleerdOp": "2026-12-30T10:31:34.478Z",
+      "gecontroleerdOp": "2026-12-30T13:01:42.694Z",
       "bronTitel": "Villa aan Prins Hendrikkade in Zaandam te koop",
       "bronLengte": 1555,
       "checklist": {
@@ -1310,7 +1435,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2026-12-30T06:31:27.133Z",
-      "gecontroleerdOp": "2026-12-30T10:31:34.478Z",
+      "gecontroleerdOp": "2026-12-30T13:01:42.694Z",
       "bronTitel": "Twee garages verwoest bij brand in Rangerstraat Krommenie",
       "bronLengte": 739,
       "checklist": {
@@ -1524,7 +1649,8 @@
         ],
         "redenSamenvatting": "het incident heeft plaatsgevonden midden in een woonwijk en heeft geleid tot gevoelens van angst en onrust in de gemeente in het algemeen en in de Elzenstraat en de omliggende omgeving in het bijzonder;"
       },
-      "tagVersie": 2
+      "tagVersie": 2,
+      "clusterId": "578e9fb1d5"
     },
     {
       "id": "d3e8dc12b5-v1",
@@ -6623,46 +6749,6 @@
       "analyse": true
     },
     {
-      "id": "0250b0ba97-v1",
-      "groepId": "0250b0ba97",
-      "versie": 1,
-      "url": "https://regiozaanstad.nl/prorail-zoekt-aannemer-opknapbeurt-station-kogerveld/",
-      "kop": "ProRail zoekt aannemer voor opknapbeurt station Kogerveld",
-      "tekst": null,
-      "rubriek": "VER",
-      "tagBron": "ai",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-23T13:01:29.000Z",
-      "heeftTijd": true,
-      "woorden": 304,
-      "afgekapt": false,
-      "bronId": "regiozaanstad",
-      "bronNaam": "regiozaanstad",
-      "ai": false,
-      "controle": "analyse-ok",
-      "eerstGezienOp": "2026-12-23T13:01:34.789Z",
-      "gecontroleerdOp": "2026-12-24T11:01:14.997Z",
-      "bronTitel": "ProRail zoekt aannemer voor opknapbeurt station Kogerveld",
-      "bronLengte": 2136,
-      "checklist": {
-        "gevaar": false,
-        "evacuatieOfNlAlert": false,
-        "gewondenOfDoden": false,
-        "bestuurlijkeCrisis": false,
-        "besluitMetGrootGevolg": false,
-        "tijdkritisch": false,
-        "betrokkenen": null,
-        "geldbedragEuro": null,
-        "banen": null,
-        "inRegio": true
-      },
-      "checklistBron": "ai",
-      "alleenAgenda": true,
-      "tagVersie": 2,
-      "analyse": true
-    },
-    {
       "id": "8fc3b00677-v1",
       "groepId": "8fc3b00677",
       "versie": 1,
@@ -6702,7 +6788,8 @@
       "persType": {
         "soort": "uitkomst",
         "zin": "Daarbij is Julie van ’t Veer (Zaanstad) benoemd tot voorzitter van het algemeen en dagelijks bestuur en Roel Beems (Castricum) tot vicevoorzitter."
-      }
+      },
+      "tagVersie": 2
     },
     {
       "id": "f763d011f3-v1",
