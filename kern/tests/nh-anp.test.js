@@ -10,7 +10,6 @@ const origineleFetch = global.fetch;
 test.afterEach(() => { global.fetch = origineleFetch; });
 
 const nu = new Date();
-const globalNu = nu;
 const ruw = (extra) => ({ bronNaam: "Bron", gepubliceerdOp: nu.toISOString(), ...extra });
 const BRAND = ruw({
   bronId: "bekendmakingen",
@@ -116,9 +115,12 @@ test("een run met AI telt verzoeken, bewaart de kwaliteit en kiest de tag", asyn
   assert.equal(b.testbron.tekst, null); // andermans artikel wordt nooit herschreven
 });
 
-test("na een 429 wacht NH-ANP tot de quotumreset en slaat de AI daarna over", async () => {
-  // Vaste tijd midden op de dag: met de echte klok valt "een half uur later" tussen 07:30 en 08:00 UTC voorbij de quotumreset.
-  const nu = new Date(Date.UTC(globalNu.getUTCFullYear(), globalNu.getUTCMonth(), globalNu.getUTCDate(), 12, 0, 0));
+test("na een 429 wacht NH-ANP tot de quotumreset en slaat de AI daarna over", async t => {
+  // De run, de modelklok en de testberichten moeten dezelfde quotumdag gebruiken.
+  // Een echte klok vóór de reset en een gesimuleerde middag liggen op verschillende dagen.
+  t.mock.timers.enable({ apis:["Date"], now:Date.parse("2026-12-30T12:00:00Z") });
+  const nu = new Date();
+  const scrape = async () => [BRAND, WETHOUDER].map(b => ({...b, gepubliceerdOp:nu.toISOString()}));
   fs.rmSync(map, { recursive: true, force: true }); fs.mkdirSync(map);
   let aanroepen = 0;
   global.fetch = async () => { aanroepen++; return { ok: false, status: 429, json: async () => ({ error: { message: "free tier, limit 20, per day" } }) }; };
@@ -128,11 +130,12 @@ test("na een 429 wacht NH-ANP tot de quotumreset en slaat de AI daarna over", as
   const status = leesData(map, "status.json");
   assert.equal(status.gemini.gebruikt, 0); // een mislukt verzoek telt niet
   assert.equal(status.gemini.wachtTot, null);
-  assert.ok(new Date(status.gemini.wachtPerKlasse.licht) > nu);
+  assert.equal(status.gemini.wachtPerKlasse.licht, z.volgendeQuotumReset(nu));
   assert.equal(status.gemini.wachtPerKlasse.zwaar, null);
   // Volgende run, een nieuw bericht: geen AI-aanroep meer.
-  const NIEUW = ruw({ bronId: "bekendmakingen", url: "https://voorbeeld.nl/nieuw", titel: "Nieuw bericht", samenvatting: "x".repeat(200) });
-  await z.draai({ nu: new Date(nu.getTime() + 1800000), apiKey: "sleutel", env: {}, scrape: async () => [NIEUW], haalTekst: geenTekst, schrijf: g.schrijfMeldingen });
+  t.mock.timers.setTime(nu.getTime() + 1800000);
+  const NIEUW = ruw({ bronId: "bekendmakingen", url: "https://voorbeeld.nl/nieuw", titel: "Nieuw bericht", samenvatting: "x".repeat(200), gepubliceerdOp:new Date().toISOString() });
+  await z.draai({ nu: new Date(), apiKey: "sleutel", env: {}, scrape: async () => [NIEUW], haalTekst: geenTekst, schrijf: g.schrijfMeldingen });
   assert.equal(aanroepen, eerste);
   // Berichten blijven in de stroom, met tag en zonder AI.
   assert.ok(leesData(map, "berichten.json").berichten.length >= 3);
