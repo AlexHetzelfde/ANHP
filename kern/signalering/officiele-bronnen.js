@@ -150,7 +150,10 @@ function parseIndexFeed(xml, instantie = "", meting) {
     });
   });
   if (meting) {
-    if ($("entry").length !== uit.length) throw new Error("Opbouw van de Rechtspraak-lijst veranderd, uitspraak zonder herkenbaar nummer.");
+    // Een ontbrekende ECLI mag andere uitspraken niet uit de verwerking halen.
+    const zonderNummer = $("entry").length - uit.length;
+    if (zonderNummer && !uit.length) throw new Error("Opbouw van de Rechtspraak-lijst veranderd, uitspraak zonder herkenbaar nummer.");
+    if (zonderNummer) meting.zonderNummer = zonderNummer;
     meting.rijen = uit.length;
   }
   return uit;
@@ -431,7 +434,11 @@ async function verzamelRechtspraak({ nu, staat, recht, gemeenten, fetchFn, stati
         creator: instantie.uri,
       });
       const xml = await haalTekst(RECHTSPRAAK_ZOEK + "?" + params.toString(), fetchFn);
-      for (const item of parseIndexFeed(xml, instantie.naam, meting)) {
+      const items = parseIndexFeed(xml, instantie.naam, meting);
+      if (meting.zonderNummer) {
+        statistiek.rechtspraakFouten.push(instantie.naam + " heeft " + meting.zonderNummer + " rij(en) zonder herkenbaar nummer.");
+      }
+      for (const item of items) {
         // De index kan ook oudere uitspraken tonen die later zijn aangepast.
         // Alleen items die sinds het startpunt zijn gewijzigd, zijn nieuw voor NH-ANP.
         if (!valtNaStart(item.gewijzigdOp, staat.startVanaf)) continue;

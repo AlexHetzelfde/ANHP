@@ -473,3 +473,41 @@ test("indexmetingen blijven per nieuwsprofiel gescheiden, ook zonder nieuws of b
   assert.deepEqual(uit.lijsten["raad-van-state"],{rijen:1,detailFouten:1});
   assert.equal(uit.lijsten["rechtspraak-noord-holland"].detailFouten,0);
 });
+
+test("een onleesbare rij in de index laat de andere uitspraken en hun nieuwsroute intact", async () => {
+  const ids = ["ECLI:NL:RVS:2026:3333", "ECLI:NL:RVS:2026:4444"];
+  const xml = atom(ids[0], "Woningbouw Zaandam", "Uitspraak over woningen").replace("</feed>",
+    "<entry><title>Onbekende rij</title></entry>" + atom(ids[1], "Vergunning Zaandam", "Uitspraak over vergunning").slice(6));
+  const opgehaald = [];
+  const fetchFn = async url => {
+    const u = new URL(url);
+    if (u.pathname.endsWith("/Document")) return response('{"value":[]}');
+    if (u.pathname.endsWith("/uitspraken/zoeken")) {
+      return response(u.searchParams.get("creator").endsWith("Raad_van_State") ? xml : "<feed></feed>");
+    }
+    if (u.pathname.endsWith("/uitspraken/content")) {
+      opgehaald.push(u.searchParams.get("id"));
+      return response("<uitspraak><dcterms:title>Vergunning Zaandam</dcterms:title><dcterms:creator>Raad van State</dcterms:creator><dcterms:issued>2026-12-26</dcterms:issued><uitspraaktekst>Een vergunning in Zaandam voor nieuwe woningen.</uitspraaktekst></uitspraak>");
+    }
+    throw new Error("Onverwachte aanvraag");
+  };
+  const uit = await bronnen.verzamelOfficieleBronnen({
+    nu: new Date("2026-12-26T12:00:00Z"), staat: { startVanaf:"2026-12-01T00:00:00Z" },
+    gemeenten: [{ id:"zaanstad", naam:"Zaanstad", plaatsen:["Zaandam"] }], fetchFn,
+  });
+  assert.deepEqual(opgehaald.sort(), ids);
+  assert.deepEqual(uit.uitspraakNieuwsberichten.map(b => b.ecli).sort(), ids);
+  assert.deepEqual(uit.lijsten["raad-van-state"], { rijen:2, zonderNummer:1, detailFouten:0 });
+  assert.equal(uit.statistiek.rechtspraakFouten.length, 1);
+  assert.match(uit.statistiek.rechtspraakFouten[0], /zonder herkenbaar nummer/);
+});
+
+test("een gedeeltelijke index blijft geel bij gelijktijdige detailuitval", () => {
+  const { beoordeelBron } = require("../bronstatus/beoordeel");
+  const oordeel = beoordeelBron({ bron:{}, tellers:{
+    laatsteScrape:"2026-12-26", diagnostiek:{ apiZonderNummer:1, apiDetailFouten:2 }
+  }});
+  assert.equal(oordeel.status, "letop");
+  assert.equal(oordeel.reden.categorie, "api-index");
+  assert.match(oordeel.reden.tekst, /index bevat 1.*2 detailcontroles/);
+});

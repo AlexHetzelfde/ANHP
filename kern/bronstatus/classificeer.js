@@ -29,6 +29,7 @@ const CATEGORIEEN = {
   certificaat: { tekst: "Het beveiligingscertificaat van de site klopt niet.", tijdelijk: false, soort: "wachten", oorzaak: "Het certificaat is verlopen of verkeerd ingesteld door de site." },
   leeg: { tekst: "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd." },
   weekrooster: { tekst: "Weekrooster zonder concrete evenementdatums.", tijdelijk: false, soort: "opbouw", oorzaak: "Weekdagen en kloktijden geven geen zekerheid over een specifieke datum of een uitgevallen activiteit." },
+  "api-index": { tekst: "De index is gedeeltelijk leesbaar.", tijdelijk: true, soort: "controle", oorzaak: "Een deel van de uitspraken mist een herkenbaar nummer." },
   "api-detail": { tekst: "Detailcontrole bij de API onvolledig.", tijdelijk: true, soort: "controle", oorzaak: "Een deel van de uitspraken kon niet worden opgehaald." },
   "filter-onvolledig": { tekst: "Onvolledige detailgegevens bij het filteren.", tijdelijk: true, soort: "controle", oorzaak: "De lijst geeft mogelijk niet alle relevante plaatsen." },
   "rss-xml": { tekst: "XML van de feed is onleesbaar.", tijdelijk: false, soort: "opbouw", oorzaak: "De XML-lezer kon de aangeleverde feed niet volledig verwerken." },
@@ -92,6 +93,7 @@ function classificeer(bericht, { blokkade } = {}) {
 function advies(categorie, { kan, status, aanhoudend } = {}) {
   const soort = (CATEGORIEEN[categorie] || CATEGORIEEN.onbekend).soort;
   if (categorie === "weekrooster") return "Zoek een agenda met gedateerde activiteiten of een kalenderfeed.";
+  if (categorie === "api-index") return "Controleer de ECLI-nummers in de index als de melding terugkomt.";
   if (categorie === "api-detail") return "Controleer de volgende run. Mislukte uitspraken worden opnieuw geprobeerd.";
   if (categorie === "filter-onvolledig") return "Controleer de detailpagina’s en het beschikbare tijdsbudget.";
   if (categorie === "rss-xml") return "Controleer de gemelde XML-positie en vergelijk de volgende feedversie.";

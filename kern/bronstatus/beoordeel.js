@@ -113,6 +113,12 @@ function beoordeelBron({ tellers, bron, nu = new Date() }) {
     return { status: "letop", reden: { categorie: "weekrooster", tijdelijk: false,
       tekst: CATEGORIEEN.weekrooster.tekst } };
   }
+  if (tellers.diagnostiek?.apiZonderNummer > 0) {
+    const { apiZonderNummer, apiDetailFouten } = tellers.diagnostiek;
+    return { status: "letop", reden: { categorie: "api-index", tijdelijk: true,
+      tekst: "De index bevat " + apiZonderNummer + " rij(en) zonder herkenbaar nummer. Die zijn overgeslagen." +
+        (apiDetailFouten ? " Daarnaast zijn " + apiDetailFouten + " detailcontroles mislukt." : "") } };
+  }
   if (tellers.diagnostiek?.apiDetailFouten > 0) {
     return { status: "letop", reden: { categorie: "api-detail", tijdelijk: true,
       tekst: "De index is gelezen. Aantal mislukte detailcontroles " + tellers.diagnostiek.apiDetailFouten + "." } };

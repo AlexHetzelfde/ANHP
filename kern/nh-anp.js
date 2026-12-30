@@ -868,6 +868,7 @@ async function draaiBinnenRun(deps) {
         ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
         ...(fout?.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
         ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
+        ...(api?.zonderNummer ? { apiZonderNummer: api.zonderNummer } : {}),
         ...(api?.detailFouten ? { apiDetailFouten: api.detailFouten } : {}),
         ...(filter ? { filter } : {}),
         ...(meldtLijst ? { lijstRijen: gezien } : {}),
