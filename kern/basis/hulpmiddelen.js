@@ -49,11 +49,14 @@ const IBABS_VENSTER_DAGEN = RUIMER_VENSTER_DAGEN;
 
 // Alleen gewone nieuwslijsten inhalen na aantoonbare uitval. Het venster
 // blijft binnen de bewaartermijn zodat verlopen stukken niet opnieuw verschijnen.
-function metInhaalvenster(bron, vorig, nu) {
-  if (!vorig?.laatsteSucces || !(vorig.opeenvolgendFout || vorig.inhaalDagen) ||
-      bron.soort === "agenda" || bron.datumModus === "eerste-gezien" ||
+function metInhaalvenster(bron, vorig, nu, vorigeRun) {
+  // Bij volledige uitval stijgt geen enkele bronteller. Gebruik dan de
+  // laatste gemeenterun als grens, ook bij een bron die weinig publiceert.
+  const bronUitval = vorig?.opeenvolgendFout || vorig?.inhaalDagen || vorig?.browserUitgesteld;
+  const vanaf = bronUitval && vorig.laatsteSucces ? vorig.laatsteSucces : vorigeRun;
+  if (!vorig || !Number.isFinite(Date.parse(vanaf)) || bron.soort === "agenda" || bron.datumModus === "eerste-gezien" ||
       !["rss", "wp-rest", "wordpress-html", "gemini-recept", "generieke-lijst"].includes(bron.type)) return bron;
-  const dagen = dagVerschil(kalenderdagAmsterdam(vorig.laatsteSucces), kalenderdagAmsterdam(nu));
+  const dagen = dagVerschil(kalenderdagAmsterdam(vanaf), kalenderdagAmsterdam(nu));
   if (!(dagen > MAX_LEEFTIJD_DAGEN)) return bron;
   const max = require("./bewaartermijnen").NIEUWS_BEWAAR_DAGEN - 1;
   return { ...bron, inhaalDagen: Math.min(max, dagen) };

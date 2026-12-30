@@ -371,6 +371,11 @@ async function herstelEen(bron, gezondheid, aanleiding) {
           : `${aanleiding.aantal} run(s) leeg`;
   console.log(`\n=== Herstel: ${bron.id} (${bron.type}, ${aanleidingLabel}) ===`);
 
+  const browserProbleem = require("./browsers").uitstel(bron);
+  if (browserProbleem) {
+    console.warn(browserProbleem);
+    return { id: bron.id, uitkomst: "overgeslagen", detail: browserProbleem };
+  }
   const bestaand = bestaatAlOpen(bron.id);
   if (bestaand) {
     console.log(`  Er staat al een open ${bestaand} voor deze bron; overgeslagen.`);
@@ -432,6 +437,11 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     fotoLadder: true,
   });
 
+  const onvolledig = require("./browsers").uitstelOntdekking(uit);
+  if (onvolledig) {
+    console.warn(onvolledig);
+    return { id: bron.id, uitkomst: "overgeslagen", detail: onvolledig };
+  }
   if (uit.bron && bron.ontdekUrl && !uit.bron.ontdekUrl) {
     uit.bron.ontdekUrl = bron.ontdekUrl;
   }

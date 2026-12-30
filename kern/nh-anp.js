@@ -244,7 +244,7 @@ function beurtMarge(interval) {
 }
 
 function isAanDeBeurt(bron, status, nu, alles) {
-  if (alles) return true;
+  if (alles || status.bronnen[bron.id]?.browserUitgesteld) return true;
   const s = status.bronnen[bron.id];
   if (!s || !s.laatsteScrape) return true;
   const interval = bronInterval(bron, s);
@@ -504,7 +504,22 @@ async function draaiBinnenRun(deps) {
 
   const regionaal = bronnen.filter((b) => b.categorie !== "landelijk" && b.type !== "rechtspraak-api");
   const ronde = runnerHerstel.maakRonde(env, await runnerHerstel.lees(env));
-  const gepland = regionaal.filter((b) => isAanDeBeurt(b, status, nu, inst.alles));
+  const { uitstel } = require("./gereedschap/browsers");
+  const gepland = [];
+  for (const b of regionaal) {
+    if (!isAanDeBeurt(b, status, nu, inst.alles)) continue;
+    const reden = uitstel(b, env);
+    if (!reden) {
+      gepland.push(b);
+      continue;
+    }
+    const vorig = status.bronnen[b.id] || {};
+    const sinds = vorig.browserUitgesteld?.sinds || nu.toISOString();
+    status.bronnen[b.id] = { ...vorig, browserUitgesteld: { sinds, route: b.ophaalroute } };
+    (samenvatting.browserUitgesteld ||= []).push(b.id);
+    runLog.regel("bronnen", "[" + b.id + "] " + reden);
+    console.warn("[" + b.id + "] " + reden);
+  }
   const ophalen = ronde.selecteer(gepland);
   const teScrapen = env.NHANP_UITVOER ? ophalen : gepland;
   console.log(
@@ -526,7 +541,7 @@ async function draaiBinnenRun(deps) {
   const startScrapen = Date.now();
 
   const teScrapenEffectief = teScrapen.map((b) => {
-    const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu);
+    const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu, status.gegenereerdOp);
     if (effectief.soort === "agenda") effectief.maxVooruitDagen = AGENDA_MAX_VOORUIT_DAGEN_NHANP;
     return effectief;
   });
@@ -755,7 +770,7 @@ async function draaiBinnenRun(deps) {
 
   const bronPerId = Object.fromEntries(
     bronnen.map((b) => {
-      const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu);
+      const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu, status.gegenereerdOp);
       if (effectief.soort === "agenda") effectief.maxVooruitDagen = AGENDA_MAX_VOORUIT_DAGEN_NHANP;
       return [b.id, effectief];
     })
@@ -1964,6 +1979,9 @@ async function draaiBinnenRun(deps) {
   runLog.drukAf();
   await schrijfJson("status.json", {
     gegenereerdOp,
+    ...(env.GITHUB_RUN_ID ? { uitvoering: {
+      id: env.GITHUB_RUN_ID, poging: env.GITHUB_RUN_ATTEMPT, gemeente: env.NHANP_GEMEENTE,
+    } } : {}),
     alertModus: inst.alertModus,
     bronnen: status.bronnen,
     bronnenZonderRubriek: zonderRubriek,

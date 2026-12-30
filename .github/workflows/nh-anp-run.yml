@@ -52,6 +52,10 @@ on:
         required: true
         type: boolean
         default: false
+      inhaal:
+        description: "Eenmalige inhaalrun zonder vervolgdispatch"
+        type: boolean
+        default: false
       gemeenten:
         description: "Alleen deze gemeenten draaien, kommagescheiden (bijvoorbeeld zaanstad,velsen). Leeg = alle gemeenten met eigen bronnen"
         required: false
@@ -179,23 +183,9 @@ jobs:
         working-directory: kern
         run: npm ci --no-audit --no-fund
 
-      - name: Chromium installeren voor bewezen JavaScript-bronnen
+      - name: Benodigde browsers afzonderlijk installeren en testen
         working-directory: kern
-        shell: bash
-        run: |
-          if grep -R --include='*.json' -E '"ophaalroute"[[:space:]]*:[[:space:]]*"chromium"' "../gemeenten/$NHANP_GEMEENTE/bronnen" "../gemeenten/_regio/bronnen" >/dev/null 2>&1; then
-            npx playwright install --with-deps chromium
-          fi
-
-      - name: Firefox installeren als een bron in deze gemeente die route gebruikt
-        working-directory: kern
-        shell: bash
-        run: |
-          if grep -R --include='*.json' -E '"ophaalroute"[[:space:]]*:[[:space:]]*"firefox"' "../gemeenten/$NHANP_GEMEENTE/bronnen" "../gemeenten/_regio/bronnen" >/dev/null 2>&1; then
-            npx playwright install --with-deps firefox
-          else
-            echo "Geen bron met ophaalroute firefox in $NHANP_GEMEENTE of _regio; browserinstallatie overgeslagen."
-          fi
+        run: node gereedschap/browsers.js
 
       - name: Neem de lijsten over of gebruik de normale ophaalroute
         uses: actions/download-artifact@v4
@@ -237,7 +227,7 @@ jobs:
       - name: Resultaten bewaren
         uses: actions/upload-artifact@v4
         with:
-          name: data-${{ matrix.gemeente }}
+          name: poging-${{ github.run_attempt }}-data-${{ matrix.gemeente }}
           path: data/${{ matrix.gemeente }}
           if-no-files-found: error
           retention-days: 1
@@ -261,30 +251,36 @@ jobs:
         working-directory: kern
         run: npm ci --no-audit --no-fund
 
-      # Geen artefact (alle gemeenten faalden) is geen fout van deze stap: dan is er niets om op te slaan.
+      # Bij een mislukte download kan de controle nog steeds de ontbrekende gemeenten melden.
       - name: Resultaten ophalen
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          pattern: data-*
+          pattern: poging-${{ github.run_attempt }}-data-*
           path: artefacten
 
-      # Vervangt data/<gemeente>/ per gemeente, maar alleen met een geldig artefact (berichten.json moet bestaan en
-      # geldig zijn). Een geweigerd artefact maakt deze stap rood; de vorige gegevens van die gemeente blijven staan.
-      - name: Resultaten samenvoegen
-        run: node kern/gereedschap/voeg-resultaten-samen.js --van artefacten --naar data
+      # Ook zonder artefact krijgen we een overzicht van ontbrekende gemeenten.
+      - name: Resultaten samenvoegen en controleren
+        id: controle
+        continue-on-error: true
+        env:
+          NHANP_PLAN: ${{ needs.plan.outputs.matrix }}
+        run: node kern/gereedschap/voeg-resultaten-samen.js --van artefacten --naar data --controle
 
-      # Alle gemeenten in een commit. Het samenvoegen kan rood zijn door een geweigerd artefact; de andere gemeenten
-      # worden dan toch opgeslagen, vandaar always().
+      # Bij een gedeeltelijke run publiceren we de goede gemeenten en de waarschuwing.
       - name: Resultaten committen
-        if: ${{ always() }}
+        id: opslag
+        if: ${{ steps.controle.outputs.aantal != '' }}
+        env:
+          BIJGEWERKT: ${{ steps.controle.outputs.aantal }}
+          GEPLAND: ${{ needs.plan.outputs.aantal }}
         run: |
           git config user.name "nieuwsaggregator-bot"
           git config user.email "actions@users.noreply.github.com"
           # De website leest hieruit welke datamappen er zijn.
           ls -d data/*/ | xargs -n1 basename | jq -R . | jq -cs . > data/mappen.json
           git add -A data
-          git diff --quiet --cached || git commit -m "NH-ANP: $(TZ='Europe/Amsterdam' date '+%Y-%m-%d %H:%M') (${{ needs.plan.outputs.aantal }} gemeente(n))"
+          git diff --quiet --cached || git commit -m "NH-ANP: $(TZ='Europe/Amsterdam' date '+%Y-%m-%d %H:%M') ($BIJGEWERKT van $GEPLAND gemeente(n))"
           # "Bron toevoegen" of een andere workflow kan tussentijds hebben gepusht: eerst rebasen, bij een
           # mislukte push opnieuw proberen.
           gelukt=0
@@ -298,17 +294,26 @@ jobs:
             exit 1
           fi
 
+      - name: Ontbrekende gemeenten eenmaal opnieuw starten
+        if: ${{ steps.opslag.outcome == 'success' && steps.controle.outputs.gemist != '' && !inputs.inhaal && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GEMIST: ${{ steps.controle.outputs.gemist }}
+          NHANP_ALLES: ${{ inputs.alles && '1' || '' }}
+          NHANP_INHAAL: ${{ inputs.inhaal }}
+        run: node kern/gereedschap/bewaak-runs.js --direct
+
       # De berichten zijn hierboven al opgeslagen. Deze stap meldt alleen welke bronnen het niet meer doen
       # (samenvatting op deze pagina, een issue per kapotte bron, en zo nodig een herstelpoging). Een gemeente na
       # een gemeente, niet naast elkaar: een bron van _regio die kapot is staat in elke gemeente en moet maar een
       # issue opleveren. Een fout hier mag de run nooit rood maken. Uitleg: kern/bronstatus/melding.js.
       - name: Bronstatus melden
-        if: ${{ always() }}
+        if: ${{ always() && steps.opslag.outcome == 'success' && steps.controle.outputs.bijgewerkt != '' }}
         continue-on-error: true
         working-directory: kern
         env:
           GH_TOKEN: ${{ github.token }}
-          GEMEENTEN: ${{ join(fromJSON(needs.plan.outputs.matrix).gemeente, ' ') }}
+          GEMEENTEN: ${{ steps.controle.outputs.bijgewerkt }}
         run: |
           for gemeente in $GEMEENTEN; do
             echo "::group::Bronstatus $gemeente"
@@ -320,9 +325,16 @@ jobs:
       # levert de bron berichten, met datum, tekst en schone titels? Elke bron krijgt maar één rapport (zie
       # kern/gereedschap/eerste-run-rapport.js). Een fout hier mag de run nooit rood maken.
       - name: Eerste-run-rapport voor nieuwe bronnen
-        if: ${{ always() }}
+        if: ${{ always() && steps.opslag.outcome == 'success' && steps.controle.outputs.bijgewerkt != '' }}
         continue-on-error: true
         working-directory: kern
         env:
           GH_TOKEN: ${{ github.token }}
         run: node gereedschap/eerste-run-rapport.js
+
+
+      - name: Onvolledige verwerking zichtbaar maken
+        if: ${{ always() && (steps.controle.outcome != 'success' || steps.opslag.outcome != 'success') }}
+        run: |
+          echo "::error::Nieuwsdienst onvolledig. Controleer het overzicht van geplande en bijgewerkte gemeenten."
+          exit 1

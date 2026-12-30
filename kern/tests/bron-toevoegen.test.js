@@ -835,3 +835,28 @@ test("rij: een bron zonder datums wordt toegevoegd met zijn basis, en meldt dat 
   assert.match(o.voeg.maakResultaat(uit), /Zonder datums/);
   assert.deepEqual(o.valideerBronnen(o.gemeenten.gewoneBronnenAlle()), []);
 });
+
+test("Browseruitval stelt onbewezen toevoeging en herstel uit, een werkende feed gaat door", async t => {
+  const o = omgeving();
+  const oud = process.env.NHANP_BROWSER_UITVAL;
+  process.env.NHANP_BROWSER_UITVAL = "firefox";
+  t.after(() => {
+    if (oud === undefined) delete process.env.NHANP_BROWSER_UITVAL;
+    else process.env.NHANP_BROWSER_UITVAL = oud;
+    fs.rmSync(o.dir, { recursive: true, force: true });
+  });
+  const deps = nepDeps();
+  const ontdek = deps.ontdekBron;
+  deps.ontdekBron = async opties => opties.url.includes("dicht")
+    ? { bron: { id: opties.id, onbevestigd: true }, onbewezen: true }
+    : ontdek(opties);
+  const regels = rij(o, ["https://www.dicht.nl/nieuws", "https://www.open.nl/feed"], { gemeenten: ["zaanstad"] });
+  const uit = await o.voeg.verwerkRij(regels, instellingen(), { deps, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+  assert.deepEqual(uit.map(u => u.status), ["uitgesteld", "toegevoegd"]);
+  assert.match(uit[0].reden, /firefox/);
+  assert.ok(!fs.existsSync(path.join(o.dir, "gemeenten/zaanstad/bronnen", uit[0].id + ".json")));
+  const herstel = await require("../gereedschap/herstel-bronnen").herstelEen(
+    { id: "voorbeeld", type: "rss", ophaalroute: "firefox" }, {}, { soort: "handmatig" });
+  assert.equal(herstel.uitkomst, "overgeslagen");
+  assert.match(herstel.detail, /instellingen behouden/);
+});

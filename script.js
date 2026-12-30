@@ -143,8 +143,20 @@ async function laadSamen(bestand) {
   // regio eerst: bij dezelfde url wint die (oude regioberichten staan nog even in gemeentemappen)
   const goed = mappen.map((m, i) => [m, delen[i]]).filter(([, d]) => d).sort((a, b) => (b[0] === "regio") - (a[0] === "regio")).map(([, d]) => d);
   if (p2000 && goed.length) goed.push(p2000);
-  if (!goed.length) throw new Error(`${bestand} kon niet geladen worden`);
-  return goed.reduce(voegSamen);
+  if (!goed.length && bestand !== "status.json") throw new Error(`${bestand} kon niet geladen worden`);
+  const samen = goed.length ? goed.reduce(voegSamen) : {};
+  if (bestand === "status.json") {
+    const controle = await laadJson("data/runcontrole.json").catch(() => null);
+    const achterstand = new Set(Array.isArray(controle?.achterstand) ? controle.achterstand : []);
+    samen.perGemeente = mappen.map((naam, i) => ({
+      naam, tijd: delen[i]?.gegenereerdOp, gemist: achterstand.has(naam),
+      uitgesteld: delen[i]?.laatsteRun?.browserUitgesteld || [],
+    }));
+    for (const naam of achterstand) {
+      if (!mappen.includes(naam)) samen.perGemeente.push({ naam, gemist: true, uitgesteld: [] });
+    }
+  }
+  return samen;
 }
 
 function voegSamen(a, b, sleutel) {
@@ -2250,6 +2262,17 @@ function renderStatusregel() {
   let verouderd = false;
   let bronNamenVoorTitel = "";
 
+  for (const g of state.status?.perGemeente || []) {
+    const tijd = Date.parse(g.tijd);
+    if (g.gemist || !Number.isFinite(tijd) || Date.now() - tijd > VEROUDERD_MINUTEN * 60000) {
+      verouderd = true;
+      delen.push("⚠ " + g.naam + (Number.isFinite(tijd) ? " achter, laatst bijgewerkt " + formatteerDatum(g.tijd) : " ontbreekt"));
+    }
+    if (g.uitgesteld.length) {
+      verouderd = true;
+      delen.push("⚠ " + g.naam + " wacht op browser voor " + g.uitgesteld.join(", "));
+    }
+  }
   const stempel = (state.status && state.status.gegenereerdOp) || state.berichtenGegenereerdOp;
   if (stempel) {
     const minuten = Math.max(0, Math.round((Date.now() - new Date(stempel).getTime()) / 60000));

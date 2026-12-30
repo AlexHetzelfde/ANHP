@@ -189,6 +189,12 @@ async function verwerk(regel, basisCtx, uit) {
     return;
   }
 
+  const browserProbleem = require("./browsers").uitstel(bestaand);
+  if (browserProbleem) {
+    uit.status = "uitgesteld";
+    uit.reden = browserProbleem;
+    return;
+  }
   if (bestaand) {
     log.log(`Er bestaat al een bron met id "${id}" (${bestaand.type}, ${bestaand.url}). Controleren...`);
     const oordeel = await deps.testBron(bestaand, { siteUrl: bestaand.url });
@@ -299,6 +305,12 @@ async function verwerk(regel, basisCtx, uit) {
   });
   if (ctx.breaker.zag429) ctx.breaker.gestopt = true;
 
+  const onvolledig = require("./browsers").uitstelOntdekking(gevonden);
+  if (onvolledig) {
+    uit.status = "uitgesteld";
+    uit.reden = onvolledig;
+    return;
+  }
   if (!gevonden.bron) {
     uit.status = gevonden.uitgesteld ? "uitgesteld" : "mislukt";
     uit.reden = gevonden.fout || "Geen enkele methode kon deze bron bewijsbaar ophalen.";
