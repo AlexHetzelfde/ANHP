@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2026-12-31T08:01:40.778Z",
+  "gegenereerdOp": "2026-12-31T08:31:42.647Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -516,6 +516,45 @@
     }
   ],
   "berichten": [
+    {
+      "id": "67ced4ab8a-v1",
+      "groepId": "67ced4ab8a",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/feestdagen-van-toen-8-de-oudejaarskraak-van-17%c2%bd-cent/",
+      "kop": "Feestdagen van toen #8: de oudejaarskraak van 17½ cent",
+      "tekst": null,
+      "rubriek": "CUL",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-30T23:00:00.000Z",
+      "heeftTijd": false,
+      "woorden": 962,
+      "afgekapt": true,
+      "bronId": "DeOrkaan",
+      "bronNaam": "De Orkaan",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2026-12-31T08:31:42.647Z",
+      "gecontroleerdOp": "2026-12-31T08:31:42.647Z",
+      "bronTitel": "Feestdagen van toen #8: de oudejaarskraak van 17½ cent",
+      "bronLengte": 5998,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
+    },
     {
       "id": "10eaa42be9-v1",
       "groepId": "10eaa42be9",
@@ -5969,148 +6008,6 @@
         ],
         "eerste": "2026-12-22T11:00:00.000Z",
         "laatste": "2026-12-22T11:31:15.000Z",
-        "model": "gemini-3.6-flash"
-      }
-    },
-    {
-      "id": "s-2e924b4bf0-v1",
-      "groepId": "s-2e924b4bf0",
-      "versie": 1,
-      "url": "https://zaanstad.nieuws.nl/bedrijvigheid/aannemer-gezocht-voor-grote-opknapbeurt-station-kogerveld",
-      "kop": "ProRail zoekt aannemer voor vernieuwing station Zaandam Kogerveld",
-      "tekst": "ProRail zoekt een aannemer voor het vernieuwen en verbeteren van station Zaandam Kogerveld. De perrons worden vervangen en verhoogd naar 76 centimeter boven de spoorstaaf, zodat reizigers volgens de Europese norm op gelijke hoogte kunnen instappen.\n\nDe werkzaamheden omvatten ook het vernieuwen van voorzieningen zoals banken en afvalbakken, het verplaatsen van bovenleidingsportalen en aanpassingen aan de stationstrap. Aannemers kunnen zich tot 14 januari melden voor de opdracht. Het contract start naar verwachting in april 2027 en de oplevering staat gepland voor het eerste kwartaal van 2028.",
-      "rubriek": "ALG",
-      "tagBron": "ai",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-24T08:06:57.295Z",
-      "heeftTijd": true,
-      "woorden": 86,
-      "afgekapt": false,
-      "bronId": "samengesteld",
-      "bronNaam": "Samengesteld nieuws",
-      "ai": true,
-      "controle": "samengesteld-ok",
-      "eerstGezienOp": "2026-12-24T08:06:57.295Z",
-      "gecontroleerdOp": "2026-12-24T08:06:57.295Z",
-      "bronTitel": "ProRail zoekt aannemer voor vernieuwing station Zaandam Kogerveld",
-      "bronLengte": 598,
-      "samengesteld": {
-        "bronnen": [
-          {
-            "bronId": "zaanstad-nieuws",
-            "bronNaam": "Zaanstad Nieuws",
-            "url": "https://zaanstad.nieuws.nl/bedrijvigheid/aannemer-gezocht-voor-grote-opknapbeurt-station-kogerveld",
-            "titel": "Aannemer gezocht voor grote opknapbeurt station Kogerveld",
-            "datum": "2026-12-23T12:34:00.000Z"
-          },
-          {
-            "bronId": "regiozaanstad",
-            "bronNaam": "regiozaanstad",
-            "url": "https://regiozaanstad.nl/prorail-zoekt-aannemer-opknapbeurt-station-kogerveld/",
-            "titel": "ProRail zoekt aannemer voor opknapbeurt station Kogerveld",
-            "datum": "2026-12-23T13:01:29.000Z"
-          }
-        ],
-        "eerste": "2026-12-23T12:34:00.000Z",
-        "laatste": "2026-12-23T13:01:29.000Z",
-        "model": "gemini-3.6-flash"
-      }
-    },
-    {
-      "id": "s-afc3cc0ccf-v1",
-      "groepId": "s-afc3cc0ccf",
-      "versie": 1,
-      "url": "https://zaanstad.nieuws.nl/gemeente/amerverhuur-wormerveer-gaat-door-ondanks-uitspaak-rvs",
-      "kop": "Kamerverhuur in Weverstraat Wormerveer duurt voort ondanks uitspraak Raad van State",
-      "tekst": "Bewoners van de Weverstraat in Wormerveer vragen de gemeente Zaanstad om op te treden tegen de voortdurende kamerverhuur in meerdere woningen in de straat. De eigenaar van de panden is door de Raad van State in het ongelijk gesteld over de benodigde vergunningen en kreeg een dwangsom opgelegd, maar volgens omwonenden verhuurt hij de panden nog steeds aan afzonderlijke personen.\n\nVolgens de buurt veroorzaakt de situatie overlast door wisselende bewoners, een voortdurende in- en uitloop van personen, vervuiling in tuinen en regelmatige wietgeur. Uit de uitspraak van de Raad van State bleek niet of de eigenaar de benodigde vergunningen inmiddels wel heeft aangevraagd en of daar een mogelijkheid toe is.",
-      "rubriek": "ALG",
-      "tagBron": "ai",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-24T08:06:57.295Z",
-      "heeftTijd": true,
-      "woorden": 110,
-      "afgekapt": false,
-      "bronId": "samengesteld",
-      "bronNaam": "Samengesteld nieuws",
-      "ai": true,
-      "controle": "samengesteld-ok",
-      "eerstGezienOp": "2026-12-24T08:06:57.295Z",
-      "gecontroleerdOp": "2026-12-24T08:06:57.295Z",
-      "bronTitel": "Kamerverhuur in Weverstraat Wormerveer duurt voort ondanks uitspraak Raad van State",
-      "bronLengte": 708,
-      "samengesteld": {
-        "bronnen": [
-          {
-            "bronId": "zaanstad-nieuws",
-            "bronNaam": "Zaanstad Nieuws",
-            "url": "https://zaanstad.nieuws.nl/gemeente/amerverhuur-wormerveer-gaat-door-ondanks-uitspaak-rvs",
-            "titel": "Kamerverhuur Wormerveer gaat door ondanks uitspaak RvS",
-            "datum": "2026-12-22T15:00:00.000Z"
-          },
-          {
-            "bronId": "zaanstad-nieuws",
-            "bronNaam": "Zaanstad Nieuws",
-            "url": "https://zaanstad.nieuws.nl/gemeente/kamerverhuur-wormerveer-gaat-door-ondanks-uitspraak-rvs",
-            "titel": "Kamerverhuur Wormerveer gaat door ondanks uitspraak RvS",
-            "datum": "2026-12-22T15:00:00.000Z"
-          },
-          {
-            "bronId": "regiozaanstad",
-            "bronNaam": "regiozaanstad",
-            "url": "https://regiozaanstad.nl/kamerverhuur-wormerveer-blijft-ondanks-uitspraak-doorgaan/",
-            "titel": "Kamerverhuur Wormerveer blijft ondanks uitspraak doorgaan",
-            "datum": "2026-12-22T15:34:03.000Z"
-          }
-        ],
-        "eerste": "2026-12-22T15:00:00.000Z",
-        "laatste": "2026-12-22T15:34:03.000Z",
-        "model": "gemini-3.6-flash"
-      }
-    },
-    {
-      "id": "s-9ba7035670-v1",
-      "groepId": "s-9ba7035670",
-      "versie": 1,
-      "url": "https://zaanstad.nieuws.nl/bedrijvigheid/verkoop-osmosewater-aan-derden-vanuit-eigen-garage-mag-niet",
-      "kop": "Zaandammer mag geen osmosewater verkopen uit garage maar krijgt gelijk over dwangsom",
-      "tekst": "Een inwoner van Zaandam mag van de rechtbank geen osmosewater vanuit zijn garage aan derden verkopen. De gemeente Zaanstad mocht handhavend optreden tegen de commerciële activiteit, maar heeft de herstelmaatregelen in de last onder dwangsom te dwingend omschreven.\n\nHet Interventieteam Zaandam Oost ontdekte dat glazenwassers water tankten via een vulpistool en een geldautomaat aan de garage. De gemeente eiste de verwijdering van de apparatuur op straffe van een dwangsom, maar volgens de rechter bepaalt de overtreder zelf hoe hij de overtreding beëindigt. Voor eigen gebruik mag de man wel een vulpunt houden.",
-      "rubriek": "ALG",
-      "tagBron": "ai",
-      "herkomst": "signaal",
-      "prio": 3,
-      "tijd": "2026-12-24T08:06:57.295Z",
-      "heeftTijd": true,
-      "woorden": 92,
-      "afgekapt": false,
-      "bronId": "samengesteld",
-      "bronNaam": "Samengesteld nieuws",
-      "ai": true,
-      "controle": "samengesteld-ok",
-      "eerstGezienOp": "2026-12-24T08:06:57.295Z",
-      "gecontroleerdOp": "2026-12-24T08:06:57.295Z",
-      "bronTitel": "Zaandammer mag geen osmosewater verkopen uit garage maar krijgt gelijk over dwangsom",
-      "bronLengte": 613,
-      "samengesteld": {
-        "bronnen": [
-          {
-            "bronId": "zaanstad-nieuws",
-            "bronNaam": "Zaanstad Nieuws",
-            "url": "https://zaanstad.nieuws.nl/bedrijvigheid/verkoop-osmosewater-aan-derden-vanuit-eigen-garage-mag-niet",
-            "titel": "Verkoop osmosewater aan derden vanuit eigen garage mag niet",
-            "datum": "2026-12-22T14:00:00.000Z"
-          },
-          {
-            "bronId": "regiozaanstad",
-            "bronNaam": "regiozaanstad",
-            "url": "https://regiozaanstad.nl/verkoop-osmosewater-garage-zaandam-niet-toegestaan/",
-            "titel": "Verkoop osmosewater vanuit garage in Zaandam niet toegestaan",
-            "datum": "2026-12-22T14:33:28.000Z"
-          }
-        ],
-        "eerste": "2026-12-22T14:00:00.000Z",
-        "laatste": "2026-12-22T14:33:28.000Z",
         "model": "gemini-3.6-flash"
       }
     },
