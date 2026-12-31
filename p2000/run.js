@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { beoordeel, diensten, INSTELLING } = require("./rood");
+const { geplandVervoer, beoordeel, diensten, INSTELLING } = require("./rood");
 
 const URL_FEED = "https://tools.nhmedia.nl/dashboard/all.xml";
 const DATA = path.join(__dirname, "data");
@@ -57,27 +57,60 @@ function leesFeed(xml) {
 const isDekkingsrit = (m) => m.dienst === "ambulance" && /\bVWS\b/.test(m.omschrijving);
 
 function meters(a, b) {
+  if (![a.lat, a.lon, b.lat, b.lon].every(x => Number.isFinite(x) && x !== 0)) return Infinity;
   const rad = Math.PI / 180;
   const x = (b.lon - a.lon) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
   return Math.hypot(x, (b.lat - a.lat) * rad) * 6371000;
 }
 
-// Bij elkaar: zelfde incidentId, of zelfde plek binnen een half uur. Meldingen met alleen een
-// plaatsnaam staan op het middelpunt van de plaats en worden dus niet op afstand gebundeld.
+const isWatermelding = m => /\b(?:te water|waterongeval|drenkeling)\b/i.test(m.omschrijving);
+
+// De ene dienst meldt een kruising, de andere alleen de straat. De kaartpin
+// kan dan midden op de straat staan. Koppel alleen bij voldoende extra bewijs.
+function zelfdeWatermelding(m, n) {
+  if (m.dienst === n.dienst || !m.plaats || m.plaats !== n.plaats || !m.straat || !n.straat) return false;
+  if (Math.abs(Date.parse(m.tijd) - Date.parse(n.tijd)) > 2 * 60000 || meters(m, n) > 1500) return false;
+  if (!isWatermelding(m) || !isWatermelding(n)) return false;
+  const kruising = (a, b) => / en /i.test(a.straat) && a.straat.split(/ en /i).some(s => s.toLowerCase() === b.straat.toLowerCase());
+  return m.straat !== n.straat && (kruising(m, n) || kruising(n, m));
+}
+
+// Meldingen met alleen een plaatsnaam staan op het middelpunt van de plaats.
 function hoortBij(m, n) {
   const minuten = Math.abs(Date.parse(m.tijd) - Date.parse(n.tijd)) / 60000;
   if (m.incidentId && m.incidentId === n.incidentId) return minuten <= 180;
-  return Boolean(m.straat && n.straat) && minuten <= BUNDEL_MINUTEN && meters(m, n) <= BUNDEL_METERS;
+  if (minuten > BUNDEL_MINUTEN || !m.straat || !n.straat) return false;
+  return meters(m, n) <= BUNDEL_METERS;
 }
 
 function bundel(meldingen) {
-  let groepen = [];
+  const groepen = [];
   for (const m of [...meldingen].sort((a, b) => a.tijd.localeCompare(b.tijd))) {
-    const raak = groepen.filter((g) => g.some((n) => hoortBij(m, n)));
-    groepen = groepen.filter((g) => !raak.includes(g));
-    groepen.push([...raak.flat(), m]);
+    if (geplandVervoer(m)) continue;
+    // Geen brug tussen losstaande incidenten via één extra melding.
+    const past = g => g.every(n => hoortBij(m, n));
+    const eigen = m.incidentId && groepen.find(g => g.some(n => n.incidentId === m.incidentId) && past(g));
+    const groep = eigen || groepen.find(past);
+    if (groep) groep.push(m);
+    else groepen.push([m]);
   }
-  return groepen;
+
+  // Koppel pas na het bundelen van de afzonderlijke incidentnummers.
+  // Geen keten en geen gok wanneer er meer dan één mogelijke koppeling is.
+  const water = groepen.filter(g => g.some(isWatermelding));
+  const buren = new Map(water.map(g => [g, water.filter(h => g !== h &&
+    g.some(m => h.some(n => zelfdeWatermelding(m, n))))]));
+  const verwerkt = new Set();
+  const uit = [];
+  for (const groep of groepen) {
+    if (verwerkt.has(groep)) continue;
+    const opties = buren.get(groep);
+    if (opties?.length === 1 && buren.get(opties[0]).length === 1) {
+      verwerkt.add(opties[0]);
+      uit.push([...groep, ...opties[0]].sort((a, b) => a.tijd.localeCompare(b.tijd)));
+    } else uit.push(groep);
+  }
+  return uit;
 }
 
 function maakKop(groep) {
@@ -97,6 +130,8 @@ function maakBericht(groep, oordeel, nu) {
   const tekst = [
     `Hulpdiensten: ${[...diensten(groep)].join(", ")}.`,
     ...groep.map((m) => `${klok(m.tijd)} ${m.omschrijving}`),
+    ...(groep.some((m, i) => groep.slice(i + 1).some(n => zelfdeWatermelding(m, n) && m.incidentId !== n.incidentId))
+      ? ["Mogelijk hetzelfde waterongeval. De hulpdiensten melden verschillende locaties op dezelfde straat."] : []),
     "Bron: P2000 via het NH-dashboard. Niet bevestigd.",
   ].join("\n\n");
   const rood = oordeel.niveau === "rood" && nu - Date.parse(laatste.tijd) <= INSTELLING.roodUren * UUR;
@@ -136,7 +171,7 @@ function verwerk(nieuw, bewaard, plaatsen, nu = Date.now()) {
     perLink.set(m.link, m);
   }
   const meldingen = [...perLink.values()]
-    .filter((m) => nu - Date.parse(m.tijd) <= BEWAAR_UREN * UUR)
+    .filter((m) => Date.parse(m.tijd) <= nu && nu - Date.parse(m.tijd) <= BEWAAR_UREN * UUR)
     .sort((a, b) => a.tijd.localeCompare(b.tijd) || a.link.localeCompare(b.link));
   const beoordeeld = bundel(meldingen).map((groep) => ({ groep, oordeel: beoordeel(groep) }));
   const berichten = beoordeeld
@@ -167,7 +202,7 @@ async function main() {
   schrijf("meldingen.json", meldingen);
   schrijf("berichten.json", { berichten });
   for (const { groep, oordeel } of beoordeeld) console.log(`${oordeel.niveau.padEnd(9)} ${maakKop(groep)} (${oordeel.reden})`);
-  console.log(`Feed: ${nieuw.length} meldingen. Bewaard: ${meldingen.length}. Op de site: ${berichten.length}, rood: ${berichten.filter((b) => b.rood).length}.`);
+  console.log(`Feed: ${nieuw.length} meldingen. Bewaard: ${meldingen.length}. Besteld vervoer buiten beoordeling: ${meldingen.filter(geplandVervoer).length}. Op de site: ${berichten.length}, rood: ${berichten.filter((b) => b.rood).length}.`);
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });
