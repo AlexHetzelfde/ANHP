@@ -107,6 +107,7 @@ const state = {
   berichtenGegenereerdOp: null,
   agenda: [],
   agendaPerId: new Map(),
+  overigeJubilea: new Map(),
   status: null,
   agendaOffset: 0,
   agendaDag: null, // dag waar de agenda naartoe moet scrollen, eenmalig
@@ -730,16 +731,51 @@ function agendaInPeriode(i, eerste, laatste) {
   return i.doorlopend ? eerste <= i.startDag && i.startDag <= laatste : i.startDag <= laatste && i.eindDag >= eerste;
 }
 
+// Alleen de weergave bundelen. Bewaar alle afzonderlijke beoordelingen en bronlinks.
+// Dezelfde vereniging kan op dezelfde datum meerdere voorstellingen geven.
+function bundelJubilea(items, overige = new Map()) {
+  const groepen = new Map();
+  for (const i of items) {
+    const r = i.relevantie;
+    if (i.afkomst !== "bron" || r?.filter !== "eerste-of-jubileum" || r.regel !== "jubileum" ||
+        i.doorlopend || !i.startDag || !i.url || !agendaItemZichtbaar(i, false)) continue;
+    const tekst = (r.fragment || "").toLowerCase();
+    const jaren = new Set([...tekst.matchAll(/\b(\d{1,3})[ -]+(?:jaar|jarig(?:e)?\s+(?:jubileum|bestaan))\b/g)].map(m => m[1]));
+    const zalen = new Set(tekst.match(/\b[a-z]{3,}(?:theater|schouwburg|kerk|museum|concertzaal)\b/g));
+    if (jaren.size !== 1 || zalen.size !== 1) continue;
+    const naam = i.kop.toLowerCase().replace(/\b\d{1,3}[ -]+(?:jaar|jarig(?:e)?\s+(?:jubileum|bestaan))\b/g, " ").replace(/\s+/g, " ").trim();
+    if (naam.length < 8) continue;
+    const sleutel = JSON.stringify([naam, ...jaren, ...zalen, i.startDag, i.rubriek, i.status || "", i.plaats || ""]);
+    if (!groepen.has(sleutel)) groepen.set(sleutel, []);
+    groepen.get(sleutel).push(i);
+  }
+  const weg = new Set();
+  for (const groep of groepen.values()) {
+    if (groep.length < 2) continue;
+    const tijden = new Set();
+    for (const i of groep) {
+      if (i.heeftTijd) tijden.add(tijdVan(i.start));
+      for (const m of i.relevantie.fragment.matchAll(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/g)) tijden.add(m[1].padStart(2, "0") + ":" + m[2]);
+    }
+    if (tijden.size !== 1) continue;
+    const beste = groep.find(i => i.heeftTijd && i.rood) || groep.find(i => i.heeftTijd) || groep.find(i => i.rood) || groep[0];
+    const rest = groep.filter(i => i !== beste);
+    overige.set(beste.id, rest);
+    for (const i of rest) weg.add(i);
+  }
+  return items.filter(i => !weg.has(i));
+}
+
 function agendaVandaagInfo(rubriekCode) {
   const vandaag = vandaagDag();
-  const items = state.agenda.filter(
+  const items = bundelJubilea(state.agenda.filter(
     (i) =>
       agendaItemZichtbaar(i, false)
       && gemeenteZichtbaar(i)
       && agendaOpDag(i, vandaag)
       && i.status !== "VERVALLEN"
       && (!rubriekCode || i.rubriek === rubriekCode)
-  );
+  ));
   const metTijd = items.filter((i) => i.heeftTijd && i.startDag === vandaag);
   let bereik = "";
   if (metTijd.length > 0) {
@@ -2031,6 +2067,7 @@ function renderAgendaPopup() {
     rij("Waar", item.plaats ? escapeHtml(item.plaats) : "") +
     rij("Status", item.status ? escapeHtml(item.status) : "") +
     rij("Bron", `<a class="wire-bron-link" href="${escapeHtml(veiligeUrl(item.url))}" target="_blank" rel="noopener">${escapeHtml(item.bronNaam || "bron")} ↗</a>`) +
+    (state.overigeJubilea.get(item.id) || []).map(b => rij("Ook gemeld", `<a class="wire-bron-link" href="${escapeHtml(veiligeUrl(b.url))}" target="_blank" rel="noopener">${escapeHtml(b.bronNaam || "bron")} · ${escapeHtml(b.kop)} ↗</a>`)).join("") +
     // Een nieuws-item waarin een agendabron is samengevoegd: ook de pagina van het evenement zelf.
     rij("Evenement", item.bronUrl ? `<a class="wire-bron-link" href="${escapeHtml(veiligeUrl(item.bronUrl))}" target="_blank" rel="noopener">${escapeHtml(item.bronAgendaNaam || "evenementpagina")} ↗</a>` : "") +
     rij("Reden", escapeHtml(regelTekst))
@@ -2172,6 +2209,7 @@ function dagNaarDate(dag) {
 }
 
 function zetAgenda(items) {
+  state.overigeJubilea.clear();
   state.agenda = Array.isArray(items) ? items : [];
   state.agendaPerId = new Map(state.agenda.map((i) => [i.id, i]));
 }
@@ -2293,8 +2331,10 @@ function renderAgenda() {
     ? "Verberg wat het agendafilter wegliet"
     : "Toon ook wat het agendafilter wegliet (evenementen die niet voor het eerst plaatsvinden)";
 
+  state.overigeJubilea.clear();
+  const lijst = toonAlles ? items : bundelJubilea(items, state.overigeJubilea);
   const perDag = dagen.map((dag) =>
-    items
+    lijst
       .filter((i) => agendaOpDag(i, dag) && agendaItemZichtbaar(i, toonAlles))
       .sort((a, b) => agendaSleutel(a, dag) - agendaSleutel(b, dag) || a.kop.localeCompare(b.kop, "nl"))
   );

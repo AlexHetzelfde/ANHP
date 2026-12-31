@@ -162,3 +162,13 @@ test("na een wijziging van de regels blijft een eerdere treffer zichtbaar tot de
   const wachtrij = wire.agendaTeVerrijken({ ruweBerichten: [nietVerrijkt("Debuut van de zaalband")], bronPerId: BRONNEN, bestaand: [oudeVersie(treffer)] });
   assert.equal(wachtrij.length, 1);
 });
+
+test("dezelfde URL met een andere titel of gewijzigde detailtekst krijgt een nieuwe beoordeling", () => {
+  const bouw = (b, bestaand = []) => wire.bouwAgenda({ ruweBerichten: [b], bronPerId: BRONNEN, bestaand }).items;
+  const oud = bouw(W("film", "Filmavond", "Wereldpremière van deze film."));
+  assert.equal(oud[0].zichtbaar, true);
+  const vervanger = W("film", "Andere film", "", { _verrijkt: false });
+  assert.equal(wire.agendaTeVerrijken({ ruweBerichten: [vervanger], bronPerId: BRONNEN, bestaand: oud }).length, 1);
+  assert.equal(bouw(vervanger, oud)[0].inAfwachting, true);
+  assert.equal(bouw(W("film", "Filmavond", "Zie ook de première van een andere film."), oud)[0].zichtbaar, false);
+});

@@ -27,7 +27,7 @@ const crypto = require("crypto");
 const gemeenten = require("../basis/gemeenten");
 
 // Verhoog dit alleen als je de code van dit bestand wijzigt (de config zit al in de versie).
-const BASIS_VERSIE = "2026-12-11";
+const BASIS_VERSIE = "2026-12-31";
 
 const FRAGMENT_RUIMTE = 220; // tekens voor en na de treffer die mee gaan naar de AI-controle
 const MAX_GENEGEERD = 5;
@@ -110,9 +110,10 @@ function controleerConfig(cfg) {
       fouten.push(`jubileum.patronen: "${p}" is geen geldig patroon (${fout.message})`);
     }
   }
-  for (const [naam, groep] of [["eersteKeer", cfg.eersteKeer], ["jubileum", cfg.jubileum]]) {
+  if (cfg.verwijzingen !== undefined && !Array.isArray(cfg.verwijzingen)) fouten.push("verwijzingen moet een lijst zijn");
+  for (const [naam, groep] of [["eersteKeer", cfg.eersteKeer], ["jubileum", cfg.jubileum], ["algemeen", { uitsluiten: cfg.verwijzingen }]]) {
     alsLijst(groep && groep.uitsluiten).forEach((u, i) => {
-      const waar = `${naam}.uitsluiten[${i}]`;
+      const waar = naam === "algemeen" ? `verwijzingen[${i}]` : `${naam}.uitsluiten[${i}]`;
       if (!u || typeof u !== "object") return fouten.push(`${waar} moet een object zijn`);
       if (typeof u.reden !== "string" || !u.reden.trim()) fouten.push(`${waar}: reden ontbreekt`);
       for (const veld of ["geldtVoor", "voor", "achter", "rondom"]) lijst(`${waar}.${veld}`, u[veld]);
@@ -217,16 +218,18 @@ function maakAgendaFilter(config = laadConfig()) {
   const cfg = config;
   // De versie volgt alleen wat de beoordeling van een agenda-item raakt. Een wijziging aan uitleg, rood of register
   // is geen reden om alles opnieuw te beoordelen.
-  const versie = `${BASIS_VERSIE}-${korteHash(JSON.stringify({ eersteKeer: cfg.eersteKeer, jubileum: cfg.jubileum }), 6)}`;
+  const versie = `${BASIS_VERSIE}-${korteHash(JSON.stringify({ verwijzingen: cfg.verwijzingen, eersteKeer: cfg.eersteKeer, jubileum: cfg.jubileum }), 6)}`;
 
+  const verwijzingen = alsLijst(cfg.verwijzingen).map(compileerUitsluiting);
   const eersteBron = lijstNaarBron(cfg.eersteKeer.woorden);
   const eersteRe = new RegExp(eersteBron, "gi");
-  const eersteUit = alsLijst(cfg.eersteKeer.uitsluiten).map(compileerUitsluiting);
+  const eersteUit = verwijzingen.concat(alsLijst(cfg.eersteKeer.uitsluiten).map(compileerUitsluiting));
 
   const jubileumDelen = [lijstNaarBron(cfg.jubileum.woorden), ...alsLijst(cfg.jubileum.patronen)].filter(Boolean);
   const jubileumRe = new RegExp(jubileumDelen.join("|"), "gi");
   const jubileumUit = alsLijst(cfg.jubileum.uitsluiten).map(compileerUitsluiting);
 
+  const agendaUit = verwijzingen.concat(jubileumUit);
   const rj = cfg.jubileum.rondeJaren || NOOD_CONFIG.jubileum.rondeJaren;
   const naNegatie = lijstNaarBron(rj.uitsluitenNa, { woordgrenzen: false });
   const rondeRe = new RegExp(`(?<![\\d,.])(\\d{1,3}(?:,5)?)\\s*jaar\\b${naNegatie ? `(?!\\s*${naNegatie})` : ""}`, "gi");
@@ -234,11 +237,11 @@ function maakAgendaFilter(config = laadConfig()) {
   const leeftijdContext = leeftijdBron ? new RegExp(`${leeftijdBron}\\W+(?:\\w+\\W+){0,3}$`, "i") : null;
   const extraJaren = new Set(alsLijst(rj.extra));
 
-  function jaarTreffer(hooi, genegeerd) {
+  function jaarTreffer(hooi, genegeerd, uitsluitingen = jubileumUit) {
     return eersteTreffer(
       rondeRe,
       hooi,
-      jubileumUit,
+      uitsluitingen,
       genegeerd,
       (t) => {
         const getal = Number(t.groepen[1].replace(",", "."));
@@ -260,24 +263,29 @@ function maakAgendaFilter(config = laadConfig()) {
     if (filter !== "eerste-of-jubileum") {
       return { zichtbaar: true, regel: null, woorden: null, regelVersie: versie, filter: filter || "alles" };
     }
-    const hooi = `${titel || ""}. ${tekst || ""}`.replace(LEEFTIJD, " ");
+    // Sommige detailpagina's plakken een hele lijst andere voorstellingen achter de beschrijving.
+    const beschrijving = String(tekst || "").split(/\b(?:gerelateerde evenementen|andere evenementen die je misschien ook leuk vindt)\b/i, 1)[0];
+    const kop = String(titel || "").replace(LEEFTIJD, " ");
+    const hooi = `${kop}. ${beschrijving.replace(LEEFTIJD, " ")}`;
     const genegeerd = [];
     const basis = { regelVersie: versie, filter: "eerste-of-jubileum" };
-    const raak = (regel, treffer, woorden = treffer.woorden) => ({
-      zichtbaar: true,
-      regel,
-      woorden,
-      ...basis,
-      fragment: fragmentRond(hooi, treffer),
-      fragmentHash: korteHash(fragmentRond(hooi, treffer)),
-    });
+    const raak = (regel, treffer) => {
+      const fragment = fragmentRond(hooi, treffer);
+      return {
+        zichtbaar: true, regel, woorden: treffer.woorden, ...basis, fragment,
+        fragmentHash: korteHash(JSON.stringify([naarKlein(titel || ""), regel, treffer.woorden, fragment])),
+      };
+    };
 
-    let t = eersteTreffer(eersteRe, hooi, eersteUit, genegeerd);
-    if (t) return raak("eerste-keer", t);
-    t = eersteTreffer(jubileumRe, hooi, jubileumUit, genegeerd);
-    if (t) return raak("jubileum", t);
-    t = jaarTreffer(hooi, genegeerd);
-    if (t) return raak("jubileum", t);
+    // Geef de kop voorrang boven een losse verwijzing verderop in het verhaal.
+    const eerste = eersteTreffer(eersteRe, hooi, eersteUit, genegeerd);
+    if (eerste && eerste.index < kop.length) return raak("eerste-keer", eerste);
+    const jubileum = eersteTreffer(jubileumRe, hooi, agendaUit, genegeerd);
+    if (jubileum && jubileum.index < kop.length) return raak("jubileum", jubileum);
+    const jaren = jaarTreffer(hooi, genegeerd, agendaUit);
+    if (jaren && jaren.index < kop.length) return raak("jubileum", jaren);
+    if (eerste) return raak("eerste-keer", eerste);
+    if (jubileum || jaren) return raak("jubileum", jubileum || jaren);
 
     return {
       zichtbaar: false,

@@ -326,6 +326,12 @@ function agendaItemsVanBronnen(ruweBerichten, bronPerId) {
   });
 }
 
+// Dezelfde URL en dag kunnen later een andere voorstelling krijgen.
+function zelfdeAgendaBeoordeling(oud, item, filter) {
+  return oud?.bronId === item.bronId && oud.kop === item.kop && !oud.inAfwachting &&
+    oud.relevantie?.regelVersie === REGEL_VERSIE && oud.relevantie.filter === filter;
+}
+
 /**
  * Welke gescrapete agenda-items hebben nog een beoordeling nodig? Dat zijn
  * items van bronnen met agendaFilter "eerste-of-jubileum" waarvan de
@@ -351,7 +357,7 @@ function agendaTeVerrijken({ ruweBerichten, bronPerId, bestaand = [], max = 40, 
     if (item.eindDag < eersteDag || item.startDag > laatsteDag) continue;
     const oud = vorige.get(item.id);
     // Ook het filter moet kloppen: een item dat beoordeeld is toen de bron nog op "alles" stond, telt niet.
-    const geldig = oud && oud.relevantie && oud.relevantie.regelVersie === REGEL_VERSIE && oud.relevantie.filter === "eerste-of-jubileum" && !oud.inAfwachting;
+    const geldig = zelfdeAgendaBeoordeling(oud, item, "eerste-of-jubileum");
     const mistTijd = geldig && oud.zichtbaar && !oud.heeftTijd && !item.heeftTijd && !oud.tijdGecontroleerd && !b.alleenEinddag;
     if (!geldig || mistTijd) kandidaten.push({ b, item, mistTijd });
   }
@@ -667,14 +673,16 @@ function bouwAgenda({ ruweBerichten, bronPerId, onvolledig = new Set(), bestaand
     let relevantie;
     if (filter !== "eerste-of-jubileum") {
       relevantie = beoordeelAgendaRelevantie(item.kop, "", "alles");
-    } else if (oud && oud.relevantie && oud.relevantie.regelVersie === REGEL_VERSIE && oud.relevantie.filter === filter && !oud.inAfwachting) {
-      // Eenmalig: de eerste beoordeling blijft staan, mits regels en filter nog dezelfde zijn. Zet je een
-      // bron later pas op "eerste-of-jubileum", dan telt de beoordeling van toen ze op "alles" stond niet.
-      relevantie = oud.relevantie;
     } else if (b._verrijkt) {
-      // Een eerder AI-oordeel over hetzelfde fragment blijft gelden (verwerking/agenda-claim.js).
-      relevantie = neemAiOordeelOver(beoordeelAgendaRelevantie(b.titel, b.samenvatting, filter), oud && oud.relevantie);
-    } else if (oud && oud.relevantie && oud.relevantie.filter === filter && oud.relevantie.regel && !oud.inAfwachting) {
+      const nieuw = beoordeelAgendaRelevantie(b.titel, b.samenvatting, filter);
+      if (zelfdeAgendaBeoordeling(oud, item, filter) && nieuw.regel && nieuw.fragmentHash === oud.relevantie.fragmentHash) {
+        relevantie = oud.relevantie;
+      } else {
+        relevantie = neemAiOordeelOver(nieuw, oud?.bronId === item.bronId && oud.kop === item.kop ? oud.relevantie : null);
+      }
+    } else if (zelfdeAgendaBeoordeling(oud, item, filter)) {
+      relevantie = oud.relevantie;
+    } else if (oud?.bronId === item.bronId && oud.kop === item.kop && oud.relevantie?.filter === filter && oud.relevantie.regel && !oud.inAfwachting) {
       // De regels zijn veranderd (een andere regelversie), maar de detailtekst is deze run nog niet binnen. Een
       // item dat eerder een treffer was blijft zichtbaar tot het opnieuw is beoordeeld, zodat het afstellen van
       // config/agenda-filter.json geen uren een gat in de agenda geeft. agendaTeVerrijken haalt het item opnieuw op.

@@ -3,8 +3,9 @@
     "Dit bestand stuurt het agendafilter 'eerste-of-jubileum' (kern/verwerking/agenda-filter.js).",
     "Het geldt voor ELKE agendabron met agendaFilter 'eerste-of-jubileum' in haar profiel, in elke gemeente.",
     "Een woord of zin mag een * bevatten (jubile* = jubileum, jubilea). Hoofdletters maken niet uit.",
-    "Een wijziging in eersteKeer of jubileum verandert automatisch de regelversie: alle opgeslagen beoordelingen worden dan eenmalig opnieuw gedaan. rood en register zijn instellingen en doen dat niet.",
+    "Een wijziging in verwijzingen, eersteKeer of jubileum verandert automatisch de regelversie: alle opgeslagen beoordelingen worden dan eenmalig opnieuw gedaan. rood en register zijn instellingen en doen dat niet.",
     "rood.jaren: bij welke jubileumjaren een item rood wordt (signalering/jubileum.js). Standaard 50, 75 en 100. Voor grotere jubilea kun je 125, 150 en 200 toevoegen.",
+    "verwijzingen gelden voor beide soorten treffers, ook voor ronde jaren.",
     "eersteKeer.woorden en jubileum.woorden: dit zijn de treffers.",
     "uitsluiten: een treffer telt NIET mee als in dezelfde zin een van deze zinnen vlak ervoor (voor), vlak erna (achter) of eromheen (rondom) staat.",
     "  voorBereik, achterBereik en bereik zijn aantallen tekens. geldtVoor beperkt de uitsluiting tot treffers die met een van deze woorden beginnen.",
@@ -12,18 +13,32 @@
     "Tegenbewijs uit het register (verwerking/evenementen-register.js): zag NH-ANP hetzelfde evenement minstens minimaleAfstandDagen eerder, dan gaat dat mee naar de AI."
   ],
 
+  "verwijzingen": [
+    {
+      "reden": "verwijzing naar een ander programma",
+      "voor": ["vertonen we ook", "vertonen wij ook", "draaien we ook", "presenteren we ook", "zie ook", "bekijk ook", "misschien ook interessant", "ook in ons programma"],
+      "voorBereik": 200
+    }
+  ],
+
   "eersteKeer": {
-    "woorden": ["voor het eerst", "eerste keer", "eerste editie", "1e editie", "eerste maal", "primeur", "première", "premiere", "debuut", "debuteert", "unicum", "nooit eerder"],
+    "woorden": ["voor het eerst", "eerste keer", "eerste editie", "1e editie", "eerste maal", "primeur", "première", "premiere", "debuut", "debuutconcert", "debuutvoorstelling", "debuutoptreden", "wereldpremière", "wereldpremiere", "debuteert", "unicum", "nooit eerder"],
     "uitsluiten": [
       {
+        "reden": "eerste deelname van een bezoeker",
+        "geldtVoor": ["voor het eerst", "eerste keer"],
+        "voor": ["of je nu", "of u nu", "of jij nu", "kom je", "kom jij", "komt u"],
+        "voorBereik": 16
+      },
+      {
         "reden": "verwijst naar iets uit het verleden (na het debuut, sinds de première)",
-        "geldtVoor": ["debuut", "debuteert", "primeur", "première", "premiere"],
+        "geldtVoor": ["debuut", "debuteert", "primeur", "première", "premiere", "wereldpremière", "wereldpremiere"],
         "voor": ["na het", "na de", "na zijn", "na haar", "na hun", "sinds het", "sinds de", "sinds zijn", "sinds haar", "sinds hun"],
         "voorBereik": 14
       },
       {
         "reden": "vervolg op een eerder succes, dus niet het eerste",
-        "geldtVoor": ["debuut", "debuteert", "primeur", "première", "premiere"],
+        "geldtVoor": ["debuut", "debuteert", "primeur", "première", "premiere", "wereldpremière", "wereldpremiere"],
         "voor": ["succes van", "succes met", "succes na", "vervolg op", "vervolg van", "opvolger van", "naast het", "na het succes"],
         "voorBereik": 50
       },
@@ -70,6 +85,11 @@
       "leeftijdWoordenErvoor": ["kinderen", "kind", "jongeren", "jeugd", "leeftijd", "leeftijden", "groep", "peuters", "kleuters", "tieners", "vanaf", "vanaf een leeftijd van", "jarigen"]
     },
     "uitsluiten": [
+      {
+        "reden": "einde van een dienstverband",
+        "achter": ["gestopt", "met pensioen gegaan", "afgezwaaid"],
+        "achterBereik": 22
+      },
       {
         "reden": "huwelijk van personen",
         "rondom": ["getrouwd", "gehuwd", "huwelijk*", "bruiloft", "bruidspaar", "echtpaar", "trouwdag"],
