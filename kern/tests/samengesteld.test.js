@@ -466,3 +466,14 @@ test("een eerdere storing blokkeert de volgende onbehandelde groep niet bij éé
   assert.equal(tweede.stats.wachtend, 1);
   assert.equal(tweede.staat.wachtrij[0].pogingen, 1);
 });
+
+test("een korte inleiding blijft herkenbaar als het andere medium veel achtergrond toevoegt", () => {
+  const kort = "De omgevingsdienst geeft toestemming voor woningbouw naast de machinefabriek aan de Broekweg. De gemeente past het eerdere besluit aan zodat de verhuurder volgend jaar kan beginnen met de werkzaamheden.";
+  const lang = kort + " De toelichting van de projectontwikkelaar gaat verder in op de inrichting, huurprijzen en beschikbaarheid van appartementen voor starters. " +
+    Array.from({ length: 100 }, (_, i) => "bijlage" + i).join(" ");
+  const stukken = s.verzamelStukken({ nu, bewijsItems: [
+    { ...rodi(), titel: "Bouwplan aan rivier kan door", tekst: kort },
+    { ...zn(), titel: "Hogere geluidsgrens voor fabriek", tekst: lang },
+  ] });
+  assert.equal(s.vindGroepen(stukken).telling.viaIntro, 1);
+});

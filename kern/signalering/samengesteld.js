@@ -200,7 +200,10 @@ function verzamelStukken({ ruwe = [], records = [], bewijsItems = [], nu = new D
 // de koppen apart, zodat een extra intro een goede combinatie niet verdringt.
 function vindGroepen(stukken, { drempel = SIM_DREMPEL, wachtrij = [] } = {}) {
   const koppen = tfidfVectoren(stukken.map(s => s.titel));
-  const metIntro = tfidfVectoren(stukken.map(s => [s.titel, s.titel, (s.tekst || "").slice(0, 800)].join(" ")));
+  // Een kort bewijsfragment kan verdwijnen in de rest van een lang artikel.
+  const metTekst = lengte => tfidfVectoren(stukken.map(s => [s.titel, s.titel, (s.tekst || "").slice(0, lengte)].join(" ")));
+  const kort = metTekst(350);
+  const metIntro = metTekst(800);
   const ents = stukken.map(s => entiteiten({ kop: s.titel, tekst: (s.tekst || "").slice(0, 800) }));
   const eerder = new Map();
   for (const w of wachtrij) for (const b of w.bronnen) eerder.set(b.url, { w, titel: b.titel, bronId: b.bronId });
@@ -227,7 +230,7 @@ function vindGroepen(stukken, { drempel = SIM_DREMPEL, wachtrij = [] } = {}) {
         continue;
       }
       const kop = cosinus(koppen[i], koppen[j]);
-      const intro = cosinus(metIntro[i], metIntro[j]);
+      const intro = Math.max(cosinus(kort[i], kort[j]), cosinus(metIntro[i], metIntro[j]));
       // Eén gedeeld woord in twee korte koppen mag de rest van de tekst niet overstemmen.
       const gedeeld = kop > intro && [...koppen[i].v.keys()].filter(w => koppen[j].v.has(w)).length >= 2;
       let sim = gedeeld ? kop : intro;
