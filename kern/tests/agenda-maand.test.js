@@ -179,3 +179,17 @@ test("onleesbare vervolgpagina of andere host stelt toevoegen en herstellen uit"
     assert.deepEqual(uit.codes, ["kalender-onvolledig"]);
   }
 });
+
+test("tijdslimiet laat een overgeslagen activiteit open voor een nieuwe beoordeling", async () => {
+  const { vulBerichtenAanMetTekst } = require("../basis/hulpmiddelen");
+  const b = kaart("9 januari 2027")[0];
+  const bronPerId = { [b.bronId]: { soort: "agenda" } };
+  const meting = await vulBerichtenAanMetTekst([b], { bronVoor: () => bronPerId[b.bronId], maxSeconden: -1,
+    haalTekst: async () => { throw new Error("geen verzoek verwacht"); } });
+  assert.equal(meting.perBron[b.bronId].overgeslagen, 1);
+  assert.equal(b.detailUitgesteld, true);
+  const arg = { nu, ruweBerichten: [b], bronPerId };
+  const bestaand = wire.bouwAgenda(arg).items;
+  assert.equal(bestaand[0].inAfwachting, true);
+  assert.equal(wire.agendaTeVerrijken({ ...arg, bestaand }).length, 1);
+});

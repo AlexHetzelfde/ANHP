@@ -1662,6 +1662,7 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
       const s = stat(b.bronId);
       if (hostGestopt) {
         s.overgeslagen++;
+        if (opties.bronVoor?.(b)?.soort === "agenda") b.detailUitgesteld = true;
         if (alleenVerbinding) {
           b.detailUitgesteld = true;
           s.naVerbindingsstop = (s.naVerbindingsstop || 0) + 1;
@@ -1672,6 +1673,7 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
       if (Date.now() > einde) {
         tijdOp = true;
         s.overgeslagen++;
+        if (opties.bronVoor?.(b)?.soort === "agenda") b.detailUitgesteld = true;
         if (!b.tekstBron) b.tekstBron = "lijst";
         continue;
       }
