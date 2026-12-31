@@ -93,7 +93,8 @@ async function scrapeAlleBronnen(bronnenLijst = bronnen, opties = {}) {
 
     const startBron = Date.now();
     try {
-      const ophalen = () => bron.reserveLijst ? metReserve(bron, scraper, scraperVoorType) : scraper(bron);
+      const ophalen = () => bron.reserveLijst ? metReserve(bron, scraper, scraperVoorType) :
+        bron.type === "ibabs-kalender" ? scraper(bron, { nu: opties.nu }) : scraper(bron);
       let berichten = await metTijdslimiet(
         opties.meet ? opties.meet(bron, ophalen) : ophalen(),
         timeoutMs,

@@ -112,7 +112,8 @@ function bepaalNhanpProfiel({ id, rubriek, herkomst, agendaFilter, soort, geenHe
 
   const gekozenRubriek = kies(rubriek, huidig && huidig.rubriek, "ALG");
   const gekozenHerkomst = kies(herkomst, huidig && huidig.herkomst, "onbekend");
-  const gekozenFilter = soort === "agenda" ? kies(agendaFilter, huidig && huidig.agendaFilter, STANDAARD_AGENDAFILTER) : undefined;
+  const standaardFilter = gekozenRubriek === "GEM" && gekozenHerkomst === "officieel" ? "alles" : STANDAARD_AGENDAFILTER;
+  const gekozenFilter = soort === "agenda" ? kies(agendaFilter, huidig && huidig.agendaFilter, standaardFilter) : undefined;
   const mag = gekozenHerkomst === "officieel" || gekozenHerkomst === "organisatie";
   // Een bron zonder bruikbare tekst ("alleen kop en link") mag niet door de AI worden herschreven: er is niets om te herschrijven.
   const herschrijf = geenHerschrijf ? false : huidig && huidig.herkomst === gekozenHerkomst ? huidig.herschrijf === true && mag : mag;
@@ -467,7 +468,7 @@ async function verwerk(regel, basisCtx, uit) {
   const doelMap = bestaand ? undefined : kiesMap(dekking);
   // Eén bestand per bron: de scraper, het profiel en de koppeling aan gemeenten worden in een keer geschreven.
   // Andermans artikelen: een signaleringsbron krijgt altijd herkomst "signaal" (alleen kop en link, nooit herschreven).
-  const nhanp = bepaalNhanpProfiel({ id, rubriek, herkomst: signalering ? "signaal" : herkomst, agendaFilter: instellingen.agendaFilter, soort: gevonden.bron.soort, geenHerschrijf: gevonden.lijstAlleen === true });
+  const nhanp = bepaalNhanpProfiel({ id, rubriek, herkomst: signalering ? "signaal" : herkomst, agendaFilter: gevonden.bron.type === "ibabs-kalender" ? "alles" : instellingen.agendaFilter, soort: gevonden.bron.soort, geenHerschrijf: gevonden.lijstAlleen === true });
   if (signalering) {
     gevonden.bron.alleenAgenda = true;
     uit.info.push("Signaleringsbron: telt mee voor de agenda en de dossiers; de berichten komen niet in de nieuwsstroom.");

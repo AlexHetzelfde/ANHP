@@ -28,6 +28,7 @@ const CATEGORIEEN = {
   dns: { tekst: "Het adres van de site bestaat niet (meer).", tijdelijk: false, soort: "adres", oorzaak: "De domeinnaam is gewijzigd, verlopen of verkeerd getypt." },
   certificaat: { tekst: "Het beveiligingscertificaat van de site klopt niet.", tijdelijk: false, soort: "wachten", oorzaak: "Het certificaat is verlopen of verkeerd ingesteld door de site." },
   leeg: { tekst: "De site antwoordde, maar er werd niets gevonden. De opbouw van de pagina is misschien veranderd.", tijdelijk: false, soort: "opbouw", oorzaak: "De opbouw van de pagina is veranderd, of er is echt niets gepubliceerd." },
+  "kalender-onvolledig": { tekst: "Niet alle kalendermaanden zijn gelezen.", tijdelijk: false, soort: "opbouw", oorzaak: "De maandlijst ontbreekt, is onleesbaar of hoort bij een andere maand." },
   weekrooster: { tekst: "Weekrooster zonder concrete evenementdatums.", tijdelijk: false, soort: "opbouw", oorzaak: "Weekdagen en kloktijden geven geen zekerheid over een specifieke datum of een uitgevallen activiteit." },
   "api-index": { tekst: "De index is gedeeltelijk leesbaar.", tijdelijk: true, soort: "controle", oorzaak: "Een deel van de uitspraken mist een herkenbaar nummer." },
   "api-detail": { tekst: "Detailcontrole bij de API onvolledig.", tijdelijk: true, soort: "controle", oorzaak: "Een deel van de uitspraken kon niet worden opgehaald." },
@@ -63,6 +64,7 @@ function classificeer(bericht, { blokkade } = {}) {
   else if (/wachtpagina in plaats van/i.test(tekst)) categorie = "wachtpagina";
   else if (/Mogelijke toegangscontrole in HTML/i.test(tekst)) categorie = "controle-signaal";
   else if (["aws-waf-controle", "cloudflare-controle"].includes(blokkade?.soort) || /(?:AWS WAF|Cloudflare) vraagt een controle \(HTTP /i.test(tekst)) categorie = "webcontrole";
+  else if (/onvolledige vergaderkalender|maandkoppeling ontbreekt|onverwacht portaal|onleesbare of verkeerde maand/i.test(tekst)) categorie = "kalender-onvolledig";
   else if (!tekst.trim()) categorie = "leeg";
   else {
     const code = httpCode(tekst);
@@ -92,6 +94,7 @@ function classificeer(bericht, { blokkade } = {}) {
 // nooit van de naam van een bron of gemeente. Zo werkt het ook voor bronnen die er later bij komen.
 function advies(categorie, { kan, status, aanhoudend } = {}) {
   const soort = (CATEGORIEEN[categorie] || CATEGORIEEN.onbekend).soort;
+  if (categorie === "kalender-onvolledig") return "Controleer de ontbrekende maand op het vergaderportaal. ANHP bewaart de eerdere afspraken en probeert het opnieuw.";
   if (categorie === "weekrooster") return "Zoek een agenda met gedateerde activiteiten of een kalenderfeed.";
   if (categorie === "api-index") return "Controleer de ECLI-nummers in de index als de melding terugkomt.";
   if (categorie === "api-detail") return "Controleer de volgende run. Mislukte uitspraken worden opnieuw geprobeerd.";

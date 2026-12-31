@@ -1346,8 +1346,9 @@ async function volgPaginas(bron, leesPagina, opties = {}) {
       break;
     }
     if (n === 1) eerstePaginaAantal = pagina.length;
-    const nieuw = pagina.filter((b) => b.url && !gezienBerichtUrls.has(b.url));
-    nieuw.forEach((b) => gezienBerichtUrls.add(b.url));
+    const sleutel = b => bron.soort === "agenda" ? b.url + "|" + kalenderdagAmsterdam(b.gepubliceerdOp) : b.url;
+    const nieuw = pagina.filter((b) => b.url && !gezienBerichtUrls.has(sleutel(b)));
+    nieuw.forEach((b) => gezienBerichtUrls.add(sleutel(b)));
     alle.push(...nieuw);
 
     log.log(`[${bron.id}] pagina ${n}: ${pagina.length} bericht(en), ${nieuw.length} nieuw; datums: ${beschrijfDatumVerdeling(pagina)}.`);
@@ -1474,6 +1475,7 @@ function haalTekstUitHtml(html, opties = {}) {
   if (!html || String(html).startsWith("%PDF-")) return null;
   const $ = cheerio.load(html);
 
+  const speeltijden = opties.agenda ? require("./agendakaart").speelTijden($, opties.titel) : [];
   let foto = haalFotoUitHtml($);
   // Een vastgelegde detailroute (bron.foto.route) vult alleen aan waar de gewone uitlezing niets vond.
   if (!foto && opties.fotoRoute && DETAIL_ROUTES.includes(opties.fotoRoute)) {
@@ -1527,8 +1529,9 @@ function haalTekstUitHtml(html, opties = {}) {
     tekst = kortAf(schoon, opties.maxTekens || ARTIKEL_MAX_TEKENS);
   }
 
-  if (!tekst && !foto) return null;
+  if (!tekst && !foto && !speeltijden.length) return null;
   return {
+    ...(speeltijden.length ? { speeltijden } : {}),
     tekst: tekst || "",
     methode: tekst ? "artikel" : "alleen-foto",
     ...(foto ? { foto } : {}),
@@ -1680,10 +1683,11 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         const leesTekst = bron?.ophaalroute === "chromium"
           ? (url, instellingen) => require("./chromium-ophalen").metChromium(bron, sessie => sessie.haalTekst(url, instellingen))
           : haalTekst;
-        const uit = await leesTekst(b.url, { titel: b.titel, detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
+        const uit = await leesTekst(b.url, { titel: b.titel, ...(bron?.soort === "agenda" ? { agenda: true } : {}), detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
         netwerkFoutenAchtereen = 0;
         alleenVerbinding = true;
         oorzakenReeks.clear();
+        if (uit?.speeltijden) b.speeltijden = uit.speeltijden;
         if (uit && uit.foto && !b.foto) {
           b.foto = uit.foto;
         }

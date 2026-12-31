@@ -25,7 +25,7 @@
 
 // Brontypes die hun lijst melden. Voor alle andere types blijft de oude beoordeling gelden
 // (aantal lege scrapes achter elkaar), want daar is "0 berichten" meestal ook echt "niets gelezen".
-const MELDT_LIJST_TYPES = new Set(["rechtspraak-api", "stroomstoringen", "nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard"]);
+const MELDT_LIJST_TYPES = new Set(["rechtspraak-api", "stroomstoringen", "nieuws-sitemap", "moties", "schriftelijke-vragen", "camera", "ibabs", "ibabs-dashboard", "ibabs-kalender"]);
 
 // Een gelezen rooster bewijst nog geen enkele concrete evenementdatum.
 const weekroosters = new Set();
@@ -36,6 +36,9 @@ function meldWeekrooster(id) { weekroosters.add(String(id)); }
 function isWeekrooster(id) { return weekroosters.has(String(id)); }
 
 // Een scraper kan ondanks een mislukte lijst nog opgeslagen resultaten leveren.
+const kalenders = new Map();
+function meldKalender(id, verslag) { kalenders.set(String(id), verslag); }
+function kalenderVoor(id) { return kalenders.get(String(id)); }
 const lijstFouten = new Map();
 function meldLijstFout(id, bericht) { lijstFouten.set(String(id), bericht); }
 function lijstFout(id) { return lijstFouten.get(String(id)); }
@@ -84,6 +87,7 @@ function vergeetGelezen(bronIds) {
     cacheLeeftijden.delete(String(id));
     weekroosters.delete(String(id));
     rssHerstel.delete(String(id));
+    kalenders.delete(String(id));
     lijstFouten.delete(String(id));
   }
 }
@@ -92,4 +96,4 @@ function meldtLijst(type) {
   return MELDT_LIJST_TYPES.has(type);
 }
 
-module.exports = { meldRssHerstel, rssHersteld, cacheDuur, meldFilter, filterVoor, meldCacheLeeftijd, cacheLeeftijd, meldWeekrooster, isWeekrooster, meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };
+module.exports = { meldKalender, kalenderVoor, meldRssHerstel, rssHersteld, cacheDuur, meldFilter, filterVoor, meldCacheLeeftijd, cacheLeeftijd, meldWeekrooster, isWeekrooster, meldLijstFout, lijstFout, MELDT_LIJST_TYPES, meldGelezen, neemGelezen, vergeetGelezen, meldtLijst };

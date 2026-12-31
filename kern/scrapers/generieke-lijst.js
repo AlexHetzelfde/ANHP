@@ -17,6 +17,7 @@
 //
 // Sinds Deel B: de HTML-scrape probeert per item ook een foto te vinden.
 
+const { agendakaart } = require("../basis/agendakaart");
 const cheerio = require("cheerio");
 const { haalOp, parseerRssTekst, oorzaakTekst, leesDatumEnEinde, volgPaginas, haalFotoUitItem, haalDatumUitUrlPad } = require("../basis/hulpmiddelen");
 const { feedKandidaten } = require("./feed-varianten");
@@ -126,7 +127,7 @@ function probeerGeneriekePatronen($, bron, opties = {}) {
       const foto = haalFotoUitItem($, el, null, null, paginaUrl, bron.foto && bron.foto.route);
       const berichtUrl = new URL(link, paginaUrl).toString();
 
-      berichten.push({
+      const bericht = {
         bronId: bron.id,
         bronNaam: bron.naam,
         categorie: bron.categorie,
@@ -139,11 +140,13 @@ function probeerGeneriekePatronen($, bron, opties = {}) {
           datum.start || (bron.datumUitUrl ? haalDatumUitUrlPad(berichtUrl) : null), "lijst"),
         ...(datum.start && datum.eind ? { eindDatum: datum.eind } : {}),
         opgehaaldOp: new Date().toISOString(),
-      });
+      };
+      if (agenda) berichten.push(...agendakaart($, el, bericht, datumTekst));
+      else berichten.push(bericht);
     });
 
     if (berichten.length >= minimum) {
-      return { selector, berichten: dedupliceerOpUrl(berichten) };
+      return { selector, berichten: dedupliceerOpUrl(berichten, agenda) };
     }
   }
   return null;
@@ -180,11 +183,12 @@ async function scrapeHtml($, bron, eersteHtml) {
   return berichten;
 }
 
-function dedupliceerOpUrl(berichten) {
+function dedupliceerOpUrl(berichten, agenda) {
   const gezien = new Set();
   return berichten.filter((b) => {
-    if (gezien.has(b.url)) return false;
-    gezien.add(b.url);
+    const sleutel = agenda ? b.url + "|" + b.gepubliceerdOp : b.url;
+    if (gezien.has(sleutel)) return false;
+    gezien.add(sleutel);
     return true;
   });
 }

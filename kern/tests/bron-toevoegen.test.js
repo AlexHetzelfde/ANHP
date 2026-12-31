@@ -860,3 +860,26 @@ test("Browseruitval stelt onbewezen toevoeging en herstel uit, een werkende feed
   assert.equal(herstel.uitkomst, "overgeslagen");
   assert.match(herstel.detail, /instellingen behouden/);
 });
+
+test("toevoegen en herstellen van iBabs behoudt de vergaderrol en toont ook gewone vergaderingen", async () => {
+  const o = omgeving();
+  const bron = { id: "raad-test", naam: "Raad", categorie: "lokaal", type: "ibabs-kalender",
+    soort: "agenda", url: "https://raad.bestuurlijkeinformatie.nl/Calendar" };
+  for (const naam of ["Raad", "Raad hersteld"]) {
+    await o.schrijver.schrijfBron({ ...bron, naam }, "zaanstad", {
+      profiel: { ...PROF, agendaFilter: "eerste-of-jubileum" }, rollen: ["routine"],
+    });
+    const r = o.lees("gemeenten", "zaanstad", "bronnen", "raad-test.json");
+    assert.equal(r.lijst, "agenda");
+    assert.equal(r.scraper.naam, naam);
+    assert.deepEqual(r.rollen, ["routine", "vergaderkalender"]);
+    assert.equal(r.profiel.agendaFilter, "alles");
+  }
+});
+
+test("officiële gemeenteagenda toont standaard alle hoorzittingen, een expliciete keuze blijft gelden", () => {
+  const o = omgeving();
+  const bron = { id: "hoorzitting-test", rubriek: "GEM", herkomst: "officieel", soort: "agenda" };
+  assert.equal(o.voeg.bepaalNhanpProfiel(bron).agendaFilter, "alles");
+  assert.equal(o.voeg.bepaalNhanpProfiel({ ...bron, agendaFilter: "eerste-of-jubileum" }).agendaFilter, "eerste-of-jubileum");
+});

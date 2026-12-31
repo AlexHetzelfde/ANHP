@@ -170,7 +170,7 @@ const KWALITEIT_DAGEN = 14;
 const HERKOMST_RANG = { officieel: 0, organisatie: 1, signaal: 2, onbekend: 3 };
 const ALERT_VENSTER_UREN = 48;
 
-const AGENDA_MAX_VOORUIT_DAGEN_NHANP = 14;
+const AGENDA_MAX_VOORUIT_DAGEN_NHANP = wire.AGENDA_VOORUIT_DAGEN;
 const SCRAPE_PARALLEL = 4;
 const SCRAPE_TIMEOUT_MS = 45_000;
 
@@ -226,6 +226,8 @@ async function leesStatus() {
 // Geeft een bron een FOUT, dan wordt het interval langer (x2, x4, x8), zodat een kapotte of trage bron niet
 // elke run tijd kost. Een lege scrape zonder fout is geen reden: dat is het onderwerp van het ritme.
 function bronInterval(bron, s) {
+  // Bij een onvolledige kalender tweemaal versneld herkansen.
+  if (bron.type === "ibabs-kalender" && s?.opeenvolgendFout > 0 && s.opeenvolgendFout <= 2) return INTERVAL_SNEL_MS;
   if (bron.soort === "agenda") return INTERVAL_DAG_MS;
   const niveau = bronritme.effectiefNiveau(bron, s && s.ritme);
   const basis = bronritme.intervalVoor(niveau) || INTERVAL_SNEL_MS;
@@ -882,7 +884,8 @@ async function draaiBinnenRun(deps) {
         ...(bronPerId[bron.id]?.inhaalDagen ? { inhaalDagen: bronPerId[bron.id].inhaalDagen } : {}),
         ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
         ...(fout?.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
-        ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
+        ...(leesverslag.kalenderVoor(bron.id) ? { kalender: leesverslag.kalenderVoor(bron.id) } : {}),
+        ...(leesverslag.lijstFout(bron.id) && bron.type !== "ibabs-kalender" ? { uitOpslag: gevonden } : {}),
         ...(api?.zonderNummer ? { apiZonderNummer: api.zonderNummer } : {}),
         ...(api?.detailFouten ? { apiDetailFouten: api.detailFouten } : {}),
         ...(filter ? { filter } : {}),
@@ -988,16 +991,23 @@ async function draaiBinnenRun(deps) {
   );
   if (teVerrijkenAgenda.length) {
     try {
-      const detailUitslag = await haalTekst(teVerrijkenAgenda, opties);
+      const uniek = new Map(teVerrijkenAgenda.map(b => [b.bronId + "|" + b.url, b]));
+      const detailUitslag = await haalTekst([...uniek.values()], opties);
+      for (const b of teVerrijkenAgenda) {
+        const detail = uniek.get(b.bronId + "|" + b.url);
+        if (detail.detailUitgesteld || detail.detailVerbindingMislukt) continue;
+        b.samenvatting = detail.samenvatting;
+        if (detail.speeltijden) b.speeltijden = detail.speeltijden;
+        b._verrijkt = true;
+      }
       voegDetailDiagnostiekToe("agenda", detailUitslag);
     } catch (fout) {
       console.error(
-        `Detailtekst voor de agenda ophalen mislukte (de items worden beoordeeld op de lijsttekst): ${
+        `Detailtekst voor de agenda ophalen mislukte (nieuwe poging bij de volgende agendaronde): ${
           fout.message
         }${oorzaakTekst(fout)}`
       );
     }
-    for (const b of teVerrijkenAgenda) b._verrijkt = true;
   }
 
   logFase("NH-ANP 4 — Nieuws: nieuwe en gewijzigde berichten");
@@ -1343,6 +1353,7 @@ async function draaiBinnenRun(deps) {
     bronPerId,
     bestaand: bestaandeAgenda,
     berichtRecords: records,
+    onvolledig: new Set(foutPerBron.keys()),
     cameraReeksen,
     nu,
   });
@@ -1353,7 +1364,7 @@ async function draaiBinnenRun(deps) {
   try {
     const vandaagDag = kalenderdagAmsterdam(nu.toISOString());
     const register = leesRegister(await leesJson("evenementen-register.json", null));
-    const heeftFilter = (bronId) => profielVoor(bronId).agendaFilter === "eerste-of-jubileum";
+    const heeftFilter = (bronId) => wire.agendaFilterVoor(bronId, bronPerId[bronId]) === "eerste-of-jubileum";
 
     // Tegenbewijs: zag NH-ANP dit evenement al maanden geleden? Dat gaat als bewijs mee naar de AI.
     const tegen = agendaClaim.zetTegenbewijs(agendaItems, (item) => register.zoekEerdere(item.kop, item.startDag, standaardFilter.minimaleAfstandDagen));
@@ -1927,6 +1938,18 @@ async function draaiBinnenRun(deps) {
   }
 
   const gegenereerdOp = nu.toISOString();
+  const agendaVandaag = kalenderdagAmsterdam(gegenereerdOp);
+  for (const bron of gecontroleerd) {
+    if (bronPerId[bron.id]?.soort !== "agenda") continue;
+    const items = agendaItems.filter(i => i.afkomst === "bron" && i.bronId === bron.id && i.eindDag >= agendaVandaag);
+    status.bronnen[bron.id].diagnostiek.agenda = {
+      filter: wire.agendaFilterVoor(bron.id, bronPerId[bron.id]),
+      totaal: items.length,
+      zichtbaar: items.filter(i => i.zichtbaar).length,
+      wacht: items.filter(i => i.inAfwachting).length,
+      metTijd: items.filter(i => i.heeftTijd).length,
+    };
+  }
   await schrijfJson("agenda.json", { gegenereerdOp, regelVersie: REGEL_VERSIE, items: agendaItems });
   await schrijfJson("agenda-voortgang.json", agendaVoortgang);
   await schrijfJson("berichten.json", {

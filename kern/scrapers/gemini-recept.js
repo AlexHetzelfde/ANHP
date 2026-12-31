@@ -10,6 +10,7 @@
 // naast de tekststap in index.js: heeft de scraper al een foto, dan hoeft de
 // tekststap de pagina niet meer op te halen voor de foto.
 
+const { agendakaart } = require("../basis/agendakaart");
 const cheerio = require("cheerio");
 const { haalDatumUitTekst, haalDatumUitUrlPad, leesDatumEnEinde, volgPaginas, haalFotoUitItem, haalOp, maakAbsoluut } = require("../basis/hulpmiddelen");
 
@@ -137,7 +138,7 @@ function leesPagina($, bron, paginaUrl) {
       || (bron.datumUitUrl ? haalDatumUitUrlPad(nieuweUrl) : null);
     const eindDatum = gevonden.start ? gevonden.eind : null;
 
-    berichten.push({
+    const bericht = {
       bronId: bron.id,
       bronNaam: bron.naam,
       categorie: bron.categorie,
@@ -148,7 +149,9 @@ function leesPagina($, bron, paginaUrl) {
       ...require("../basis/publicatietijd").leesTijd(datumTekst, gepubliceerdOp, "lijst"),
       ...(eindDatum ? { eindDatum } : {}),
       opgehaaldOp: new Date().toISOString(),
-    });
+    };
+    if (agenda) berichten.push(...agendakaart($, el, bericht, datumTekst));
+    else berichten.push(bericht);
   });
 
   return berichten;

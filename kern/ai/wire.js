@@ -251,12 +251,17 @@ function maakAgendaItem(b, nu) {
   let heeftTijd = false;
   let tijdBron = "geen";
 
-  if (heeftEchteTijd(b.gepubliceerdOp)) {
+  const tijden = (b.speeltijden || []).filter(t => kalenderdagAmsterdam(t) === startDag);
+  if (!heeftEchteTijd(b.gepubliceerdOp) && tijden.length === 1 && !b.alleenEinddag) {
+    start = tijden[0];
+    heeftTijd = true;
+    tijdBron = "rooster";
+  } else if (heeftEchteTijd(b.gepubliceerdOp)) {
     start = new Date(b.gepubliceerdOp).toISOString();
     heeftTijd = true;
     tijdBron = "veld";
   } else {
-    const gevonden = tijdUitTekst(`${b.titel || ""} ${b.samenvatting || ""}`);
+    const gevonden = !b.losseSpeeldag && !b.alleenEinddag && !b.speeltijden?.length && tijdUitTekst(`${b.titel || ""} ${b.samenvatting || ""}`);
     if (gevonden) {
       start = amsterdamNaarIso(startDag, gevonden.start[0], gevonden.start[1]);
       if (gevonden.eind) eind = amsterdamNaarIso(startDag, gevonden.eind[0], gevonden.eind[1]);
@@ -274,14 +279,14 @@ function maakAgendaItem(b, nu) {
 
   // Een eindtijd van precies 00:00 op een latere dag betekent: einde van de vorige dag.
   let eindDag = eind ? kalenderdagAmsterdam(eind) : startDag;
-  if (eind && eindDag > startDag && amsterdamTijd(eind) === "00:00") eindDag = volgendeDag(eindDag, -1);
+  if (eind && !b.eindInclusief && eindDag > startDag && amsterdamTijd(eind) === "00:00") eindDag = volgendeDag(eindDag, -1);
   if (eindDag < startDag) eindDag = startDag;
 
   return {
     id: korteId(`${b.url}|${startDag}`),
     url: b.url,
-    kop,
-    plaats,
+    kop: b.alleenEinddag ? "Laatste dag " + kop : kop,
+    plaats: plaats || b.plaats || null,
     status: statusUitTitel(b.titel),
     rubriek: profiel.rubriek,
     herkomst: profiel.herkomst,
@@ -309,6 +314,10 @@ function negeertUrl(bronId, url) {
   return patronen.some((p) => typeof p === "string" && p.trim() && u.includes(p.trim().toLowerCase()));
 }
 
+function agendaFilterVoor(id, bron) {
+  return bron?.type === "ibabs-kalender" ? "alles" : profielVoor(id).agendaFilter;
+}
+
 function agendaItemsVanBronnen(ruweBerichten, bronPerId) {
   return ruweBerichten.filter((b) => {
     const bron = bronPerId[b.bronId];
@@ -326,13 +335,13 @@ function agendaItemsVanBronnen(ruweBerichten, bronPerId) {
  */
 function agendaTeVerrijken({ ruweBerichten, bronPerId, bestaand = [], max = 40, nu = new Date() }) {
   const vorige = new Map(bestaand.map((i) => [i.id, i]));
-  const vandaag = vandaagAmsterdam();
+  const vandaag = kalenderdagAmsterdam(nu.toISOString());
   const eersteDag = volgendeDag(vandaag, -AGENDA_TERUG_DAGEN);
   const laatsteDag = volgendeDag(vandaag, AGENDA_VOORUIT_DAGEN);
   const kandidaten = [];
   const gezien = new Set();
   for (const b of agendaItemsVanBronnen(ruweBerichten, bronPerId)) {
-    if (profielVoor(b.bronId).agendaFilter !== "eerste-of-jubileum") continue;
+    if (agendaFilterVoor(b.bronId, bronPerId[b.bronId]) !== "eerste-of-jubileum") continue;
     const item = maakAgendaItem(b, nu);
     if (!item || gezien.has(item.id)) continue; // dezelfde url op dezelfde dag staat soms dubbel in een lijst
     gezien.add(item.id);
@@ -342,11 +351,13 @@ function agendaTeVerrijken({ ruweBerichten, bronPerId, bestaand = [], max = 40, 
     const oud = vorige.get(item.id);
     // Ook het filter moet kloppen: een item dat beoordeeld is toen de bron nog op "alles" stond, telt niet.
     const geldig = oud && oud.relevantie && oud.relevantie.regelVersie === REGEL_VERSIE && oud.relevantie.filter === "eerste-of-jubileum" && !oud.inAfwachting;
-    if (!geldig) kandidaten.push({ b, item });
+    const mistTijd = geldig && oud.zichtbaar && !oud.heeftTijd && !item.heeftTijd && !oud.tijdGecontroleerd && !b.alleenEinddag;
+    if (!geldig || mistTijd) kandidaten.push({ b, item, mistTijd });
   }
   // Eerst wat vandaag en straks komt (dichtstbijzijnde datum eerst), daarna
   // wat al geweest is (meest recente eerst).
   kandidaten.sort((x, y) => {
+    if (!!x.mistTijd !== !!y.mistTijd) return x.mistTijd ? 1 : -1;
     const xKomt = x.item.eindDag >= vandaag;
     const yKomt = y.item.eindDag >= vandaag;
     if (xKomt !== yKomt) return xKomt ? -1 : 1;
@@ -483,6 +494,7 @@ function zelfdeBegintijd(a, b) {
 // welke bron ze komen en of de link verschilt: sommige bronnen zetten één evenement onder twee links.
 // Dezelfde naam op een andere dag is een evenement dat vaker plaatsvindt en dus geen dubbel.
 function zelfdeBronEvenement(a, b) {
+  if (a.url !== b.url && [a, b].every(i => /\/Agenda\/Index\//i.test(i.url))) return false;
   if (!dagenOverlappen(a, b) || !zelfdeBegintijd(a, b)) return false;
   const sa = naamSleutel(a.kop);
   const sb = naamSleutel(b.kop);
@@ -619,8 +631,8 @@ function ontdubbelAgenda(items, teller = {}) {
  *       als die bron deze run wel iets opleverde, zodat een kapotte scraper
  *       of een bron die deze run niet draaide een agenda nooit leegmaakt.
  */
-function bouwAgenda({ ruweBerichten, bronPerId, bestaand = [], berichtRecords = [], cameraReeksen = [], nu = new Date() }) {
-  const vandaag = vandaagAmsterdam();
+function bouwAgenda({ ruweBerichten, bronPerId, onvolledig = new Set(), bestaand = [], berichtRecords = [], cameraReeksen = [], nu = new Date() }) {
+  const vandaag = kalenderdagAmsterdam(nu.toISOString());
   const eersteDag = volgendeDag(vandaag, -AGENDA_TERUG_DAGEN);
   const laatsteDag = volgendeDag(vandaag, AGENDA_VOORUIT_DAGEN);
   const vorige = new Map(bestaand.map((i) => [i.id, i]));
@@ -628,13 +640,22 @@ function bouwAgenda({ ruweBerichten, bronPerId, bestaand = [], berichtRecords = 
   const nieuw = new Map();
   const bronnenMetItems = new Set();
   for (const b of agendaItemsVanBronnen(ruweBerichten, bronPerId)) {
-    bronnenMetItems.add(b.bronId);
+    if (!onvolledig.has(b.bronId)) bronnenMetItems.add(b.bronId);
     const item = maakAgendaItem(b, nu);
     if (!item) continue;
     if (item.eindDag < eersteDag || item.startDag > laatsteDag) continue;
 
-    const filter = profielVoor(b.bronId).agendaFilter;
+    const filter = agendaFilterVoor(b.bronId, bronPerId[b.bronId]);
     const oud = vorige.get(item.id);
+    // De detailpagina wordt niet bij iedere ronde opnieuw opgehaald.
+    if (!item.heeftTijd && !b._verrijkt && !b.alleenEinddag && !b.losseSpeeldag &&
+        ["tekst", "rooster"].includes(oud?.tijdBron) && oud.bronId === b.bronId && oud.kop === item.kop) {
+      item.start = oud.start;
+      item.heeftTijd = true;
+      item.tijdBron = oud.tijdBron;
+      if (!item.eind && oud.eindDag === item.startDag) item.eind = oud.eind;
+    }
+    if (b._verrijkt || oud?.tijdGecontroleerd) item.tijdGecontroleerd = true;
     let relevantie;
     if (filter !== "eerste-of-jubileum") {
       relevantie = beoordeelAgendaRelevantie(item.kop, "", "alles");
@@ -1308,6 +1329,7 @@ module.exports = {
   KOP_UITGESLOTEN_BRONNEN,
   controleerType,
   bouwAgenda,
+  agendaFilterVoor,
   agendaTeVerrijken,
   koppelAgendaAanBerichten,
   planBerichten,

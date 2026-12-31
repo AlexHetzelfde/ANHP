@@ -108,6 +108,12 @@ async function schrijfBron(bron, gemeenteId = gemeenten.STANDAARD_GEMEENTE, opti
   }
   // Profiel en koppeling aan gemeenten mogen bij een toevoeging én bij een vervanging worden meegegeven.
   if (opties.profiel) record.profiel = rubrieken.normaliseerProfiel(opties.profiel);
+  if (scraper.type === "ibabs-kalender") {
+    record.lijst = "agenda";
+    record.scraper.soort = "agenda";
+    record.profiel = { ...record.profiel, agendaFilter: "alles" };
+    record.rollen = [...new Set([...(record.rollen || []), "vergaderkalender"])];
+  }
   const dekking = opties.dekking !== undefined ? gemeenten.normaliseerDekking(opties.dekking) : null;
   if (dekking !== null) record.dekking = dekking;
 

@@ -12,17 +12,14 @@
 //     <div class="calendar-item-time">17:30 - 19:00</div>
 //   </a>
 //
-// Beperking: de pagina toont één maand, de huidige. Een volgende maand wordt
-// in de browser nageladen via een apart verzoek; dat is een latere
-// verbetering. Voor de agenda betekent het dat de laatste dagen van de maand
-// weinig vooruitblik geven.
-//
 // De datum krijgt de echte begintijd (en eindtijd als eindDatum), zodat de
 // agenda de tijd als vaststaand toont en niet als schatting.
 
 const cheerio = require("cheerio");
 const { haalOp, haalDatumUitTekst, kalenderdagAmsterdam, maakAbsoluut } = require("../basis/hulpmiddelen");
 
+const { AGENDA_VOORUIT_DAGEN } = require("../basis/bewaartermijnen");
+const verslag = require("../basis/leesverslag");
 const TZ = "Europe/Amsterdam";
 const MAX_LOCATIE_TEKENS = 80;
 
@@ -117,6 +114,7 @@ function leesKalender($, bron, paginaUrl) {
       categorie: bron.categorie,
       titel,
       url: maakAbsoluut(href, paginaUrl),
+      plaats: locatie || null,
       samenvatting: locatie ? `Locatie: ${locatie}.` : "",
       gepubliceerdOp,
       ...(eindDatum ? { eindDatum } : {}),
@@ -126,13 +124,56 @@ function leesKalender($, bron, paginaUrl) {
   return berichten;
 }
 
-async function scrapeIbabsKalender(bron) {
-  const html = await haalOp(bron.url);
-  const berichten = leesKalender(cheerio.load(html), bron, bron.url);
-  if (berichten.length === 0) {
-    console.warn(`[${bron.id}] Geen agenda-items gevonden op ${bron.url}; de opmaak van het portaal is waarschijnlijk veranderd.`);
+// De lijst op de startpagina bevat één maand. iBabs telt de maanden in
+// het vervolgverzoek vanaf nul. Gebruik steeds de lokale vergaderdatum.
+function leesMaand($, bron) {
+  const lijst = $("#listViewContainer").length ? $("#listViewContainer") : $.root();
+  const rijen = lijst.find(".calendar-month-row");
+  const items = leesKalender(cheerio.load(lijst.html()), bron, bron.url);
+  const jaar = $("#CurrentYear option[selected]").val();
+  const maand = $("#CurrentMonth option[selected]").val();
+  const geselecteerd = jaar && maand != null ? jaar + "-" + String(Number(maand) + 1).padStart(2, "0") : null;
+  const sleutel = geselecteerd || (items.length && kalenderdagAmsterdam(items[0].gepubliceerdOp).slice(0, 7));
+  const geldig = items.length
+    ? items.length === lijst.find(".calendar-item").length && items.every(b => kalenderdagAmsterdam(b.gepubliceerdOp).startsWith(sleutel + "-"))
+    : rijen.length === 1 && !rijen.children().length && !rijen.text().trim() && !lijst.find(".calendar-item").length;
+  return { sleutel, items, geldig };
+}
+
+async function scrapeIbabsKalender(bron, { haal = haalOp, nu = new Date(), bijKalender } = {}) {
+  const vandaag = kalenderdagAmsterdam(nu.toISOString());
+  const maanden = [...new Set([vandaag, dagPlus(vandaag, AGENDA_VOORUIT_DAGEN)].map(d => d.slice(0, 7)))];
+  const $ = cheerio.load(await haal(bron.url));
+  const eerste = leesMaand($, bron);
+  const pad = $("#listViewContainer").attr("data-url");
+  const geladen = [], mislukt = [];
+  const uniek = new Map();
+  for (const maand of maanden) {
+    try {
+      let deel = eerste;
+      if (!eerste.geldig || eerste.sleutel !== maand) {
+        if (!pad) throw new Error("maandkoppeling ontbreekt");
+        const url = new URL(pad, bron.url);
+        if (url.origin !== new URL(bron.url).origin) throw new Error("onverwacht portaal");
+        url.searchParams.set("month", Number(maand.slice(5)) - 1);
+        url.searchParams.set("year", maand.slice(0, 4));
+        deel = leesMaand(cheerio.load(await haal(url.href)), bron);
+      }
+      if (!deel.geldig || (deel.sleutel && deel.sleutel !== maand)) throw new Error("onleesbare of verkeerde maand");
+      geladen.push(maand);
+      for (const b of deel.items) uniek.set(b.url + "|" + kalenderdagAmsterdam(b.gepubliceerdOp), b);
+    } catch (fout) {
+      mislukt.push(maand);
+      console.warn("[" + bron.id + "] Kalender " + maand + " kon niet worden gelezen. " + fout.message);
+    }
   }
-  return berichten;
+  const rapport = { geladen, mislukt };
+  verslag.meldKalender(bron.id, rapport);
+  verslag.meldGelezen(bron.id, uniek.size);
+  if (mislukt.length) verslag.meldLijstFout(bron.id, "Onvolledige vergaderkalender. Ontbrekende maand(en) " + mislukt.join(", "));
+  else if (!uniek.size) verslag.meldFilter(bron.id, { voor: 0, na: 0, bevestigdLeeg: true });
+  bijKalender?.(rapport);
+  return [...uniek.values()];
 }
 
 module.exports = { scrapeIbabsKalender, leesKalender, leesTijd };

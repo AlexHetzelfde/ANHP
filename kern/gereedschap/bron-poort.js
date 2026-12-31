@@ -28,13 +28,14 @@ const {
   agendaUitDatums,
   binnenVenster,
   vensterDagenVoor,
-  AGENDA_MAX_VERLEDEN_DAGEN,
-  AGENDA_MAX_VOORUIT_DAGEN,
+  vandaagAmsterdam,
+  dagVerschil,
   ID_TITEL_PATROON,
   paginaVerloopVan,
   wisPaginaVerloop,
   kalenderdagAmsterdam,
 } = require("../basis/hulpmiddelen");
+const { AGENDA_VOORUIT_DAGEN } = require("../basis/bewaartermijnen");
 const { controleerFotos } = require("../basis/foto-controle");
 
 const SELECTOR_TYPES = ["generieke-lijst", "gemini-recept"];
@@ -97,6 +98,7 @@ async function draaiScraper(bron, opties = {}) {
   if (!scraper) throw new Error(`Onbekend brontype "${bron.type}"`);
   // Alleen bij de brontest mogen oudere voorbeelden worden opgehaald.
   if (bron.type === "rss") return scraper(bron, { bijLegeFeed });
+  if (bron.type === "ibabs-kalender") return scraper(bron, { haal: opties.haalHtml, nu: opties.nu, bijKalender: opties.bijKalender });
   if (bron.type === "stroomstoringen") return scraper(bron, { bijLeegFilter });
   if (bron.type === "nieuws-sitemap") return scraper(bron, require("../scrapers/nieuws-sitemap").PROEF);
   // De dagrun vangt logregels op. De brontest heeft de oorspronkelijke fout nodig.
@@ -154,12 +156,13 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
       zonderLink++;
       continue;
     }
-    if (gezien.has(genormaliseerd)) {
+    const sleutel = bron.soort === "agenda" ? genormaliseerd + "|" + kalenderdagAmsterdam(b.gepubliceerdOp) : genormaliseerd;
+    if (gezien.has(sleutel)) {
       dubbel++;
       continue;
     }
     if (ID_TITEL_PATROON.test(titel)) idTitels++;
-    gezien.add(genormaliseerd);
+    gezien.add(sleutel);
     geldig.push({ ...b, titel });
   }
 
@@ -236,7 +239,7 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
     // geen eisen aan datums
   } else if (perPublicatie && uniekeDagen.size === 1 && metDatum.length >= 2) {
     waarschuwingen.push("Gelijke publicatiedag per afzonderlijk document bevestigd via SRU.");
-  } else if (metDatum.length >= 5 && uniekeDagen.size === 1) {
+  } else if (bron.type !== "ibabs-kalender" && metDatum.length >= 5 && uniekeDagen.size === 1) {
     statistieken.datumGelijk = true;
     codes.push("datum-gelijk");
     redenen.push(`Alle ${metDatum.length} berichten hebben dezelfde datum (${[...uniekeDagen][0]}); waarschijnlijk wordt de datum van de pagina gepakt in plaats van die van elk bericht.`);
@@ -404,10 +407,16 @@ function beschrijfRitme(ritme) {
 
 function telBinnenVenster(oordeel, bron) {
   const geldig = oordeel.geldig || [];
-  const binnen = geldig.filter((b) => binnenVenster(b.gepubliceerdOp, bron, b.eindDatum)).length;
+  const vandaag = vandaagAmsterdam();
+  const binnen = geldig.filter((b) => {
+    if (bron.soort !== "agenda") return binnenVenster(b.gepubliceerdOp, bron, b.eindDatum);
+    const start = kalenderdagAmsterdam(b.gepubliceerdOp);
+    const eind = kalenderdagAmsterdam(b.eindDatum) || start;
+    return start && eind >= vandaag && dagVerschil(vandaag, start) <= AGENDA_VOORUIT_DAGEN;
+  }).length;
   const vensterTekst =
     bron.soort === "agenda"
-      ? `het agenda-venster (alleen evenementen die vandaag beginnen)`
+      ? `het agenda-venster (vandaag tot en met ${AGENDA_VOORUIT_DAGEN} dagen vooruit, inclusief lopende evenementen)`
       : `het leeftijdsvenster (maximaal ${vensterDagenVoor(bron)} dagen oud)`;
   return { binnen, totaal: geldig.length, vensterTekst, ritme: bepaalRitme(geldig) };
 }
@@ -553,11 +562,20 @@ async function voerBrontestUit(bron, opties) {
     let legeFeed;
     let weekrooster = false;
     let filter;
+    let kalender;
     berichten = await draaiScraper(bron, {
+      haalHtml: opties.haalHtml, nu: opties.nu,
+      bijKalender(verslag) { kalender = verslag; },
       bijLegeFeed(cacheLeeftijdSec, cacheDuurSec) { legeFeed = { cacheLeeftijdSec, cacheDuurSec }; },
       bijWeekrooster() { weekrooster = true; },
       bijLeegFilter(code, reden) { filter = { code, reden }; },
     });
+    if (kalender && (kalender.mislukt.length || !berichten.length)) {
+      const mist = kalender.mislukt.length > 0;
+      return { ...beoordeelResultaat(bron, berichten, opties), geslaagd: false, uitgesteld: true,
+        codes: [mist ? "kalender-onvolledig" : "kalender-leeg"],
+        redenen: [mist ? "Kalender niet volledig gelezen voor " + kalender.mislukt.join(", ") : "Kalender gelezen zonder vergaderingen om te testen."] };
+    }
     if (filter && !berichten.length) {
       return { ...beoordeelResultaat(bron, berichten, opties), uitgesteld: true,
         codes: [filter.code], redenen: [filter.reden] };
@@ -583,7 +601,7 @@ async function voerBrontestUit(bron, opties) {
       geslaagd: false,
       infra,
       ...(verbinding ? { verbinding } : {}),
-      ...(fout.controleSignaal || fout.rssStap || fout.blokkade?.soort === "anubis-uitdaging" ? { uitgesteld: true } : {}),
+      ...(bron.type === "ibabs-kalender" || fout.controleSignaal || fout.rssStap || fout.blokkade?.soort === "anubis-uitdaging" ? { uitgesteld: true } : {}),
       twijfel: false,
       rustig: false,
       aantal: 0,
@@ -617,7 +635,7 @@ async function voerBrontestUit(bron, opties) {
     if (bron.type === "rss" && klok.toetsFeed(berichten).bewezen) oordeel.rssKlok = "Europe/Amsterdam";
   }
   if (detail && detail.steekproef > 0 && detail.fouten === detail.steekproef) oordeel.infra = true;
-  if (oordeel.geslaagd && !opties.zonderTekstControle && !opties.feedModus) {
+  if (oordeel.geslaagd && bron.type !== "ibabs-kalender" && !opties.zonderTekstControle && !opties.feedModus) {
     try {
       await controleerTekst(oordeel, bron, opties);
     } catch (fout) {

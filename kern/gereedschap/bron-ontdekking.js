@@ -638,9 +638,9 @@ async function ontdekBronIntern(opties) {
         tekstReserves.push({ stap: "ibabs-adapter", resultaat: { kandidaat: uit.bron, oordeel: o, gebruiktSoort: undefined }, datumSoort: "gebeurtenis" });
       } else {
         if (o.infra) infraGezien = true;
-        return { bron: null, oordeel: o, verslag, platform: platformInfo, fout: `iBabs-rapport gevonden, maar de proef mislukte: ${o.redenen.join("; ") || "onbekende reden"}`, info: uit.info || [] };
+        return { bron: null, oordeel: o, verslag, platform: platformInfo, ...(o.uitgesteld ? { uitgesteld: true } : {}), fout: `iBabs-bron gevonden, maar de proef mislukte: ${o.redenen.join("; ") || "onbekende reden"}`, info: uit.info || [] };
       }
-      const afgerond = await rondAf({ analyse: null, geminiSoort: null, agendaVoorkeur: false });
+      const afgerond = await rondAf({ analyse: null, geminiSoort: null, agendaVoorkeur: uit.bron.soort === "agenda" });
       afgerond.info = uit.info || [];
       return afgerond;
     }

@@ -1001,6 +1001,15 @@ function bronDiagnostiekHtml(bron) {
     "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
   };
   const feiten = [];
+  if (d.kalender) {
+    feiten.push(["Kalendermaanden gelezen", d.kalender.geladen.join(", ") || "geen"]);
+    if (d.kalender.mislukt.length) feiten.push(["Ontbrekende maanden", d.kalender.mislukt.join(", ")]);
+  }
+  if (d.agenda) {
+    feiten.push(["Agendafilter", d.agenda.filter || "alles"]);
+    feiten.push(["Agenda vanaf vandaag", d.agenda.zichtbaar + " van " + d.agenda.totaal + " zichtbaar, " +
+      d.agenda.wacht + " in afwachting, " + d.agenda.metTijd + " met tijd"]);
+  }
   if (Number.isSafeInteger(d.cacheLeeftijdSec)) feiten.push(["Leeftijd RSS-antwoord", duurTekst(Math.floor(d.cacheLeeftijdSec / 60))]);
   if (Number.isSafeInteger(d.cacheDuurSec)) feiten.push(["Opgegeven cacheduur", d.cacheDuurSec % 60 === 0 ? duurTekst(d.cacheDuurSec / 60) : d.cacheDuurSec + " seconden"]);
   if (Number.isSafeInteger(d.hostsMetWachtpagina)) feiten.push(["Hosts met een wachtpagina in deze run", String(d.hostsMetWachtpagina)]);
