@@ -889,7 +889,8 @@ async function ontdekBronIntern(opties) {
   const padKandidaten = analyse ? analyse.padKandidaten : [];
   log.log(`  Structuur van de pagina: ${padKandidaten.length} link(s) onder hetzelfde pad als de lijstpagina (extra controle op volledigheid).`);
 
-  const agendaVoorkeur = soortKeuze === "agenda" || (soortKeuze === "auto" && (agendaAchtig(url) || geminiSoort === "agenda"));
+  const mecLijst = $(".mec-load-more-button").length > 0 && html.includes(".mecListView(");
+  const agendaVoorkeur = soortKeuze === "agenda" || (soortKeuze === "auto" && (agendaAchtig(url) || geminiSoort === "agenda" || mecLijst));
   agendaVoorkeurRef = agendaVoorkeur;
 
   async function testKandidaat(kandidaat, extra = {}) {
@@ -899,7 +900,8 @@ async function ontdekBronIntern(opties) {
     if (SELECTOR_TYPES.includes(kandidaat.type) && analyse && analyse.paginering && !kandidaat.paginering) {
       kandidaat = { ...kandidaat, paginering: analyse.paginering };
     }
-    for (const variant of soortVarianten(kandidaat.type, soortKeuze, url, geminiSoort)) {
+    const varianten = kandidaat.type === "json-ld" && agendaVoorkeur ? ["agenda"] : soortVarianten(kandidaat.type, soortKeuze, url, geminiSoort);
+    for (const variant of varianten) {
       const testBronConfig = { ...basis, ...kandidaat, ...(variant ? { soort: variant } : {}) };
       if (behoud.detailSelector && !testBronConfig.detailSelector) testBronConfig.detailSelector = behoud.detailSelector;
       let oordeel = await testBron(testBronConfig, { siteUrl: url, ...extra });
@@ -1138,7 +1140,9 @@ async function ontdekBronIntern(opties) {
         log.log("  (geen JSON-LD in de pagina)");
         return null;
       }
-      return verwerk("json-ld", await testKandidaat({ type: "json-ld", url }, { paginaLinks, ...refExtra }));
+      const resultaat = await testKandidaat({ type: "json-ld", url }, { paginaLinks, ...refExtra });
+      if (resultaat.oordeel.codes?.includes("kalender-onvolledig")) onvolledig = resultaat.oordeel;
+      return verwerk("json-ld", resultaat);
     },
 
     generiek: async () => {
@@ -1191,12 +1195,15 @@ async function ontdekBronIntern(opties) {
   if (agendaVoorkeur) {
     log.log("\nDit lijkt een agenda: methodes die de datum van het evenement geven gaan voor; feed en REST (publicatiedatum) worden gemeten maar tellen minder.");
   }
+  let onvolledig;
   let stapNummer = 0;
   for (const naamStap of volgorde) {
     stapNummer++;
     log.log(`\nStap ${stapNummer}/${volgorde.length}: ${naamStap}`);
     const tStap = Date.now();
     const klaar = await stappen[naamStap]();
+    if (onvolledig) return { bron: null, oordeel: onvolledig, verslag, platform: platformInfo,
+      fout: onvolledig.redenen.join(" "), uitgesteld: true };
     if (klaar) {
       geslaagden.push(klaar);
       log.log(`  → ${naamStap} levert een werkende methode op (${klaar.stap}). De overige methodes worden ook gemeten. [${seconden(tStap)}]`);

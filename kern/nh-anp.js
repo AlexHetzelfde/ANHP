@@ -227,7 +227,9 @@ async function leesStatus() {
 // elke run tijd kost. Een lege scrape zonder fout is geen reden: dat is het onderwerp van het ritme.
 function bronInterval(bron, s) {
   // Bij een onvolledige kalender tweemaal versneld herkansen.
-  if (bron.type === "ibabs-kalender" && s?.opeenvolgendFout > 0 && s.opeenvolgendFout <= 2) return INTERVAL_SNEL_MS;
+  if ((bron.type === "ibabs-kalender" || s?.diagnostiek?.kalender?.fout) &&
+      s?.opeenvolgendFout > 0 && s.opeenvolgendFout <= 2) return INTERVAL_SNEL_MS;
+  if (bron.soort === "agenda" && s?.diagnostiek?.agenda?.inhaalpoging <= 2) return INTERVAL_SNEL_MS;
   if (bron.soort === "agenda") return INTERVAL_DAG_MS;
   const niveau = bronritme.effectiefNiveau(bron, s && s.ritme);
   const basis = bronritme.intervalVoor(niveau) || INTERVAL_SNEL_MS;
@@ -820,6 +822,7 @@ async function draaiBinnenRun(deps) {
     };
   };
 
+  const vorigeInhaalpoging = new Map(gecontroleerd.map(b => [b.id, status.bronnen[b.id]?.diagnostiek?.agenda?.inhaalpoging || 0]));
   const vorigeKwaliteit = new Map(gecontroleerd.map(b => [b.id, status.bronnen[b.id]?.diagnostiek?.kwaliteit]));
   const lijstGezien = {}; // bron-id -> aantal rijen dat de scraper in de lijst zag (alleen bronnen die dat melden)
   for (const bron of gecontroleerd) {
@@ -885,7 +888,7 @@ async function draaiBinnenRun(deps) {
         ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
         ...(fout?.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
         ...(leesverslag.kalenderVoor(bron.id) ? { kalender: leesverslag.kalenderVoor(bron.id) } : {}),
-        ...(leesverslag.lijstFout(bron.id) && bron.type !== "ibabs-kalender" ? { uitOpslag: gevonden } : {}),
+        ...(leesverslag.lijstFout(bron.id) && !leesverslag.kalenderVoor(bron.id) ? { uitOpslag: gevonden } : {}),
         ...(api?.zonderNummer ? { apiZonderNummer: api.zonderNummer } : {}),
         ...(api?.detailFouten ? { apiDetailFouten: api.detailFouten } : {}),
         ...(filter ? { filter } : {}),
@@ -987,7 +990,7 @@ async function draaiBinnenRun(deps) {
     nu,
   });
   console.log(
-    `${teVerrijkenAgenda.length} agenda-item(s) krijgen een detailpagina-controle (max ${inst.agendaDetailMax}).`
+    `${teVerrijkenAgenda.length} agenda-item(s) krijgen een detailcontrole (maximaal ${inst.agendaDetailMax} unieke pagina’s).`
   );
   if (teVerrijkenAgenda.length) {
     try {
@@ -1942,11 +1945,16 @@ async function draaiBinnenRun(deps) {
   for (const bron of gecontroleerd) {
     if (bronPerId[bron.id]?.soort !== "agenda") continue;
     const items = agendaItems.filter(i => i.afkomst === "bron" && i.bronId === bron.id && i.eindDag >= agendaVandaag);
+    const wacht = items.filter(i => i.inAfwachting).length;
+    // Een volle wachtrij mag geen dag kosten. Begrens het aantal snelle
+    // herkansingen ook als de detailpagina's hardnekkig blijven falen.
+    const inhalen = wacht && !foutPerBron.has(bron.id) && inst.agendaDetailMax > 0;
     status.bronnen[bron.id].diagnostiek.agenda = {
+      ...(inhalen ? { inhaalpoging: vorigeInhaalpoging.get(bron.id) + 1 } : {}),
       filter: wire.agendaFilterVoor(bron.id, bronPerId[bron.id]),
       totaal: items.length,
       zichtbaar: items.filter(i => i.zichtbaar).length,
-      wacht: items.filter(i => i.inAfwachting).length,
+      wacht,
       metTijd: items.filter(i => i.heeftTijd).length,
     };
   }

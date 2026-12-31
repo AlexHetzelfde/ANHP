@@ -127,3 +127,55 @@ test("alleen bijpassende speeltijd blijft na een volgende run bewaard, nieuwe li
   assert.equal(bouw(b, eerste)[0].start, eerste[0].start);
   assert.equal(bouw({ ...b, gepubliceerdOp: "2027-01-09T17:00:00Z" }, eerste)[0].start, "2027-01-09T17:00:00.000Z");
 });
+
+const mec = { id: "de-bovenkruier", url: "https://zaal.nl/programma/", soort: "agenda", type: "json-ld" };
+const event = dag => `<script type="application/ld+json">{"@type":"Event","name":"Inloopspreekuur",
+  "url":"/inloop","datePublished":"2020-01-01","startDate":"${dag}T10:00:00","endDate":"${dag}T11:00:00"}</script>`;
+const eerste = `<div class="mec-load-more-button"></div><script>
+  jQuery("#mec").mecListView({
+    end_date: "2027-01-01",
+    offset: "4",
+    pagination: "loadmore",
+    atts: "atts%5Bskin%5D=full_calendar",
+    ajax_url: "/wp-admin/admin-ajax.php"
+  });</script>${event("2026-12-31")}${event("2027-01-01")}`;
+
+test("Meer laden leest terugkerende evenementen tot voorbij de laatste dag en deelt de detailcontrole", async () => {
+  const { scrapeJsonLd } = require("../scrapers/json-ld");
+  const urls = [];
+  const ruweBerichten = await scrapeJsonLd(mec, { nu, pauzeMs: 0, haal(url, _, opties) {
+    urls.push(url);
+    if (url === mec.url) return eerste;
+    assert.equal(url, "https://zaal.nl/wp-admin/admin-ajax.php");
+    assert.equal(opties.methode, "POST");
+    const zoek = new URLSearchParams(opties.body);
+    assert.equal(zoek.get("action"), "mec_list_load_more");
+    assert.equal(zoek.get("mec_start_date"), "2027-01-01");
+    assert.equal(zoek.get("mec_offset"), "4");
+    assert.equal(zoek.get("atts[skin]"), "full_calendar");
+    return JSON.stringify({ html: event("2027-01-14") + event("2027-01-15"), end_date: "2027-01-15", offset: 1, count: 2 });
+  } });
+  assert.equal(urls.length, 2);
+  assert.equal(ruweBerichten.length, 4);
+  const arg = { nu, bronPerId: { [mec.id]: mec }, ruweBerichten };
+  assert.deepEqual(wire.bouwAgenda(arg).items.map(i => i.start), ["2026-12-31T09:00:00.000Z", "2027-01-01T09:00:00.000Z", "2027-01-14T09:00:00.000Z"]);
+  assert.equal(wire.agendaTeVerrijken({ ...arg, max: 1 }).length, 3);
+  assert.equal(wire.agendaTeVerrijken({ ...arg, max: 0 }).length, 0);
+  assert.ok(nh.bronInterval(mec, { diagnostiek: { agenda: { inhaalpoging: 1 } } }) < nh.bronInterval(mec, {}));
+  assert.equal(nh.bronInterval(mec, { diagnostiek: { agenda: { inhaalpoging: 3 } } }), nh.bronInterval(mec, {}));
+});
+
+test("onleesbare vervolgpagina of andere host stelt toevoegen en herstellen uit", async () => {
+  for (const html of [eerste, eerste.replace("/wp-admin/", "https://ander.nl/wp-admin/")]) {
+    const urls = [];
+    const uit = await testBron(mec, { nu, haalHtml(url) {
+      urls.push(url);
+      return url === mec.url ? html : "geen kalender";
+    } });
+    assert.ok(urls.every(u => u.startsWith("https://zaal.nl/")));
+    assert.equal(uit.uitgesteld, true);
+    assert.equal(uit.geslaagd, false);
+    assert.equal(uit.geldig.length, 2);
+    assert.deepEqual(uit.codes, ["kalender-onvolledig"]);
+  }
+});

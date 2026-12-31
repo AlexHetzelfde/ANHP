@@ -1001,7 +1001,8 @@ function bronDiagnostiekHtml(bron) {
     "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
   };
   const feiten = [];
-  if (d.kalender) {
+  if (d.kalender?.paginas) feiten.push(["Kalenderpagina’s gelezen", String(d.kalender.paginas)]);
+  if (d.kalender?.geladen) {
     feiten.push(["Kalendermaanden gelezen", d.kalender.geladen.join(", ") || "geen"]);
     if (d.kalender.mislukt.length) feiten.push(["Ontbrekende maanden", d.kalender.mislukt.join(", ")]);
   }

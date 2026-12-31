@@ -331,7 +331,7 @@ function agendaItemsVanBronnen(ruweBerichten, bronPerId) {
  * opgeslagen beoordeling ontbreekt of van een oudere REGEL_VERSIE is.
  * Voor die items haalt nh-anp.js eenmalig de detailtekst op, want een
  * lijstregel van 250 tekens is te weinig om "eerste editie" te zien.
- * Dichtstbijzijnde datum eerst, hooguit "max" stuks per run.
+ * Dichtstbijzijnde datum eerst, hooguit "max" unieke detailpagina’s per run.
  */
 function agendaTeVerrijken({ ruweBerichten, bronPerId, bestaand = [], max = 40, nu = new Date() }) {
   const vorige = new Map(bestaand.map((i) => [i.id, i]));
@@ -364,7 +364,14 @@ function agendaTeVerrijken({ ruweBerichten, bronPerId, bestaand = [], max = 40, 
     if (xKomt) return x.item.startDag < y.item.startDag ? -1 : x.item.startDag > y.item.startDag ? 1 : 0;
     return x.item.startDag < y.item.startDag ? 1 : x.item.startDag > y.item.startDag ? -1 : 0;
   });
-  return kandidaten.slice(0, max).map((k) => k.b);
+  const paginas = new Set();
+  return kandidaten.map(k => k.b).filter(b => {
+    const sleutel = b.bronId + "|" + b.url;
+    if (paginas.has(sleutel)) return true;
+    if (paginas.size >= max) return false;
+    paginas.add(sleutel);
+    return true;
+  });
 }
 
 // Agendapunten en termijnen die uit berichten komen. Deze worden elke run

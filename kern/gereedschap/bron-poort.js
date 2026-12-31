@@ -98,7 +98,7 @@ async function draaiScraper(bron, opties = {}) {
   if (!scraper) throw new Error(`Onbekend brontype "${bron.type}"`);
   // Alleen bij de brontest mogen oudere voorbeelden worden opgehaald.
   if (bron.type === "rss") return scraper(bron, { bijLegeFeed });
-  if (bron.type === "ibabs-kalender") return scraper(bron, { haal: opties.haalHtml, nu: opties.nu, bijKalender: opties.bijKalender });
+  if (bron.type === "ibabs-kalender" || (bron.type === "json-ld" && bron.soort === "agenda")) return scraper(bron, { haal: opties.haalHtml, nu: opties.nu, bijKalender: opties.bijKalender });
   if (bron.type === "stroomstoringen") return scraper(bron, { bijLeegFilter });
   if (bron.type === "nieuws-sitemap") return scraper(bron, require("../scrapers/nieuws-sitemap").PROEF);
   // De dagrun vangt logregels op. De brontest heeft de oorspronkelijke fout nodig.
@@ -570,7 +570,11 @@ async function voerBrontestUit(bron, opties) {
       bijWeekrooster() { weekrooster = true; },
       bijLeegFilter(code, reden) { filter = { code, reden }; },
     });
-    if (kalender && (kalender.mislukt.length || !berichten.length)) {
+    if (kalender?.fout) {
+      return { ...beoordeelResultaat(bron, berichten, opties), geslaagd: false, uitgesteld: true,
+        codes: ["kalender-onvolledig"], redenen: ["Onvolledige evenementenkalender. " + kalender.fout] };
+    }
+    if (kalender?.mislukt && (kalender.mislukt.length || !berichten.length)) {
       const mist = kalender.mislukt.length > 0;
       return { ...beoordeelResultaat(bron, berichten, opties), geslaagd: false, uitgesteld: true,
         codes: [mist ? "kalender-onvolledig" : "kalender-leeg"],
