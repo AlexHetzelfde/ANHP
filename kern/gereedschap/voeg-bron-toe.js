@@ -172,7 +172,7 @@ async function verwerk(regel, basisCtx, uit) {
   const soort = regel.soort || instellingen.soort || "auto";
   // Een signaleringsbron is geen andere SCRAPER maar een ander DOEL: de bron wordt als nieuwsbron ontdekt en bewezen,
   // en daarna als signalering opgeslagen (lijst "signalering", alleenAgenda, herkomst signaal).
-  const signalering = soort === "signalering";
+  const signalering = soort === "signalering" || bestaand?.alleenAgenda === true;
   const codes = rubrieken.RUBRIEKEN.map((r) => r.code);
   if (!bestaand && (!rubriek || rubriek === "behouden")) {
     uit.status = "ongeldig";
@@ -471,7 +471,7 @@ async function verwerk(regel, basisCtx, uit) {
   const nhanp = bepaalNhanpProfiel({ id, rubriek, herkomst: signalering ? "signaal" : herkomst, agendaFilter: gevonden.bron.type === "ibabs-kalender" ? "alles" : instellingen.agendaFilter, soort: gevonden.bron.soort, geenHerschrijf: gevonden.lijstAlleen === true });
   if (signalering) {
     gevonden.bron.alleenAgenda = true;
-    uit.info.push("Signaleringsbron: telt mee voor de agenda en de dossiers; de berichten komen niet in de nieuwsstroom.");
+    uit.info.push("Signaleringsbron voor agenda en dossiers. Vanaf twee verschillende media kan een overeenkomst meetellen voor samengesteld nieuws. Losse artikelen blijven buiten de nieuwsstroom.");
   }
   const { actie, bestand, map, dekking: koppeling } = await schrijfBron(gevonden.bron, gemeenten.STANDAARD_GEMEENTE, { doelMap, profiel: nhanp, ...(signalering ? { lijst: "signalering" } : {}), ...(dekking ? { dekking } : {}) });
 

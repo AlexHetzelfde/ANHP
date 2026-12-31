@@ -433,7 +433,7 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     id: bron.id,
     naam: bron.naam,
     categorie: bron.categorie,
-    soort: bron.soort === "agenda" ? "agenda" : "auto",
+    soort: bron.alleenAgenda ? "nieuws" : bron.soort === "agenda" ? "agenda" : "auto",
     apiKey: process.env.GEMINI_API_KEY,
     detailSelector: bron.detailSelector,
     // Een eerder bewezen browserinstelling hoort ook bij de nieuwe ontdekking (bijvoorbeeld de limiet voor Meer laden).
@@ -472,6 +472,7 @@ async function herstelEen(bron, gezondheid, aanleiding) {
   if (bron?.rssKlok && uit.bron.type === "rss" && uit.bron.url === bron.url) {
     uit.bron.rssKlok ||= bron.rssKlok;
   }
+  if (bron.alleenAgenda) uit.bron.alleenAgenda = true;
   if (bron.rustig && !uit.bron.rustig) uit.bron.rustig = true;
   // De onderwerpkeuze hoort bij de bron, onafhankelijk van de nieuwe ophaalmethode.
   if (bron.filterTermen && !uit.bron.filterTermen) uit.bron.filterTermen = bron.filterTermen;

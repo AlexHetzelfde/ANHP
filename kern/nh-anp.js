@@ -1569,6 +1569,7 @@ async function draaiBinnenRun(deps) {
   // (uit, schaduw = standaard: berekenen en bewaren, niet tonen, aan). Een fout hier stopt de run niet.
   const samenModus = samengesteldModule.leesModus(env);
   let samenRecords = [];
+  let samenSignalen = [];
   if (samenModus === "uit") {
     // De workflow commit dit bestand altijd; het moet dus bestaan.
     try {
@@ -1620,6 +1621,8 @@ async function draaiBinnenRun(deps) {
         nu,
         vraagAI: vraagAI || undefined,
         haalTekst: testDeps.haalTekst,
+        wachtTot: wachtZwaar,
+        leesArchiefDag: dag => tekstarchief.leesDag(path.join(gedeeld.DATA_MAP, "teksten"), dag),
         maxAI: samengesteldModule.leesMaxAI(env),
         kiesTag: (kop, tekst) => wire.kiesTag({ kop, tekst, standaard: "ALG" }).tag,
       });
@@ -1631,13 +1634,23 @@ async function draaiBinnenRun(deps) {
       }
       runLog.zet("samengesteld", "modus", samenModus);
       runLog.zet("samengesteld", "stats", uit.stats);
-      if (samenModus === "aan") samenRecords = samengesteldModule.maakRecords(uit.staat);
+      for (const [id, cijfers] of Object.entries(uit.staat.selectie.perBron)) {
+        const bron = status.bronnen[id];
+        if (bron) (bron.diagnostiek ||= {}).samengesteld = cijfers;
+      }
+      if (samenModus === "aan") {
+        samenRecords = samengesteldModule.maakRecords(uit.staat);
+        samenSignalen = samengesteldModule.maakSignalen(uit.staat, nu);
+      }
     } catch (fout) {
       console.error(`Samengesteld nieuws mislukte (NH-ANP gaat door zonder): ${fout.stack || fout.message}`);
       try {
         const bestaandeStaat = await leesJson("samengesteld.json", samengesteldModule.leegStaat());
         await schrijfJson("samengesteld.json", { ...bestaandeStaat, modus: samenModus });
-        if (samenModus === "aan") samenRecords = samengesteldModule.maakRecords(bestaandeStaat);
+        if (samenModus === "aan") {
+          samenRecords = samengesteldModule.maakRecords(bestaandeStaat);
+          samenSignalen = samengesteldModule.maakSignalen(bestaandeStaat, nu);
+        }
       } catch {
         // niets aan te doen
       }
@@ -1969,6 +1982,7 @@ async function draaiBinnenRun(deps) {
     rubrieken: RUBRIEKEN,
     // De reeksen van cameratoezicht, voor de pop-up (alle besluiten van één plek).
     cameraReeksen,
+    ...(samenSignalen.length ? { signalen: samenSignalen } : {}),
     berichten: records,
   });
   // Logboek: kerngetallen van de run zelf, dan wegschrijven (een fout hier stopt niets).

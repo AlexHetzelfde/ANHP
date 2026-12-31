@@ -546,6 +546,19 @@ function zetBerichten(data) {
     .filter((r) => !r.stemming || nieuwste.get(r.groepId) === r)
     .filter((r) => !r.clusterId || !primair.has(r.clusterId) || primair.get(r.clusterId) === r.groepId)
     .map((r) => (ook.has(r.groepId) ? { ...r, ookGemeld: ook.get(r.groepId) } : r));
+  // Alleen voor de weergave. Een onbeoordeeld signaal heeft geen artikel of prioriteit.
+  if (Array.isArray(d.signalen) && d.signalen.length) {
+    const gepubliceerd = new Set(state.berichten.flatMap(r => (r.samengesteld?.bronnen || []).map(b => b.url)));
+    for (const s of d.signalen) {
+      if (!Array.isArray(s.bronnen) || s.bronnen.length < 2 || s.bronnen.some(b => gepubliceerd.has(b.url))) continue;
+      state.zichtbaar.push({
+        ...s, signaal: true, groepId: s.id, rubriek: "ALG", heeftTijd: true,
+        kop: s.bronnen.map(b => b.titel).join(" · "),
+        bronNaam: "Onbeoordeeld signaal " + s.bronnen.map(b => b.bronNaam).join(" "),
+      });
+    }
+    state.zichtbaar.sort((a, b) => Date.parse(b.tijd) - Date.parse(a.tijd));
+  }
 }
 
 // De laatste drie dagen (vandaag en twee dagen terug) staan standaard in de kolom.
@@ -1001,6 +1014,11 @@ function bronDiagnostiekHtml(bron) {
     "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
   };
   const feiten = [];
+  if (d.samengesteld) {
+    const s = d.samengesteld;
+    feiten.push(["Samengesteld nieuws (96 uur)", s.stukken + " artikelen, " + s.metTekst + " met tekst of inleiding, " +
+      s.inGroep + " in een combinatie, " + (s.wachtend || 0) + " in afwachting"]);
+  }
   if (d.kalender?.paginas) feiten.push(["Kalenderpagina’s gelezen", String(d.kalender.paginas)]);
   if (d.kalender?.geladen) {
     feiten.push(["Kalendermaanden gelezen", d.kalender.geladen.join(", ") || "geen"]);
@@ -1343,6 +1361,18 @@ async function vulAgendaTekst(item, dag) {
 
 // Samengesteld nieuws (scraper/samengesteld.js): een kop en één of twee alinea's, door de AI
 // geschreven uit publicaties van meerdere lokale media, met links naar alle publicaties.
+function publicatieLinks(bronnen) {
+  return bronnen
+    .map((b) => {
+      const d = new Date(b.datum);
+      const wanneer = isNaN(d.getTime())
+        ? ""
+        : ` <span class="wire-bron-tijd">(${escapeHtml(d.toLocaleString("nl-NL", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TIJDZONE }))})</span>`;
+      return `<li><a class="wire-bron-link" href="${escapeHtml(veiligeUrl(b.url))}" target="_blank" rel="noopener">${escapeHtml(b.bronNaam || "bron")}: ${escapeHtml(b.titel || "artikel")} ↗</a>${wanneer}</li>`;
+    })
+    .join("");
+}
+
 function renderSamengesteld(r) {
   const bronnen = Array.isArray(r.samengesteld && r.samengesteld.bronnen) ? r.samengesteld.bronnen : [];
   const delen = [tekstNaarHtml(r.tekst)];
@@ -1350,15 +1380,7 @@ function renderSamengesteld(r) {
     `<p><span class="wire-label ai">AI</span>Samengesteld door AI uit ${bronnen.length} publicaties van lokale media. Controleer de feiten via de bronnen voor gebruik.</p>`
   );
   if (bronnen.length) {
-    const items = bronnen
-      .map((b) => {
-        const d = new Date(b.datum);
-        const wanneer = isNaN(d.getTime())
-          ? ""
-          : ` <span class="wire-bron-tijd">(${escapeHtml(d.toLocaleString("nl-NL", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TIJDZONE }))})</span>`;
-        return `<li><a class="wire-bron-link" href="${escapeHtml(veiligeUrl(b.url))}" target="_blank" rel="noopener">${escapeHtml(b.bronNaam || "bron")}: ${escapeHtml(b.titel || "artikel")} ↗</a>${wanneer}</li>`;
-      })
-      .join("");
+    const items = publicatieLinks(bronnen);
     delen.push(`<p>Gepubliceerd door:</p><ul>${items}</ul>`);
   }
   if (r.versie > 1) {
@@ -1670,6 +1692,14 @@ function renderWireChips(r) {
 }
 
 function renderWireItem(r, kolomCode) {
+  if (r.signaal) {
+    const eerste = r.bronnen[0];
+    return `<details class="wire-item wire-signaal">
+      <summary><span class="wire-label">Onbeoordeeld</span> ${escapeHtml(tijdVan(r.tijd))} · ${escapeHtml(eerste.bronNaam)} · ${escapeHtml(eerste.titel)}</summary>
+      <p>Deze publicaties lijken op elkaar. Of ze over hetzelfde nieuwsfeit gaan, is nog niet gecontroleerd.</p>
+      <ul>${publicatieLinks(r.bronnen)}</ul>
+    </details>`;
+  }
   const dag = dagVan(r.tijd);
   const tijd = r.heeftTijd ? tijdVan(r.tijd) : "–";
   const woorden = r.woorden == null ? "–" : `${r.woorden}${r.afgekapt ? "+" : ""}`;
@@ -1750,7 +1780,7 @@ function renderWireKolom(code, naam) {
 
 function renderWire() {
   const container = document.getElementById("wire-kolommen");
-  if (state.berichten.length === 0) {
+  if (state.zichtbaar.length === 0) {
     container.innerHTML = '<p class="leeg">De nieuwsdienst heeft nog geen berichten. Die verschijnen na de eerstvolgende run van de workflow.</p>';
     document.getElementById("kolom-tabs").innerHTML = "";
     document.getElementById("kolommen-opties").innerHTML = "";
@@ -2306,7 +2336,9 @@ function renderStatusregel() {
       delen.push(`⚠ Stroom ${duurTekst(minuten)} oud: laatste run mislukt of vertraagd`);
     }
     delen.push(`Bijgewerkt ${formatteerDatum(stempel)}`);
-    delen.push(`${state.zichtbaar.length} berichten`);
+    const signalen = state.zichtbaar.filter(r => r.signaal).length;
+    delen.push(`${state.zichtbaar.length - signalen} berichten`);
+    if (signalen) delen.push(signalen === 1 ? "1 onbeoordeeld signaal" : `${signalen} onbeoordeelde signalen`);
   }
   if (state.status) {
     const zonderRubriek = Array.isArray(state.status.bronnenZonderRubriek) ? state.status.bronnenZonderRubriek.length : 0;

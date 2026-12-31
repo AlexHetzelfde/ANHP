@@ -883,3 +883,17 @@ test("officiële gemeenteagenda toont standaard alle hoorzittingen, een explicie
   assert.equal(o.voeg.bepaalNhanpProfiel(bron).agendaFilter, "alles");
   assert.equal(o.voeg.bepaalNhanpProfiel({ ...bron, agendaFilter: "eerste-of-jubileum" }).agendaFilter, "eerste-of-jubileum");
 });
+
+test("een nieuwe signaleringsbron behoudt bij een andere ophaalmethode haar rol en afscherming", async (t) => {
+  const o = omgeving();
+  t.after(() => fs.rmSync(o.dir, { recursive: true, force: true }));
+  const bron = { id: "extra-medium", naam: "Extra medium", categorie: "lokaal", type: "rss", url: "https://voorbeeld.nl/rss" };
+  await o.schrijver.schrijfBron(bron, "zaanstad", { lijst: "signalering", profiel: PROF });
+  await o.schrijver.schrijfBron({ ...bron, url: "https://voorbeeld.nl/feed" }, "zaanstad");
+  const r = o.lees("gemeenten", "zaanstad", "bronnen", "extra-medium.json");
+  assert.ok(o.gemeenten.bronIdsSignaleringsmedia("zaanstad", { zonderBewijs: true }).includes(bron.id));
+  assert.equal(r.scraper.alleenAgenda, true);
+  assert.equal(r.profiel.herkomst, "signaal");
+  assert.equal(r.profiel.herschrijf, false);
+  assert.equal(r.scraper.url, "https://voorbeeld.nl/feed");
+});

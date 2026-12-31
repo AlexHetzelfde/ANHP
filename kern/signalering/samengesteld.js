@@ -27,6 +27,7 @@
 
 "use strict";
 
+const { kalenderdagAmsterdam } = require("../basis/hulpmiddelen");
 const { volledigeGroepen } = require("./groepen");
 const crypto = require("crypto");
 const { tfidfVectoren, cosinus, entiteiten, ENTITEIT_BONUS } = require("./cluster");
@@ -97,73 +98,162 @@ function tijdVan(iso) {
 // 1. Stukken verzamelen
 // ---------------------------------------------------------------------------
 
-/**
- * Alle stukken van de drie media, in één vorm: { bronId, bronNaam, url, titel, tekst, datum }.
- * `tekst` is de inleiding of de tekst die we al hebben; de volledige tekst volgt later,
- * alleen voor kandidaten.
- */
-function verzamelStukken({ ruwe = [], records = [], bewijsItems = [], nu = new Date() }) {
+function publicatieUrl(url) {
+  try {
+    const u = new URL(url);
+    if (!["http:", "https:"].includes(u.protocol)) return null;
+    u.hash = "";
+    for (const naam of [...u.searchParams.keys()]) {
+      if (/^(utm_|fbclid$|gclid$)/i.test(naam)) u.searchParams.delete(naam);
+    }
+    return u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "") + u.search;
+  } catch {
+    return null;
+  }
+}
+
+const spiegels = new Map(gemeenten.spiegelGroepen().flatMap(ids => ids.map(id => [id, ids[0]])));
+const mediumVan = s => spiegels.get(s.bronId) || s.bronId;
+
+function hostVan(s) {
+  return publicatieUrl(s.url)?.split(/[/?]/)[0];
+}
+
+// Een redactie kan na een kopcorrectie ook de URL vervangen. Alleen bij
+// dezelfde publicatietijd en kop (of één ontbrekende letter in een lange kop).
+function zelfdePublicatie(a, b) {
+  if (a.bronId !== b.bronId || tijdVan(a.datum) !== tijdVan(b.datum)) return false;
+  const [kort, lang] = [spatie(a.titel).toLowerCase(), spatie(b.titel).toLowerCase()].sort((x, y) => x.length - y.length);
+  if (kort === lang) return kort.length >= 15;
+  if (kort.length < 35 || lang.length !== kort.length + 1) return false;
+  let i = 0;
+  while (kort[i] === lang[i]) i++;
+  return /[a-z]/.test(lang[i]) && kort.slice(i) === lang.slice(i + 1);
+}
+
+async function vulUitArchief(stukken, leesDag) {
+  if (!leesDag) return 0;
+  let aantal = 0;
+  const dagen = new Map();
+  for (const s of stukken) {
+    if (!MEDIA_UIT_BERICHTEN.has(s.bronId)) continue;
+    const dag = kalenderdagAmsterdam(s.datum);
+    if (!dagen.has(dag)) dagen.set(dag, await leesDag(dag));
+    const item = dagen.get(dag)?.items?.["n:" + s.url];
+    if (item?.bron !== s.bronId) continue;
+    const tekst = spatie(item.tekst);
+    if (tekst.length > s.tekst.length) {
+      s.tekst = tekst.slice(0, MAX_TEKENS_PER_STUK);
+      aantal++;
+    }
+  }
+  return aantal;
+}
+
+function verzamelStukken({ ruwe = [], records = [], bewijsItems = [], nu = new Date(), wachtrij = [] }) {
   const grens = nu.getTime() - ZOEK_TERUG_UREN * UUR_MS;
   const perUrl = new Map();
-  const voeg = (s) => {
+  function voeg(s) {
     const t = tijdVan(s.datum);
-    if (!s.url || !s.titel || t === null || t < grens || t > nu.getTime() + UUR_MS) return;
-    const oud = perUrl.get(s.url);
-    if (!oud || String(s.tekst || "").length > String(oud.tekst || "").length) perUrl.set(s.url, s);
-  };
+    const url = publicatieUrl(s.url);
+    if (!url || !s.titel || t === null || t < grens || t > nu.getTime() + UUR_MS) return;
+    const oud = perUrl.get(url);
+    if (!oud || s.tekst.length > oud.tekst.length) perUrl.set(url, s);
+  }
   for (const b of ruwe) {
     if (!b || !MEDIA_UIT_BERICHTEN.has(b.bronId)) continue;
     voeg({ bronId: b.bronId, bronNaam: MEDIA[b.bronId], url: b.url, titel: spatie(b.titel), tekst: spatie(b.samenvatting), datum: b.gepubliceerdOp });
   }
-  // De Orkaan wordt niet elke run opgehaald: de eerder bewaarde berichten tellen ook mee.
+  // Een nieuwe versie van een artikel is geen tweede publicatie.
+  const oudste = new Map();
   for (const r of records) {
     if (!r || !MEDIA_UIT_BERICHTEN.has(r.bronId)) continue;
-    voeg({ bronId: r.bronId, bronNaam: MEDIA[r.bronId], url: r.url, titel: spatie(r.bronTitel || r.kop), tekst: "", datum: r.tijd });
+    const bekend = oudste.get(r.url);
+    if (!bekend || (r.versie || 1) < (bekend.versie || 1)) oudste.set(r.url, r);
+  }
+  for (const r of oudste.values()) {
+    voeg({ bronId: r.bronId, bronNaam: MEDIA[r.bronId], url: r.url, titel: spatie(r.bronTitel || r.kop), tekst: "", datum: r.publicatie?.tijd || r.tijd });
   }
   for (const i of bewijsItems) {
     if (!i || !MEDIA[i.bron]) continue;
     voeg({ bronId: i.bron, bronNaam: MEDIA[i.bron], url: i.url, titel: spatie(i.titel), tekst: spatie(i.tekst || i.teaser), datum: i.datum });
   }
-  return [...perUrl.values()].sort((a, b) => tijdVan(a.datum) - tijdVan(b.datum));
+  for (const wacht of wachtrij) {
+    for (const s of wacht.bronnen) {
+      if (MEDIA[s.bronId]) voeg({ ...s, bronNaam: MEDIA[s.bronId], tekst: "" });
+    }
+  }
+  const perTijd = new Map();
+  for (const s of perUrl.values()) {
+    const sleutel = s.bronId + "|" + tijdVan(s.datum);
+    if (!perTijd.has(sleutel)) perTijd.set(sleutel, []);
+    const stukken = perTijd.get(sleutel);
+    const i = stukken.findIndex(oud => zelfdePublicatie(oud, s));
+    if (i < 0) stukken.push(s);
+    else if (s.titel.length > stukken[i].titel.length ||
+      (s.titel.length === stukken[i].titel.length && s.tekst.length > stukken[i].tekst.length)) stukken[i] = s;
+  }
+  return [...perTijd.values()].flat().sort((a, b) => tijdVan(a.datum) - tijdVan(b.datum));
 }
 
-// ---------------------------------------------------------------------------
-// 2. Het signaal: groepen van stukken uit verschillende media
-// ---------------------------------------------------------------------------
-
-/**
- * @returns {{ groepen: object[][], paren: number }} groepen van minstens twee verschillende media,
- *   elke groep oplopend op datum, alle stukken binnen 72 uur van elkaar.
- */
-function vindGroepen(stukken, { drempel = SIM_DREMPEL } = {}) {
-  const docs = stukken.map((s) => `${s.titel} ${s.titel} ${s.tekst}`);
-  const vectoren = tfidfVectoren(docs);
-  const ents = stukken.map((s) => entiteiten({ kop: s.titel, tekst: s.tekst }));
+// Beperk de invloed van lange artikelen en vaste voetteksten. Vergelijk ook
+// de koppen apart, zodat een extra intro een goede combinatie niet verdringt.
+function vindGroepen(stukken, { drempel = SIM_DREMPEL, wachtrij = [] } = {}) {
+  const koppen = tfidfVectoren(stukken.map(s => s.titel));
+  const metIntro = tfidfVectoren(stukken.map(s => [s.titel, s.titel, (s.tekst || "").slice(0, 800)].join(" ")));
+  const ents = stukken.map(s => entiteiten({ kop: s.titel, tekst: (s.tekst || "").slice(0, 800) }));
+  const eerder = new Map();
+  for (const w of wachtrij) for (const b of w.bronnen) eerder.set(b.url, { w, titel: b.titel, bronId: b.bronId });
   const matches = [];
+  const perBron = Object.fromEntries(Object.keys(MEDIA).map(id => [id, { stukken: 0, metTekst: 0, inGroep: 0 }]));
+  const telling = { zelfdeMedium: 0, buitenVenster: 0, onderDrempel: 0, bijna: 0, viaIntro: 0 };
+  const bijna = [];
+  const hosts = stukken.map(hostVan);
   for (let i = 0; i < stukken.length; i++) {
+    const a = stukken[i];
+    const bron = perBron[a.bronId];
+    if (bron) {
+      bron.stukken++;
+      if (a.tekst) bron.metTekst++;
+    }
     for (let j = i + 1; j < stukken.length; j++) {
-      const a = stukken[i];
       const b = stukken[j];
-      if (a.bronId === b.bronId) continue; // het gaat om verschillende media
-      if (Math.abs(tijdVan(a.datum) - tijdVan(b.datum)) > VENSTER_UREN * UUR_MS) continue;
-      let sim = cosinus(vectoren[i], vectoren[j]);
-      for (const e of ents[i]) {
-        if (ents[j].has(e)) {
-          sim = Math.min(1, sim + ENTITEIT_BONUS);
-          break;
-        }
+      if (mediumVan(a) === mediumVan(b) || (hosts[i] && hosts[i] === hosts[j])) {
+        telling.zelfdeMedium++;
+        continue;
       }
-      if (sim < drempel) continue;
+      if (Math.abs(tijdVan(a.datum) - tijdVan(b.datum)) > VENSTER_UREN * UUR_MS) {
+        telling.buitenVenster++;
+        continue;
+      }
+      const kop = cosinus(koppen[i], koppen[j]);
+      const intro = cosinus(metIntro[i], metIntro[j]);
+      // Eén gedeeld woord in twee korte koppen mag de rest van de tekst niet overstemmen.
+      const gedeeld = kop > intro && [...koppen[i].v.keys()].filter(w => koppen[j].v.has(w)).length >= 2;
+      let sim = gedeeld ? kop : intro;
+      // Een los geldbedrag of telefoonnummer in de voettekst is te weinig.
+      if (sim >= 0.15 && [...ents[i]].some(e => ents[j].has(e))) sim = Math.min(1, sim + ENTITEIT_BONUS);
+      const x = eerder.get(a.url), y = eerder.get(b.url);
+      if (x && x.w === y?.w && x.bronId === a.bronId && y.bronId === b.bronId && x.titel === a.titel && y.titel === b.titel) sim = Math.max(sim, drempel);
+      if (sim < drempel) {
+        telling.onderDrempel++;
+        if (sim >= drempel - 0.08) {
+          telling.bijna++;
+          bijna.push({ score: +sim.toFixed(3), bronnen: [a.bronId, b.bronId], koppen: [a.titel, b.titel].map(t => t.slice(0, 120)) });
+        }
+        continue;
+      }
+      if (kop < drempel && intro >= drempel) telling.viaIntro++;
       matches.push({ i, j, sim });
     }
   }
   const groepen = [];
   for (const indices of volledigeGroepen(stukken.length, matches)) {
-    const leden = indices.map(i => stukken[i]);
-    // Elk paar heeft al een ander medium en ligt binnen de tijdgrens.
-    groepen.push(leden.sort((a, b) => tijdVan(a.datum) - tijdVan(b.datum)).slice(0, MAX_STUKKEN));
+    const groep = indices.map(i => stukken[i]).sort((a, b) => tijdVan(a.datum) - tijdVan(b.datum)).slice(0, MAX_STUKKEN);
+    for (const b of groep) if (perBron[b.bronId]) perBron[b.bronId].inGroep++;
+    groepen.push(groep);
   }
-  return { groepen, paren: matches.length };
+  return { groepen, paren: matches.length, telling, perBron, bijna: bijna.sort((a,b) => b.score - a.score).slice(0, 8) };
 }
 
 function handtekening(groep) {
@@ -312,7 +402,7 @@ function bronnenVan(groep) {
 }
 
 function aantalMedia(groep) {
-  return new Set(groep.map((s) => s.bronId)).size;
+  return new Set(groep.map(mediumVan)).size;
 }
 
 /**
@@ -323,7 +413,9 @@ function aantalMedia(groep) {
  * @param {object}   o.staat           uit data/samengesteld.json
  * @param {Date}     o.nu
  * @param {Function} [o.vraagAI]       async (prompt) => { data, model, verzoeken } ; gooit bij een fout
- *                                      (met status 429 bij quotum). Zonder: alleen kandidaten loggen.
+ *                                      (met status 429 bij quotum). Zonder AI blijven kandidaten in de wachtrij.
+ * @param {Function} [o.leesArchiefDag] lokale teksten per Amsterdamse kalenderdag
+ * @param {Function} [o.wachtTot]      eerstvolgende beschikbaarheid van een zwaar model
  * @param {Function} [o.haalTekst]     async (stuk) => volledige tekst
  * @param {number}   [o.maxAI]
  * @param {Function} [o.kiesTag]       (kop, tekst) => tag
@@ -342,16 +434,28 @@ async function draaiSamengesteld(o) {
     staat.fouten = [...(Array.isArray(staat.fouten) ? staat.fouten : []), fout].slice(-30);
   }
 
-  const stukken = verzamelStukken({ ruwe: o.ruwe, records: o.records, bewijsItems: o.bewijsItems, nu });
+  const wachtrij = Array.isArray(staat.wachtrij) ? staat.wachtrij.filter(w => Array.isArray(w?.bronnen)) : [];
+  const stukken = verzamelStukken({ ruwe: o.ruwe, records: o.records, bewijsItems: o.bewijsItems, nu, wachtrij });
+  stats.uitArchief = await vulUitArchief(stukken, o.leesArchiefDag);
   stats.stukken = stukken.length;
-  const { groepen } = vindGroepen(stukken);
+  const { groepen, paren, telling, perBron, bijna } = vindGroepen(stukken, { wachtrij });
+  stats.selectie = { paren, ...telling, deelOverlap: 0 };
+  staat.selectie = { perBron, bijna, deelOverlap: [] };
   stats.groepen = groepen.length;
 
   // Welke groepen moeten naar de AI? Nieuwste eerst.
   const teDoen = [];
   for (const groep of groepen.sort((a, b) => tijdVan(b[b.length - 1].datum) - tijdVan(a[a.length - 1].datum))) {
-    const urls = new Set(groep.map((s) => s.url));
-    const bestaand = Object.values(staat.items).find((it) => it.bronnen.some((b) => urls.has(b.url)));
+    const urls = new Set(groep.map(s => publicatieUrl(s.url)));
+    const overlapt = b => urls.has(publicatieUrl(b.url)) || groep.some(s => zelfdePublicatie(s, b));
+    const eerdere = Object.values(staat.items).filter(it => it.bronnen.some(overlapt));
+    const bestaand = eerdere[0];
+    if (eerdere.length > 1 || (bestaand && !bestaand.bronnen.every(overlapt))) {
+      // Een nieuwe combinatie mag geen bestaande bron wissen of twee verhalen verbinden.
+      stats.selectie.deelOverlap++;
+      staat.selectie.deelOverlap.push({ ids: eerdere.map(it => it.id), bronnen: bronnenVan(groep) });
+      continue;
+    }
     if (bestaand) {
       const bekend = new Set(bestaand.bronnen.map((b) => b.bronId));
       const nieuweMedia = groep.some((s) => !bekend.has(s.bronId));
@@ -366,26 +470,36 @@ async function draaiSamengesteld(o) {
       stats.afgewezenEerder++;
       continue;
     }
-    teDoen.push({ groep, bestaand, sleutel });
+    const vorig = wachtrij.find(w => aantalMedia(w.bronnen.filter(overlapt)) >= 2);
+    const wacht = {
+      id: bestaand?.id || "s-" + korteId(groep[0].url),
+      sinds: vorig?.sinds || nu.toISOString(),
+      laatstGeprobeerd: vorig?.laatstGeprobeerd || null,
+      pogingen: vorig?.pogingen || 0,
+      reden: typeof o.vraagAI === "function" ? "limiet" : "geen-ai",
+      update: Boolean(bestaand),
+      bronnen: bronnenVan(groep),
+    };
+    teDoen.push({ groep, bestaand, sleutel, wacht });
+    kandidaten.push({ id: wacht.id, media: groep.map(s => s.bronNaam), koppen: groep.map(s => s.titel), update: wacht.update });
   }
 
-  for (const k of teDoen) {
-    kandidaten.push({ id: k.bestaand ? k.bestaand.id : `s-${korteId(k.groep[0].url)}`, media: [...new Set(k.groep.map((s) => s.bronNaam))], koppen: k.groep.map((s) => s.titel), update: Boolean(k.bestaand) });
-  }
-
-  if (typeof o.vraagAI !== "function") {
-    stats.geenAI = teDoen.length;
-    return { staat, stats, kandidaten };
-  }
-
-  let gedaan = 0;
-  for (const k of teDoen) {
-    if (gedaan >= maxAI) {
-      stats.uitgesteld = teDoen.length - gedaan;
-      break;
-    }
-    gedaan++;
+  // Onbehandelde groepen eerst. Een herhaaldelijke fout mag de rest niet blokkeren.
+  teDoen.sort((a, b) => (tijdVan(a.wacht.laatstGeprobeerd) || 0) - (tijdVan(b.wacht.laatstGeprobeerd) || 0)
+    || tijdVan(a.wacht.sinds) - tijdVan(b.wacht.sinds));
+  if (typeof o.vraagAI !== "function") stats.geenAI = teDoen.length;
+  // Begrens ook het ophalen van detailpagina's bij onbereikbare bronnen.
+  for (const k of teDoen.slice(0, maxAI)) {
+    if (stats.geenAI) break;
+    k.wacht.laatstGeprobeerd = nu.toISOString();
+    k.wacht.pogingen++;
     const groep = await vulTeksten(k.groep, haalTekst);
+    if (groep.some(s => !s.tekst)) {
+      k.wacht.reden = "brontekst-ontbreekt";
+      bewaarFout(k, k.wacht.reden);
+      continue;
+    }
+    k.wacht.reden = "ai-fout";
     const bronTekst = groep.map((s) => `${s.titel}\n${s.tekst}`).join("\n\n");
     let antwoord;
     try {
@@ -394,7 +508,7 @@ async function draaiSamengesteld(o) {
     } catch (fout) {
       bewaarFout(k, fout?.status === 429 ? "quotum" : "aanroep-mislukt", fout?.status);
       if (fout && fout.status === 429) {
-        stats.uitgesteld = teDoen.length - gedaan + 1;
+        k.wacht.reden = "quotum";
         stats.quotum = true;
         break; // het quotum is op; de volgende run probeert het weer
       }
@@ -410,6 +524,7 @@ async function draaiSamengesteld(o) {
     }
     if (!u.zelfdeNieuwsfeit || !u.publiceren) {
       staat.afgewezen[k.sleutel] = { op: nu.toISOString(), permanent: true, reden: spatie(u && u.reden).slice(0, 200) || "ai-nee", koppen: groep.map((s) => s.titel) };
+      k.klaar = true;
       stats.aiNee++;
       continue;
     }
@@ -417,9 +532,12 @@ async function draaiSamengesteld(o) {
     if (!controle.ok) {
       const vorige = staat.afgewezen[k.sleutel];
       staat.afgewezen[k.sleutel] = { op: nu.toISOString(), pogingen: ((vorige && vorige.pogingen) || 0) + 1, reden: controle.reden, koppen: groep.map((s) => s.titel) };
+      k.klaar = staat.afgewezen[k.sleutel].pogingen >= MAX_POGINGEN_CONTROLE;
+      k.wacht.reden = "controle";
       stats.afgekeurd++;
       continue;
     }
+    k.klaar = true;
     delete staat.afgewezen[k.sleutel];
 
     const tekst = controle.alineas.join("\n\n");
@@ -453,6 +571,7 @@ async function draaiSamengesteld(o) {
         bronnen: bronnenVan(groep),
         eerste,
         laatste,
+        gesignaleerdOp: k.wacht.sinds,
         aangemaaktOp: nu.toISOString(),
         bijgewerktOp: nu.toISOString(),
         model: antwoord.modelVersie || antwoord.model || null,
@@ -460,6 +579,22 @@ async function draaiSamengesteld(o) {
       stats.nieuw++;
     }
   }
+
+  const wachtTot = o.wachtTot?.();
+  staat.wachtrij = teDoen.filter(k => !k.klaar).map(k => k.wacht);
+  stats.wachtend = staat.wachtrij.length;
+  for (const w of staat.wachtrij) {
+    if ((stats.quotum || wachtTot) && ["limiet", "geen-ai", "quotum"].includes(w.reden)) {
+      w.reden = "quotum";
+      if (wachtTot) w.hervatOp = wachtTot;
+    }
+    for (const b of w.bronnen) {
+      const bron = perBron[b.bronId];
+      bron.wachtend = (bron.wachtend || 0) + 1;
+    }
+  }
+  stats.uitgesteld = stats.wachtend - stats.geenAI;
+  if (stats.wachtend) stats.oudsteSinds = staat.wachtrij.map(w => w.sinds).sort()[0];
 
   // Opruimen.
   for (const [id, it] of Object.entries(staat.items)) {
@@ -516,6 +651,20 @@ function maakRecord(it, { standaardTag = "ALG" } = {}) {
   };
 }
 
+// Losse verwijzingen, nooit een nieuwsrecord of invoer voor prioriteit en alerts.
+function maakSignalen(staat, nu = new Date()) {
+  const uit = [];
+  for (const w of staat.wachtrij || []) {
+    if (w.update || !Array.isArray(w.bronnen) || tijdVan(w.sinds) === null) continue;
+    const stukken = verzamelStukken({ wachtrij: [w], nu });
+    if (stukken.length < 2 || aantalMedia(stukken) !== stukken.length || new Set(stukken.map(hostVan)).size !== stukken.length) continue;
+    if (tijdVan(stukken.at(-1).datum) - tijdVan(stukken[0].datum) > VENSTER_UREN * UUR_MS) continue;
+    uit.push({ id: "wacht-" + w.id, tijd: w.sinds, bronnen: bronnenVan(stukken),
+      ...(gemeenten.STANDAARD_GEMEENTE !== "regio" ? { gemeenten: [gemeenten.STANDAARD_GEMEENTE] } : {}) });
+  }
+  return uit;
+}
+
 function maakRecords(staat, opties = {}) {
   return Object.values(object(staat && staat.items))
     .filter((it) => it && it.kop && it.tekst && Array.isArray(it.bronnen) && it.bronnen.length)
@@ -536,4 +685,5 @@ module.exports = {
   draaiSamengesteld,
   maakRecord,
   maakRecords,
+  maakSignalen,
 };

@@ -363,3 +363,106 @@ test("ouder origineel wordt samen met synthese getoond na bevestiging, geen verl
   assert.deepEqual(r.map(x=>x.clusterId), ["a","a"]);
   assert.deepEqual(await koppelSamengesteld([a,b], [b], opties), r);
 });
+
+test("Evean blijft apart van de supermaan en drugs, ook tijdens de wachttijd", async () => {
+  const bewijsItems = [
+    stuk("zaanstad-nieuws", "https://zaanstad.nieuws.nl/evean", "Evean krijgt geld terug van sjoemelende medewerkster", "", 1),
+    stuk("regiozaanstad", "https://regiozaanstad.nl/evean", "Evean krijgt 4.778 euro terug na onjuiste urenregistratie", "", 0),
+    stuk("zaanstad-nieuws", "https://zaanstad.nieuws.nl/maan", "Supermaan verscholen achter bewolking", "", 1),
+    stuk("regiozaanstad", "https://regiozaanstad.nl/drugs", "Kapper dicht door drugs", "", 2),
+  ];
+  const hervatOp = uurTerug(-18);
+  const r = await s.draaiSamengesteld({ nu, bewijsItems, wachtTot: () => hervatOp });
+  const [w] = r.staat.wachtrij;
+  assert.equal(w.reden, "quotum");
+  assert.equal(w.hervatOp, hervatOp);
+  const signalen = s.maakSignalen(r.staat, nu);
+  assert.equal(signalen.length, 1);
+  assert.deepEqual(signalen[0].bronnen.map(b => b.url), bewijsItems.slice(0, 2).map(b => b.url));
+  assert.equal(signalen[0].tijd, nu.toISOString());
+  assert.equal(s.maakRecords(r.staat).length, 0);
+  assert.equal(r.staat.selectie.perBron.regiozaanstad.inGroep, 1);
+  const later = await s.draaiSamengesteld({ nu: new Date(hervatOp), staat: r.staat, haalTekst: async () => "", vraagAI: ai(goedAntwoord) });
+  assert.equal(later.stats.aiGevraagd, 0);
+  assert.equal(later.staat.wachtrij[0].reden, "brontekst-ontbreekt");
+  assert.equal(later.staat.wachtrij[0].sinds, nu.toISOString());
+  const verlopen = await s.draaiSamengesteld({ nu: new Date(uurTerug(-97)), staat: later.staat });
+  assert.deepEqual(verlopen.staat.wachtrij, []);
+});
+
+test("quotumfout bewaart alleen verwijzingen, de volgende run vervangt het signaal door één bericht", async () => {
+  const eerste = await s.draaiSamengesteld({ ...nul(), vraagAI: async () => { throw Object.assign(new Error(), { status: 429 }); } });
+  assert.equal(eerste.staat.wachtrij[0].reden, "quotum");
+  assert.ok(!JSON.stringify(eerste.staat.wachtrij).includes(BRAND));
+  const later = new Date(uurTerug(-2));
+  const tweede = await s.draaiSamengesteld({ nu: later, staat: eerste.staat, haalTekst: async () => BRAND, vraagAI: ai(goedAntwoord) });
+  assert.deepEqual(s.maakSignalen(tweede.staat, later), []);
+  assert.equal(s.maakRecords(tweede.staat).length, 1);
+  assert.equal(Object.values(tweede.staat.items)[0].gesignaleerdOp, nu.toISOString());
+  assert.equal(s.maakRecords(tweede.staat)[0].tijd, later.toISOString());
+});
+
+test("dezelfde website, een volgparameter of een latere versie zijn geen extra medium", () => {
+  const alias = { ...zn(), url: rodi().url.replace("www.", "") + "/?utm_source=feed#kop" };
+  const stukken = s.verzamelStukken({ bewijsItems: [rodi(), alias], nu });
+  assert.equal(stukken.length, 1);
+  assert.equal(s.vindGroepen([stukken[0], { ...stukken[0], bronId: "ander", url: "https://rodi.nl/ander" }]).groepen.length, 0);
+  const oud = { bronId: "DeOrkaan", url: orkaanRuw().url, kop: "Brand", tijd: uurTerug(99) };
+  assert.deepEqual(s.verzamelStukken({ records: [{ ...oud, versie: 2, tijd: uurTerug(1) }, oud], nu }), []);
+});
+
+test("bij afwijkende koppen kan de gearchiveerde intro het verschil maken, uitsluitend bij de juiste bron", async () => {
+  const record = { bronId: "DeOrkaan", url: orkaanRuw().url, kop: "Zwarte wolken boven industrieterrein", tijd: uurTerug(1) };
+  const lees = bron => async dag => {
+    assert.equal(dag, "2026-11-23");
+    return { items: { ["n:" + record.url]: { bron, tekst: BRAND } } };
+  };
+  const invoer = { nu, records: [record], bewijsItems: [rodi()] };
+  assert.equal((await s.draaiSamengesteld({ ...invoer, leesArchiefDag: lees("ander") })).stats.groepen, 0);
+  const r = await s.draaiSamengesteld({ ...invoer, leesArchiefDag: lees("DeOrkaan") });
+  assert.equal(r.stats.uitArchief, 1);
+  assert.equal(r.stats.selectie.viaIntro, 1);
+  assert.equal(r.stats.wachtend, 1);
+});
+
+test("gedeeltelijke overlap vervangt geen eerder gepubliceerde bronnen", async () => {
+  const eerste = await s.draaiSamengesteld({ ...nul(), vraagAI: ai(goedAntwoord) });
+  const r = await s.draaiSamengesteld({ ...nul(), ruwe: [], staat: eerste.staat, vraagAI: ai(goedAntwoord) });
+  assert.equal(r.stats.selectie.deelOverlap, 1);
+  assert.equal(r.stats.aiGevraagd, 0);
+  assert.equal(s.maakRecords(r.staat)[0].samengesteld.bronnen.length, 3);
+});
+
+test("de nieuwsdienst toont onbeoordeelde verwijzingen uitsluitend in modus aan, buiten de records", async () => {
+  for (const modus of ["aan", "schaduw", "uit"]) {
+    fs.rmSync(map, { recursive: true, force: true }); fs.mkdirSync(map);
+    await z.draai({
+      nu, apiKey: null, env: { NHANP_SAMENGESTELD_MODUS: modus }, scrape: async () => [ruweBrand()], haalTekst: async () => {},
+      samengesteld: { bewijsItems: [rodi(), zn()] },
+    });
+    const data = leesData(map, "berichten.json");
+    assert.equal(data.signalen?.length || 0, modus === "aan" ? 1 : 0);
+    assert.ok(!data.berichten.some(r => r.signaal || r.samengesteld));
+  }
+});
+
+test("een gewijzigde URL bij een kopcorrectie levert geen tweede publicatie op", () => {
+  const origineel = { ...zn(), titel: "Kamerverhuur Wormerveer gaat door ondanks uitspaak RvS" };
+  const correctie = { ...origineel, titel: origineel.titel.replace("uitspaak", "uitspraak"), url: origineel.url + "-nieuw" };
+  const kapper = { ...orkaanRuw(), titel: "Kapper dicht door drugs" };
+  const stukken = s.verzamelStukken({ nu, bewijsItems: [origineel, correctie], ruwe: [kapper, { ...kapper, url: kapper.url + "nieuw" }] });
+  assert.equal(stukken.length, 2);
+  assert.equal(stukken[0].titel, correctie.titel);
+  assert.equal(stukken[0].url, correctie.url);
+});
+
+test("een eerdere storing blokkeert de volgende onbehandelde groep niet bij één verzoek per run", async () => {
+  const bewijsItems = [rodi(), zn(), anders(1), { ...anders(1), bron: "zaanstad-nieuws", url: "https://zaanstad.nieuws.nl/zwembad" }];
+  const opties = { nu, bewijsItems, maxAI: 1, haalTekst: async () => "" };
+  const eerste = await s.draaiSamengesteld({ ...opties, vraagAI: async () => { throw new Error("storing"); } });
+  assert.equal(eerste.stats.wachtend, 2);
+  const tweede = await s.draaiSamengesteld({ ...opties, staat: eerste.staat, vraagAI: ai(goedAntwoord) });
+  assert.equal(tweede.stats.nieuw, 1);
+  assert.equal(tweede.stats.wachtend, 1);
+  assert.equal(tweede.staat.wachtrij[0].pogingen, 1);
+});

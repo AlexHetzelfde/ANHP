@@ -79,7 +79,7 @@ function valideerRecord(record, bestandsnaam) {
 
 /** De bron zoals de rest van NH-ANP hem kent: { id, ...scraper }, zonder toelichting. */
 function scraperVan(record) {
-  return { id: record.id, ...schoon(record.scraper) };
+  return { id: record.id, ...schoon(record.scraper), ...(record.lijst === "signalering" ? { alleenAgenda: true } : {}) };
 }
 
 /**
