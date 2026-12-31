@@ -16,6 +16,7 @@
 //    officielebekendmakingen stil worden toegevoegd terwijl de AI alleen
 //    een nietszeggende code te zien krijgt.
 
+const { normaliseerUrl } = require("../basis/publicatie-url");
 const { verbindingsfout, omschrijving } = require("../basis/verbinding");
 const { foutLabel, beschrijfFouten } = require("../basis/ophaalfout");
 const { scraperVoorType } = require("../scrapers/scraper-register");
@@ -65,20 +66,6 @@ const PADKANDIDATEN_MIN_AANTAL = 20;
 const PADKANDIDATEN_MAX_DEKKING = 0.5;
 
 const GENERIEKE_LINKTEKST = /^(lees\s+(meer|verder)|meer(\s+lezen|\s+info)?|read\s+more|klik\s+hier|bekijk|details?|»|›|>)$/i;
-
-function normaliseerUrl(url, basis) {
-  try {
-    const u = new URL(url, basis);
-    if (!["http:", "https:"].includes(u.protocol)) return null;
-    for (const sleutel of [...u.searchParams.keys()]) {
-      if (/^(utm_|fbclid$|gclid$)/i.test(sleutel)) u.searchParams.delete(sleutel);
-    }
-    const pad = u.pathname.replace(/\/+$/, "") || "/";
-    return `${u.hostname.toLowerCase().replace(/^www\./, "")}${pad}${u.search}`;
-  } catch {
-    return null;
-  }
-}
 
 function registreerbaarDomein(url) {
   try {
@@ -176,6 +163,7 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
     codes.push("geen-berichten");
     return { geslaagd: false, twijfel: false, rustig: false, aantal, redenen, waarschuwingen, codes, dekking: null, ontbrekend: [], geldig, statistieken };
   }
+  if (dubbel) waarschuwingen.push(`${dubbel} dubbele verwijzing(en) tellen slechts één keer mee in de brontest en de verwerking.`);
   if (zonderTitel + zonderLink > 0) {
     waarschuwingen.push(`${zonderTitel + zonderLink} van ${statistieken.ruw} items overgeslagen (geen echte titel of geen geldige link).`);
   }

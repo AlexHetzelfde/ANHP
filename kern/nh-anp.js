@@ -114,6 +114,7 @@ const besluitenlijstModule = require("./functies/besluitenlijst");
 const verslagModule = require("./functies/verslag");
 const agendaSignalering = require("./functies/agenda-signalering");
 const agendaAI = require("./ai/agenda-ai");
+const { nieuwsSleutel } = require("./basis/publicatie-url");
 const tekstarchief = require("./verwerking/tekstarchief");
 const { oudeNamen } = require("./basis/oude-namen");
 
@@ -1046,8 +1047,9 @@ async function draaiBinnenRun(deps) {
   }
   const laatstePerUrl = new Map();
   for (const r of bestaand) {
-    const v = laatstePerUrl.get(r.url);
-    if (!v || (r.versie || 1) > (v.versie || 1)) laatstePerUrl.set(r.url, r);
+    const sleutel = nieuwsSleutel(r.url);
+    const v = laatstePerUrl.get(sleutel);
+    if (!v || (r.versie || 1) > (v.versie || 1)) laatstePerUrl.set(sleutel, r);
   }
 
   const binnen = (b) => {
@@ -1065,7 +1067,7 @@ async function draaiBinnenRun(deps) {
 
   const teTekst = [];
   for (const b of nieuwsRuw) {
-    const vorige = laatstePerUrl.get(b.url);
+    const vorige = laatstePerUrl.get(nieuwsSleutel(b.url));
     if (!vorige) {
       teTekst.push(b);
       continue;
@@ -1289,6 +1291,7 @@ async function draaiBinnenRun(deps) {
 
   logFase("NH-ANP 6 — Dubbel nieuws");
   let resterendeClusters = inst.clusterCap;
+  const leesClusterDag = dag => tekstarchief.leesDag(path.join(gedeeld.DATA_MAP, "teksten"), dag);
   let clusterResultaat = {
     clusterVan: new Map(),
     clusters: new Map(),
@@ -1318,6 +1321,7 @@ async function draaiBinnenRun(deps) {
       clusterResultaat = await bouwClusters(records.filter(nieuwsRecord), {
         nu,
         beslissingen: status.clusterBeslissingen,
+        leesArchiefDag: leesClusterDag,
         vraagAI,
         maxAI: vraagAI ? clusterRuimte * ZELFDE_PER_VERZOEK : 0,
       });
@@ -1938,7 +1942,9 @@ async function draaiBinnenRun(deps) {
 
   if (samenRecords.length) {
     try {
+      const stats = {};
       records = await koppelSamengesteld(records, samenRecords, {
+        stats, leesArchiefDag: leesClusterDag,
         nu, beslissingen: status.clusterBeslissingen,
         maxAI: resterendeClusters * ZELFDE_PER_VERZOEK,
         vraagAI: apiKey && !wachtLicht() ? async paren => {
@@ -1948,6 +1954,12 @@ async function draaiBinnenRun(deps) {
           return uit;
         } : null,
       });
+      samenvatting.cluster.koppeling = stats;
+      runLog.zet("samengesteld", "koppeling", stats);
+      for (const [id, bron] of Object.entries(status.bronnen)) {
+        if (bron.diagnostiek) delete bron.diagnostiek.koppeling;
+        if (stats.perBron[id]) (bron.diagnostiek ||= {}).koppeling = stats.perBron[id];
+      }
     } catch {
       runLog.tel("samengesteld", "koppelingMislukt");
     }

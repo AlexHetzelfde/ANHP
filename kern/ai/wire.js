@@ -37,6 +37,7 @@
 //    die binnen het nieuwsvenster van de run vallen (circa twee dagen).
 
 const crypto = require("crypto");
+const { nieuwsSleutel } = require("../basis/publicatie-url");
 const { TZ, kalenderdagAmsterdam, vandaagAmsterdam, dagVerschil } = require("../basis/hulpmiddelen");
 const { profielVoor, RUBRIEKEN } = require("../basis/rubrieken");
 const gemeenten = require("../basis/gemeenten");
@@ -807,7 +808,7 @@ function kiesTag({ kop, tekst = "", aiTag = null, standaard = ONBEKEND }) {
 }
 
 function maakBerichtRecord(b, profiel, versie, tekst, nu, opties = {}) {
-  const groepId = korteId(b.url);
+  const groepId = opties.groepId || korteId(b.url);
   const isUpdate = versie > 1;
   const tag = kiesTag({ kop: b.titel, tekst, standaard: profiel.rubriek });
   const record = {
@@ -848,6 +849,7 @@ function maakBerichtRecord(b, profiel, versie, tekst, nu, opties = {}) {
   // geen checklist, termijnen of agendapunten uit patronen: de tekst is een
   // motie, geen bekendmaking.
   if (b.stemming) record.stemming = b.stemming;
+  if (b.itemId && /\/(?:Reports\/(?:Item|Document)|Document\/View)\//i.test(b.url)) record.ibabsItemId = b.itemId;
   if (b.aanbesteding) record.aanbesteding = b.aanbesteding; // TED/TenderNed (scrapers/ted.js, tenderned.js)
   if (b.vraag) record.vraag = b.vraag; // schriftelijke vragen (scrapers/schriftelijke-vragen.js): status gesteld of beantwoord
   if (b.camera) record.camera = b.camera; // cameratoezicht (scrapers/camera.js); de reeks staat in data/camera/reeksen.json
@@ -947,8 +949,9 @@ function wilOpnieuw(vorige, invoer) {
 function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = new Date() }) {
   const laatste = new Map();
   for (const r of bestaand) {
-    const v = laatste.get(r.url);
-    if (!v || r.versie > v.versie) laatste.set(r.url, r);
+    const sleutel = nieuwsSleutel(r.url);
+    const v = laatste.get(sleutel);
+    if (!v || r.versie > v.versie) laatste.set(sleutel, r);
   }
 
   const nieuwe = [];
@@ -957,15 +960,16 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
   const gezien = new Set();
 
   for (const b of vensterBerichten) {
-    if (!b.url || gezien.has(b.url)) continue;
-    gezien.add(b.url);
+    const sleutel = nieuwsSleutel(b.url);
+    if (!sleutel || gezien.has(sleutel)) continue;
+    gezien.add(sleutel);
 
     const profiel = profielVoor(b.bronId);
     const volledig = opschonen(b.samenvatting);
     // Alles in het bericht zelf (versies, woordental, kop-, tag- en checklistverzoek) werkt
     // met de tekst op AI_TEKST_MAX_TEKENS, zoals altijd; alleen de agenda-stap ziet de rest.
     const tekst = kapAf(volledig, AI_TEKST_MAX_TEKENS);
-    let vorige = laatste.get(b.url);
+    let vorige = laatste.get(sleutel);
     if (vorige?.detailHerstel) {
       // De eerste tekst was alleen een inleiding. Een aangevulde tekst onder
       // dezelfde kop is geen redactionele update en behoudt id en publicatietijd.
@@ -973,7 +977,7 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
       if (!b.detailUitgesteld) delete vorige.detailHerstel;
       if (b.tekstBron === "artikel" && b.bronId === vorige.bronId &&
           opschonen(b.titel) === opschonen(vorige.bronTitel) && tekst.length > vorige.bronLengte) {
-        const record = maakBerichtRecord(b, profiel, vorige.versie, tekst, nu);
+        const record = maakBerichtRecord(b, profiel, vorige.versie, tekst, nu, { groepId: vorige.groepId });
         record.tijd = vorige.tijd;
         record.eerstGezienOp = vorige.eerstGezienOp;
         nieuwe.push({ record, invoer: maakInvoer(record, b, profiel, tekst), agenda: maakAgendaInvoer(record, b, volledig) });
@@ -1005,7 +1009,7 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
       stats.nieuw++;
     }
 
-    const record = maakBerichtRecord(b, profiel, versie, tekst, nu);
+    const record = maakBerichtRecord(b, profiel, versie, tekst, nu, { groepId: vorige?.groepId });
     if (!vorige && (b.detailVerbindingMislukt || b.detailUitgesteld)) record.detailHerstel = true;
     const archief = ["rechtspraak-noord-holland", "raad-van-state"].includes(b.bronId)
       ? {
@@ -1026,11 +1030,12 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
   if (bestaand.length === 0) {
     const vandaag = vandaagAmsterdam();
     for (const item of feedItems) {
-      if (!item.url || gezien.has(item.url) || item.soort === "agenda") continue;
+      const sleutel = nieuwsSleutel(item.url);
+      if (!sleutel || gezien.has(sleutel) || item.soort === "agenda") continue;
       const leeftijd = dagVerschil(kalenderdagAmsterdam(item.gepubliceerdOp), vandaag);
       // 0 en 1 dag oud valt al in het venster van de run zelf.
       if (leeftijd === null || leeftijd < 2 || leeftijd > SEED_MAX_DAGEN) continue;
-      gezien.add(item.url);
+      gezien.add(sleutel);
       const profiel = profielVoor(item.bronId);
       const tekst = opschonen(item.samenvatting);
       nieuwe.push({
@@ -1290,12 +1295,21 @@ const IBABS_KAAL_MAX_WOORDEN = 15;
 
 function zonderKaleIbabsDubbels(lijst) {
   const sleutel = (r) => `${r.bronId}|${String(r.bronTitel || r.kop || "").trim().toLowerCase()}|${r.tijd}`;
-  const metDocument = new Set(
-    lijst.filter((r) => /\/(Document\/View|Reports\/Document)\//i.test(r.url || "")).map(sleutel)
-  );
-  return lijst.filter(
-    (r) => !(/\/Reports\/Item\//i.test(r.url || "") && (Number(r.woorden) || 0) < IBABS_KAAL_MAX_WOORDEN && metDocument.has(sleutel(r)))
-  );
+  const documenten = new Map();
+  for (const r of lijst) {
+    if (!/\/(Document\/View|Reports\/Document)\//i.test(r.url || "")) continue;
+    const k = sleutel(r);
+    if (!documenten.has(k)) documenten.set(k, new Map());
+    documenten.get(k).set(r.url, r);
+  }
+  return lijst.filter(r => {
+    const item = r.url?.match(/\/Reports\/Item\/([^?#/]+)/i);
+    if (!item || (Number(r.woorden) || 0) >= IBABS_KAAL_MAX_WOORDEN) return true;
+    const docs = documenten.get(sleutel(r));
+    if (docs?.size !== 1) return true;
+    const [doc] = docs.values();
+    return Boolean(doc.ibabsItemId && doc.ibabsItemId !== (r.ibabsItemId || item[1]));
+  });
 }
 
 function voegBerichtenSamen(bestaand, nieuwe, nu = new Date()) {

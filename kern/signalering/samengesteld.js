@@ -27,6 +27,7 @@
 
 "use strict";
 
+const { normaliseerUrl: publicatieUrl } = require("../basis/publicatie-url");
 const { kalenderdagAmsterdam } = require("../basis/hulpmiddelen");
 const { volledigeGroepen } = require("./groepen");
 const crypto = require("crypto");
@@ -97,20 +98,6 @@ function tijdVan(iso) {
 // ---------------------------------------------------------------------------
 // 1. Stukken verzamelen
 // ---------------------------------------------------------------------------
-
-function publicatieUrl(url) {
-  try {
-    const u = new URL(url);
-    if (!["http:", "https:"].includes(u.protocol)) return null;
-    u.hash = "";
-    for (const naam of [...u.searchParams.keys()]) {
-      if (/^(utm_|fbclid$|gclid$)/i.test(naam)) u.searchParams.delete(naam);
-    }
-    return u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "") + u.search;
-  } catch {
-    return null;
-  }
-}
 
 const spiegels = new Map(gemeenten.spiegelGroepen().flatMap(ids => ids.map(id => [id, ids[0]])));
 const mediumVan = s => spiegels.get(s.bronId) || s.bronId;

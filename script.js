@@ -503,6 +503,42 @@ function kiesPrimair(leden) {
   })[0];
 }
 
+// Alternatieve verwijzingen van één raadsbron blijven via de pop-up leesbaar.
+// Bundel alleen bij een eenduidig besluit of een bijbehorende documentpagina.
+function bundelRaadsstukken(lijst) {
+  const moties = new Map();
+  const documenten = new Map();
+  const varianten = new Map();
+  const verborgen = new Set();
+  const sleutel = r => JSON.stringify([r.bronId, r.bronTitel || r.kop, r.tijd]);
+  function koppel(hoofd, ander) {
+    if (ander.rood || ander.alert || ander.ookGemeld) return;
+    if (!varianten.has(hoofd)) varianten.set(hoofd, []);
+    varianten.get(hoofd).push(ander.id);
+    verborgen.add(ander);
+  }
+  for (const r of lijst) {
+    const s = r.stemming;
+    if (s?.code && s.vergaderdatum && s.uitslag && r.bronId) {
+      const k = JSON.stringify([r.bronId, s.vergaderdatum, s.code, s.uitslag, s.voorPct, s.tegenPct, r.kop]);
+      if (moties.has(k)) koppel(moties.get(k), r);
+      else moties.set(k, r);
+    } else if (/\/(Document\/View|Reports\/Document)\//i.test(r.url || "")) {
+      const k = sleutel(r);
+      documenten.set(k, documenten.has(k) ? null : r);
+    }
+  }
+  for (const r of lijst) {
+    if (r.stemming || !r.bronId || !r.tijd) continue;
+    const item = r.url?.match(/\/Reports\/Item\/([^?#/]+)/i);
+    if (!item) continue;
+    const doc = documenten.get(sleutel(r));
+    if (!doc || !(doc.woorden > (r.woorden || 0))) continue;
+    if (doc.ibabsItemId ? doc.ibabsItemId === (r.ibabsItemId || item[1]) : r.woorden <= 20) koppel(doc, r);
+  }
+  return lijst.filter(r => !verborgen.has(r)).map(r => varianten.has(r) ? { ...r, bronvarianten: varianten.get(r) } : r);
+}
+
 // Zet de berichten in de state en voegt dubbel nieuws samen: per cluster blijft
 // het bericht van de beste bron over, met een lijst "ook gemeld door".
 function zetBerichten(data) {
@@ -540,12 +576,17 @@ function zetBerichten(data) {
     if (leden.length < 2) continue;
     const p = kiesPrimair(leden);
     primair.set(clusterId, p.groepId);
-    ook.set(p.groepId, leden.filter((l) => l.groepId !== p.groepId).map((l) => ({ bronNaam: l.bronNaam, url: l.url, ...(l.samengesteld ? { samenId: l.id } : {}) })));
+    ook.set(p.groepId, leden.filter(l => l.groepId !== p.groepId).map(l => ({
+      bronNaam: l.bronNaam, url: l.url, kop: l.kop,
+      ...(l.samengesteld ? { samenId: l.id, tekst: l.tekst } : {}),
+    })));
   }
   state.zichtbaar = state.berichten
-    .filter((r) => !r.stemming || nieuwste.get(r.groepId) === r)
+    // Eén kaart per publicatie. De pop-up leest de versiegeschiedenis uit state.berichten.
+    .filter((r) => !r.groepId || nieuwste.get(r.groepId) === r)
     .filter((r) => !r.clusterId || !primair.has(r.clusterId) || primair.get(r.clusterId) === r.groepId)
     .map((r) => (ook.has(r.groepId) ? { ...r, ookGemeld: ook.get(r.groepId) } : r));
+  state.zichtbaar = bundelRaadsstukken(state.zichtbaar);
   // Alleen voor de weergave. Een onbeoordeeld signaal heeft geen artikel of prioriteit.
   if (Array.isArray(d.signalen) && d.signalen.length) {
     const gepubliceerd = new Set(state.berichten.flatMap(r => (r.samengesteld?.bronnen || []).map(b => b.url)));
@@ -579,7 +620,7 @@ function kolomBerichten(code) {
       continue;
     }
     if (zoek) {
-      const ook = (r.ookGemeld || []).map((x) => x.bronNaam).join(" ");
+      const ook = (r.ookGemeld || []).flatMap(x => [x.bronNaam, x.kop, x.tekst]).join(" ");
       const hooi = `${r.kop} ${r.tekst || ""} ${r.bronNaam || ""} ${ook}`.toLowerCase();
       if (!hooi.includes(zoek)) continue;
     }
@@ -593,7 +634,7 @@ function kolomBerichten(code) {
 function actieveAlerts() {
   if (state.alertModus !== "aan") return [];
   const nu = Date.now();
-  return state.berichten
+  return state.zichtbaar
     .filter((r) => r.alert && new Date(r.alert.tot).getTime() > nu)
     .sort((a, b) => {
       if (a.alert.niveau !== b.alert.niveau) return a.alert.niveau === "rood" ? -1 : 1;
@@ -1014,6 +1055,11 @@ function bronDiagnostiekHtml(bron) {
     "geen-resultaten": "De scraper gaf geen berichten terug; voor dit type is geen lijstmeting beschikbaar.",
   };
   const feiten = [];
+  if (d.koppeling) {
+    const k = d.koppeling;
+    feiten.push(["Dubbel met samengesteld nieuws", k.kandidaten + " vergeleken, " + k.gekoppeld +
+      " gekoppeld, " + k.uitgesteld + " in afwachting"]);
+  }
   if (d.samengesteld) {
     const s = d.samengesteld;
     feiten.push(["Samengesteld nieuws (96 uur)", s.stukken + " artikelen, " + s.metTekst + " met tekst of inleiding, " +
@@ -1462,6 +1508,9 @@ function renderWireDetail(r) {
     delen.push("<p>Nieuwe versie van een eerder bericht. De tijd is het moment waarop de wijziging is opgemerkt.</p>");
   }
   delen.push(`<p>Bron: <a class="wire-bron-link" href="${escapeHtml(veiligeUrl(r.url))}" target="_blank" rel="noopener">${escapeHtml(r.bronNaam || "bron")} ↗</a></p>`);
+  for (const id of r.bronvarianten || []) {
+    delen.push(`<button type="button" class="chip chip-bericht" data-actie="open-bericht" data-id="${escapeHtml(id)}">Andere vermelding bij dezelfde bron</button>`);
+  }
   if (r.ookGemeld && r.ookGemeld.length) {
     const links = r.ookGemeld
       .map((o) => o.samenId

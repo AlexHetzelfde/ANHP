@@ -64,6 +64,16 @@ Dit plan is opgesteld uit het chatgesprek, niet uit de actuele repo. Controleer 
 
 ---
 
+## Dubbele nieuwsberichten
+
+De nieuwsdienst toont de nieuwste versie van een publicatie op één kaart. De versies blijven bereikbaar in de pop-up zolang ze in het archief van de nieuwsfeed staan. De brontest bij toevoegen en herstellen, de dagelijkse verwerking en de selectie voor samengesteld nieuws gebruiken dezelfde URL-vergelijking. Volgparameters tellen niet mee. Documentnummers en routes van webapps blijven onderscheidend.
+
+Voor nieuwe vergelijkingen tussen nieuwsbronnen kijkt de run 72 uur terug. De vergelijking gebruikt ook de bijbehorende archieftekst als bron, URL en versie overeenkomen. Een identieke kop met dezelfde substantiële tekst kan automatisch gekoppeld worden. Bij twijfel beoordeelt het model gebeurtenis, plaats, betrokkenen en datum. Verschillende ECLI’s blijven apart. Een beslissing geldt voor de beoordeelde versies en blijft zeven dagen bewaard. Een nieuw versienummer vraagt om een nieuwe vergelijking.
+
+Een samengesteld bericht kan ook bij een ouder origineel horen. Deze koppeling vraagt altijd om bevestiging en telt uitsluitend mee voor de weergave. Bij uitstel blijven beide kaarten zichtbaar. Na bevestiging is de synthese inclusief bronlinks bereikbaar via de hoofdkaart. De zoekfunctie neemt ook de gekoppelde kop en de samengestelde tekst mee. Het runlog toont onder `samengesteld.koppeling` de aantallen kandidaten, beoordelingen en uitgestelde paren. De bronstatus toont de tellingen per betrokken nieuwsbron.
+
+Bij de raad controleert de weergave onder meer motiecode, vergaderdag en uitslag. Bij een iBabs-document gebruikt ze het oorspronkelijke itemnummer als dat is opgeslagen. Bij oudere verwijzingen zonder nummer moet de korte lijstvermelding passen bij één document van dezelfde bron met dezelfde titel en tijd. De andere vermelding is via de kaart te openen als beide nog in de stroom staan.
+
 ## Samengesteld nieuws (23 nov 2026, stap 3)
 
 De nieuwsdienst zoekt mogelijke overeenkomsten tussen publicaties van minstens twee verschillende media. Alle bronparen binnen één combinatie moeten bij elkaar passen en binnen 72 uur van elkaar zijn gepubliceerd. De selectie kijkt tot 96 uur terug.
