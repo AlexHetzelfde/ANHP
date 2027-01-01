@@ -55,7 +55,7 @@ test("verwijderen en toevoegen werken geïsoleerd, met volledige artikelen en ee
   process.env.NHANP_DEKKING_BESTAND = path.join(map, "gemeenten.json");
   fs.cpSync(path.resolve(__dirname, "../../gemeenten"), process.env.NHANP_GEMEENTEN_DIR, { recursive: true });
   const g = require("../basis/gemeenten");
-  const { herstelEen, invoerOpnieuw, behoudInstellingen } = require("../gereedschap/herstel-bronnen");
+  const { herstelEen, invoerOpnieuw, behoudInstellingen, zelfdeMethode } = require("../gereedschap/herstel-bronnen");
   const { opnieuwToevoegen } = require("../gereedschap/opnieuw-toevoegen");
   const tekst = "De gemeente opent volgende week een nieuwe brug voor voetgangers en fietsers. ".repeat(9);
   let onvolledig = false;
@@ -74,6 +74,9 @@ test("verwijderen en toevoegen werken geïsoleerd, met volledige artikelen en ee
   const basis = "http://127.0.0.1:" + server.address().port;
   const bron = { naam: "Proef", categorie: "lokaal", type: "rss", url: basis + "/oude-feed",
     ontdekUrl: basis + "/overzicht", detailSelector: ".verouderd", alleenAgenda: true, rustig: true };
+  assert.ok(zelfdeMethode(bron, { _opmerking: "Herontdekt", ...bron }));
+  assert.ok(!zelfdeMethode(bron, { ...bron, detailSelector: "article" }));
+  assert.equal(invoerOpnieuw({ ...bron, ontdekUrl: undefined }).url, bron.url);
   const id = kapot.id;
   const record = { id, lijst: "signalering", volgorde: 123450, dekking: "zaanstad", scraper: bron,
     profiel: { rubriek: "ALG", herkomst: "signaal", prio: 3, herschrijf: false } };
@@ -84,6 +87,8 @@ test("verwijderen en toevoegen werken geïsoleerd, met volledige artikelen en ee
   const { url, voorbeeld } = invoerOpnieuw(bron, { laatsteBericht: { url: "https://andere.invalid/artikel" } });
   assert.equal(url, bron.ontdekUrl);
   assert.equal(voorbeeld, undefined);
+  const beschermd = g.alleRecords().find(x => x.record.rollen?.length && x.record.profiel);
+  assert.ok((await opnieuwToevoegen(beschermd.record.id, url)).fout);
   const uit = await opnieuwToevoegen(id, url);
   assert.equal(uit.bron?.id, id, uit.fout);
   assert.equal(uit.bron.url, url);

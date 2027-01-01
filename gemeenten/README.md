@@ -147,3 +147,33 @@ De gemeente verschijnt vanzelf in het menu van de website en in de keuzelijsten 
   menu klopt. Draait bij elke push (workflow *Controle*) en voor elke commit van *Bron toevoegen*.
 - `node kern/gereedschap/valideer-bronnen.js`: of de scrapers werken (netwerk nodig).
 - `node kern/gereedschap/bouw-menu.js --controleer`: of `gemeenten.json` nog klopt.
+
+## Bron herstellen
+
+Start in GitHub Actions **Bron herstellen** met het bron-id en de gemeente van de run. Gebruik
+`regio` voor een bron uit `_regio`. Vink **Alleen testen** aan om de uitkomst te bekijken zonder een
+issue, branch of pull request te maken.
+
+| Modus | Werking |
+| --- | --- |
+| `standaard` | Test de opgeslagen methode en probeer zo nodig de gewone herstelroute. Ook beschikbaar voor `alle`. |
+| `opnieuw` | Onderzoek één bron vanaf nul, ook vóór het verstrijken van de wachttijd. Gebruik bij een gewijzigde site. |
+| `automatisch` | Controleer de actuele bronstatus en test de bestaande methode opnieuw. Bouw één bron alleen opnieuw op als de storing aanhoudt. |
+
+De nieuwsdienst kan de laatste modus zelf starten. Standaard moet een volgende mislukte meting
+minstens 24 uur na het begin van dezelfde status **stuk** vallen. De repositoryvariabele
+`HERSTEL_OPNIEUW_UREN` wijzigt die wachttijd. Met `0` schakel je alleen deze automatische extra poging uit.
+Een bron komt hoogstens één keer per 24 uur voor zo'n poging in aanmerking. Een open melding mag
+blijven staan. Een open herstelvoorstel heeft voorrang en voorkomt een tweede voorstel.
+
+Dit geldt bij herhaald ontbrekende lijsten, fouten in de XML of berichtverwerking van een feed
+en verdwenen adressen. Een geldig leeg rooster, gefilterde resultaten, een netwerkstoring of een
+controlepagina zijn geen reden om opnieuw toe te voegen. Bronnen met beschermde rollen, eigen
+scrapers en iBabs-koppelingen blijven buiten deze route.
+
+ANHP voert **Bron verwijderen** en daarna **Bron toevoegen** uit in een tijdelijke kopie.
+Als startpunt dient de bewaarde overzichtspagina of anders het bronadres. Waar mogelijk gebruikt
+ANHP het laatste bekende artikel van hetzelfde domein als voorbeeld. De nieuwe methode moet de
+brontest doorstaan. Een lijst met alleen koppen en links of een onbewezen RSS-tekst valt af.
+Het voorstel behoudt het bron-id, de volgorde, het profiel, de filters en de gemeentekoppeling.
+De geschiedenis blijft staan. Alleen het samenvoegen van een pull request wijzigt de actieve bron.

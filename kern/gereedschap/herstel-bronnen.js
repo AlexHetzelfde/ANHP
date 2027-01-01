@@ -57,7 +57,7 @@ async function leesGezondheid() {
     const uit = {};
     for (const [id, b] of Object.entries((status && status.bronnen) || {})) {
       uit[id] = {
-        ...duidingen[id],
+        ...(duidingen[id]?.laatsteScrape === b.laatsteScrape ? duidingen[id] : {}),
         laatsteScrape: b.laatsteScrape,
         laatsteSucces: b.laatsteSucces || duidingen[id]?.laatsteSucces,
         gevonden: b.gevonden || 0,
@@ -395,8 +395,12 @@ function behoudInstellingen(oud, nieuw) {
   if (oud.gezienBasis && nieuw.gezienBasis) nieuw.gezienBasis = oud.gezienBasis;
   if (oud.type === "rss" && nieuw.type === "rss" && nieuw.url === oud.url) {
     if (oud.rssKlok) nieuw.rssKlok ||= oud.rssKlok;
-    if (oud.rssTekstSelector) nieuw.rssTekstSelector ||= oud.rssTekstSelector;
   }
+}
+
+// Alleen instellingen die de scraper zelf gebruikt tellen mee.
+function zelfdeMethode(a, b) {
+  return isDeepStrictEqual(schoon(a), schoon(b));
 }
 
 async function herstelEen(bron, gezondheid, aanleiding, modus = "standaard") {
@@ -504,6 +508,7 @@ async function herstelEen(bron, gezondheid, aanleiding, modus = "standaard") {
       soort: bron.alleenAgenda ? "nieuws" : bron.soort === "agenda" ? "agenda" : "auto",
       apiKey: process.env.GEMINI_API_KEY,
       detailSelector: bron.detailSelector,
+      ...(bron.rssTekstSelector && zoekUrlVoor(bron) === bron.url ? { rssTekstSelector: bron.rssTekstSelector } : {}),
       // Een eerder bewezen browserinstelling hoort ook bij de nieuwe ontdekking (bijvoorbeeld de limiet voor Meer laden).
       browser: bron.browser || undefined,
       // Ook bij herstellen: klopt de foto-uitlezing, en zo niet, is er een route die wel werkt (zie foto-ladder.js)?
@@ -520,8 +525,8 @@ async function herstelEen(bron, gezondheid, aanleiding, modus = "standaard") {
     uit.bron.ontdekUrl = bron.ontdekUrl;
   }
 
-  if (opnieuw && !bron.onbevestigd && isBestaandeBronBewezen(bestaandeTest) &&
-      (!isBewezenHerstelResultaat(uit) || (uit.bron.datumModus && !bron.datumModus))) {
+  const bewezen = isBewezenHerstelResultaat(uit) && (!uit.bron.datumModus || bron.datumModus);
+  if (opnieuw && !bron.onbevestigd && isBestaandeBronBewezen(bestaandeTest) && !bewezen) {
     return { id: bron.id, uitkomst: "ongewijzigd", detail: "De bestaande methode werkt met " +
       bestaandeTest.aantal + " berichten. " + (uit.fout || "Geen betere methode bewezen.") };
   }
@@ -534,7 +539,7 @@ async function herstelEen(bron, gezondheid, aanleiding, modus = "standaard") {
     return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, uit, gezondheid, uit.fout, aanleiding) };
   }
 
-  if (!isBewezenHerstelResultaat(uit) || (uit.bron.datumModus && !bron.datumModus)) {
+  if (!bewezen) {
     const reden = [
       "De ontdekking leverde geen aantoonbaar werkende methode op. De huidige bronconfiguratie blijft daarom ongewijzigd; er wordt geen pull request gemaakt met een onbevestigde fallback.",
       uit.bron.datumModus && !bron.datumModus ? "De nieuwe methode verliest de publicatiedatum." : uit.onbewezenReden || null,
@@ -546,9 +551,7 @@ async function herstelEen(bron, gezondheid, aanleiding, modus = "standaard") {
 
   if (!opnieuw) behoudInstellingen(bron, uit.bron);
 
-  // Een nieuwe toelichting of een andere volgorde van de JSON-velden
-  // is geen herstel. Vergelijk alleen de daadwerkelijk ingelezen instellingen.
-  if (isDeepStrictEqual(schoon(uit.bron), schoon(bron))) {
+  if (zelfdeMethode(uit.bron, bron)) {
     if (opnieuw || GELIJKE_BEWEZEN_METHODE_VOLDOET.has(aanleiding.soort)) {
       console.log("  De bestaande methode is opnieuw bewezen en de configuratie is gelijk; er is geen wijziging nodig.");
       return { id: bron.id, uitkomst: "ongewijzigd", detail: "de bestaande methode is opnieuw bewezen" };
@@ -583,7 +586,9 @@ async function main() {
   if (!["standaard", "opnieuw", "automatisch"].includes(modus)) throw new Error("Onbekende herstelmodus.");
   if (modus !== "standaard" && (!geforceerd || geforceerd === "alle")) throw new Error("Kies één bron-id voor opnieuw toevoegen.");
   const gezondheid = await leesGezondheid();
-  const { doelen, reden, aanleidingen } = kiesDoelen(gezondheid, geforceerd);
+  const selectie = kiesDoelen(gezondheid, geforceerd);
+  const { doelen, aanleidingen } = selectie;
+  const reden = modus === "automatisch" ? "controle na aanhoudende storing bij " + geforceerd : selectie.reden;
 
   console.log(`Zelfherstel: ${reden.replace(/\.$/, "")}.`);
   if (doelen.length === 0) {
@@ -613,7 +618,7 @@ async function main() {
   if (geforceerd && geforceerd !== "alle" && resultaten.some((r) => ["issue", "fout"].includes(r.uitkomst))) process.exit(1);
 }
 
-module.exports = { invoerOpnieuw, behoudInstellingen, isBewezenHerstelResultaat, isBestaandeBronBewezen, ontdekUrlVan, zoekUrlVoor, kiesDoelen, aanleidingVoor, aanleidingTekst, leesGezondheid, herstelEen };
+module.exports = { zelfdeMethode, invoerOpnieuw, behoudInstellingen, isBewezenHerstelResultaat, isBestaandeBronBewezen, ontdekUrlVan, zoekUrlVoor, kiesDoelen, aanleidingVoor, aanleidingTekst, leesGezondheid, herstelEen };
 
 if (require.main === module) {
   main().catch((fout) => {
