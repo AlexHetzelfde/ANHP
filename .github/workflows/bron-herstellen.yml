@@ -28,6 +28,10 @@ on:
           - standaard
           - opnieuw
           - automatisch
+      proef:
+        description: "Alleen testen zonder een issue of pull request te maken"
+        type: boolean
+        default: false
       gemeente:
         description: "Gemeente-id van de run die de bronstatus heeft gemeld (bijvoorbeeld zaanstad of regio)"
         required: true
@@ -69,7 +73,6 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
 
       - name: Bron herstellen
-run-name: Bron herstellen · ${{ inputs.bron_id }} · ${{ inputs.modus }}
         working-directory: kern
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -79,6 +82,7 @@ run-name: Bron herstellen · ${{ inputs.bron_id }} · ${{ inputs.modus }}
           # Optioneel: een relay voor sites die GitHub weigeren (zie relay/LEESMIJ.md). Leeg = geen relay.
           NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
           NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
+          HERSTEL_DROOG: ${{ inputs.proef }}
           HERSTEL_MODUS: ${{ inputs.modus }}
           HERSTEL_OPNIEUW_UREN: ${{ vars.HERSTEL_OPNIEUW_UREN }}
           HERSTEL_BRON: ${{ inputs.bron_id }}

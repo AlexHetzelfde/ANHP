@@ -27,10 +27,11 @@ jobs:
           NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
           HERSTEL_DROOG: "true"
         run: |
-          for bron in vng-nieuws regiozaanstad; do
+          NHANP_GEMEENTE=regio HERSTEL_BRON=vng-nieuws HERSTEL_MODUS=automatisch node gereedschap/herstel-bronnen.js
+          for bron in regiozaanstad; do
             export HERSTEL_BRON=$bron
             export NHANP_GEMEENTE=zaanstad
-            if [ "$bron" = vng-nieuws ]; then export NHANP_GEMEENTE=regio; fi
-            HERSTEL_MODUS=opnieuw node gereedschap/herstel-bronnen.js || echo "::warning::Controleer de uitkomst voor $bron"
+
+            HERSTEL_MODUS=opnieuw node gereedschap/herstel-bronnen.js
             git diff --exit-code -- ../gemeenten ../gemeenten.json ../data
           done
