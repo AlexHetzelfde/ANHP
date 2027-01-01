@@ -20,3 +20,36 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: node proef-stap1.cjs
+  dienst:
+    strategy:
+      fail-fast: false
+      matrix:
+        gemeente: [regio, zaanstad]
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    defaults:
+      run:
+        working-directory: kern
+    env:
+      NHANP_GEMEENTE: ${{ matrix.gemeente }}
+      NHANP_APART: "1"
+      NHANP_ALLES: "1"
+      NHANP_SAMENGESTELD_MODUS: aan
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: NHANP_UITVOER="$RUNNER_TEMP/lijsten.json" node nh-anp.js
+      - run: node gereedschap/browsers.js
+      - run: NHANP_INVOER="$RUNNER_TEMP/lijsten.json" node nh-anp.js
+      - run: |
+          node - <<'JS'
+          const id=process.env.NHANP_GEMEENTE==='regio'?'vng-nieuws':'regiozaanstad'
+          const b=require('../data/'+process.env.NHANP_GEMEENTE+'/bronstatus.json').bronnen[id]
+          console.log('UITKOMST',JSON.stringify(b))
+          if(b.status!=='gezond'||!b.gevonden)process.exitCode=1
+          JS

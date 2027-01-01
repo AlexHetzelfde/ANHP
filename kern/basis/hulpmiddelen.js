@@ -1145,7 +1145,7 @@ function logRssDatums(bronId, items) {
 
 // Bewaar ook lange RSS-inhoud. Een feed kan zowel een korte beschrijving
 // als een apart content:encoded-veld bevatten. Gebruik de rijkste tekst.
-function rssInhoud(item) {
+function rssInhoud(item, selector) {
   function lees(waarde) {
     if (typeof waarde !== "string") return "";
     if (!/<[a-z][^>]*>/i.test(waarde)) return maakSchoneTekst(waarde);
@@ -1154,10 +1154,22 @@ function rssInhoud(item) {
     $("p,li,div,h1,h2,h3,h4,h5,h6,br,section,tr").after("\n");
     return $("body").text().split("\n").map(maakSchoneTekst).filter(Boolean).join("\n\n");
   }
+  // Alleen na vergelijking met de originele artikelen instellen. Als de
+  // structuur verdwijnt, valt dit bericht terug op de gewone artikelstap.
+  if (selector) {
+    for (const html of [item.contentEncoded, item["content:encoded"], item.content]) {
+      if (typeof html !== "string" || !html.includes("<")) continue;
+      const $ = cheerio.load(html);
+      const blokken = $(selector).map((_, el) => lees($(el).html())).get().filter(Boolean);
+      if (blokken.length >= 2 && blokken.some(b => b.length >= LIJSTTEKST_GENOEG_TEKENS)) {
+        return { tekst: blokken.join("\n\n").slice(0, 150_000), rssTekstvak: true };
+      }
+    }
+  }
   const beschrijving = lees(item.content || item.contentSnippet);
   const inhoud = lees(item.contentEncoded || item["content:encoded"]);
   const tekst = inhoud.length > beschrijving.length ? inhoud : beschrijving;
-  return tekst.slice(0, 150_000);
+  return { tekst: tekst.slice(0, 150_000) };
 }
 
 async function parseerRssTekst(tekst, bron) {
@@ -1165,7 +1177,7 @@ async function parseerRssTekst(tekst, bron) {
   try {
     const items = (feed.items || []).map((item) => {
       const foto = haalFotoUitRssItem(item);
-      const tekst = rssInhoud(item);
+      const { tekst, rssTekstvak } = rssInhoud(item, bron.rssTekstSelector);
       const klok = require("./publicatietijd");
       const tijd = klok.leesTijd(item.pubDate || item.isoDate, item.isoDate || item.pubDate, "rss");
       if (bron.soort !== "agenda") {
@@ -1180,6 +1192,7 @@ async function parseerRssTekst(tekst, bron) {
         url: item.link || "",
         ...tijd,
         samenvatting: tekst,
+        ...(rssTekstvak ? { rssTekstvak: true } : {}),
         ...(tekst.length >= LIJSTTEKST_GENOEG_TEKENS ? { tekstBron: "rss" } : {}),
         ...(foto ? { foto } : {}),
         opgehaaldOp: new Date().toISOString(),
@@ -1492,6 +1505,7 @@ function haalTekstUitHtml(html, opties = {}) {
   if (publicatie.length && /^https:\/\/zoek\.officielebekendmakingen\.nl\//.test(opties.baseUrl || "")) {
     $("body").empty().append(publicatie);
   }
+  require("./artikelblokken").bereidArtikelVoor($);
   $(ARTIKEL_WEG).remove();
   // Eerst de witruimte uit de HTML-bron gelijkmaken, daarna alleen bij blokken een regeleinde.
   $("body").find("*").addBack().contents().each((_, n) => {
@@ -1602,7 +1616,7 @@ function hostVan(url) {
 
 // Dezelfde keuze bij ontdekking en in de dagelijkse tekststap.
 function rssVolstaat(b, selector, grens = LIJSTTEKST_GENOEG_TEKENS) {
-  return b.tekstBron === "rss" && !!b.foto && !b.detailSelector && !selector &&
+  return b.tekstBron === "rss" && b.rssTekstvak === true && !!b.foto && !b.detailSelector && !selector &&
     (b.samenvatting || "").length >= grens &&
     !/(?:…|\.{3}|lees (?:meer|verder)|read more|continue reading)[\s»›→.]*$/i.test(b.samenvatting);
 }
@@ -1632,7 +1646,8 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
     const tekstGenoeg = (b.samenvatting || "").length >= lijsttekstGenoeg;
     const heeftFoto = Boolean(b.foto);
     const rss = b.tekstBron === "rss";
-    if (rss ? rssVolstaat(b, detailSelectorVoor?.(b), lijsttekstGenoeg) : tekstGenoeg && heeftFoto) {
+    const selector = b.detailSelector || detailSelectorVoor?.(b);
+    if (rss ? rssVolstaat(b, selector, lijsttekstGenoeg) : tekstGenoeg && heeftFoto && !selector) {
       if (rss) {
         const s = stat(b.bronId);
         s.rssZonderVerzoek = (s.rssZonderVerzoek || 0) + 1;

@@ -62,6 +62,7 @@ function stabielNaam(naam) {
 
 function laad(html) {
   const $ = cheerio.load(html);
+  require("../basis/artikelblokken").bereidArtikelVoor($);
   $(WEG).remove();
   return $;
 }
