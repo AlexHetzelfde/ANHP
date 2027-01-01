@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2027-01-01T14:02:07.866Z",
+  "gegenereerdOp": "2027-01-01T14:31:54.491Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -515,32 +515,99 @@
       ]
     }
   ],
-  "signalen": [
-    {
-      "id": "wacht-s-574e624d49",
-      "tijd": "2027-01-01T14:02:07.866Z",
-      "bronnen": [
-        {
-          "bronId": "DeOrkaan",
-          "bronNaam": "De Orkaan",
-          "url": "https://www.deorkaan.nl/me-bekogeld-met-vuurwerk-en-stenen-bij-winkelcentrum-gibraltar/",
-          "titel": "ME bekogeld met vuurwerk en stenen bij winkelcentrum Gibraltar",
-          "datum": "2026-12-31T23:00:00.000Z"
-        },
-        {
-          "bronId": "zaanstad-nieuws",
-          "bronNaam": "Zaanstad Nieuws",
-          "url": "https://zaanstad.nieuws.nl/112/jaarwisseling-rondom-winkelcentrum-gibraltar-een-veldslag",
-          "titel": "Jaarwisseling rondom winkelcentrum Gibraltar een veldslag",
-          "datum": "2027-01-01T13:48:00.000Z"
-        }
-      ],
-      "gemeenten": [
-        "zaanstad"
-      ]
-    }
-  ],
   "berichten": [
+    {
+      "id": "d88c46cf98-v2",
+      "groepId": "d88c46cf98",
+      "versie": 2,
+      "url": "https://www.deorkaan.nl/waarschuwingsschot-aanhoudingen-en-noodbevel-bij-gibraltar-rellen/",
+      "kop": "Waarschuwingsschot, aanhoudingen en noodbevel bij Gibraltar-rellen",
+      "tekst": null,
+      "rubriek": "112",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2027-01-01T14:31:54.491Z",
+      "heeftTijd": true,
+      "publicatie": {
+        "methode": "lijst",
+        "origineel": "1 januari 2027",
+        "tijdzone": null,
+        "precisie": "dag",
+        "tijd": "2026-12-31T23:00:00.000Z"
+      },
+      "opgehaaldOp": "2027-01-01T14:30:44.489Z",
+      "woorden": 291,
+      "afgekapt": false,
+      "bronId": "DeOrkaan",
+      "bronNaam": "De Orkaan",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2027-01-01T14:31:54.491Z",
+      "gecontroleerdOp": "2027-01-01T14:31:54.491Z",
+      "bronTitel": "Waarschuwingsschot, aanhoudingen en noodbevel bij Gibraltar-rellen",
+      "bronLengte": 2013,
+      "checklist": {
+        "gevaar": true,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": 11,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
+    },
+    {
+      "id": "s-574e624d49-v1",
+      "groepId": "s-574e624d49",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/me-bekogeld-met-vuurwerk-en-stenen-bij-winkelcentrum-gibraltar/",
+      "kop": "Elf arrestaties na rellen bij winkelcentrum Gibraltar in Zaandam",
+      "tekst": "Bij winkelcentrum Gibraltar in Zaandam zijn tijdens de jaarwisseling elf arrestaties verricht nadat een groep van dertig tot veertig jongeren de Mobiele Eenheid bekogelde met vuurwerk en stenen. Burgemeester Jan Hamming vaardigde een noodbevel uit en een agent loste een waarschuwingsschot.\n\nEr werd brand gesticht en onder meer de Lidl-supermarkt liep forse schade op. De brandweer bluste het vuur onder bescherming van de politie, waarbij geen gewonden vielen. Hamming roept het publiek op om beelden van de vernielingen met de politie te delen.",
+      "rubriek": "BED",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2027-01-01T14:31:54.491Z",
+      "heeftTijd": true,
+      "woorden": 83,
+      "afgekapt": false,
+      "bronId": "samengesteld",
+      "bronNaam": "Samengesteld nieuws",
+      "ai": true,
+      "controle": "samengesteld-ok",
+      "eerstGezienOp": "2027-01-01T14:31:54.491Z",
+      "gecontroleerdOp": "2027-01-01T14:31:54.491Z",
+      "bronTitel": "Elf arrestaties na rellen bij winkelcentrum Gibraltar in Zaandam",
+      "bronLengte": 547,
+      "samengesteld": {
+        "bronnen": [
+          {
+            "bronId": "DeOrkaan",
+            "bronNaam": "De Orkaan",
+            "url": "https://www.deorkaan.nl/me-bekogeld-met-vuurwerk-en-stenen-bij-winkelcentrum-gibraltar/",
+            "titel": "ME bekogeld met vuurwerk en stenen bij winkelcentrum Gibraltar",
+            "datum": "2026-12-31T23:00:00.000Z"
+          },
+          {
+            "bronId": "zaanstad-nieuws",
+            "bronNaam": "Zaanstad Nieuws",
+            "url": "https://zaanstad.nieuws.nl/112/jaarwisseling-rondom-winkelcentrum-gibraltar-een-veldslag",
+            "titel": "Jaarwisseling rondom winkelcentrum Gibraltar een veldslag",
+            "datum": "2027-01-01T13:48:00.000Z"
+          }
+        ],
+        "eerste": "2026-12-31T23:00:00.000Z",
+        "laatste": "2027-01-01T13:48:00.000Z",
+        "model": "gemini-3.8-flash"
+      }
+    },
     {
       "id": "s-1e3725b9a9-v1",
       "groepId": "s-1e3725b9a9",
@@ -737,13 +804,60 @@
       "bronId": "zaansactueel",
       "bronNaam": "zaansactueel",
       "ai": false,
-      "controle": null,
+      "controle": "ai-onvoldoende-tekst",
       "eerstGezienOp": "2027-01-01T10:32:03.788Z",
-      "gecontroleerdOp": "2027-01-01T14:02:07.866Z",
+      "gecontroleerdOp": "2027-01-01T14:31:54.491Z",
       "bronTitel": "Gelukkig Nieuw Jaar",
       "bronLengte": 0,
       "alleenAgenda": true,
       "tagVersie": 2
+    },
+    {
+      "id": "14e5cc743a-v1",
+      "groepId": "14e5cc743a",
+      "versie": 1,
+      "url": "https://www.deorkaan.nl/gibraltar-the-day-after/",
+      "kop": "Gibraltar, the day after…",
+      "tekst": null,
+      "rubriek": "112",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-31T23:00:00.000Z",
+      "heeftTijd": false,
+      "publicatie": {
+        "methode": "lijst",
+        "origineel": "1 januari 2027",
+        "tijdzone": null,
+        "precisie": "dag",
+        "tijd": "2026-12-31T23:00:00.000Z"
+      },
+      "opgehaaldOp": "2027-01-01T14:30:44.487Z",
+      "woorden": 347,
+      "afgekapt": false,
+      "bronId": "DeOrkaan",
+      "bronNaam": "De Orkaan",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2027-01-01T14:31:54.491Z",
+      "gecontroleerdOp": "2027-01-01T14:31:54.491Z",
+      "bronTitel": "Gibraltar, the day after…",
+      "bronLengte": 2339,
+      "checklist": {
+        "gevaar": true,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": 11,
+        "geldbedragEuro": null,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
     },
     {
       "id": "860d83e6d2-v1",
@@ -1068,7 +1182,7 @@
       "ai": false,
       "controle": "analyse-ok",
       "eerstGezienOp": "2027-01-01T08:01:48.717Z",
-      "gecontroleerdOp": "2027-01-01T12:29:25.783Z",
+      "gecontroleerdOp": "2027-01-01T14:31:54.491Z",
       "bronTitel": "Waarheen: Nieuwjaarsduik, nieuwjaarsborrel, winter kerstcircus🎙",
       "bronLengte": 670,
       "checklist": {
