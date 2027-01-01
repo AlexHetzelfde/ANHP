@@ -19,18 +19,4 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: node gereedschap/browsers.js --beheer
-      - name: Bron toevoegen met vervangen
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
-          NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
-          VERVANG: "true"
-          HERKOMST: behouden
-          RUBRIEK: behouden
-        run: |
-          BRON_ID=regiozaanstad SOORT=signalering BRON_URL=https://regiozaanstad.nl/nieuws/ BRON_VOORBEELD=https://regiozaanstad.nl/cameratoezicht-elzenstraat-wormerveer-opnieuw-verlengd/ node gereedschap/voeg-bron-toe.js || echo "::warning::Controleer RegioZaanstad"
-          BRON_ID=vng-nieuws SOORT=nieuws BRON_URL=https://vng.nl/nieuws BRON_VOORBEELD=https://vng.nl/nieuws/nieuw-microsoft-framework-continuiteit-en-keuzevrijheid node gereedschap/voeg-bron-toe.js || echo "::warning::Controleer VNG"
-          git diff -- ../gemeenten
-          node gereedschap/valideer-bronnen.js
-          node gereedschap/valideer-configuratie.js
+      - run: node proef-stap1.cjs
