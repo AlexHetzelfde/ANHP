@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2027-01-01T19:02:15.044Z",
+  "gegenereerdOp": "2027-01-01T19:21:44.880Z",
   "promptVersie": "2026-11-27-batch-tekst6000-kop-soort-tag-checklist",
   "alertModus": "aan",
   "prioSchaal": "1 = urgent, 2 = belangrijk, 3 = regulier, 4 = routine. De AI geeft nooit prio 1.",
@@ -516,6 +516,51 @@
     }
   ],
   "berichten": [
+    {
+      "id": "s-d02f46c811-v1",
+      "groepId": "s-d02f46c811",
+      "versie": 1,
+      "url": "https://zaanstad.nieuws.nl/bedrijvigheid/wonen-in-voormalige-snackbar-java-aan-de-wandelweg",
+      "kop": "Voormalige snackbar Java in Wormerveer te koop als appartement",
+      "tekst": "De voormalige snackbar Java aan de Wandelweg in Wormerveer is verbouwd tot een appartement en staat te koop voor 369.500 euro. De woning van 68 vierkante meter heeft twee slaapkamers, een terras en een nieuwe fundering.\n\nSnackbar Java sloot vorig jaar na bijna zeventig jaar te hebben bestaan. De naastgelegen cafetaria Ruud Patat sloot eind maart 2019 na ruim een halve eeuw en was al eerder veranderd in woonruimte. Daarmee verdwenen in Wormerveer-Zuid beide plekken waar bewoners terechtkonden voor friet en snacks.",
+      "rubriek": "ALG",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2027-01-01T19:21:44.880Z",
+      "heeftTijd": true,
+      "woorden": 82,
+      "afgekapt": false,
+      "bronId": "samengesteld",
+      "bronNaam": "Samengesteld nieuws",
+      "ai": true,
+      "controle": "samengesteld-ok",
+      "eerstGezienOp": "2027-01-01T19:21:44.880Z",
+      "gecontroleerdOp": "2027-01-01T19:21:44.880Z",
+      "bronTitel": "Voormalige snackbar Java in Wormerveer te koop als appartement",
+      "bronLengte": 518,
+      "samengesteld": {
+        "bronnen": [
+          {
+            "bronId": "zaanstad-nieuws",
+            "bronNaam": "Zaanstad Nieuws",
+            "url": "https://zaanstad.nieuws.nl/bedrijvigheid/wonen-in-voormalige-snackbar-java-aan-de-wandelweg",
+            "titel": "Wonen in voormalige snackbar Java aan de Wandelweg",
+            "datum": "2026-12-31T12:00:00.000Z"
+          },
+          {
+            "bronId": "regiozaanstad",
+            "bronNaam": "regiozaanstad",
+            "url": "https://regiozaanstad.nl/wonen-voormalige-snackbar-java-wandelweg-wormerveer/",
+            "titel": "Wonen in voormalige snackbar Java aan de Wandelweg",
+            "datum": "2026-12-31T12:30:56.000Z"
+          }
+        ],
+        "eerste": "2026-12-31T12:00:00.000Z",
+        "laatste": "2026-12-31T12:30:56.000Z",
+        "model": "gemini-3.8-flash"
+      }
+    },
     {
       "id": "1211b013c6-v2",
       "groepId": "1211b013c6",
@@ -2145,6 +2190,53 @@
         "correctie": "Europe/Amsterdam",
         "tijd": "2026-12-31T13:49:00.000Z"
       }
+    },
+    {
+      "id": "3b3ab795a7-v1",
+      "groepId": "3b3ab795a7",
+      "versie": 1,
+      "url": "https://regiozaanstad.nl/wonen-voormalige-snackbar-java-wandelweg-wormerveer/",
+      "kop": "Wonen in voormalige snackbar Java aan de Wandelweg",
+      "tekst": null,
+      "rubriek": "WON",
+      "tagBron": "ai",
+      "herkomst": "signaal",
+      "prio": 3,
+      "tijd": "2026-12-31T12:30:56.000Z",
+      "heeftTijd": true,
+      "publicatie": {
+        "methode": "wp-gmt",
+        "origineel": "2026-12-31T12:30:56Z",
+        "tijdzone": "Z",
+        "precisie": "minuut",
+        "tijd": "2026-12-31T12:30:56.000Z"
+      },
+      "opgehaaldOp": "2027-01-01T19:20:47.620Z",
+      "woorden": 147,
+      "afgekapt": false,
+      "bronId": "regiozaanstad",
+      "bronNaam": "regiozaanstad",
+      "ai": false,
+      "controle": "analyse-ok",
+      "eerstGezienOp": "2027-01-01T19:21:44.880Z",
+      "gecontroleerdOp": "2027-01-01T19:21:44.880Z",
+      "bronTitel": "Wonen in voormalige snackbar Java aan de Wandelweg",
+      "bronLengte": 914,
+      "checklist": {
+        "gevaar": false,
+        "evacuatieOfNlAlert": false,
+        "gewondenOfDoden": false,
+        "bestuurlijkeCrisis": false,
+        "besluitMetGrootGevolg": false,
+        "tijdkritisch": false,
+        "betrokkenen": null,
+        "geldbedragEuro": 369500,
+        "banen": null,
+        "inRegio": true
+      },
+      "checklistBron": "ai",
+      "analyse": true,
+      "alleenAgenda": true
     },
     {
       "id": "f9458ff06a-v1",
