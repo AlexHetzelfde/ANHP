@@ -1,0 +1,33 @@
+name: Controleer telefoon en desktop
+on:
+  push:
+    paths:
+      - 'index.html'
+      - 'script.js'
+      - 'style.css'
+      - 'mobiel.css'
+      - 'mobiel.js'
+      - 'bron-popup.*'
+      - 'kern/tests/interface.integratie.js'
+      - '.github/workflows/controle-interface.yml'
+permissions:
+  contents: read
+jobs:
+  interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: kern
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node tests/visueel.cjs
+        continue-on-error: true
+      - run: node --test tests/interface.integratie.js

@@ -298,6 +298,9 @@ function nogGeenDataHtml(fout, bericht) {
 // Tabs en url
 // ---------------------------------------------------------------------------
 
+// Telefoon en desktop delen de data, acties, filters en geopende berichten.
+const mobiel = globalThis.anhpMobiel;
+
 function parseHash() {
   const h = window.location.hash.slice(1);
   const i = h.indexOf("?");
@@ -338,6 +341,7 @@ function toonTab(naam, opties = {}) {
   const kiezer = document.getElementById("kolommenkiezer");
   if (kiezer) kiezer.hidden = gekozen !== "nieuwsdienst";
   zetGemeenteKiezerZichtbaar();
+  mobiel?.tab();
   if (opties.schrijfHash !== false) schrijfHash();
 }
 
@@ -473,6 +477,7 @@ function zetGemeenteKiezerZichtbaar() {
 
 function kiesGemeente(id) {
   const geldig = id === GEMEENTE_ALLES || state.gemeenten.lijst.some((g) => g.id === id);
+  mobiel?.wisPosities();
   state.gemeente = geldig ? id : GEMEENTE_ALLES;
   bewaarOpslag("nhanp-gemeente", state.gemeente);
   const kiezer = document.getElementById("gemeentekiezer");
@@ -1261,6 +1266,7 @@ function renderBronstatus() {
   ).join("");
   const view = state.bronstatus;
   const teken = document.getElementById("bronstatus-teken");
+  const geopend = mobiel?.openBronnen(vak);
   const stuk = bronstatusLijst("stuk");
   const letop = bronstatusLijst("letop");
   if (teken) {
@@ -1282,6 +1288,7 @@ function renderBronstatus() {
     <p class="bronstatus-samenvatting"><strong>${s.stuk || 0}</strong> stuk · <strong>${s.letOp || 0}</strong> let op · <strong>${s.gezond || 0}</strong> gezond</p>
     ${stuk.length || letop.length ? [...stuk, ...letop].map(bronKaartHtml).join("") : achter.length ? "" : '<p class="bronstatus-allesgoed">Alle bronnen doen het.</p>'}
     ${gezond.length ? `<details class="bronstatus-gezond"><summary>Gezonde bronnen (${gezond.length})</summary><ul>${gezond.map((b) => `<li><span>${escapeHtml(b.naam)}</span> <span class="bronstatus-klein">laatst opgehaald ${escapeHtml(formatteerDatum(b.laatsteScrape))}${b.laatsteBericht && b.laatsteBericht.kop ? `, laatste bericht: ${escapeHtml(b.laatsteBericht.kop)}` : ""}</span>${bronDiagnostiekHtml(b)}</li>`).join("")}</ul></details>` : ""}`;
+  mobiel?.bronnen(vak, s, geopend);
 }
 
 // Waarschuwing bij een bericht uit een bron die nu niet werkt: er kan nieuwer nieuws zijn dat we missen.
@@ -1797,12 +1804,14 @@ function renderWireItem(r, kolomCode) {
   const geel = r.stemming?.uitslag === "aangenomen" && !r.rood && prio !== 1;
   const heeftAlert = r.alert && state.alertModus === "aan" && new Date(r.alert.tot).getTime() > Date.now();
   const isNieuw = state.bezoekStart && String(r.eerstGezienOp) > state.bezoekStart;
+  const mobielBoven = mobiel?.actief ? mobiel.bovenregel(r, { tijd, prio, geel, isNieuw }) : "";
   // In de totaalkolom staat de tag erbij; in een tagkolom is dat overbodig.
   const tag = kolomCode === "ALL" && r.rubriek && r.rubriek !== "ALG" ? `<div><dt>tag</dt><dd>${escapeHtml(r.rubriek)}</dd></div>` : "";
   return `
-    <article class="wire-item prioriteit-${prio}${geel ? " motie-aangenomen" : ""}${r.rood ? " rood-prio" : ""}${heeftAlert ? ` heeft-alert alert-${r.alert.niveau}` : ""}" data-id="${escapeHtml(r.id)}"${r.rood ? ` title="${escapeHtml(r.rood.reden || "Groot onderwerp")}"` : ""}>
+    <article data-groep="${escapeHtml(r.groepId || r.id)}" class="wire-item prioriteit-${prio}${geel ? " motie-aangenomen" : ""}${r.rood ? " rood-prio" : ""}${heeftAlert ? ` heeft-alert alert-${r.alert.niveau}` : ""}" data-id="${escapeHtml(r.id)}"${r.rood ? ` title="${escapeHtml(r.rood.reden || "Groot onderwerp")}"` : ""}>
+      ${mobielBoven}
       <div class="title-row">
-        <button type="button" class="wire-kop" aria-haspopup="dialog">${isNieuw ? '<span class="nieuw-stip">nieuw</span> ' : ""}${escapeHtml(r.kop)}${r.versie > 1 ? ` <span class="versie-suffix">(${r.samengesteld ? "bijgewerkt" : r.versie})</span>` : ""}</button>
+        <button type="button" class="wire-kop" aria-haspopup="dialog">${isNieuw && !mobielBoven ? '<span class="nieuw-stip">nieuw</span> ' : ""}${escapeHtml(r.kop)}${r.versie > 1 ? ` <span class="versie-suffix">(${r.samengesteld ? "bijgewerkt" : r.versie})</span>` : ""}</button>
         ${r.rood && r.rood.label ? `<span class="chip chip-rood" title="${escapeHtml(r.rood.reden || "")}">${escapeHtml(r.rood.label)}</span>` : ""}
         ${bronStukTekst(r.bronId) ? `<span class="chip bronstatus-chip-stuk" title="${escapeHtml(bronStukTekst(r.bronId))}">bron stuk</span>` : ""}
       </div>
@@ -1822,7 +1831,15 @@ function renderWireItem(r, kolomCode) {
 // zoekveld zijn cursor houdt.
 function kolomLijstHtml(code) {
   const { lijst, ouder, zoekt } = kolomBerichten(code);
-  let html = lijst.map((r) => renderWireItem(r, code)).join("");
+  let vorigeDag;
+  let html = lijst.map((r) => {
+    const bericht = renderWireItem(r, code);
+    if (!mobiel?.actief) return bericht;
+    const dag = dagVan(r.tijd);
+    const kop = dag !== vorigeDag ? mobiel.dagkop(dag) : "";
+    vorigeDag = dag;
+    return kop + bericht;
+  }).join("");
   if (!html) {
     const gekozen = state.gemeente !== GEMEENTE_ALLES ? ` voor ${escapeHtml(gemeenteNaam())}` : "";
     html = `<p class="agenda-leeg">${zoekt ? "Niets gevonden." : `Geen berichten${gekozen} in de laatste drie dagen.`}</p>`;
@@ -1876,9 +1893,11 @@ function renderWire() {
     document.getElementById("kolommen-opties").innerHTML = "";
     return;
   }
+  mobiel?.bewaarPosities();
   renderKolommenKiezer();
   renderKolomTabs();
   container.innerHTML = getoondeKolommen().map((k) => renderWireKolom(k.code, k.naam)).join("");
+  mobiel?.toonKolom();
 }
 
 // ---------------------------------------------------------------------------
@@ -1985,6 +2004,7 @@ function renderPopup() {
   const zij = document.getElementById("modal-zij");
   hoofd.scrollTop = 0;
   zij.scrollTop = 0;
+  mobiel?.teller(i, lijst.length);
   vulVolledigeTekst(r);
 }
 
@@ -2007,6 +2027,7 @@ function toonModal(modal) {
   document.body.classList.add("modal-open");
   const kaart = modal.querySelector(".modal-kaart");
   if (kaart) kaart.focus();
+  mobiel?.artikel();
 }
 
 // --- Pop-up voor een agendapunt ------------------------------------------------
@@ -2134,6 +2155,7 @@ function renderAgendaPopup() {
     </div>`;
   document.getElementById("modal-hoofd").scrollTop = 0;
   document.getElementById("modal-zij").scrollTop = 0;
+  mobiel?.teller(i, agendaVolgorde.length);
   void vulAgendaTekst(item, dag);
 }
 
@@ -2156,7 +2178,7 @@ function sluitPopup(herstelFocus = true) {
   document.body.classList.remove("modal-open");
   const terug = popupVorigeFocus;
   popupVorigeFocus = null;
-  if (herstelFocus && terug && terug.isConnected && terug.focus) terug.focus();
+  if (herstelFocus && terug && terug.isConnected && terug.focus) terug.focus({ preventScroll: Boolean(mobiel?.actief) });
 }
 
 // Esc sluit, Tab blijft binnen de pop-up.
@@ -2306,6 +2328,7 @@ function agendaSleutel(item, dag) {
 
 function renderAgenda() {
   const container = document.getElementById("agenda-week");
+  const positie = mobiel?.agendaPositie();
   const vandaag = vandaagDag();
   const maandag = maandagVan(dagPlus(vandaag, state.agendaOffset * 7));
   const dagen = Array.from({ length: 7 }, (_, i) => dagPlus(maandag, i));
@@ -2323,6 +2346,7 @@ function renderAgenda() {
 
   if (state.agenda.length === 0) {
     document.getElementById("agenda-alles").hidden = true;
+    mobiel?.week([], [], null);
     container.innerHTML = '<p class="leeg">De agenda is nog leeg. Die vult zich na de eerstvolgende run van de workflow.</p>';
     return;
   }
@@ -2355,12 +2379,14 @@ function renderAgenda() {
       </section>`
     )
     .join("");
+  mobiel?.week(dagen, perDag, positie);
 }
 
 function scrollNaarAgendaDag() {
   if (!state.agendaDag) return;
   const dag = [...document.querySelectorAll("#agenda-week .agenda-dag")].find((k) => k.dataset.dag === state.agendaDag);
   state.agendaDag = null;
+  if (dag && mobiel?.actief) return mobiel.naarDag(dag.dataset.dag);
   if (dag && dag.scrollIntoView) dag.scrollIntoView({ block: "nearest", inline: "start" });
 }
 
@@ -2382,7 +2408,10 @@ function koppelAgenda() {
   };
   document.getElementById("agenda-vorige").addEventListener("click", () => verander(state.agendaOffset - 1));
   document.getElementById("agenda-volgende").addEventListener("click", () => verander(state.agendaOffset + 1));
-  document.getElementById("agenda-vandaag").addEventListener("click", () => verander(0));
+  document.getElementById("agenda-vandaag").addEventListener("click", () => {
+    verander(0);
+    mobiel?.naarDag(vandaagDag());
+  });
   document.getElementById("agenda-filter").addEventListener("click", () => {
     state.agendaRubriek = "";
     renderAgenda();
@@ -2456,6 +2485,7 @@ function renderStatusregel() {
   el.textContent = delen.join(" · ");
   el.title = bronNamenVoorTitel ? `${el.textContent} — niet werkend: ${bronNamenVoorTitel}` : el.textContent; // de regel blijft op een lijn; de volledige tekst staat in de tooltip
   el.classList.toggle("verouderd", verouderd);
+  mobiel?.status(stempel, verouderd);
 }
 
 // ---------------------------------------------------------------------------
@@ -2541,6 +2571,7 @@ function koppelKlikken() {
         state.agendaRubriek = state.agenda.some((i) => i.rubriek === code) ? code : "";
         renderAgenda();
         toonTab("agenda");
+        mobiel?.naarDag(vandaagDag());
         break;
       }
       case "scroll-links":
@@ -2564,6 +2595,7 @@ function koppelKlikken() {
         const open = rij.hidden;
         rij.hidden = !open;
         el.setAttribute("aria-expanded", String(open));
+        mobiel?.zoekknop();
         if (open) {
           state.zoekOpen.add(code);
           const veld = rij.querySelector(".wire-zoek");
@@ -2585,7 +2617,8 @@ function koppelKlikken() {
         break;
       case "kolom-tab":
         state.mobileKolom = el.dataset.kolom;
-        renderWire();
+        if (mobiel?.actief) mobiel.toonKolom();
+        else renderWire();
         break;
       default:
     }
@@ -2635,7 +2668,7 @@ function herstelUiStaat(staat) {
   });
   document.querySelectorAll(".wire-kolom").forEach((k) => {
     const lijst = k.querySelector(".wire-lijst");
-    if (lijst && staat.scroll[k.dataset.kolom] !== undefined) lijst.scrollTop = staat.scroll[k.dataset.kolom];
+    if (!mobiel?.actief && lijst && staat.scroll[k.dataset.kolom] !== undefined) lijst.scrollTop = staat.scroll[k.dataset.kolom];
   });
   const week = document.getElementById("agenda-week");
   if (week) week.scrollLeft = staat.agendaScroll;
@@ -2721,6 +2754,7 @@ function koppelVerversen() {
 }
 
 async function initialiseer() {
+  mobiel?.start();
   koppelTabs();
   koppelWire();
   koppelAgenda();

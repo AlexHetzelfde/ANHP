@@ -2,10 +2,12 @@
 <html lang="nl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ANHP — Regionale nieuwsdienst</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="bron-popup.css">
+  <link id="mobiel-stijl" rel="stylesheet" href="mobiel.css"
+        media="screen and (max-width: 700px), screen and (pointer: coarse) and (max-width: 960px) and (max-height: 540px)">
 </head>
 <body>
   <div class="base">
@@ -22,6 +24,7 @@
 
     <div class="content">
       <header class="navigation-top">
+        <span class="mobiel-merk alleen-mobiel" aria-hidden="true">ANHP</span>
         <details class="kolommenkiezer" id="kolommenkiezer">
           <summary>Kolommen</summary>
           <div id="kolommen-opties" class="kolommen-opties"></div>
@@ -36,6 +39,13 @@
         <details class="info-menu" id="info-menu">
           <summary class="icoon-knop" aria-label="Over deze nieuwsdienst" title="Over deze nieuwsdienst"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg></summary>
           <div class="info-tekst">Gebouwd voor lokale journalistiek in de regio. Teksten met het label AI zijn automatisch samengevat uit officiële bronnen en niet door een mens gecontroleerd. Artikelen van andere redacties worden alleen als kop met een link getoond.</div>
+        </details>
+        <button id="mobiel-zoek" type="button" class="alleen-mobiel" aria-label="Zoeken in rubriek" aria-expanded="false"></button>
+        <details id="mobiel-menu" class="alleen-mobiel">
+          <summary aria-label="Instellingen en bronbeheer">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+          </summary>
+          <div id="mobiel-opties"></div>
         </details>
       </header>
 
@@ -64,6 +74,7 @@
             <button type="button" id="agenda-filter" class="knop knop-klein" hidden></button>
             <button type="button" id="agenda-alles" class="knop knop-klein" hidden></button>
           </div>
+          <nav class="alleen-mobiel" id="weekdagen" aria-label="Ga naar dag"></nav>
           <div id="agenda-week" class="agenda-week"><p class="laden">Agenda laden…</p></div>
         </section>
 
@@ -98,6 +109,7 @@
     </div>
   </div>
 
+  <script src="mobiel.js"></script>
   <script src="script.js"></script>
   <!-- De knop en popup "Bron toevoegen": voegt zichzelf toe aan de balk bovenin. -->
   <script src="bron-popup.js" defer></script>
