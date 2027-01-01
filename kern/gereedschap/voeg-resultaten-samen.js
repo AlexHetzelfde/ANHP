@@ -11,8 +11,8 @@
 // Per gemeente wordt data/<gemeente>/ VERVANGEN door het artefact (dus ook bestanden die de run heeft opgeruimd
 // verdwijnen), maar alleen als dat veilig is:
 //   - de naam moet een gemeente van NH-ANP zijn (geen pad naar ergens anders);
-//   - het artefact moet berichten.json bevatten en dat moet geldig JSON zijn: een run die halverwege stopte
-//     mag de goede data van de vorige cyclus nooit overschrijven.
+//   - de workflow gebruikt --controle voor de rungegevens, de volledige paklijst en eerdere bestanden.
+//     Zonder deze vlag geldt alleen de oude berichtencontrole voor lokale proefdata.
 // Een gemeente zonder artefact (de job faalde) houdt gewoon zijn vorige data. Exitcode 0 als er niets mis was,
 // 1 als een artefact is geweigerd (de workflow laat dat de run rood maken, maar de rest is wel verwerkt).
 
@@ -22,6 +22,7 @@ const fs = require("fs");
 const path = require("path");
 
 const controle = require("./runcontrole");
+const { PAKLIJST, controleerLevering } = require("./levering");
 
 function artefactIsGoed(map) {
   const berichten = path.join(map, "berichten.json");
@@ -40,7 +41,8 @@ function kopieer(van, naar) {
     const v = path.join(van, e.name);
     const n = path.join(naar, e.name);
     if (e.isDirectory()) kopieer(v, n);
-    else fs.copyFileSync(v, n);
+    else if (e.isFile()) fs.copyFileSync(v, n);
+    else throw new Error("Onverwacht bestandstype in de levering");
   }
 }
 
@@ -79,12 +81,17 @@ function voegSamen(van, naar, gemeenteIds, uitvoering = null) {
     const oud = path.join(tijdelijk, "oud");
     try {
       kopieer(bron, nieuw);
+      if (uitvoering || fs.existsSync(path.join(nieuw, PAKLIJST)) || Number.isFinite(controle.tijdVan(doel))) {
+        const probleem = controleerLevering(nieuw, doel);
+        if (probleem) throw new Error(probleem);
+        fs.unlinkSync(path.join(nieuw, PAKLIJST));
+      }
       if (fs.existsSync(doel)) fs.renameSync(doel, oud);
       fs.renameSync(nieuw, doel);
       uit.bijgewerkt.push(gemeente);
     } catch (fout) {
       if (fs.existsSync(oud)) fs.renameSync(oud, doel);
-      uit.geweigerd.push({ gemeente, reden: "kopiëren mislukt: " + fout.message });
+      uit.geweigerd.push({ gemeente, reden: "levering afgekeurd: " + fout.message });
     }
     fs.rmSync(tijdelijk, { recursive: true, force: true });
   }

@@ -21,8 +21,15 @@ naar `data/<gemeente>/`. De website leest die bestanden alleen en rekent niets z
    De regio heeft een eigen job. Alleen de verwerkingsjob schrijft de resultaten voor haar gebied.
 4. De commitjob voegt de resultaten samen met `gereedschap/voeg-resultaten-samen.js`.
 
-- **Een gemeente die faalt** laat de andere ongemoeid (`fail-fast: false`) en houdt zijn vorige gegevens: een run die
-  niet slaagt levert geen artefact. Het samenvoegen weigert bovendien een artefact zonder geldige `berichten.json`.
+- **Controle per gemeente.** Voor de upload legt de verwerkingsjob alle bestandsnamen en SHA-256-controlesommen vast
+  in `run-bestanden.json`. De commitjob controleert in een tijdelijke map de volledige inhoud, de JSON-bestanden,
+  de gemeente, het runnummer, de poging en de tijd. Eerder gepubliceerde bestanden moeten er nog zijn, behalve
+  archiefdagen en oude daglogs die de archieffunctie in deze run daadwerkelijk heeft verwijderd. De paklijst
+  gaat na controle weg en komt niet in de sitegegevens.
+- **Herstel.** Een onvolledige levering houdt de vorige gegevens van die gemeente intact. De andere gemeenten gaan door.
+  De reden staat in `data/runcontrole.json`, in de samenvatting van de run en bij Bronstatus. De workflow probeert
+  één directe inhaalrun. De bewaking neemt een openstaande achterstand ook mee als de vorige gegevens nog recent zijn.
+  Een geslaagde levering wist alleen de achterstand van de betrokken gemeente.
 - **Een commit per cyclus**, niet per gemeente: parallelle jobs botsen dan niet bij het pushen en de geschiedenis groeit
   trager.
 - **Geen eigen AI-limiet.** Er is geen dagcap en niets wordt per gemeente verdeeld. Elke run vraagt wat hij nodig

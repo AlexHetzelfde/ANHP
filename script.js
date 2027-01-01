@@ -150,11 +150,11 @@ async function laadSamen(bestand) {
     const controle = await laadJson("data/runcontrole.json").catch(() => null);
     const achterstand = new Set(Array.isArray(controle?.achterstand) ? controle.achterstand : []);
     samen.perGemeente = mappen.map((naam, i) => ({
-      naam, tijd: delen[i]?.gegenereerdOp, gemist: achterstand.has(naam),
+      naam, tijd: delen[i]?.gegenereerdOp, gemist: achterstand.has(naam), reden: controle?.redenen?.[naam],
       uitgesteld: delen[i]?.laatsteRun?.browserUitgesteld || [],
     }));
     for (const naam of achterstand) {
-      if (!mappen.includes(naam)) samen.perGemeente.push({ naam, gemist: true, uitgesteld: [] });
+      if (!mappen.includes(naam)) samen.perGemeente.push({ naam, gemist: true, reden: controle?.redenen?.[naam], uitgesteld: [] });
     }
   }
   return samen;
@@ -1255,27 +1255,32 @@ function bronKaartHtml(b) {
 function renderBronstatus() {
   const vak = document.getElementById("bronstatus-inhoud");
   if (!vak) return;
+  const achter = (state.status?.perGemeente || []).filter(g => g.gemist);
+  const waarschuwing = achter.map(g =>
+    `<p class="bronstatus-reden" role="status">⚠ ${escapeHtml(g.naam)} · ${escapeHtml(g.reden || "Levering ontbreekt")}.${g.tijd ? " Laatste geldige gegevens van " + escapeHtml(formatteerDatum(g.tijd)) + "." : ""}</p>`
+  ).join("");
   const view = state.bronstatus;
   const teken = document.getElementById("bronstatus-teken");
   const stuk = bronstatusLijst("stuk");
   const letop = bronstatusLijst("letop");
   if (teken) {
-    teken.hidden = !(stuk.length || letop.length);
+    teken.hidden = !(stuk.length || letop.length || achter.length);
     teken.textContent = String(stuk.length || "!");
     teken.classList.toggle("tab-teken-let-op", !stuk.length);
-    teken.title = stuk.length ? `${stuk.length} bron(nen) stuk` : "Een bron vraagt aandacht";
+    teken.title = achter.length ? "Gegevens van een gemeente ontbreken" : stuk.length ? `${stuk.length} bron(nen) stuk` : "Een bron vraagt aandacht";
   }
   if (!view || !view.bronnen) {
-    vak.innerHTML = '<h2>Bronstatus</h2><p class="uitleg">De bronstatus verschijnt na de eerstvolgende run van de workflow.</p>';
+    vak.innerHTML = '<h2>Bronstatus</h2>' + waarschuwing + '<p class="uitleg">De bronstatus verschijnt na de eerstvolgende run van de workflow.</p>';
     return;
   }
   const gezond = bronstatusLijst("gezond");
   const s = view.samenvatting || {};
   vak.innerHTML = `
     <h2>Bronstatus</h2>
+    ${waarschuwing}
     <p class="uitleg">Elke bron heeft een eigen controleschema. Een leesbare lijst zonder relevante berichten kan gezond zijn. Bij <strong>let op</strong> is de controle onvolledig of vraagt de inhoud aandacht. Bij <strong>stuk</strong> lukt het herhaaldelijk niet om de bron te lezen of berichten te vinden. Bijgewerkt ${escapeHtml(formatteerDatum(view.gegenereerdOp))}.</p>
     <p class="bronstatus-samenvatting"><strong>${s.stuk || 0}</strong> stuk · <strong>${s.letOp || 0}</strong> let op · <strong>${s.gezond || 0}</strong> gezond</p>
-    ${stuk.length || letop.length ? [...stuk, ...letop].map(bronKaartHtml).join("") : '<p class="bronstatus-allesgoed">Alle bronnen doen het.</p>'}
+    ${stuk.length || letop.length ? [...stuk, ...letop].map(bronKaartHtml).join("") : achter.length ? "" : '<p class="bronstatus-allesgoed">Alle bronnen doen het.</p>'}
     ${gezond.length ? `<details class="bronstatus-gezond"><summary>Gezonde bronnen (${gezond.length})</summary><ul>${gezond.map((b) => `<li><span>${escapeHtml(b.naam)}</span> <span class="bronstatus-klein">laatst opgehaald ${escapeHtml(formatteerDatum(b.laatsteScrape))}${b.laatsteBericht && b.laatsteBericht.kop ? `, laatste bericht: ${escapeHtml(b.laatsteBericht.kop)}` : ""}</span>${bronDiagnostiekHtml(b)}</li>`).join("")}</ul></details>` : ""}`;
 }
 
@@ -2685,7 +2690,7 @@ async function ververs() {
       zetAgenda(agenda.value && agenda.value.items);
       veranderd = true;
     }
-    if (status.status === "fulfilled") state.status = status.value;
+    if (status.status === "fulfilled") { state.status = status.value; veranderd = true; }
     if (veranderd) {
       renderAlles();
       herstelUiStaat(staat);

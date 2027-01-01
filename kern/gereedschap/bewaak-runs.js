@@ -3,11 +3,15 @@
 const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 const { plan } = require("./plan-run");
-const { controleer, tijdVan } = require("./runcontrole");
+const { controleer, tijdVan, leesAchterstand } = require("./runcontrole");
 const minuut = 60000;
 
 function achterstallig(data, gemeenten, nu) {
+  // Een geweigerde levering kan nog een recente voorganger hebben. Ook als
+  // de directe start door een wachtende run vervalt, blijft herstel nodig.
+  const gemist = new Set(leesAchterstand(data).achterstand);
   return gemeenten.filter(g => {
+    if (gemist.has(g)) return true;
     const map = path.join(data, g);
     return Boolean(controleer(map, g, null, null, nu)) || nu - tijdVan(map) > 90 * minuut;
   });

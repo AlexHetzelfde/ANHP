@@ -2074,6 +2074,9 @@ async function draaiBinnenRun(deps) {
     laatsteRun: samenvatting,
   });
   await runLog.bewaar({ leesJson, schrijfJson });
+  if (env.GITHUB_RUN_ID && env.GITHUB_RUN_ATTEMPT && env.NHANP_GEMEENTE) {
+    require("./gereedschap/levering").maakPaklijst(gedeeld.DATA_MAP, runLog.opgeruimd);
+  }
   runlog.stop();
   console.log(
     `Klaar: ${records.length} berichten, ${agendaItems.length} agenda-items, ${

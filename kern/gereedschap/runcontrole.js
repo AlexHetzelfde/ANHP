@@ -36,28 +36,37 @@ function tijdVan(map) {
   catch { return NaN; }
 }
 
+function leesAchterstand(map) {
+  try {
+    const data = lees(map, "runcontrole.json");
+    if (Array.isArray(data.achterstand)) {
+      return { achterstand: data.achterstand.filter(g => typeof g === "string"), redenen: data.redenen || {} };
+    }
+  } catch (e) {
+    if (e.code !== "ENOENT") console.warn("::warning::Oude runcontrole is onleesbaar.");
+  }
+  return { achterstand: [], redenen: {} };
+}
+
 function rapporteer(naar, gepland, resultaat, env) {
   const bijgewerkt = resultaat.bijgewerkt;
   const gemist = gepland.filter(g => !bijgewerkt.includes(g));
   const wacht = bijgewerkt.flatMap(g => lees(path.join(naar, g), "status.json").laatsteRun?.browserUitgesteld || []);
   // Een gerichte inhaalrun mag de achterstand van een andere gemeente niet wissen.
-  let eerder = [];
-  if (fs.existsSync(path.join(naar, "runcontrole.json"))) {
-    try {
-      const lijst = lees(naar, "runcontrole.json").achterstand;
-      if (Array.isArray(lijst)) eerder = lijst.filter(g => typeof g === "string");
-    } catch {
-      console.warn("::warning::Oude runcontrole is onleesbaar. Bouw het overzicht opnieuw op.");
-    }
-  }
-  const achterstand = [...new Set([...eerder, ...gemist])].filter(g => !bijgewerkt.includes(g));
-  const verslag = { gepland, bijgewerkt, gemist, achterstand, browserUitgesteld: wacht };
+  const eerder = leesAchterstand(naar);
+  const achterstand = [...new Set([...eerder.achterstand, ...gemist])].filter(g => !bijgewerkt.includes(g));
+  const fouten = new Map((resultaat.geweigerd || []).map(g => [g.gemeente, g.reden]));
+  const redenen = Object.fromEntries(achterstand.map(g => [
+    g, fouten.get(g) || eerder.redenen[g] || "geen resultaat ontvangen",
+  ]));
+  const verslag = { gepland, bijgewerkt, gemist, achterstand, redenen, browserUitgesteld: wacht };
   fs.mkdirSync(naar, { recursive: true });
   fs.writeFileSync(path.join(naar, "runcontrole.json"), JSON.stringify(verslag, null, 2) + "\n");
   const tekst = [
     "### Nieuwsdienst · " + bijgewerkt.length + " van " + gepland.length + " bijgewerkt",
     "Bijgewerkt — " + (bijgewerkt.join(", ") || "geen"),
     "Ontbrekend of geweigerd — " + (gemist.join(", ") || "geen"),
+    ...achterstand.map(g => "Achterstand " + g + " — " + redenen[g]),
     "Browsercontrole doorgeschoven — " + (wacht.join(", ") || "geen"),
   ].join("\n\n") + "\n";
   console.log(tekst);
@@ -67,4 +76,4 @@ function rapporteer(naar, gepland, resultaat, env) {
   return verslag;
 }
 
-module.exports = { controleer, tijdVan, rapporteer };
+module.exports = { controleer, tijdVan, rapporteer, leesAchterstand };

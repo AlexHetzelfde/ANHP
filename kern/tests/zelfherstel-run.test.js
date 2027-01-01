@@ -6,6 +6,7 @@ const path = require("node:path");
 const os = require("node:os");
 const { spawnSync } = require("node:child_process");
 const { controleer, rapporteer } = require("../gereedschap/runcontrole");
+const { maakPaklijst, PAKLIJST } = require("../gereedschap/levering");
 const { start, achterstallig } = require("../gereedschap/bewaak-runs");
 const { voegSamen } = require("../gereedschap/voeg-resultaten-samen");
 const { nodig, uitstel, installeer } = require("../gereedschap/browsers");
@@ -25,6 +26,7 @@ function maak(pad, gemeente, tijd, extra = {}) {
   schrijf(pad, "berichten", {gegenereerdOp, berichten:[]});
   schrijf(pad, "agenda", {gegenereerdOp, items:[]});
   schrijf(pad, "status", {gegenereerdOp, bronnen:{}, uitvoering:{...uitvoering, gemeente}, ...extra});
+  if (path.basename(pad).startsWith("poging-")) maakPaklijst(pad);
 }
 
 test("Browserinstallatie is begrensd en uitval isoleert alleen de betreffende route", () => {
@@ -144,4 +146,83 @@ test("Na volledige stilstand halen bestaande nieuwslijsten in vanaf de vorige ge
   assert.equal(dagen(vorig, "2026-12-29T23:00Z"), undefined);
   assert.equal(dagen(undefined, "2026-12-27T09:00Z"), undefined);
   assert.equal(dagen(vorig, "2026-12-27T09:00Z", "agenda"), undefined);
+});
+
+test("Een recente gemeente met een onvolledige levering blijft intact tot het herstel slaagt", t => {
+  const dir = map(t), van = path.join(dir, "in"), naar = path.join(dir, "data");
+  const oud = path.join(naar, "zaanstad"), bron = path.join(van, "poging-2-data-zaanstad");
+  maak(oud, "zaanstad", nu - 60000);
+  schrijf(oud, "gezien", { marker: "bewaren" });
+  schrijf(path.join(oud, "teksten"), "2026-12-30", { items: { a: 1 } });
+  const inhoud = () => fs.readdirSync(oud, { recursive: true, withFileTypes: true })
+    .filter(d => d.isFile()).map(d => [d.name, fs.readFileSync(path.join(d.parentPath, d.name), "utf8")]).sort();
+  const origineel = inhoud();
+  maak(bron, "zaanstad", nu);
+  const voeg = () => voegSamen(van, naar, ["zaanstad"], uitvoering);
+  const weiger = reden => {
+    const r = voeg();
+    assert.deepEqual(r.bijgewerkt, []);
+    assert.match(r.geweigerd[0].reden, reden);
+    assert.deepEqual(inhoud(), origineel);
+    return r;
+  };
+  // De drie kernbestanden hebben een geldige, maar al vóór verzending gekrompen paklijst.
+  weiger(/vóór overdracht/);
+  maakPaklijst(bron, ["gezien.json"]);
+  weiger(/gezien.json/);
+  fs.cpSync(path.join(oud, "teksten"), path.join(bron, "teksten"), { recursive: true });
+  schrijf(bron, "gezien", { marker: "nieuw" });
+  maakPaklijst(bron);
+  const archief = path.join(bron, "teksten", "2026-12-30.json");
+  fs.unlinkSync(archief);
+  const fout = weiger(/na overdracht: teksten\/2026-12-30.json/);
+  const verslag = rapporteer(naar, ["zaanstad"], fout, {});
+  assert.match(verslag.redenen.zaanstad, /2026-12-30/);
+  assert.deepEqual(achterstallig(naar, ["zaanstad"], nu), ["zaanstad"]);
+  assert.deepEqual(rapporteer(naar, [], { bijgewerkt: [] }, {}).redenen, verslag.redenen);
+  fs.copyFileSync(path.join(oud, "teksten", "2026-12-30.json"), archief);
+  const herstel = voeg();
+  assert.deepEqual(herstel.bijgewerkt, ["zaanstad"]);
+  assert.deepEqual(rapporteer(naar, ["zaanstad"], herstel, {}).redenen, {});
+  assert.deepEqual(achterstallig(naar, ["zaanstad"], nu), []);
+  assert.equal(fs.existsSync(path.join(oud, PAKLIJST)), false);
+});
+
+test("Controleer ook nieuwe bestanden, inhoud, extra bestanden en de paklijst zelf", t => {
+  const dir = map(t), bron = path.join(dir, "poging-2-data-nieuw"), naar = path.join(dir, "data");
+  maak(bron, "nieuw", nu);
+  const weiger = reden => {
+    const r = voegSamen(dir, naar, ["nieuw"], uitvoering);
+    assert.match(r.geweigerd[0].reden, reden);
+    assert.equal(fs.existsSync(path.join(naar, "nieuw")), false);
+  };
+  schrijf(bron, "nieuw", { a: 1 });
+  weiger(/extra bestanden/);
+  maakPaklijst(bron);
+  schrijf(bron, "nieuw", { a: 2 });
+  weiger(/inhoud gewijzigd/);
+  fs.unlinkSync(path.join(bron, "nieuw.json"));
+  weiger(/ontbreekt na overdracht/);
+  fs.writeFileSync(path.join(bron, PAKLIJST), "{");
+  weiger(/onleesbare paklijst/);
+  fs.unlinkSync(path.join(bron, PAKLIJST));
+  weiger(/paklijst ontbreekt/);
+});
+
+test("Alleen door het tekstarchief opgeruimde dagen mogen uit de vorige levering verdwijnen", async t => {
+  const dir = map(t), bron = path.join(dir, "poging-2-data-nieuw"), naar = path.join(dir, "data");
+  const oud = path.join(naar, "nieuw");
+  maak(oud, "nieuw", nu - 60000);
+  maak(bron, "nieuw", nu);
+  for (const map of [oud, bron]) {
+    schrijf(path.join(map, "teksten"), "2026-12-01", { items: {} });
+    schrijf(path.join(map, "teksten"), "2026-12-30", { items: {} });
+  }
+  const log = require("../basis/runlog").maakRunLog();
+  await require("../verwerking/tekstarchief").ruimOp(path.join(bron, "teksten"), "2026-12-31", 14, log);
+  maakPaklijst(bron);
+  assert.equal(voegSamen(dir, naar, ["nieuw"], uitvoering).geweigerd.length, 1);
+  maakPaklijst(bron, log.opgeruimd);
+  assert.deepEqual(voegSamen(dir, naar, ["nieuw"], uitvoering).bijgewerkt, ["nieuw"]);
+  assert.deepEqual(fs.readdirSync(path.join(oud, "teksten")), ["2026-12-30.json"]);
 });
