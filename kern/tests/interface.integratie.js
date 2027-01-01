@@ -25,6 +25,9 @@ function voorbeeld() {
     bronNaam: ["P2000","Gemeente Zaanstad","Samengesteld nieuws","Gemeenteraad","Zaantheater"][i] || "Provincie",
     ...(i === 0 ? { rood: { reden: "Grote inzet" } } : {}),
     ...(i === 1 ? { agendaIds: ["a3"] } : {}),
+    ...(i === 2 ? { tekst: "Het schoolgebouw krijgt een nieuwe bestemming.", samengesteld: {
+      bronnen: ["Lokale krant", "Omroep"].map((bronNaam, j) => ({ bronNaam, titel: koppen[2], datum: nu, url: "https://example.org/bron/" + j }))
+    } } : {}),
     ...(i === 3 ? { stemming: { uitslag: "aangenomen" } } : {})
   }));
   const items = ["Opening expositie in het oude raadhuis", "Inloopavond in Krommenie", "Raadsvergadering Zaanstad", "Afsluiting Den Uylbrug", "Gefilterde voorstelling"].map((kop,i) => {
@@ -36,6 +39,7 @@ function voorbeeld() {
     id: "test"+i, naam, sinds: nu, laatsteScrape: nu, status: i === 2 ? "letop" : "stuk", reden: { tekst: "De website gaf een lege lijst terug." }
   }));
   return {
+    "config/rubrieken.json": require("../../config/rubrieken.json"),
     "gemeenten.json": { gemeenten: [{ id: "zaanstad", naam: "Zaanstad" }, { id: "haarlem", naam: "Haarlem" }] },
     "data/mappen.json": ["regio"],
     "data/regio/berichten.json": { berichten, rubrieken: require("../../config/rubrieken.json").rubrieken, gegenereerdOp: nu },
@@ -71,7 +75,7 @@ async function start(browser, breedte, hoogte) {
 }
 
 async function past(page) {
-  const breed = await page.evaluate(() => [...document.querySelectorAll("body,.base,.navigation-top,.tabs,.paneel,.wire-item,.article__main,.agenda-item,.bronstatus-kaart")]
+  const breed = await page.evaluate(() => [...document.querySelectorAll("body,.base,.navigation-top,.tabs,.paneel,.wire-item,.article__main,.agenda-item,.bronstatus-kaart,.bron-kaart,.dossier-kaart,.recht-item")]
     .filter(x => x.clientWidth && x.scrollWidth > x.clientWidth + 1).map(x => x.className));
   assert.deepEqual(breed, []);
 }
@@ -103,6 +107,10 @@ for (const engine of [chromium, webkit]) {
           await klik('[data-actie="popup-volgende"]');
           assert.match(await page.innerText("#modal-titel"), /Den Uylbrug/);
           if (mobiel) assert.equal(await page.locator("#bericht-modal .article").evaluate(k => k.scrollTop), 0);
+          await klik('[data-actie="popup-volgende"]');
+          assert.equal(await page.locator("#modal-hoofd .wire-bron-tijd").count(), 2);
+          assert.equal(await page.locator("#modal-hoofd .wire-bron-link").count(), 2);
+          await past(page);
           await klik('[data-actie="popup-sluit"]');
           if (mobiel) {
             await page.locator("#wire-kolommen").evaluate(vak => {
@@ -129,13 +137,25 @@ for (const engine of [chromium, webkit]) {
             berichten.unshift({...berichten[0],id:"nieuw",groepId:"nieuw"});
             await page.evaluate(() => ververs());
             assert.ok(Math.abs((await artikel.boundingBox()).y - voor) < 2);
+            await klik("#tab-recht");
+            await page.evaluate(() => ververs());
+            await klik("#tab-nieuwsdienst");
+            assert.ok(Math.abs((await artikel.boundingBox()).y - voor) < 2);
+            await klik("#tab-nieuwsdienst");
+            assert.equal(await lijst.evaluate(k => k.scrollTop), 0);
             await klik("#mobiel-menu > summary");
             await klik("#kolommenkiezer summary");
             assert.ok(await page.locator("#kolommen-opties").isVisible());
             await klik("#kolommenkiezer summary");
             await klik("#bron-knop");
             await page.locator(".bron-kaart").waitFor();
+            await past(page);
             await klik(".bron-sluit");
+            await klik('.kolom-tab[data-kolom="VER"]');
+            await klik(".wire-kolom.actief .live-agenda");
+            assert.ok(await page.locator("#agenda-filter").isVisible());
+            await klik("#agenda-filter");
+            await klik("#tab-nieuwsdienst");
           }
           await klik("#gemeentekiezer summary");
           await klik('.gemeente-optie input[value="zaanstad"]');
@@ -166,8 +186,12 @@ for (const engine of [chromium, webkit]) {
           await klik('[data-actie="dossier-terug"]');
           await klik("#tab-bronstatus");
           if (mobiel) await klik(".bronstatus-kaart summary");
+          await page.evaluate(() => ververs());
           assert.ok(await page.locator(".bronstatus-feiten").first().isVisible());
           await past(page);
+          data["data/regio/dossiers.json"].modus = "uit";
+          await page.evaluate(() => ververs());
+          assert.equal(await page.locator("#tab-dossiers").isVisible(), false);
           if (!mobiel) {
             await klik("#tab-nieuwsdienst");
             await page.setViewportSize({width: 390, height: 810});

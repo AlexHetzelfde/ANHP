@@ -156,7 +156,7 @@ body, .base, .main, .paneel { background: white; }
 .bijgewerkt { font: 500 .79rem/1.2 system-ui; color: inherit; background: none; padding: 4px 0; min-height: 38px; border: 0; }
 .bijgewerkt.achter { color: var(--alarm); font-weight: 700; }
 .wire-item {
-  padding: 10px var(--rechts) 11px var(--links); scroll-margin-top: 44px; color: var(--inkt);
+  padding: 9px var(--rechts) 10px var(--links); scroll-margin-top: 44px; color: var(--inkt);
 }
 .wire-item:not(:last-child) { border-bottom-color: var(--lijn); }
 .wire-item:hover { background: white; }
@@ -185,11 +185,11 @@ body, .base, .main, .paneel { background: white; }
 .wire-meta { flex-wrap: wrap; gap: 2px 8px; color: var(--gedempt); }
 .wire-meta > div { flex-direction: row-reverse; align-items: baseline; gap: 3px; }
 .wire-meta > div:not(:last-child) { margin: 0; }
-.wire-meta > div:nth-child(1), .wire-meta > div:nth-child(2), .wire-meta > div:nth-child(5), .wire-meta > div:nth-child(6) dt { display: none; }
-.wire-meta > div:nth-child(6) { order: -1; }
-.wire-meta > div:nth-child(4) { flex-direction: row; }
-.wire-meta > div:nth-child(4) dt { text-transform: capitalize; }
-.wire-meta > div + div:nth-child(4)::before, .wire-meta > div:nth-child(6)::before { content: "·"; padding-right: 4px; }
+.wire-meta :is(.meta-tijd,.meta-datum,.meta-prio), .meta-tag dt { display: none; }
+.wire-meta .meta-tag { order: -1; }
+.wire-meta .meta-versie { flex-direction: row; }
+.wire-meta .meta-versie dt { text-transform: capitalize; }
+.wire-meta .meta-versie::before, .wire-meta .meta-tag::before { content: "·"; padding-inline: 3px; }
 .wire-meta dd, .wire-meta dt { margin: 0; color: inherit; font: 450 .8rem/1.35 system-ui; }
 .wire-signaal summary { min-height: 44px; }
 .wire-chips { margin-top: 5px; gap: 6px; align-items: center; }
@@ -225,6 +225,9 @@ button.chip, a.chip { color: var(--nh-blauw); background: var(--vlak); border: n
 .article__body a { color: var(--nh-blauw); }
 .article__body table { display: block; overflow-x: auto; }
 .article__body .wire-label.ai { color: #724507; }
+.article__body ul:has(.wire-bron-tijd) { padding: 0; list-style: none; }
+.article__body li:has(.wire-bron-tijd) { border-top: 1px solid var(--lijn); padding: 12px 0; }
+.article__body .wire-bron-tijd { display: block; font-size: .88rem; color: var(--gedempt); }
 .modal-zij-inhoud { flex: none; padding: .5rem var(--rechts) 1rem var(--links); background: white; }
 .modal-acties {
   order: -1; flex: none; position: sticky; inset: 0 0 auto; z-index: 4; margin: 0;
@@ -310,6 +313,8 @@ button.chip, a.chip { color: var(--nh-blauw); background: var(--vlak); border: n
 .recht-open, .dossier-detail-nav .knop { display: inline-flex; min-height: 44px; align-items: center; }
 .dossier-detail-kop { grid-template-columns: minmax(0,1fr); }
 #bronstatus-inhoud { font-size: .94rem; }
+#bronstatus-inhoud h2 { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+#bronstatus-inhoud h2 small { font-size: .8rem; font-weight: 500; letter-spacing: normal; color: var(--gedempt); }
 #bronstatus-inhoud summary { cursor: pointer; min-height: 44px; padding-block: 10px; }
 #bronstatus-inhoud > details { color: var(--nh-blauw); }
 .bronstatus-samenvatting { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
@@ -323,10 +328,10 @@ button.chip, a.chip { color: var(--nh-blauw); background: var(--vlak); border: n
 .bronstatus-kaart > details > summary::after { content: "⌄"; position: absolute; top: 8px; right: 4px; color: var(--nh-blauw); font-size: 1.2rem; }
 .bronstatus-kaart > details[open] > summary::after { transform: rotate(180deg); }
 .bronstatus-kop strong { font-size: 1.05rem; }
-.bronstatus-kop code { display: block; width: 100%; }
+.bronstatus-kop code { font-size: .81rem; font-weight: 400; }
 .bronstatus-reden { color: var(--gedempt); margin-bottom: 0; }
 .bronstatus-acties a { display: inline-block; padding-block: 12px; }
-.bron-kaart { padding: calc(16px + var(--boven)) var(--rechts) calc(16px + var(--onder)) var(--links); }
+.bron-kaart { overflow-wrap: anywhere; padding: calc(16px + var(--boven)) var(--rechts) calc(16px + var(--onder)) var(--links); }
 .bron-kaart :is(input, select, textarea) { font-size: 1rem; }
 
 @media (max-width: 359px) {
@@ -337,7 +342,7 @@ button.chip, a.chip { color: var(--nh-blauw); background: var(--vlak); border: n
   .gemeentekiezer > summary { font-size: .84rem; }
   .gemeentekiezer > summary::before { display: none; }
 }
-@media (max-height: 540px) {
+@media (max-height: 540px) and (min-width: 550px) {
   .navigation-top { min-height: calc(44px + var(--boven)); }
   .tab { min-height: 44px; flex-direction: row; padding: 0; }
   .tab svg { width: 25px; padding: 4px 2px; }

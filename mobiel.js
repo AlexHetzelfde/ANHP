@@ -171,10 +171,10 @@ globalThis.anhpMobiel = (() => {
 
   function teller(index, aantal) {
     if (index < 0) return;
-    const teller = document.createElement("span");
-    teller.className = "alleen-mobiel artikel-positie";
-    teller.textContent = (index + 1) + " van " + aantal;
-    document.querySelector("#modal-zij .modal-acties").append(teller);
+    const positie = document.createElement("span");
+    positie.className = "alleen-mobiel artikel-positie";
+    positie.textContent = (index + 1) + " van " + aantal;
+    document.querySelector("#modal-zij .modal-acties").append(positie);
   }
 
   function artikel() {
@@ -241,8 +241,13 @@ globalThis.anhpMobiel = (() => {
     if (maat.matches) return new Set([...vak.querySelectorAll("details[open]")].map(d => d.dataset.bron));
   }
 
-  function bronnen(vak, s, open) {
+  function bronnen(vak, s, open, stempel) {
     if (!maat.matches) return;
+    if (stempel) {
+      const tijd = document.createElement("small");
+      tijd.textContent = "Bijgewerkt " + formatteerDatum(stempel);
+      vak.querySelector("h2").append(tijd);
+    }
     const balk = vak.querySelector(".bronstatus-samenvatting");
     balk.innerHTML = ["stuk", "letOp", "gezond"].map((k, i) =>
       `<span><strong>${Number(s[k]) || 0}</strong>${["Stuk","Let op","Gezond"][i]}</span>`).join("");
@@ -261,10 +266,11 @@ globalThis.anhpMobiel = (() => {
     for (const kaart of vak.querySelectorAll(".bronstatus-kaart")) {
       const details = document.createElement("details");
       const kop = document.createElement("summary");
-      details.dataset.bron = kaart.querySelector(".bronstatus-id").textContent;
+      const code = kaart.querySelector(".bronstatus-id");
+      details.dataset.bron = "bron:" + code.textContent;
       details.open = open.has(details.dataset.bron);
       kop.append(kaart.querySelector(".bronstatus-kop"), kaart.querySelector(".bronstatus-reden"));
-      details.append(kop, ...kaart.children);
+      details.append(kop, code, ...kaart.children);
       kaart.append(details);
     }
   }
@@ -276,6 +282,11 @@ globalThis.anhpMobiel = (() => {
     zoeken.addEventListener("click", () => {
       sluitMenus();
       document.querySelector('.wire-kolom.actief [data-actie="zoek-toggle"]')?.click();
+    });
+    id("tab-nieuwsdienst").addEventListener("click", () => {
+      if (maat.matches && state.actieveTab === "nieuwsdienst") {
+        document.querySelector(".wire-kolom.actief .wire-lijst")?.scrollTo(0, 0);
+      }
     });
     document.addEventListener("click", e => {
       if (!maat.matches) return;

@@ -329,6 +329,7 @@ function pasParamsToe(tab, params) {
 
 function toonTab(naam, opties = {}) {
   const gekozen = TABS.includes(naam) && (naam !== "dossiers" || dossiersAan()) ? naam : "nieuwsdienst";
+  if (state.actieveTab === "nieuwsdienst" && gekozen !== state.actieveTab) mobiel?.bewaarPosities();
   state.actieveTab = gekozen;
   for (const tab of TABS) {
     const knop = document.getElementById(`tab-${tab}`);
@@ -1288,7 +1289,7 @@ function renderBronstatus() {
     <p class="bronstatus-samenvatting"><strong>${s.stuk || 0}</strong> stuk · <strong>${s.letOp || 0}</strong> let op · <strong>${s.gezond || 0}</strong> gezond</p>
     ${stuk.length || letop.length ? [...stuk, ...letop].map(bronKaartHtml).join("") : achter.length ? "" : '<p class="bronstatus-allesgoed">Alle bronnen doen het.</p>'}
     ${gezond.length ? `<details class="bronstatus-gezond"><summary>Gezonde bronnen (${gezond.length})</summary><ul>${gezond.map((b) => `<li><span>${escapeHtml(b.naam)}</span> <span class="bronstatus-klein">laatst opgehaald ${escapeHtml(formatteerDatum(b.laatsteScrape))}${b.laatsteBericht && b.laatsteBericht.kop ? `, laatste bericht: ${escapeHtml(b.laatsteBericht.kop)}` : ""}</span>${bronDiagnostiekHtml(b)}</li>`).join("")}</ul></details>` : ""}`;
-  mobiel?.bronnen(vak, s, geopend);
+  mobiel?.bronnen(vak, s, geopend, view.gegenereerdOp);
 }
 
 // Waarschuwing bij een bericht uit een bron die nu niet werkt: er kan nieuwer nieuws zijn dat we missen.
@@ -1804,24 +1805,25 @@ function renderWireItem(r, kolomCode) {
   const geel = r.stemming?.uitslag === "aangenomen" && !r.rood && prio !== 1;
   const heeftAlert = r.alert && state.alertModus === "aan" && new Date(r.alert.tot).getTime() > Date.now();
   const isNieuw = state.bezoekStart && String(r.eerstGezienOp) > state.bezoekStart;
+  const roodLabel = r.rood?.label || (mobiel?.actief && r.rood?.reden ? "Waarom rood?" : "");
   const mobielBoven = mobiel?.actief ? mobiel.bovenregel(r, { tijd, prio, geel, isNieuw }) : "";
   // In de totaalkolom staat de tag erbij; in een tagkolom is dat overbodig.
-  const tag = kolomCode === "ALL" && r.rubriek && r.rubriek !== "ALG" ? `<div><dt>tag</dt><dd>${escapeHtml(r.rubriek)}</dd></div>` : "";
+  const tag = kolomCode === "ALL" && r.rubriek && r.rubriek !== "ALG" ? `<div class="meta-tag"><dt>tag</dt><dd>${escapeHtml(r.rubriek)}</dd></div>` : "";
   return `
     <article data-groep="${escapeHtml(r.groepId || r.id)}" class="wire-item prioriteit-${prio}${geel ? " motie-aangenomen" : ""}${r.rood ? " rood-prio" : ""}${heeftAlert ? ` heeft-alert alert-${r.alert.niveau}` : ""}" data-id="${escapeHtml(r.id)}"${r.rood ? ` title="${escapeHtml(r.rood.reden || "Groot onderwerp")}"` : ""}>
       ${mobielBoven}
       <div class="title-row">
         <button type="button" class="wire-kop" aria-haspopup="dialog">${isNieuw && !mobielBoven ? '<span class="nieuw-stip">nieuw</span> ' : ""}${escapeHtml(r.kop)}${r.versie > 1 ? ` <span class="versie-suffix">(${r.samengesteld ? "bijgewerkt" : r.versie})</span>` : ""}</button>
-        ${r.rood && (r.rood.label || mobielBoven && r.rood.reden) ? `<span class="chip chip-rood" title="${escapeHtml(r.rood.reden || "")}">${escapeHtml(r.rood.label || "Waarom rood?")}</span>` : ""}
+        ${roodLabel ? `<span class="chip chip-rood" title="${escapeHtml(r.rood.reden || "")}">${escapeHtml(roodLabel)}</span>` : ""}
         ${mobielBoven && r.tijdGeschat ? '<span class="chip chip-grijs" title="De bron vermeldt geen datum. Dit is de dag waarop ANHP het bericht voor het eerst zag.">* Datum geschat</span>' : ""}
         ${bronStukTekst(r.bronId) ? `<span class="chip bronstatus-chip-stuk" title="${escapeHtml(bronStukTekst(r.bronId))}">bron stuk</span>` : ""}
       </div>
       <dl class="wire-meta">
-        <div><dt>tijd</dt><dd>${tijd}</dd></div>
-        <div${r.tijdGeschat ? ' title="Deze bron toont zelf geen datum bij het bericht: dit is de dag waarop NH-ANP het bericht voor het eerst op de lijst zag."' : ""}><dt>${dag ? `${escapeHtml(dag.slice(0, 4))}${r.tijdGeschat ? "*" : ""}` : "datum"}</dt><dd>${dag ? `${escapeHtml(datumKort(dag))}.` : "–"}</dd></div>
+        <div class="meta-tijd"><dt>tijd</dt><dd>${tijd}</dd></div>
+        <div class="meta-datum"${r.tijdGeschat ? ' title="Deze bron toont zelf geen datum bij het bericht: dit is de dag waarop NH-ANP het bericht voor het eerst op de lijst zag."' : ""}><dt>${dag ? `${escapeHtml(dag.slice(0, 4))}${r.tijdGeschat ? "*" : ""}` : "datum"}</dt><dd>${dag ? `${escapeHtml(datumKort(dag))}.` : "–"}</dd></div>
         <div><dt>woorden</dt><dd>${woorden}</dd></div>
-        <div><dt>versie</dt><dd>${r.versie || 1}</dd></div>
-        <div><dt>prio</dt><dd><span class="prio-waarde prio-${prio}">${prio}</span></dd></div>
+        <div class="meta-versie"><dt>versie</dt><dd>${r.versie || 1}</dd></div>
+        <div class="meta-prio"><dt>prio</dt><dd><span class="prio-waarde prio-${prio}">${prio}</span></dd></div>
         ${tag}
       </dl>
       ${renderWireChips(r)}
@@ -1848,18 +1850,23 @@ function kolomLijstHtml(code) {
   if (ouder > 0) {
     html += `<button type="button" class="oudere-knop" data-actie="oudere" data-kolom="${escapeHtml(code)}">Oudere berichten (${ouder})</button>`;
   }
-  return html;
+  // Op de telefoon schuift de agendabalk met de lijst mee.
+  return mobiel?.actief ? liveAgendaHtml(code) + html : html;
 }
 
-function renderWireKolom(code, naam) {
+function liveAgendaHtml(code) {
   const info = agendaVandaagInfo(code === "ALL" ? "" : code);
   // De blauwe balk onder de kolomkop, zoals bij het ANP: aantal, tijdbereik van vandaag, pijl.
-  const agendaBalk = `
+  return `
         <button type="button" class="live-agenda${info.aantal === 0 ? " leeg" : ""}" data-actie="agenda-van-kolom" data-rubriek="${code === "ALL" ? "" : escapeHtml(code)}">
           <span class="agenda-aantal">${info.aantal}</span>
           <span class="agenda-label">${info.aantal === 0 ? "Geen agenda vandaag" : `Live agenda${info.bereik ? ` ${escapeHtml(info.bereik)}` : " vandaag"}`}</span>
           ${PIJL_SVG}
         </button>`;
+}
+
+function renderWireKolom(code, naam) {
+  const agendaBalk = mobiel?.actief ? "" : liveAgendaHtml(code);
   const zoekOpen = state.zoekOpen.has(code) || Boolean(state.zoek[code]);
 
   return `
@@ -2212,6 +2219,15 @@ function koppelPopup() {
   });
 }
 
+function vervangZoekresultaten(lijst, code) {
+  if (!lijst) return;
+  lijst.innerHTML = kolomLijstHtml(code);
+  if (mobiel?.actief) {
+    lijst.scrollTop = 0;
+    mobiel.uitleg(lijst);
+  }
+}
+
 function koppelWire() {
   const timers = {};
   document.addEventListener("input", (e) => {
@@ -2223,10 +2239,7 @@ function koppelWire() {
     timers[code] = setTimeout(() => {
       const kolom = [...document.querySelectorAll(".wire-kolom")].find((k) => k.dataset.kolom === code);
       const lijst = kolom && kolom.querySelector(".wire-lijst");
-      if (lijst) {
-        lijst.innerHTML = kolomLijstHtml(code);
-        mobiel?.uitleg(lijst);
-      }
+      vervangZoekresultaten(lijst, code);
     }, 150);
   });
 }
@@ -2610,10 +2623,7 @@ function koppelKlikken() {
           const veld = rij.querySelector(".wire-zoek");
           if (veld) veld.value = "";
           const lijst = kolom.querySelector(".wire-lijst");
-          if (lijst) {
-            lijst.innerHTML = kolomLijstHtml(code);
-            mobiel?.uitleg(lijst);
-          }
+          vervangZoekresultaten(lijst, code);
         }
         break;
       }
