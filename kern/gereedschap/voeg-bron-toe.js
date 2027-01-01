@@ -323,6 +323,11 @@ async function verwerk(regel, basisCtx, uit) {
     (gevonden.info || []).forEach((t) => uit.info.push(t));
     return;
   }
+  if (gevonden.bron.type === "rss" && gevonden.oordeel?.statistieken?.rssControle?.onbevestigd > 0) {
+    uit.status = "uitgesteld";
+    uit.reden = "De feed levert links, maar niet voor elk getest bericht is de volledige tekst aangetoond. Probeer de nieuwspagina of geef een voorbeeldartikel mee.";
+    return;
+  }
   // Een onbereikbare website levert geen bewijs dat de opgeslagen methode verouderd is.
   if (bestaand && (gevonden.onbewezen || gevonden.bron.onbevestigd || gevonden.oordeel?.onbewezen)) {
     uit.status = "uitgesteld";

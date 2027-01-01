@@ -19,6 +19,8 @@ test("ontdekken en ophalen combineren alleen de eigen intro en hoofdtekst", () =
     assert.equal(h.haalTekstUitHtml(html, {detailSelector}).tekst, intro + "\n\n" + inhoud);
   }
   assert.equal(h.haalTekstUitHtml(artikel(inhoud)).tekst, inhoud);
+  const metBlok = html.replace(inhoud, '<div class="code-block"><div>Advertentie</div></div>' + inhoud);
+  assert.equal(h.haalTekstUitHtml(metBlok).tekst, intro + "\n\n" + inhoud);
 });
 
 const bron = {id:"uitgever", naam:"Uitgever", type:"rss", url:"https://site.invalid/rss"};
@@ -57,4 +59,12 @@ test("WordPress geeft zowel de losse intro als de volledige tekst, zonder afgeko
   assert.equal(wp(intro, "<p>"+inhoud+"</p>"), intro+"\n\n"+inhoud);
   assert.equal(wp(intro, "<p>"+intro+"</p><p>"+inhoud+"</p>"), intro+"\n\n"+inhoud);
   assert.equal(wp("De gemeente […]", "<p>"+inhoud+"</p>"), inhoud);
+});
+
+test("een onbereikbare detailpagina maakt een ongeteste lange feedtekst niet bewezen", async t => {
+  t.mock.method(global, "fetch", async () => new Response(xml(inhoud)));
+  const o = await testBron(bron, {feedModus:true, tekstPauzeMs:0, haalTekst:async()=>null});
+  assert.equal(o.statistieken.rssControle.onbevestigd, 3);
+  assert.equal(o.onbewezen, true);
+  assert.equal(o.statistieken.rssControle.volledig, false);
 });

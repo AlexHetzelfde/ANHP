@@ -477,7 +477,7 @@ async function ontdekBronIntern(opties) {
       const modelIndex = Math.max(0, Math.min(Number(process.env.BRON_SCHEIDSRECHTER_MODEL_INDEX || 0), lus.MODELLEN.length - 1));
       const vraag = basisVraag ? (prompt) => basisVraag({ model: lus.MODELLEN[modelIndex], modelIndex, prompt, poging: 0 }) : null;
       // Een ruime lijst mag een gemiste artikeltekst niet wegstrepen.
-      const metArtikelen = geslaagden.filter(k => k.bron.type !== "rss" && k.oordeel.statistieken?.tekst?.opgehaald >= 2);
+      const metArtikelen = geslaagden.filter(k => k.bron.type !== "rss" && k.oordeel.statistieken?.artikelPaginasMetTekst >= 2);
       const kandidaten = !metArtikelen.length || agendaVoorkeur || soortKeuze === "agenda" ? geslaagden :
         geslaagden.filter(k => k.bron.type !== "rss" || k.oordeel.statistieken?.rssControle?.volledig);
       if (kandidaten.length < geslaagden.length) log.log("Voorkeur voor bewezen artikelpagina’s boven RSS met onvolledige tekstcontrole.");

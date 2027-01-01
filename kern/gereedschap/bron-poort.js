@@ -438,12 +438,12 @@ async function controleerTekst(oordeel, bron, opties = {}) {
   const lees = opties.haalTekst || haalArtikelTekst;
   const artikelen = new Map();
   let aanvragen = 0;
-  const haalTekst = rss ? async (url, instellingen) => {
+  const haalTekst = async (url, instellingen) => {
     aanvragen++;
-    const uit = await lees(url, { ...instellingen, maxTekens: 150_000 });
+    const uit = await lees(url, rss ? { ...instellingen, maxTekens: 150_000 } : instellingen);
     if (uit?.tekst?.length >= MIN_TEKST_TEKENS) artikelen.set(url, uit.tekst);
     return uit;
-  } : lees;
+  };
   // Bronnen met een eigen tekstmethode (iBabs leest de pdf zelf, moties, camera, ...) of zonder tekstophalen
   // krijgen de tekst die hun scraper al meegeeft; er wordt dan niets bijgehaald dat die tekst overschrijft.
   const eigenTekst = typeMetEigenTekst(bron.type) || bron.geenTekstOphalen === true;
@@ -487,6 +487,7 @@ async function controleerTekst(oordeel, bron, opties = {}) {
   const dekking = steekproef ? metTekst / steekproef : 0;
   oordeel.tekstDekking = dekking;
   oordeel.tekstTekst = `${metTekst} van ${steekproef} met tekst (steekproef)`;
+  oordeel.statistieken.artikelPaginasMetTekst = artikelen.size;
   oordeel.statistieken.tekst = { steekproef, metTekst, opgehaald: s.opgehaald, geenTekst: s.geenTekst, fouten: s.fouten, overgeslagen: s.overgeslagen };
 
   const fotoDekking = steekproef ? s.metFoto / steekproef : 0;
@@ -667,6 +668,11 @@ async function voerBrontestUit(bron, opties) {
       oordeel.codes = [...(oordeel.codes || []), "artikelcontrole-onvolledig"];
       oordeel.redenen.push(`De tekstcontrole kon niet worden uitgevoerd (${foutLabel(fout)}). De tekstdekking is niet bewezen.`);
     }
+  }
+  const bewijs = oordeel.statistieken.rssControle;
+  if (bewijs && bewijs.onbevestigd > 0) {
+    oordeel.onbewezen = true;
+    oordeel.waarschuwingen.push("Volledige artikeltekst ontbreekt in een deel van de RSS-steekproef.");
   }
   return oordeel;
 }

@@ -32,7 +32,7 @@ async function meet(id){
  const nodes=$('.rmn-article-content').find('*').filter((_,el)=>norm($(el).text())==='advertentie')
  console.log('LABEL',nodes.toArray().map(el=>[el.tagName,el.attribs.class]))
  console.log('API-TEKST',norm(b.samenvatting).length,norm(b.samenvatting)===intro+wp)
- const ok=!!intro&&!!inhoud&&tekst===intro+inhoud&&Date.parse(tijd)===Date.parse(b.gepubliceerdOp)
+ const ok=!!intro&&!!inhoud&&tekst===intro+wp && norm(b.samenvatting)===tekst && inhoud.replace("advertentie","")===wp&&Date.parse(tijd)===Date.parse(b.gepubliceerdOp)
  console.log("REGIO",b.titel,tekst.length,intro.length,inhoud.length,tijd,ok)
  if(ok)n++
  }catch(e){console.log('UITVAL',e.message.slice(0,150))}

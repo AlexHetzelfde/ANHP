@@ -12,8 +12,12 @@ function bereidArtikelVoor($) {
       n.attribs.class.split(/\s+/).some(k => patroon.test(k)));
     const tekst = heeftKlasse(/(?:^|[-_])(?:article|post|entry)[-_]+(?:content|body)$/i);
     if (tekst.length !== 1 || tekst.closest("header").length) return;
+    // Een los advertentielabel is geen alinea. Behoud gewone zinnen
+    // over advertenties en codevoorbeelden die echte inhoud bevatten.
+    tekst.find(".code-block, .advertisement, .ad-slot").filter((_, node) =>
+      /^advertentie$/i.test($(node).text().trim())).remove();
     heeftKlasse(/(?:^|[-_])(?:related|share|comments)(?:[-_](?:posts|articles|links|buttons))?$/i)
-      .filter((_, n) => !$(n).find(tekst).length).remove();
+      .filter((_, n) => n !== tekst[0] && !$(n).find(tekst).length).remove();
     const lead = heeftKlasse(/(?:^|[-_])(?:article|post|entry)[-_]+(?:lead|intro|standfirst)$/i)
       .filter((_, n) => $(n).closest("header").length && !$(n).find("nav,form,button,script").length);
     if (lead.length !== 1) return;
