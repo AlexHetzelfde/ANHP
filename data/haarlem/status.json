@@ -1,9 +1,14 @@
 {
-  "gegenereerdOp": "2027-01-01T11:31:46.520Z",
+  "gegenereerdOp": "2027-01-01T12:01:31.338Z",
+  "uitvoering": {
+    "id": "53135401742",
+    "poging": "1",
+    "gemeente": "haarlem"
+  },
   "alertModus": "aan",
   "bronnen": {
     "haarlem-nieuws-en-mededelingen": {
-      "laatsteScrape": "2027-01-01T10:30:52.411Z",
+      "laatsteScrape": "2027-01-01T12:00:42.881Z",
       "ritme": {
         "niveau": "rustig",
         "sinds": "2026-12-21T08:00:52.381Z",
@@ -27,17 +32,25 @@
           "b37fca1463": "2026-12-29"
         },
         "laatsteNieuw": "2026-12-29T18:31:09.155Z",
-        "snelheid": 0.114,
+        "snelheid": 0.113,
         "nieuw48u": 0
       },
       "gevonden": 10,
       "diagnostiek": {
-        "laatstePoging": "2027-01-01T10:30:52.411Z",
+        "laatstePoging": "2027-01-01T12:00:42.881Z",
         "uitkomst": "berichten-gevonden",
         "ruweBerichten": 10,
         "pogingen": 1,
         "meldingen": [],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/53125865797",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/53135401742",
+        "publicatie": {
+          "metTijd": 10,
+          "alleenDag": 0,
+          "geschat": 0,
+          "toekomst": 0,
+          "gemeten": 0,
+          "langsteMinuten": null
+        },
         "verwerking": {
           "opgehaald": 10,
           "uniekNaSamenvoegen": 10,
@@ -56,7 +69,7 @@
           "nieuwste": "2026-12-30T12:00:00.000Z"
         }
       },
-      "laatsteSucces": "2027-01-01T10:30:52.411Z",
+      "laatsteSucces": "2027-01-01T12:00:42.881Z",
       "laatsteBericht": {
         "kop": "Tijdelijke oplossing voor uitbetaling uitkeringen en leefgeld",
         "url": "https://haarlem.nl/betalingen-vertraagd-door-bankstoring",
@@ -270,6 +283,8 @@
       "seed": 0
     },
     "cluster": {
+      "uitArchief": 1,
+      "archiefFouten": 0,
       "vergeleken": 0,
       "automatisch": 0,
       "aiGevraagd": 0,
@@ -327,7 +342,7 @@
         "uitgesteld": 0
       },
       "bewijsNieuw": 0,
-      "vergeten": 1,
+      "vergeten": 0,
       "tekstenOpgeruimd": 0,
       "tekstDekkingPct": 100,
       "stukken": 46,
@@ -391,7 +406,18 @@
       "aiNee": 0,
       "afgekeurd": 0,
       "uitgesteld": 0,
-      "geenAI": 0
+      "geenAI": 0,
+      "uitArchief": 0,
+      "selectie": {
+        "paren": 0,
+        "zelfdeMedium": 0,
+        "buitenVenster": 0,
+        "onderDrempel": 0,
+        "bijna": 0,
+        "viaIntro": 0,
+        "deelOverlap": 0
+      },
+      "wachtend": 0
     },
     "besluitenlijst": {
       "modus": "schaduw",
