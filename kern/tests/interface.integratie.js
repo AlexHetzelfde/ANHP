@@ -19,7 +19,7 @@ function voorbeeld() {
     id: "n" + i, groepId: "g" + i, gemeenten: ["zaanstad"], bronId: "bron" + i,
     kop: koppen[i] || "Nieuws uit de Zaanstreek over project " + i,
     tijd: new Date(Date.parse(nu) - 240000 - i * 960000).toISOString(), heeftTijd: true,
-    tekst: "Voorbeeldbericht over een ontwikkeling in de gemeente. ".repeat(9),
+    url: "https://example.org/nieuws/" + i,
     prio: Math.min(i + 1, 4), versie: i === 1 ? 2 : 1, woorden: [27,286,36,95,178][i] || 70,
     rubriek: ["112","VER","WON","GEM","CUL","PRV"][i] || "VER",
     bronNaam: ["P2000","Gemeente Zaanstad","Samengesteld nieuws","Gemeenteraad","Zaantheater"][i] || "Provincie",
@@ -39,9 +39,12 @@ function voorbeeld() {
     "gemeenten.json": { gemeenten: [{ id: "zaanstad", naam: "Zaanstad" }, { id: "haarlem", naam: "Haarlem" }] },
     "data/mappen.json": ["regio"],
     "data/regio/berichten.json": { berichten, rubrieken: require("../../config/rubrieken.json").rubrieken, gegenereerdOp: nu },
+    ["data/regio/teksten/" + dag + ".json"]: { items: {
+      ["n:" + berichten[0].url]: { tekst: "De brandweer is met meerdere voertuigen uitgerukt. ".repeat(35) }
+    } },
     "data/regio/agenda.json": { items },
     "data/regio/recht.json": { items: [{ titel: "Bestemmingsplan Zaanstad", gemeenten: ["zaanstad"], url: "https://example.org/uitspraak", datumPublicatie: dag }] },
-    "data/regio/dossiers.json": { modus: "aan", dossiers: [{ id:"d1", naam:"Verkeer", titel:"Verkeer", laatstToegevoegd:nu, items:[] }] },
+    "data/regio/dossiers.json": { modus: "aan", dossiers: [{ id:"d1", naam:"Verkeer", titel:"Verkeer", laatstToegevoegd:nu, items:[{ t:nu, k:koppen[1], u:berichten[1].url }] }] },
     "data/regio/status.json": { gegenereerdOp: nu },
     "data/regio/bronstatus.json": { gegenereerdOp: nu, bronnen: Object.fromEntries(bronnen.map(b => [b.id,b])), samenvatting:{ stuk:2,letOp:1,gezond:0 } }
   };
@@ -88,12 +91,27 @@ for (const engine of [chromium, webkit]) {
           assert.equal(await page.locator(".tabs").getAttribute("aria-orientation"), mobiel ? "horizontal" : "vertical");
           assert.equal(await page.locator("#mobiel-zoek").isVisible(), mobiel);
           assert.equal(await page.locator(".wire-kolom:visible").count(), mobiel ? 1 : 7);
+          if (mobiel) {
+            await klik(".wire-kolom.actief .chip-rood");
+            assert.equal(await page.innerText(".wire-kolom.actief .label-uitleg[open] p"), "Grote inzet");
+            await klik(".wire-kolom.actief .chip-rood");
+          }
           await klik(".wire-kolom.actief .wire-kop");
+          await page.getByText(/^De brandweer is/).first().waitFor();
+          if (mobiel) await page.locator("#bericht-modal .article").evaluate(k => { k.scrollTop = 320; });
           await past(page);
           await klik('[data-actie="popup-volgende"]');
           assert.match(await page.innerText("#modal-titel"), /Den Uylbrug/);
+          if (mobiel) assert.equal(await page.locator("#bericht-modal .article").evaluate(k => k.scrollTop), 0);
           await klik('[data-actie="popup-sluit"]');
           if (mobiel) {
+            await page.locator("#wire-kolommen").evaluate(vak => {
+              const tik = x => [{ clientX: x, clientY: 215 }];
+              vak.dispatchEvent(Object.assign(new Event("touchstart"), { touches: tik(225) }));
+              vak.dispatchEvent(Object.assign(new Event("touchend"), { changedTouches: tik(75) }));
+            });
+            assert.notEqual(await page.locator(".wire-kolom.actief").getAttribute("data-kolom"), "ALL");
+            await klik('.kolom-tab[data-kolom="ALL"]');
             await klik("#mobiel-zoek");
             await page.fill(".wire-kolom.actief input", "Uylbrug");
             await page.waitForFunction(() => document.querySelectorAll(".wire-kolom.actief .wire-item").length === 1);
@@ -114,14 +132,23 @@ for (const engine of [chromium, webkit]) {
             await klik("#mobiel-menu > summary");
             await klik("#kolommenkiezer summary");
             assert.ok(await page.locator("#kolommen-opties").isVisible());
-            await klik("#mobiel-menu > summary");
+            await klik("#kolommenkiezer summary");
+            await klik("#bron-knop");
+            await page.locator(".bron-kaart").waitFor();
+            await klik(".bron-sluit");
           }
           await klik("#gemeentekiezer summary");
           await klik('.gemeente-optie input[value="zaanstad"]');
           assert.equal(await page.innerText("#gemeente-naam"),"Zaanstad");
           await klik("#tab-agenda");
           await past(page);
-          if (mobiel) await klik('#weekdagen [data-dag="2027-01-14"]');
+          assert.equal(await page.locator("#mobiel-zoek").isVisible(), false);
+          if (mobiel) {
+            await klik('#weekdagen [data-dag="2027-01-16"]');
+            assert.equal(await page.locator("#weekdagen [aria-current]").getAttribute("data-dag"), "2027-01-16");
+            await klik("#agenda-vandaag");
+            assert.equal(await page.locator("#weekdagen [aria-current]").getAttribute("data-dag"), dag);
+          }
           await klik("#agenda-alles");
           assert.ok(await page.getByText("Gefilterde voorstelling").isVisible());
           await klik(".agenda-kop-knop");
@@ -130,10 +157,26 @@ for (const engine of [chromium, webkit]) {
           await klik("#tab-recht");
           await past(page);
           assert.ok(await page.locator(".recht-item").isVisible());
+          await klik("#tab-dossiers");
+          await klik(".dossier-kaart");
+          await past(page);
+          await klik(".dossier-knop");
+          assert.match(await page.innerText("#modal-titel"), /Den Uylbrug/);
+          await klik('[data-actie="popup-sluit"]');
+          await klik('[data-actie="dossier-terug"]');
           await klik("#tab-bronstatus");
           if (mobiel) await klik(".bronstatus-kaart summary");
           assert.ok(await page.locator(".bronstatus-feiten").first().isVisible());
           await past(page);
+          if (!mobiel) {
+            await klik("#tab-nieuwsdienst");
+            await page.setViewportSize({width: 390, height: 810});
+            await page.locator("#mobiel-opties #bron-knop").waitFor({state:"attached"});
+            await page.setViewportSize({width, height});
+            await page.locator(".navigation-top > #bron-knop").waitFor();
+            assert.equal(await page.locator("#bron-knop").count(), 1);
+            assert.equal(await page.locator(".nieuws-dag").count(), 0);
+          }
           assert.deepEqual(fouten, []);
         } finally { await page.close(); }
       });

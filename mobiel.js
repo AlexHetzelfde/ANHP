@@ -12,6 +12,7 @@ globalThis.anhpMobiel = (() => {
   const posities = new Map();
   const plekken = new Map();
   let gemeente;
+  let gekozenDag;
   let laatstBijgewerkt = "";
   let achterstand = false;
 
@@ -39,11 +40,11 @@ globalThis.anhpMobiel = (() => {
   }
 
   function tab() {
-    sluitMenus();
     if (!maat.matches) return;
+    sluitMenus();
     zoeken.hidden = state.actieveTab !== "nieuwsdienst";
     if (!zoeken.hidden) toonKolom();
-    if (state.actieveTab === "agenda" && !weeklijst.scrollTop) naarDag(vandaagDag());
+    if (state.actieveTab === "agenda" && !weeklijst.scrollTop) naarDag(gekozenDag || vandaagDag());
   }
 
   function zoekknop() {
@@ -102,6 +103,23 @@ globalThis.anhpMobiel = (() => {
     gemeente = undefined;
   }
 
+  // De uitleg die op desktop bij aanwijzen verschijnt, kan op een
+  // aanraakscherm worden opengeklapt. Laat links en actieknoppen intact.
+  function uitleg(vak) {
+    if (!maat.matches || !vak) return;
+    for (const label of vak.querySelectorAll('span.chip[title]:not([title=""])')) {
+      const details = document.createElement("details");
+      const kop = document.createElement("summary");
+      const tekst = document.createElement("p");
+      details.className = "label-uitleg";
+      kop.className = label.className;
+      kop.textContent = label.textContent;
+      tekst.textContent = label.title;
+      details.append(kop, tekst);
+      label.replaceWith(details);
+    }
+  }
+
   function toonKolom() {
     if (!maat.matches) return;
     const code = state.mobileKolom;
@@ -123,6 +141,7 @@ globalThis.anhpMobiel = (() => {
     }
     zoekknop();
     const lijst = document.querySelector(".wire-kolom.actief .wire-lijst");
+    uitleg(lijst);
     const pos = posities.get(code);
     if (!lijst?.clientHeight || !pos) return;
     const anker = pos.sleutel && [...lijst.children].find(k => k.dataset.groep === pos.sleutel);
@@ -165,10 +184,11 @@ globalThis.anhpMobiel = (() => {
 
   function agendaPositie() {
     if (!maat.matches) return;
-    return { eerste: weeklijst.firstElementChild?.dataset.dag, top: weeklijst.scrollTop };
+    return { eerste: weeklijst.firstElementChild?.dataset.dag, top: weeklijst.scrollTop, dag: gekozenDag };
   }
 
   function markeerDag(dag) {
+    gekozenDag = dag;
     for (const knop of dagenbalk.children) {
       if (knop.dataset.dag === dag) knop.setAttribute("aria-current", "date");
       else knop.removeAttribute("aria-current");
@@ -197,21 +217,24 @@ globalThis.anhpMobiel = (() => {
       return `<button type="button" data-dag="${dag}" aria-label="${naam}, ${info.textContent}">
         ${naam.slice(0, 2)}<span>${Number(dag.slice(-2))}</span></button>`;
     }).join("");
-    if (dagen.length && positie?.eerste === dagen[0]) weeklijst.scrollTop = positie.top;
-    else {
+    uitleg(weeklijst);
+    if (dagen.length && positie?.eerste === dagen[0]) {
+      weeklijst.scrollTop = positie.top;
+      markeerDag(positie.dag);
+      volgDag();
+    } else {
       weeklijst.scrollTop = 0;
       const dag = dagen.includes(vandaag) ? vandaag : dagen[0];
       markeerDag(dag);
       naarDag(dag);
     }
-    if (!dagenbalk.querySelector("[aria-current]")) volgDag();
   }
 
   function volgDag() {
     if (!maat.matches || !weeklijst.clientHeight) return;
     const grens = weeklijst.getBoundingClientRect().top + 2;
     const eerste = [...weeklijst.children].find(k => k.getBoundingClientRect().bottom > grens);
-    markeerDag(eerste?.dataset.dag);
+    if (eerste && eerste.dataset.dag !== gekozenDag) markeerDag(eerste.dataset.dag);
   }
 
   function openBronnen(vak) {
@@ -223,11 +246,18 @@ globalThis.anhpMobiel = (() => {
     const balk = vak.querySelector(".bronstatus-samenvatting");
     balk.innerHTML = ["stuk", "letOp", "gezond"].map((k, i) =>
       `<span><strong>${Number(s[k]) || 0}</strong>${["Stuk","Let op","Gezond"][i]}</span>`).join("");
-    const uitleg = vak.querySelector(".uitleg");
+    const toelichting = vak.querySelector(".uitleg");
     const info = document.createElement("details");
     info.innerHTML = "<summary>Over deze controle</summary>";
-    uitleg.replaceWith(info);
-    info.append(uitleg);
+    toelichting.replaceWith(info);
+    info.append(toelichting);
+    info.open = open.has("uitleg");
+    info.dataset.bron = "uitleg";
+    const gezond = vak.querySelector(".bronstatus-gezond");
+    if (gezond) {
+      gezond.dataset.bron = "gezond";
+      gezond.open = open.has("gezond");
+    }
     for (const kaart of vak.querySelectorAll(".bronstatus-kaart")) {
       const details = document.createElement("details");
       const kop = document.createElement("summary");
@@ -271,7 +301,7 @@ globalThis.anhpMobiel = (() => {
       sluitMenus();
       bediening();
       wisPosities();
-      if (state.zichtbaar.length) renderWire();
+      if (id("wire-kolommen").querySelector(".wire-kolom")) renderWire();
       if (weeklijst.querySelector(".agenda-dag")) renderAgenda();
       renderBronstatus();
       renderStatusregel();
@@ -280,5 +310,5 @@ globalThis.anhpMobiel = (() => {
   }
 
   return { get actief() { return maat.matches; }, start, tab, zoekknop, status, dagkop, bovenregel,
-    bewaarPosities, wisPosities, toonKolom, teller, artikel, agendaPositie, week, naarDag, openBronnen, bronnen };
+    bewaarPosities, wisPosities, uitleg, toonKolom, teller, artikel, agendaPositie, week, naarDag, openBronnen, bronnen };
 })();

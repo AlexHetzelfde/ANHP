@@ -1812,7 +1812,8 @@ function renderWireItem(r, kolomCode) {
       ${mobielBoven}
       <div class="title-row">
         <button type="button" class="wire-kop" aria-haspopup="dialog">${isNieuw && !mobielBoven ? '<span class="nieuw-stip">nieuw</span> ' : ""}${escapeHtml(r.kop)}${r.versie > 1 ? ` <span class="versie-suffix">(${r.samengesteld ? "bijgewerkt" : r.versie})</span>` : ""}</button>
-        ${r.rood && r.rood.label ? `<span class="chip chip-rood" title="${escapeHtml(r.rood.reden || "")}">${escapeHtml(r.rood.label)}</span>` : ""}
+        ${r.rood && (r.rood.label || mobielBoven && r.rood.reden) ? `<span class="chip chip-rood" title="${escapeHtml(r.rood.reden || "")}">${escapeHtml(r.rood.label || "Waarom rood?")}</span>` : ""}
+        ${mobielBoven && r.tijdGeschat ? '<span class="chip chip-grijs" title="De bron vermeldt geen datum. Dit is de dag waarop ANHP het bericht voor het eerst zag.">* Datum geschat</span>' : ""}
         ${bronStukTekst(r.bronId) ? `<span class="chip bronstatus-chip-stuk" title="${escapeHtml(bronStukTekst(r.bronId))}">bron stuk</span>` : ""}
       </div>
       <dl class="wire-meta">
@@ -2222,7 +2223,10 @@ function koppelWire() {
     timers[code] = setTimeout(() => {
       const kolom = [...document.querySelectorAll(".wire-kolom")].find((k) => k.dataset.kolom === code);
       const lijst = kolom && kolom.querySelector(".wire-lijst");
-      if (lijst) lijst.innerHTML = kolomLijstHtml(code);
+      if (lijst) {
+        lijst.innerHTML = kolomLijstHtml(code);
+        mobiel?.uitleg(lijst);
+      }
     }, 150);
   });
 }
@@ -2258,7 +2262,7 @@ function agendaTijdLabel(item) {
 
 // Een klein vierkantje "T" dat het bericht erover opent; titel en aria-label
 // zeggen wat het is.
-function berichtKnop(groepId, titel, tekst = "T") {
+function berichtKnop(groepId, titel, tekst = mobiel?.actief ? "Naar bericht" : "T") {
   const record = groepId ? state.perGroep.get(groepId) : null;
   if (!record) return "";
   return `<button type="button" class="chip chip-bericht chip-t" data-actie="open-bericht" data-id="${escapeHtml(record.id)}" title="${escapeHtml(titel)}: ${escapeHtml(record.kop || "")}" aria-label="${escapeHtml(titel)}: ${escapeHtml(record.kop || "")}">${escapeHtml(tekst)}</button>`;
@@ -2606,7 +2610,10 @@ function koppelKlikken() {
           const veld = rij.querySelector(".wire-zoek");
           if (veld) veld.value = "";
           const lijst = kolom.querySelector(".wire-lijst");
-          if (lijst) lijst.innerHTML = kolomLijstHtml(code);
+          if (lijst) {
+            lijst.innerHTML = kolomLijstHtml(code);
+            mobiel?.uitleg(lijst);
+          }
         }
         break;
       }
