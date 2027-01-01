@@ -5,7 +5,7 @@ const { vulBerichtenAanMetTekst } = require("../basis/hulpmiddelen");
 test("een lange RSS-inleiding met foto en artikelpatroon krijgt alsnog de volledige tekst", async () => {
   const basis = { bronId: "test", url: "https://voorbeeld.nl/bericht", tekstBron: "rss",
     foto: "https://voorbeeld.nl/foto", samenvatting: "a".repeat(700) };
-  const tweede = { ...basis, bronId: "zonder" };
+  const tweede = { ...basis, bronId: "zonder", rssTekstvak: true };
   let aantal = 0;
   await vulBerichtenAanMetTekst([basis, tweede], {
     detailSelectorVoor: b => b.bronId === "test" ? ".bericht" : null,

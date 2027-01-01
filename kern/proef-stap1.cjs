@@ -26,7 +26,11 @@ async function meet(id){
  const post=api.find(x=>x.link===b.url)
  const wp=norm(cheerio.load(post.content.rendered).text())
  const excerpt=norm(cheerio.load(post.excerpt.rendered).text())
- console.log('WP',wp.length,excerpt.length,wp===inhoud,excerpt===intro,wp===intro+inhoud)
+ let i=0
+ while (i<wp.length && wp[i]===inhoud[i]) i++
+ console.log('WP',wp.length,excerpt.length,wp===inhoud,excerpt===intro,wp===intro+inhoud,inhoud.slice(i,i+inhoud.length-wp.length),inhoud.replace('advertentie','')===wp)
+ const nodes=$('.rmn-article-content').find('*').filter((_,el)=>norm($(el).text())==='advertentie')
+ console.log('LABEL',nodes.toArray().map(el=>[el.tagName,el.attribs.class]))
  const ok=!!intro&&!!inhoud&&tekst===intro+inhoud&&Date.parse(tijd)===Date.parse(b.gepubliceerdOp)
  console.log("REGIO",b.titel,tekst.length,intro.length,inhoud.length,tijd,ok)
  if(ok)n++
