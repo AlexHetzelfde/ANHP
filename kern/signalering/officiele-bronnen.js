@@ -159,21 +159,34 @@ function parseIndexFeed(xml, instantie = "", meting) {
   return uit;
 }
 
+function rechtDatums(datumUitspraak, publicatie) {
+  // Bij een onmogelijke volgorde weten we de publicatiedag niet zeker.
+  if (publicatie && datumUitspraak && publicatie.slice(0, 10) < datumUitspraak.slice(0, 10)) {
+    return { datumUitspraak, datumPublicatie: null, afwijkendeUitgifte: publicatie };
+  }
+  return { datumUitspraak, datumPublicatie: publicatie };
+}
+
 function parseUitspraak(xml, basis = {}) {
   const $ = cheerio.load(String(xml || ""), { xmlMode: true });
   const titels = xmlElementen($, ["title"]);
   const makers = xmlElementen($, ["creator", "author"]);
   const samenvattingen = xmlElementen($, ["abstract", "samenvatting", "inhoudsindicatie", "description"]);
-  const datumsUitspraak = xmlElementen($, ["issued", "datumuitspraak", "date"]);
-  const datumsPublicatie = xmlElementen($, ["dateavailable", "datumpublicatie", "published"]);
+  // De RDF-volgorde mag niet bepalen of een datum de uitspraak of de publicatie is.
+  const dag = namen => xmlElementen($, namen).map(v => isoDatum(v)).find(Boolean) || null;
+  const uitgesproken = dag(["datumuitspraak"]) || dag(["date"]);
+  const uitgegeven = dag(["issued"]);
+  const gepubliceerd = dag(["datumpublicatie", "dateavailable", "published"]);
+  const titelDag = uitspraakUitTitel(eersteNietLeeg(titels, basis.titel || ""));
+  // Oudere documenten leveren uitsluitend issued, zonder aparte metadata.
+  const apart = uitgesproken || titelDag || gepubliceerd || $("rdf\\:RDF").length;
   const alles = $.root().text().replace(/\s+/g, " ").trim();
   return {
     ecli: basis.ecli || ((alles.match(/ECLI:NL:[A-Z0-9]+:\d{4}:\d+/i) || [])[0] || ""),
     titel: eersteNietLeeg(titels, basis.titel || ""),
     instantie: eersteNietLeeg(makers, basis.instantie || ""),
     samenvatting: eersteNietLeeg(samenvattingen, basis.samenvatting || ""),
-    datumUitspraak: isoDatum(eersteNietLeeg(datumsUitspraak), null),
-    datumPublicatie: isoDatum(eersteNietLeeg(datumsPublicatie), null),
+    ...rechtDatums(uitgesproken || titelDag || (!apart ? uitgegeven : null), gepubliceerd || (apart ? uitgegeven : null)),
     tekst: alles,
   };
 }
@@ -183,7 +196,7 @@ function isRaadVanState(uitspraak) {
     /raad[ _]van[ _]state/i.test(String(uitspraak && uitspraak.instantie || ""));
 }
 
-function maakNieuwsRecord({ url, titel, tekst, gepubliceerdOp, bronId, bronNaam, gemeenten, ecli, soort, rubriek = "PRV" }, nu) {
+function maakNieuwsRecord({ url, titel, tekst, gepubliceerdOp, documentDatum, publicatieDatum, bronId, bronNaam, gemeenten, ecli, soort, rubriek = "PRV" }, nu) {
   const wire = require("../ai/wire");
   const profiel = { rubriek, herkomst: "officieel", prio: 3, herschrijf: false };
   const invoer = {
@@ -194,6 +207,9 @@ function maakNieuwsRecord({ url, titel, tekst, gepubliceerdOp, bronId, bronNaam,
     bronNaam,
     geenAi: true,
     vasteRubriek: rubriek,
+    ...(!documentDatum && !publicatieDatum ? { datumBron: "eerste-gezien" } : {}),
+    publicatie: { methode: publicatieDatum ? "kamer-publicatie" : "documentdatum", documentDatum,
+      precisie: publicatieDatum && !publicatieDatum.includes("T00:00:00") ? "minuut" : "dag" },
   };
   const record = wire.maakBerichtRecord(invoer, profiel, 1, String(tekst || titel), nu);
   record.tekst = String(tekst || "").replace(/\s+/g, " ").trim().slice(0, 1600);
@@ -214,6 +230,7 @@ function maakUitspraakNieuwsBericht({ url, titel, tekst, gepubliceerdOp, bronId,
     bronNaam,
     geenAi: true,
     vasteRubriek: "REC",
+    publicatie: { precisie: "dag", methode: "rechtspraak", origineel: gepubliceerdOp.slice(0, 10), tijdzone: null },
     gemeenten: [...new Set(gemeenten || [])],
     ecli,
     documentSoort: "Uitspraak",
@@ -224,14 +241,40 @@ function rechtspraakUrl(ecli) {
   return "https://uitspraken.rechtspraak.nl/details?id=" + encodeURIComponent(ecli);
 }
 
+function uitspraakUitTitel(titel) {
+  const match = String(titel || "").match(/^ECLI:[^,]+,\s*(\d{2})-(\d{2})-(\d{4})\s*\//i);
+  if (!match) return null;
+  const dag = match[3] + "-" + match[2] + "-" + match[1];
+  const tijd = isoDatum(dag);
+  return tijd?.startsWith(dag) ? tijd : null;
+}
+
+// Herstel het oude formaat uitsluitend bij twee onafhankelijke bevestigingen.
+// Laat de verwerkingssleutels staan, zodat er geen nieuw nieuwsbericht ontstaat.
+function herstelRechtItem(item) {
+  if (item.afwijkendeUitgifte || !item.datumUitspraak || !item.titel?.startsWith(item.ecli + " ")) return item;
+  const m = String(item.samenvatting || "").match(/^ECLI:\S+ text\/xml public (?<wijziging>\S+) (\d{4}-\d\d-\d\d) Raad voor de Rechtspraak nl .+? (\d{4}-\d\d-\d\d)\b/);
+  const titelDag = uitspraakUitTitel(item.titel);
+  if (!m || !item.samenvatting.startsWith(item.ecli + " ") || !titelDag ||
+      isoDatum(m[2]) !== item.datumUitspraak || isoDatum(m[3]) !== titelDag) return item;
+  if (item.datumPublicatie) {
+    // De vroegere terugval op het wijzigingsmoment is alleen herkenbaar
+    // wanneer die klok exact overeenkomt met de bewaarde XML-metadata.
+    const tijd = require("../basis/publicatietijd").leesTijd(m.groups.wijziging, null, "wijziging");
+    if (tijd.gepubliceerdOp !== item.datumPublicatie) return item;
+  }
+  return { ...item, ...rechtDatums(titelDag, item.datumUitspraak) };
+}
+
 function maakRechtItem(uitspraak, plaatsen, gemeenten) {
   return {
     id: uitspraak.ecli,
     ecli: uitspraak.ecli,
     titel: uitspraak.titel || uitspraak.ecli,
     instantie: uitspraak.instantie || (isRaadVanState(uitspraak) ? "Raad van State" : "Rechtspraak"),
-    datumUitspraak: uitspraak.datumUitspraak || uitspraak.datumPublicatie || null,
-    datumPublicatie: uitspraak.datumPublicatie || uitspraak.gewijzigdOp || null,
+    datumUitspraak: uitspraak.datumUitspraak || null,
+    datumPublicatie: uitspraak.datumPublicatie || null,
+    ...(uitspraak.afwijkendeUitgifte ? { afwijkendeUitgifte: uitspraak.afwijkendeUitgifte } : {}),
     samenvatting: String(uitspraak.samenvatting || "").slice(0, 1400),
     url: rechtspraakUrl(uitspraak.ecli),
     plaatsen: [...new Set(plaatsen || [])],
@@ -275,13 +318,16 @@ function publicatiesVanKamerDocument(doc) {
 function parseKamerDocument(doc) {
   if (!doc || !doc.Id || !doc.Soort) return null;
   const publicaties = publicatiesVanKamerDocument(doc);
+  const publicatieDatum = publicaties.map(p => p.publicatieDatum).filter(Boolean).sort()[0] || null;
   return {
     id: String(doc.Id),
     soort: String(doc.Soort),
     titel: String(doc.Titel || doc.Onderwerp || doc.DocumentNummer || doc.Soort).trim(),
     onderwerp: String(doc.Onderwerp || "").trim(),
     documentNummer: String(doc.Nummer || doc.DocumentNummer || "").trim(),
-    datum: isoDatum(doc.Datum, isoDatum(publicaties[0] && publicaties[0].publicatieDatum, isoDatum(doc.ApiGewijzigdOp, null))),
+    documentDatum: isoDatum(doc.Datum),
+    publicatieDatum,
+    datum: publicatieDatum || isoDatum(doc.Datum),
     gewijzigdOp: isoDatum(doc.ApiGewijzigdOp, null),
     contentType: String((publicaties[0] && publicaties[0].contentType) || doc.ContentType || "").toLowerCase(),
     publicaties,
@@ -329,8 +375,8 @@ function valtNaStart(datum, startVanaf) {
 // de publicatiedag met de startdag: nieuwe publicaties op dezelfde kalenderdag blijven mogelijk,
 // maar oudere dossiers die later opnieuw zijn bijgewerkt vallen af.
 function valtPublicatieDagNaStart(datum, startVanaf) {
-  const dag = String(datum || "").slice(0, 10);
-  const startDag = String(startVanaf || "").slice(0, 10);
+  const dag = datum && kalenderdagAmsterdam(datum);
+  const startDag = startVanaf && kalenderdagAmsterdam(startVanaf);
   return /^\d{4}-\d{2}-\d{2}$/.test(dag) && /^\d{4}-\d{2}-\d{2}$/.test(startDag) && dag >= startDag;
 }
 
@@ -550,7 +596,7 @@ async function verzamelTweedeKamer({ nu, staat, gemeenten, fetchFn, statistiek }
   // tellen niet mee als nieuwe stukken.
   for (const doc of documenten.values()) {
     const gewijzigdSindsStart = valtNaStart(doc.gewijzigdOp, staat.startVanaf);
-    const gepubliceerdSindsStart = valtPublicatieDagNaStart(doc.datum, staat.startVanaf);
+    const gepubliceerdSindsStart = valtPublicatieDagNaStart(doc.datum || doc.gewijzigdOp, staat.startVanaf);
     if (!gewijzigdSindsStart || !gepubliceerdSindsStart) {
       staat.kamerVerwerkt[doc.id] = doc.gewijzigdOp || "onbekend";
       if (gewijzigdSindsStart && !gepubliceerdSindsStart) statistiek.tweedeKamerOudGenegeerd++;
@@ -559,7 +605,7 @@ async function verzamelTweedeKamer({ nu, staat, gemeenten, fetchFn, statistiek }
 
   const nieuw = [...documenten.values()]
     .filter((doc) => valtNaStart(doc.gewijzigdOp, staat.startVanaf))
-    .filter((doc) => valtPublicatieDagNaStart(doc.datum, staat.startVanaf))
+    .filter((doc) => valtPublicatieDagNaStart(doc.datum || doc.gewijzigdOp, staat.startVanaf))
     .filter((doc) => (staat.kamerVerwerkt[doc.id] || "") !== (doc.gewijzigdOp || "onbekend"))
     .sort((a, b) => String(b.gewijzigdOp).localeCompare(String(a.gewijzigdOp)))
     .slice(0, KAMER_MAX_PER_RUN);
@@ -586,12 +632,14 @@ async function verzamelTweedeKamer({ nu, staat, gemeenten, fetchFn, statistiek }
       if (!tekst.trim()) throw publicatieFout || new Error("geen leesbare publicatie gevonden");
       const gekoppeldeGemeenten = vindANHPGemeenten([doc.titel, doc.onderwerp, tekst].join(" "), gemeenten);
       if (gekoppeldeGemeenten.length) {
-        const datum = doc.datum || doc.gewijzigdOp || nu.toISOString();
+        const datum = doc.datum || nu.toISOString();
         statistiek.nieuwsrecords.push(maakNieuwsRecord({
           url: resourceUrl,
           titel: doc.titel,
           tekst,
           gepubliceerdOp: datum,
+          documentDatum: doc.documentDatum,
+          publicatieDatum: doc.publicatieDatum,
           bronId: "tweede-kamer",
           bronNaam: "Tweede Kamer",
           gemeenten: gekoppeldeGemeenten,
@@ -616,7 +664,7 @@ async function verzamelOfficieleBronnen(opties = {}) {
   const gemeenten = Array.isArray(opties.gemeenten) ? opties.gemeenten : [];
   const staat = initialiseerStaat(opties.staat, nu);
   const rechtHuidig = opties.recht && Array.isArray(opties.recht.items) ? opties.recht.items : [];
-  const recht = new Map(rechtHuidig.filter((x) => x && x.ecli).map((x) => [x.ecli, x]));
+  const recht = new Map(rechtHuidig.filter((x) => x && x.ecli).map((x) => [x.ecli, herstelRechtItem(x)]));
   const statistiek = {
     lijsten: {},
     rechtspraakIndex: 0,
@@ -688,5 +736,6 @@ module.exports = {
   kamerResourceUrl,
   isRaadVanState,
   maakRechtItem,
+  herstelRechtItem,
   verzamelOfficieleBronnen,
 };

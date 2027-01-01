@@ -45,6 +45,7 @@ function maakRunLog({ nu = new Date(), konsole = console } = {}) {
 
   return {
     actief: true,
+    opgeruimd: new Set(), // alleen voor de paklijst van deze run
     nu,
 
     tel(naam, teller, n = 1) {

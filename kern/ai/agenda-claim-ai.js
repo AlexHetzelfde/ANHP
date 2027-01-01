@@ -46,13 +46,15 @@ NEE: het woord staat erin, maar het gaat om iets anders:
 - iets uit het verleden waar de tekst naar verwijst ("na het succes van zijn debuut", "sinds de eerste editie in 2019");
 - een leeftijd, ervaring of jubileum van een persoon (huwelijk, dienstjaren, "heeft 25 jaar ervaring");
 - een andere "eerste" in de tekst die niet over het evenement gaat (eerste bezoekers, eerste kaartverkoop);
+- een andere film of voorstelling die ook te zien is, een aanbeveling of een gerelateerd evenement. Controleer of de zin over de opgegeven titel gaat.
+- een personage dat in het verhaal iets voor het eerst doet, of een historische tijdsaanduiding zonder viering of herdenking.
 - het woord heeft hier een andere betekenis.
 
 TWIJFEL: het fragment is te kort of onduidelijk om te beslissen.
 
 REGELS:
 - Gebruik alleen het fragment en de gegevens hieronder. Verzin niets.
-- Bij "ja" haal je de zin die het bewijst LETTERLIJK aan uit het fragment (dezelfde woorden, geen eigen samenvatting).
+- Bij "ja" haal je de zin die het bewijst LETTERLIJK aan uit het fragment (dezelfde woorden, inclusief de gevonden woorden, geen eigen samenvatting).
 - Staat bij een agendapunt dat een gelijkende titel al eerder bij ons stond, weeg dat dan zwaar mee.
 
 Per agendapunt:

@@ -4,7 +4,8 @@
 
 const INSTELLING = {
   roodUren: 4,            // zo lang na de laatste melding blijft iets rood
-  ambulancesVoorRood: 3,  // zoveel ambulances op dezelfde straat = mogelijk meerdere slachtoffers
+  ambulancesVoorRood: 3,
+  ambulanceMinuten: 15,   // één venster vanaf de eerste spoedrit, geen keten van losse ritten
 };
 
 // Zulke meldingen tellen niet mee als gebeurtenis en ook niet als "extra dienst".
@@ -30,8 +31,40 @@ function diensten(meldingen) {
   return new Set(meldingen.map((m) => m.dienst).filter((d) => d !== "overig"));
 }
 
+function geplandVervoer(m) {
+  return m.dienst === "ambulance" && (/^\s*B[12]\b/i.test(m.omschrijving) || /besteld (?:ambulance)?vervoer/i.test(m.titel));
+}
+
+// De voertuignummers staan na A0/A1/A2 en eventuele (DIA)-codes.
+// Een ritnummer, postcode of herhaalde oproep is geen extra voertuig.
+function spoedVoertuigen(m) {
+  const match = /^\s*A[012]\s+(?:\([^)]*\)\s+)*((?:\d{2}-?\d{3}\b\s*)+)/i.exec(m.omschrijving);
+  return match ? match[1].trim().split(/\s+/).map(n => n.replace("-", "")) : [];
+}
+
+function ambulanceInzet(meldingen) {
+  const ritten = meldingen.filter(m => m.dienst === "ambulance" && m.straat && !ZIEKENHUIS.test(m.omschrijving)
+    && /^\s*A[012]\b/i.test(m.omschrijving) && Number.isFinite(Date.parse(m.tijd)));
+  let aantal = 0;
+  for (const begin of ritten) {
+    const voertuigen = new Set();
+    for (const rit of ritten) {
+      const ms = Date.parse(rit.tijd) - Date.parse(begin.tijd);
+      if (ms < 0 || ms > INSTELLING.ambulanceMinuten * 60000) continue;
+      if (begin.incidentId || rit.incidentId) {
+        if (begin.incidentId !== rit.incidentId) continue;
+      } else if (!begin.plaats || begin.plaats !== rit.plaats || begin.straat !== rit.straat) continue;
+      for (const id of spoedVoertuigen(rit)) voertuigen.add(id);
+    }
+    aantal = Math.max(aantal, voertuigen.size);
+  }
+  return { aantal, ritten: ritten.length };
+}
+
 /** @param {Array} meldingen alle berichten van een incident (VWS-ritten zijn er al uit) */
 function beoordeel(meldingen) {
+  meldingen = meldingen.filter(m => !geplandVervoer(m));
+  if (!meldingen.length) return { niveau: "verbergen", reden: "besteld vervoer" };
   const tekstVan = (lijst) => lijst.map((m) => `${m.titel}\n${m.omschrijving}`).join("\n");
   const alles = tekstVan(meldingen);
   const echt = meldingen.filter((m) => !ROUTINE.test(m.omschrijving));
@@ -48,10 +81,10 @@ function beoordeel(meldingen) {
   for (const [regex, reden] of ALTIJD_ROOD) if (regex.test(tekst)) return uit("rood", reden);
   if (meldingen.some((m) => m.groot && m.prio === 1 && !/grote|groot/i.test(m.locatie))) return uit("rood", "groot incident volgens dashboard");
 
-  const ambulances = new Set(
-    meldingen.filter((m) => m.dienst === "ambulance" && m.straat && !ZIEKENHUIS.test(m.omschrijving)).map((m) => m.omschrijving)
-  ).size;
-  if (ambulances >= INSTELLING.ambulancesVoorRood && !reanimatie) return uit("rood", `${ambulances} ambulances op dezelfde plek`);
+  const inzet = ambulanceInzet(echt);
+  if (inzet.aantal >= INSTELLING.ambulancesVoorRood && !reanimatie) {
+    return uit("rood", `${inzet.aantal} verschillende spoedambulances binnen ${INSTELLING.ambulanceMinuten} minuten`);
+  }
 
   // 2. Gebeurtenissen
   const samen = hulp.length >= 2;
@@ -79,7 +112,10 @@ function beoordeel(meldingen) {
   if (reanimatie) return uit("verbergen", "reanimatie (medisch, geen nieuws)");
   if (heli) return uit("tonen", "traumahelikopter");
   if (samen) return uit("tonen", "meerdere hulpdiensten");
+  if (inzet.ritten >= INSTELLING.ambulancesVoorRood) {
+    return uit("tonen", `${inzet.ritten} spoedmeldingen, maximaal ${inzet.aantal} voertuigen bevestigd binnen ${INSTELLING.ambulanceMinuten} minuten`);
+  }
   return uit("verbergen", "losse of routinemelding");
 }
 
-module.exports = { beoordeel, diensten, INSTELLING };
+module.exports = { geplandVervoer, beoordeel, diensten, INSTELLING };

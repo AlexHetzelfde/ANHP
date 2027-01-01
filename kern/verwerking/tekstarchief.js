@@ -200,6 +200,7 @@ async function ruimOp(map, vandaag, bewaarDagen = BEWAAR_DAGEN, log = runlog.hui
     try {
       const stat = await fs.stat(path.join(map, naam));
       await fs.unlink(path.join(map, naam));
+      log.opgeruimd?.add("teksten/" + naam);
       verwijderd++;
       bytes += stat.size;
     } catch {
@@ -242,6 +243,7 @@ async function migreerOudeBestanden(oudeMap, nieuweMap, { vandaag, bewaarDagen =
       }
       await voegToe(nieuweMap, regels, { vandaag, bewaarDagen, log });
       await fs.unlink(path.join(oudeMap, naam));
+      log.opgeruimd?.add("prioriteit/" + naam);
       bestanden++;
       aantal += regels.length;
     } catch (fout) {

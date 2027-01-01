@@ -76,7 +76,8 @@ if (require.main === module) {
 }
 
 const gemeentenModule = require("./basis/gemeenten");
-const bronnen = gemeentenModule.bronnenVoor();
+const bronnen = gemeentenModule.bronnenVoor().map(b => ({ ...b, nieuwsdienst: b.soort !== "agenda" }));
+const publicatietijd = require("./basis/publicatietijd");
 const { RUBRIEKEN, isBekendeBron, profielVoor } = require("./basis/rubrieken");
 const { tagsVoorPrompt, TAG_VERSIE, kiesTagUitTekst } = require("./verwerking/tags");
 const { koppelDossiers } = require("./verwerking/koppel");
@@ -113,6 +114,7 @@ const besluitenlijstModule = require("./functies/besluitenlijst");
 const verslagModule = require("./functies/verslag");
 const agendaSignalering = require("./functies/agenda-signalering");
 const agendaAI = require("./ai/agenda-ai");
+const { nieuwsSleutel } = require("./basis/publicatie-url");
 const tekstarchief = require("./verwerking/tekstarchief");
 const { oudeNamen } = require("./basis/oude-namen");
 
@@ -169,7 +171,7 @@ const KWALITEIT_DAGEN = 14;
 const HERKOMST_RANG = { officieel: 0, organisatie: 1, signaal: 2, onbekend: 3 };
 const ALERT_VENSTER_UREN = 48;
 
-const AGENDA_MAX_VOORUIT_DAGEN_NHANP = 14;
+const AGENDA_MAX_VOORUIT_DAGEN_NHANP = wire.AGENDA_VOORUIT_DAGEN;
 const SCRAPE_PARALLEL = 4;
 const SCRAPE_TIMEOUT_MS = 45_000;
 
@@ -219,13 +221,16 @@ async function leesStatus() {
   };
 }
 
-// Hoe vaak een bron aan de beurt komt. Dat volgt het ritme van de bron (basis/bronritme.js), dat elke run
-// opnieuw wordt beoordeeld: actief = elke run, rustig = 2x per dag, extreem rustig = 1x per dag. Een nieuwe
-// bron begint actief. Agendabronnen houden hun vaste dagelijkse ritme; een bron met nooitVertragen blijft actief.
+// De nieuwsdienst blijft actief, ook als het gemeten publicatietempo daalt.
+// Agendabronnen behouden hun dagelijkse ritme.
 // Het oude vlaggetje "rustig" in een bronbestand bepaalt dit niet meer.
 // Geeft een bron een FOUT, dan wordt het interval langer (x2, x4, x8), zodat een kapotte of trage bron niet
 // elke run tijd kost. Een lege scrape zonder fout is geen reden: dat is het onderwerp van het ritme.
 function bronInterval(bron, s) {
+  // Bij een onvolledige kalender tweemaal versneld herkansen.
+  if ((bron.type === "ibabs-kalender" || s?.diagnostiek?.kalender?.fout) &&
+      s?.opeenvolgendFout > 0 && s.opeenvolgendFout <= 2) return INTERVAL_SNEL_MS;
+  if (bron.soort === "agenda" && s?.diagnostiek?.agenda?.inhaalpoging <= 2) return INTERVAL_SNEL_MS;
   if (bron.soort === "agenda") return INTERVAL_DAG_MS;
   const niveau = bronritme.effectiefNiveau(bron, s && s.ritme);
   const basis = bronritme.intervalVoor(niveau) || INTERVAL_SNEL_MS;
@@ -244,7 +249,7 @@ function beurtMarge(interval) {
 }
 
 function isAanDeBeurt(bron, status, nu, alles) {
-  if (alles) return true;
+  if (alles || status.bronnen[bron.id]?.browserUitgesteld) return true;
   const s = status.bronnen[bron.id];
   if (!s || !s.laatsteScrape) return true;
   const interval = bronInterval(bron, s);
@@ -504,7 +509,22 @@ async function draaiBinnenRun(deps) {
 
   const regionaal = bronnen.filter((b) => b.categorie !== "landelijk" && b.type !== "rechtspraak-api");
   const ronde = runnerHerstel.maakRonde(env, await runnerHerstel.lees(env));
-  const gepland = regionaal.filter((b) => isAanDeBeurt(b, status, nu, inst.alles));
+  const { uitstel } = require("./gereedschap/browsers");
+  const gepland = [];
+  for (const b of regionaal) {
+    if (!isAanDeBeurt(b, status, nu, inst.alles)) continue;
+    const reden = uitstel(b, env);
+    if (!reden) {
+      gepland.push(b);
+      continue;
+    }
+    const vorig = status.bronnen[b.id] || {};
+    const sinds = vorig.browserUitgesteld?.sinds || nu.toISOString();
+    status.bronnen[b.id] = { ...vorig, browserUitgesteld: { sinds, route: b.ophaalroute } };
+    (samenvatting.browserUitgesteld ||= []).push(b.id);
+    runLog.regel("bronnen", "[" + b.id + "] " + reden);
+    console.warn("[" + b.id + "] " + reden);
+  }
   const ophalen = ronde.selecteer(gepland);
   const teScrapen = env.NHANP_UITVOER ? ophalen : gepland;
   console.log(
@@ -526,7 +546,7 @@ async function draaiBinnenRun(deps) {
   const startScrapen = Date.now();
 
   const teScrapenEffectief = teScrapen.map((b) => {
-    const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu);
+    const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu, status.gegenereerdOp);
     if (effectief.soort === "agenda") effectief.maxVooruitDagen = AGENDA_MAX_VOORUIT_DAGEN_NHANP;
     return effectief;
   });
@@ -755,7 +775,7 @@ async function draaiBinnenRun(deps) {
 
   const bronPerId = Object.fromEntries(
     bronnen.map((b) => {
-      const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu);
+      const effectief = metInhaalvenster({ ...gedeeld.effectieveBron(b) }, status.bronnen[b.id], nu, status.gegenereerdOp);
       if (effectief.soort === "agenda") effectief.maxVooruitDagen = AGENDA_MAX_VOORUIT_DAGEN_NHANP;
       return [b.id, effectief];
     })
@@ -803,6 +823,7 @@ async function draaiBinnenRun(deps) {
     };
   };
 
+  const vorigeInhaalpoging = new Map(gecontroleerd.map(b => [b.id, status.bronnen[b.id]?.diagnostiek?.agenda?.inhaalpoging || 0]));
   const vorigeKwaliteit = new Map(gecontroleerd.map(b => [b.id, status.bronnen[b.id]?.diagnostiek?.kwaliteit]));
   const lijstGezien = {}; // bron-id -> aantal rijen dat de scraper in de lijst zag (alleen bronnen die dat melden)
   for (const bron of gecontroleerd) {
@@ -867,7 +888,8 @@ async function draaiBinnenRun(deps) {
         ...(bronPerId[bron.id]?.inhaalDagen ? { inhaalDagen: bronPerId[bron.id].inhaalDagen } : {}),
         ...(ruwePerBron[bron.id]?.[0]?.viaReserve ? { reserveLijst: ruwePerBron[bron.id][0].viaReserve } : {}),
         ...(fout?.reserveMislukt ? { reserveMislukt: fout.reserveMislukt } : {}),
-        ...(leesverslag.lijstFout(bron.id) ? { uitOpslag: gevonden } : {}),
+        ...(leesverslag.kalenderVoor(bron.id) ? { kalender: leesverslag.kalenderVoor(bron.id) } : {}),
+        ...(leesverslag.lijstFout(bron.id) && !leesverslag.kalenderVoor(bron.id) ? { uitOpslag: gevonden } : {}),
         ...(api?.zonderNummer ? { apiZonderNummer: api.zonderNummer } : {}),
         ...(api?.detailFouten ? { apiDetailFouten: api.detailFouten } : {}),
         ...(filter ? { filter } : {}),
@@ -969,20 +991,27 @@ async function draaiBinnenRun(deps) {
     nu,
   });
   console.log(
-    `${teVerrijkenAgenda.length} agenda-item(s) krijgen een detailpagina-controle (max ${inst.agendaDetailMax}).`
+    `${teVerrijkenAgenda.length} agenda-item(s) krijgen een detailcontrole (maximaal ${inst.agendaDetailMax} unieke pagina’s).`
   );
   if (teVerrijkenAgenda.length) {
     try {
-      const detailUitslag = await haalTekst(teVerrijkenAgenda, opties);
+      const uniek = new Map(teVerrijkenAgenda.map(b => [b.bronId + "|" + b.url, b]));
+      const detailUitslag = await haalTekst([...uniek.values()], opties);
+      for (const b of teVerrijkenAgenda) {
+        const detail = uniek.get(b.bronId + "|" + b.url);
+        if (detail.detailUitgesteld || detail.detailVerbindingMislukt) continue;
+        b.samenvatting = detail.samenvatting;
+        if (detail.speeltijden) b.speeltijden = detail.speeltijden;
+        b._verrijkt = true;
+      }
       voegDetailDiagnostiekToe("agenda", detailUitslag);
     } catch (fout) {
       console.error(
-        `Detailtekst voor de agenda ophalen mislukte (de items worden beoordeeld op de lijsttekst): ${
+        `Detailtekst voor de agenda ophalen mislukte (nieuwe poging bij de volgende agendaronde): ${
           fout.message
         }${oorzaakTekst(fout)}`
       );
     }
-    for (const b of teVerrijkenAgenda) b._verrijkt = true;
   }
 
   logFase("NH-ANP 4 — Nieuws: nieuwe en gewijzigde berichten");
@@ -992,6 +1021,9 @@ async function draaiBinnenRun(deps) {
   let bestaand = (Array.isArray(berichtenBestand.berichten) ? berichtenBestand.berichten : [])
     .filter((r) => r.bronId !== "samengesteld" && r.bronId !== "besluitenlijst" && r.bronId !== "verslag")
     .map(migreerBericht);
+  const hersteldeTijden = await publicatietijd.herstelKaarten(bestaand, bronPerId,
+    dag => tekstarchief.leesDag(path.join(gedeeld.DATA_MAP, "teksten"), dag));
+  if (hersteldeTijden) runLog.tel("bronnen", "hersteldePublicatietijden", hersteldeTijden);
 
   // Opgeloste stroomstoringen (stroom-ernst.js): een storing die niet meer op de lijst staat en
   // waarvan de detailpagina zegt dat hij is opgelost, gaat uit de stroom. In tests (eigen scrape)
@@ -1015,8 +1047,9 @@ async function draaiBinnenRun(deps) {
   }
   const laatstePerUrl = new Map();
   for (const r of bestaand) {
-    const v = laatstePerUrl.get(r.url);
-    if (!v || (r.versie || 1) > (v.versie || 1)) laatstePerUrl.set(r.url, r);
+    const sleutel = nieuwsSleutel(r.url);
+    const v = laatstePerUrl.get(sleutel);
+    if (!v || (r.versie || 1) > (v.versie || 1)) laatstePerUrl.set(sleutel, r);
   }
 
   const binnen = (b) => {
@@ -1034,7 +1067,7 @@ async function draaiBinnenRun(deps) {
 
   const teTekst = [];
   for (const b of nieuwsRuw) {
-    const vorige = laatstePerUrl.get(b.url);
+    const vorige = laatstePerUrl.get(nieuwsSleutel(b.url));
     if (!vorige) {
       teTekst.push(b);
       continue;
@@ -1072,6 +1105,8 @@ async function draaiBinnenRun(deps) {
     }
   }
 
+  // De artikelkop kan inmiddels meer bewijs bevatten dan de feed zelf.
+  for (const b of teTekstGekapt) publicatietijd.corrigeerFeed(b, bronPerId[b.bronId]?.rssKlok);
   const feedItems = await leesJson("feed.json", []);
   const {
     nieuwe,
@@ -1084,6 +1119,19 @@ async function draaiBinnenRun(deps) {
     nu,
   });
   meetVerwerkingsfase("inBerichtplanning", nieuwe.map((n) => n.record));
+  for (const b of gecontroleerd) {
+    const d = status.bronnen[b.id]?.diagnostiek;
+    if (!d || b.soort === "agenda") continue;
+    const meting = publicatietijd.meet(ruwePerBron[b.id] || []);
+    const eerste = nieuwe.map(n => n.record).filter(r => r.bronId === b.id && r.versie === 1 && !r.seed &&
+      r.eerstGezienOp === nu.toISOString() && r.publicatie?.precisie === "minuut" && r.heeftTijd && r.opgehaaldOp);
+    const minuten = eerste.map(r => Math.round((Date.parse(r.opgehaaldOp) - Date.parse(r.tijd)) / 60000))
+      .filter(m => Number.isFinite(m) && m >= 0);
+    d.publicatie = { ...meting, gemeten: minuten.length, langsteMinuten: minuten.length ? Math.max(...minuten) : null };
+    if (meting.toekomst || d.publicatie.langsteMinuten > 60) {
+      runLog.regel("bronnen", "[" + b.id + "] Controleer publicatietijden " + JSON.stringify(d.publicatie));
+    }
+  }
   meetVerwerkingsfase("ongewijzigd", bijgewerkteControle);
   console.log(
     `Berichten: ${planStats.nieuw} nieuw, ${planStats.update} nieuwe versie(s), ${
@@ -1243,6 +1291,7 @@ async function draaiBinnenRun(deps) {
 
   logFase("NH-ANP 6 — Dubbel nieuws");
   let resterendeClusters = inst.clusterCap;
+  const leesClusterDag = dag => tekstarchief.leesDag(path.join(gedeeld.DATA_MAP, "teksten"), dag);
   let clusterResultaat = {
     clusterVan: new Map(),
     clusters: new Map(),
@@ -1272,6 +1321,7 @@ async function draaiBinnenRun(deps) {
       clusterResultaat = await bouwClusters(records.filter(nieuwsRecord), {
         nu,
         beslissingen: status.clusterBeslissingen,
+        leesArchiefDag: leesClusterDag,
         vraagAI,
         maxAI: vraagAI ? clusterRuimte * ZELFDE_PER_VERZOEK : 0,
       });
@@ -1310,6 +1360,7 @@ async function draaiBinnenRun(deps) {
     bronPerId,
     bestaand: bestaandeAgenda,
     berichtRecords: records,
+    onvolledig: new Set(foutPerBron.keys()),
     cameraReeksen,
     nu,
   });
@@ -1320,7 +1371,7 @@ async function draaiBinnenRun(deps) {
   try {
     const vandaagDag = kalenderdagAmsterdam(nu.toISOString());
     const register = leesRegister(await leesJson("evenementen-register.json", null));
-    const heeftFilter = (bronId) => profielVoor(bronId).agendaFilter === "eerste-of-jubileum";
+    const heeftFilter = (bronId) => wire.agendaFilterVoor(bronId, bronPerId[bronId]) === "eerste-of-jubileum";
 
     // Tegenbewijs: zag NH-ANP dit evenement al maanden geleden? Dat gaat als bewijs mee naar de AI.
     const tegen = agendaClaim.zetTegenbewijs(agendaItems, (item) => register.zoekEerdere(item.kop, item.startDag, standaardFilter.minimaleAfstandDagen));
@@ -1522,6 +1573,7 @@ async function draaiBinnenRun(deps) {
   // (uit, schaduw = standaard: berekenen en bewaren, niet tonen, aan). Een fout hier stopt de run niet.
   const samenModus = samengesteldModule.leesModus(env);
   let samenRecords = [];
+  let samenSignalen = [];
   if (samenModus === "uit") {
     // De workflow commit dit bestand altijd; het moet dus bestaan.
     try {
@@ -1573,6 +1625,8 @@ async function draaiBinnenRun(deps) {
         nu,
         vraagAI: vraagAI || undefined,
         haalTekst: testDeps.haalTekst,
+        wachtTot: wachtZwaar,
+        leesArchiefDag: dag => tekstarchief.leesDag(path.join(gedeeld.DATA_MAP, "teksten"), dag),
         maxAI: samengesteldModule.leesMaxAI(env),
         kiesTag: (kop, tekst) => wire.kiesTag({ kop, tekst, standaard: "ALG" }).tag,
       });
@@ -1584,13 +1638,23 @@ async function draaiBinnenRun(deps) {
       }
       runLog.zet("samengesteld", "modus", samenModus);
       runLog.zet("samengesteld", "stats", uit.stats);
-      if (samenModus === "aan") samenRecords = samengesteldModule.maakRecords(uit.staat);
+      for (const [id, cijfers] of Object.entries(uit.staat.selectie.perBron)) {
+        const bron = status.bronnen[id];
+        if (bron) (bron.diagnostiek ||= {}).samengesteld = cijfers;
+      }
+      if (samenModus === "aan") {
+        samenRecords = samengesteldModule.maakRecords(uit.staat);
+        samenSignalen = samengesteldModule.maakSignalen(uit.staat, nu);
+      }
     } catch (fout) {
       console.error(`Samengesteld nieuws mislukte (NH-ANP gaat door zonder): ${fout.stack || fout.message}`);
       try {
         const bestaandeStaat = await leesJson("samengesteld.json", samengesteldModule.leegStaat());
         await schrijfJson("samengesteld.json", { ...bestaandeStaat, modus: samenModus });
-        if (samenModus === "aan") samenRecords = samengesteldModule.maakRecords(bestaandeStaat);
+        if (samenModus === "aan") {
+          samenRecords = samengesteldModule.maakRecords(bestaandeStaat);
+          samenSignalen = samengesteldModule.maakSignalen(bestaandeStaat, nu);
+        }
       } catch {
         // niets aan te doen
       }
@@ -1878,7 +1942,9 @@ async function draaiBinnenRun(deps) {
 
   if (samenRecords.length) {
     try {
+      const stats = {};
       records = await koppelSamengesteld(records, samenRecords, {
+        stats, leesArchiefDag: leesClusterDag,
         nu, beslissingen: status.clusterBeslissingen,
         maxAI: resterendeClusters * ZELFDE_PER_VERZOEK,
         vraagAI: apiKey && !wachtLicht() ? async paren => {
@@ -1888,12 +1954,35 @@ async function draaiBinnenRun(deps) {
           return uit;
         } : null,
       });
+      samenvatting.cluster.koppeling = stats;
+      runLog.zet("samengesteld", "koppeling", stats);
+      for (const [id, bron] of Object.entries(status.bronnen)) {
+        if (bron.diagnostiek) delete bron.diagnostiek.koppeling;
+        if (stats.perBron[id]) (bron.diagnostiek ||= {}).koppeling = stats.perBron[id];
+      }
     } catch {
       runLog.tel("samengesteld", "koppelingMislukt");
     }
   }
 
   const gegenereerdOp = nu.toISOString();
+  const agendaVandaag = kalenderdagAmsterdam(gegenereerdOp);
+  for (const bron of gecontroleerd) {
+    if (bronPerId[bron.id]?.soort !== "agenda") continue;
+    const items = agendaItems.filter(i => i.afkomst === "bron" && i.bronId === bron.id && i.eindDag >= agendaVandaag);
+    const wacht = items.filter(i => i.inAfwachting).length;
+    // Een volle wachtrij mag geen dag kosten. Begrens het aantal snelle
+    // herkansingen ook als de detailpagina's hardnekkig blijven falen.
+    const inhalen = wacht && !foutPerBron.has(bron.id) && inst.agendaDetailMax > 0;
+    status.bronnen[bron.id].diagnostiek.agenda = {
+      ...(inhalen ? { inhaalpoging: vorigeInhaalpoging.get(bron.id) + 1 } : {}),
+      filter: wire.agendaFilterVoor(bron.id, bronPerId[bron.id]),
+      totaal: items.length,
+      zichtbaar: items.filter(i => i.zichtbaar).length,
+      wacht,
+      metTijd: items.filter(i => i.heeftTijd).length,
+    };
+  }
   await schrijfJson("agenda.json", { gegenereerdOp, regelVersie: REGEL_VERSIE, items: agendaItems });
   await schrijfJson("agenda-voortgang.json", agendaVoortgang);
   await schrijfJson("berichten.json", {
@@ -1905,6 +1994,7 @@ async function draaiBinnenRun(deps) {
     rubrieken: RUBRIEKEN,
     // De reeksen van cameratoezicht, voor de pop-up (alle besluiten van één plek).
     cameraReeksen,
+    ...(samenSignalen.length ? { signalen: samenSignalen } : {}),
     berichten: records,
   });
   // Logboek: kerngetallen van de run zelf, dan wegschrijven (een fout hier stopt niets).
@@ -1964,6 +2054,9 @@ async function draaiBinnenRun(deps) {
   runLog.drukAf();
   await schrijfJson("status.json", {
     gegenereerdOp,
+    ...(env.GITHUB_RUN_ID ? { uitvoering: {
+      id: env.GITHUB_RUN_ID, poging: env.GITHUB_RUN_ATTEMPT, gemeente: env.NHANP_GEMEENTE,
+    } } : {}),
     alertModus: inst.alertModus,
     bronnen: status.bronnen,
     bronnenZonderRubriek: zonderRubriek,
@@ -1981,6 +2074,9 @@ async function draaiBinnenRun(deps) {
     laatsteRun: samenvatting,
   });
   await runLog.bewaar({ leesJson, schrijfJson });
+  if (env.GITHUB_RUN_ID && env.GITHUB_RUN_ATTEMPT && env.NHANP_GEMEENTE) {
+    require("./gereedschap/levering").maakPaklijst(gedeeld.DATA_MAP, runLog.opgeruimd);
+  }
   runlog.stop();
   console.log(
     `Klaar: ${records.length} berichten, ${agendaItems.length} agenda-items, ${

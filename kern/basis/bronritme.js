@@ -6,7 +6,7 @@
 //
 // Drie niveaus:
 //
-//   actief          elke run (de uurlijkse run)
+//   actief          elke reguliere run (nieuwsdienst ook bij een laag publicatietempo)
 //   rustig          2 keer per dag   (elke 12 uur)
 //   extreem-rustig  1 keer per dag   (elke 24 uur)
 //
@@ -140,6 +140,9 @@ function vastRitme(bron) {
 function effectiefNiveau(bron, ritme) {
   if (vastRitme(bron) === "nooitVertragen") return ACTIEF;
   if (vastRitme(bron) === "agenda") return null; // vast dagelijks, zie nh-anp.js
+  // Het publicatietempo blijft beschikbaar voor brongezondheid. Een stille
+  // nieuwslijst kan het volgende halfuur een belangrijk bericht publiceren.
+  if (bron?.nieuwsdienst) return ACTIEF;
   return ritme && NIVEAUS.includes(ritme.niveau) ? ritme.niveau : ACTIEF;
 }
 

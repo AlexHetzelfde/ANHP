@@ -371,6 +371,11 @@ async function herstelEen(bron, gezondheid, aanleiding) {
           : `${aanleiding.aantal} run(s) leeg`;
   console.log(`\n=== Herstel: ${bron.id} (${bron.type}, ${aanleidingLabel}) ===`);
 
+  const browserProbleem = require("./browsers").uitstel(bron);
+  if (browserProbleem) {
+    console.warn(browserProbleem);
+    return { id: bron.id, uitkomst: "overgeslagen", detail: browserProbleem };
+  }
   const bestaand = bestaatAlOpen(bron.id);
   if (bestaand) {
     console.log(`  Er staat al een open ${bestaand} voor deze bron; overgeslagen.`);
@@ -399,6 +404,11 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     console.log(`  Test van de bestaande methode kon niet worden afgerond: ${fout.message}. Opnieuw ontdekken...`);
   }
   if (!bron.onbevestigd && isBestaandeBronBewezen(bestaandeTest)) {
+    if (bron.type === "rss" && bestaandeTest.rssKlok && bron.rssKlok !== bestaandeTest.rssKlok) {
+      const nieuw = { ...bron, rssKlok: bestaandeTest.rssKlok };
+      const detail = await maakPullRequest(bron, nieuw, { oordeel: bestaandeTest, verslag: [] }, gezondheid, aanleiding);
+      return { id: bron.id, uitkomst: detail.startsWith("issue") ? "issue" : "pull request", detail };
+    }
     const voorbeelden = voorbeeldRegels(bestaandeTest, 3);
     const melding = `De bestaande scraper is opnieuw bewezen met ${bestaandeTest.aantal} bericht(en). Geen wijziging nodig; herontdekking via een andere pagina is overgeslagen.`;
     console.log(`  ${melding}`);
@@ -423,7 +433,7 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     id: bron.id,
     naam: bron.naam,
     categorie: bron.categorie,
-    soort: bron.soort === "agenda" ? "agenda" : "auto",
+    soort: bron.alleenAgenda ? "nieuws" : bron.soort === "agenda" ? "agenda" : "auto",
     apiKey: process.env.GEMINI_API_KEY,
     detailSelector: bron.detailSelector,
     // Een eerder bewezen browserinstelling hoort ook bij de nieuwe ontdekking (bijvoorbeeld de limiet voor Meer laden).
@@ -432,6 +442,11 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     fotoLadder: true,
   });
 
+  const onvolledig = require("./browsers").uitstelOntdekking(uit);
+  if (onvolledig) {
+    console.warn(onvolledig);
+    return { id: bron.id, uitkomst: "overgeslagen", detail: onvolledig };
+  }
   if (uit.bron && bron.ontdekUrl && !uit.bron.ontdekUrl) {
     uit.bron.ontdekUrl = bron.ontdekUrl;
   }
@@ -454,6 +469,10 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, uit, gezondheid, reden, aanleiding) };
   }
 
+  if (bron?.rssKlok && uit.bron.type === "rss" && uit.bron.url === bron.url) {
+    uit.bron.rssKlok ||= bron.rssKlok;
+  }
+  if (bron.alleenAgenda) uit.bron.alleenAgenda = true;
   if (bron.rustig && !uit.bron.rustig) uit.bron.rustig = true;
   // De onderwerpkeuze hoort bij de bron, onafhankelijk van de nieuwe ophaalmethode.
   if (bron.filterTermen && !uit.bron.filterTermen) uit.bron.filterTermen = bron.filterTermen;

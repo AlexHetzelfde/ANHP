@@ -11,8 +11,8 @@
 // Per gemeente wordt data/<gemeente>/ VERVANGEN door het artefact (dus ook bestanden die de run heeft opgeruimd
 // verdwijnen), maar alleen als dat veilig is:
 //   - de naam moet een gemeente van NH-ANP zijn (geen pad naar ergens anders);
-//   - het artefact moet berichten.json bevatten en dat moet geldig JSON zijn: een run die halverwege stopte
-//     mag de goede data van de vorige cyclus nooit overschrijven.
+//   - de workflow gebruikt --controle voor de rungegevens, de volledige paklijst en eerdere bestanden.
+//     Zonder deze vlag geldt alleen de oude berichtencontrole voor lokale proefdata.
 // Een gemeente zonder artefact (de job faalde) houdt gewoon zijn vorige data. Exitcode 0 als er niets mis was,
 // 1 als een artefact is geweigerd (de workflow laat dat de run rood maken, maar de rest is wel verwerkt).
 
@@ -21,7 +21,8 @@
 const fs = require("fs");
 const path = require("path");
 
-const VOORVOEGSEL = "data-";
+const controle = require("./runcontrole");
+const { PAKLIJST, controleerLevering } = require("./levering");
 
 function artefactIsGoed(map) {
   const berichten = path.join(map, "berichten.json");
@@ -40,7 +41,8 @@ function kopieer(van, naar) {
     const v = path.join(van, e.name);
     const n = path.join(naar, e.name);
     if (e.isDirectory()) kopieer(v, n);
-    else fs.copyFileSync(v, n);
+    else if (e.isFile()) fs.copyFileSync(v, n);
+    else throw new Error("Onverwacht bestandstype in de levering");
   }
 }
 
@@ -50,33 +52,55 @@ function kopieer(van, naar) {
  * @param {string[]} gemeenteIds  de gemeenten die mogen worden bijgewerkt
  * @returns {{bijgewerkt: string[], geweigerd: Array<{gemeente: string, reden: string}>, overgeslagen: string[]}}
  */
-function voegSamen(van, naar, gemeenteIds) {
+function voegSamen(van, naar, gemeenteIds, uitvoering = null) {
+  const voorvoegsel = uitvoering ? "poging-" + uitvoering.poging + "-data-" : "data-";
   const uit = { bijgewerkt: [], geweigerd: [], overgeslagen: [] };
   const aanwezig = fs.existsSync(van) ? fs.readdirSync(van, { withFileTypes: true }).filter((e) => e.isDirectory()) : [];
   for (const e of aanwezig.sort((a, b) => (a.name < b.name ? -1 : 1))) {
-    if (!e.name.startsWith(VOORVOEGSEL)) {
+    if (!e.name.startsWith(voorvoegsel)) {
       uit.overgeslagen.push(e.name);
       continue;
     }
-    const gemeente = e.name.slice(VOORVOEGSEL.length);
+    const gemeente = e.name.slice(voorvoegsel.length);
     if (!gemeenteIds.includes(gemeente)) {
       uit.geweigerd.push({ gemeente, reden: "geen gemeente van NH-ANP" });
       continue;
     }
     const bron = path.join(van, e.name);
-    const reden = artefactIsGoed(bron);
+    const doel = path.join(naar, gemeente);
+    const reden = uitvoering
+      ? controle.controleer(bron, gemeente, uitvoering, controle.tijdVan(doel))
+      : artefactIsGoed(bron);
     if (reden) {
       uit.geweigerd.push({ gemeente, reden });
       continue;
     }
-    const doel = path.join(naar, gemeente);
-    // Eerst naast het doel klaarzetten en dan verwisselen: een fout halverwege laat de oude data staan.
-    const tijdelijk = `${doel}.nieuw`;
+    // Tijdelijke bestanden buiten data houden zodat git ze nooit meeneemt.
+    const tijdelijk = fs.mkdtempSync(path.join(path.dirname(naar), ".resultaat-"));
+    const nieuw = path.join(tijdelijk, "nieuw");
+    const oud = path.join(tijdelijk, "oud");
+    try {
+      kopieer(bron, nieuw);
+      if (uitvoering || fs.existsSync(path.join(nieuw, PAKLIJST)) || Number.isFinite(controle.tijdVan(doel))) {
+        const probleem = controleerLevering(nieuw, doel);
+        if (probleem) throw new Error(probleem);
+        fs.unlinkSync(path.join(nieuw, PAKLIJST));
+      }
+      if (fs.existsSync(doel)) fs.renameSync(doel, oud);
+      fs.renameSync(nieuw, doel);
+      uit.bijgewerkt.push(gemeente);
+    } catch (fout) {
+      if (fs.existsSync(oud)) fs.renameSync(oud, doel);
+      uit.geweigerd.push({ gemeente, reden: "levering afgekeurd: " + fout.message });
+    }
     fs.rmSync(tijdelijk, { recursive: true, force: true });
-    kopieer(bron, tijdelijk);
-    fs.rmSync(doel, { recursive: true, force: true });
-    fs.renameSync(tijdelijk, doel);
-    uit.bijgewerkt.push(gemeente);
+  }
+  if (uitvoering) {
+    for (const gemeente of gemeenteIds) {
+      if (!uit.bijgewerkt.includes(gemeente) && !uit.geweigerd.some(g => g.gemeente === gemeente)) {
+        uit.geweigerd.push({ gemeente, reden: "geen resultaat ontvangen" });
+      }
+    }
   }
   return uit;
 }
@@ -122,7 +146,14 @@ if (require.main === module) {
     console.error("gebruik: voeg-resultaten-samen.js --van <map> [--naar data]");
     process.exit(64);
   }
-  const r = voegSamen(van, naar, ["regio", ...gemeenten.gemeenteIds().filter(gemeenten.heeftEigenMap)]);
+  const bekend = ["regio", ...gemeenten.gemeenteIds().filter(gemeenten.heeftEigenMap)];
+  const streng = args.includes("--controle");
+  const gepland = streng ? JSON.parse(process.env.NHANP_PLAN).gemeente : bekend;
+  if (!Array.isArray(gepland) || !gepland.length || gepland.some(g => !bekend.includes(g))) throw Error("Ongeldig runplan");
+  const uitvoering = streng ? { id: process.env.GITHUB_RUN_ID, poging: process.env.GITHUB_RUN_ATTEMPT } : null;
+  fs.mkdirSync(naar, { recursive: true });
+  const r = voegSamen(van, naar, gepland, uitvoering);
+  if (streng) controle.rapporteer(naar, gepland, r, process.env);
   for (const g of r.bijgewerkt) console.log(`✓ ${g}: data/${g}/ bijgewerkt`);
   for (const g of r.geweigerd) console.error(`::error::${g.gemeente}: artefact geweigerd, vorige data blijft staan (${g.reden})`);
   for (const o of r.overgeslagen) console.log(`(overgeslagen: ${o})`);

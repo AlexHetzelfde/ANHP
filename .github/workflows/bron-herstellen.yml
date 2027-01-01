@@ -52,7 +52,7 @@ jobs:
 
       - name: Browsers installeren voor broncontrole
         working-directory: kern
-        run: npx playwright install --with-deps firefox chromium
+        run: node gereedschap/browsers.js --beheer
 
       - name: Git-identiteit instellen
         run: |

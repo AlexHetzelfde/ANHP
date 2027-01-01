@@ -95,7 +95,7 @@ function leesWordpressPagina($, bron, paginaUrl) {
       url: link,
       samenvatting: samenvattingSelector ? $(el).find(samenvattingSelector).first().text().replace(/\s+/g, " ").trim().slice(0, 600) : "",
       ...(foto ? { foto } : {}),
-      gepubliceerdOp,
+      ...require("../basis/publicatietijd").leesTijd(datumTekst, gepubliceerdOp, "lijst"),
       opgehaaldOp: new Date().toISOString(),
     });
   });

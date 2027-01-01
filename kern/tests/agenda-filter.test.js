@@ -111,3 +111,44 @@ test("een kapotte config wordt gemeld, nooit stilletjes geslikt", () => {
     f.controleerConfig({ eersteKeer: { woorden: ["x"], uitsluiten: [{ reden: "r", voor: ["a"], voorBereik: 0 }] }, jubileum: { woorden: ["y"] } }).some((x) => /voorBereik/.test(x))
   );
 });
+
+test("verwijzingen naar een andere film of voorstelling zijn geen bewijs voor het eigen programma", () => {
+  const film = beoordeel("Violette", "Deze maand vertonen we ook Amélie, de beroemde film van regisseur Jean-Pierre Jeunet, die dit jaar 25 jaar geleden uitgebracht werd.");
+  assert.equal(film.zichtbaar, false);
+  assert.match(film.genegeerd[0].reden, /ander programma/);
+  assert.equal(beoordeel("Film", "Zie ook de wereldpremière van onze andere film.").zichtbaar, false);
+  assert.equal(beoordeel("Film", "Gerelateerde evenementen Film 20 mei Jubileumconcert").zichtbaar, false);
+  assert.equal(beoordeel("Film", "Zie ook 30 jaar Koor. Deze film beleeft hier zijn Nederlandse première.").regel, "eerste-keer");
+  assert.equal(beoordeel("25 jaar Filmhuis", "Een gast vertelt over haar debuut.").regel, "jubileum");
+  assert.equal(a.beoordeelAgendaRelevantie("Raadsvergadering", "Zie ook de première.", "alles").zichtbaar, true);
+});
+
+test("bezoeker en docent vallen af, de eigen debuutvoorstelling en première blijven staan", () => {
+  assert.equal(beoordeel("Gym", "Onze docent is na 25 jaar gestopt.").zichtbaar, false);
+  assert.equal(beoordeel("Naaitafel", "Of je nu voor het eerst achter een naaimachine zit of al vaker hebt genaaid.").zichtbaar, false);
+  for (const kop of ["Debuutconcert", "Wereldpremière", "Debuutvoorstelling", "Debuutoptreden"]) {
+    assert.equal(beoordeel(kop).regel, "eerste-keer");
+  }
+  assert.equal(beoordeel("Show", "Na de wereldpremière komt de groep terug.").zichtbaar, false);
+});
+
+test("de agenda bundelt jubileumtitels alleen bij dezelfde zaal, dag, naam, jaren en eenduidige tijd", () => {
+  const script = fs.readFileSync(path.resolve(__dirname, "../../script.js"), "utf8");
+  const bundel = require("node:vm").runInNewContext(script.replace(/initialiseer\(\);\s*$/, "") + "\nbundelJubilea", { URL });
+  const item = (id, kop, tekst) => ({
+    id, kop, url: "https://voorbeeld.nl/" + id, startDag: "2027-01-09", afkomst: "bron", relevantie: beoordeel(kop, tekst),
+  });
+  const a = item("a", "30 jaar Kapiteinskoor", "Zaantheater 20:00");
+  const b = item("b", "Kapiteinskoor", "Zaantheater 20:00 30 jarig jubileum");
+  const c = item("c", "Kapiteinskoor 30 jarig jubileum", "Feest in het Zaantheater");
+  const links = new Map();
+  assert.equal(bundel([a, b, c], links).length, 1);
+  assert.deepEqual(Array.from(links.get("a"), i => i.id), ["b", "c"]);
+  for (const ander of [
+    item("d", b.kop, "Zaantheater 14:00 30 jarig jubileum"),
+    item("d", b.kop, "Stadstheater 20:00 30 jarig jubileum"),
+    item("d", b.kop, "Zaantheater 20:00 35 jarig jubileum"),
+    { ...b, startDag: "2027-01-10" }, { ...b, zichtbaar: false }, { ...b, afkomst: "bericht" },
+  ]) assert.equal(bundel([a, ander]).length, 2);
+  assert.equal(bundel([c, { ...c, id: "onbekend" }]).length, 2);
+});

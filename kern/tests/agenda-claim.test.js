@@ -136,3 +136,22 @@ test("zonder kandidaten wordt er niets gevraagd", async () => {
   assert.equal(aantal, 0);
   assert.equal(uit.verzoeken, 0);
 });
+
+test("een letterlijke passage zonder de treffer levert geen bewijs op", () => {
+  for (const zin of [".", "…", "Kaarten via de website."]) {
+    const { items } = c.pasOordelenToe([claimItem()], new Map([["a1", { oordeel: "ja", zin }]]));
+    assert.equal(items[0].relevantie.ai.oordeel, "twijfel");
+    assert.equal(items[0].relevantie.ai.zinKlopt, false);
+  }
+});
+
+test("gewijzigd registerbewijs vraagt één nieuw oordeel, gelijk bewijs behoudt het oordeel", () => {
+  const tegenbewijs = { titel: "Eerder", dag: "2025-01-01" };
+  const i = claimItem({ relevantie: { tegenbewijs, ai: { oordeel: "ja" } } });
+  assert.equal(c.zetTegenbewijs([i], () => ({ ...tegenbewijs })).items[0].relevantie.ai.oordeel, "ja");
+  for (const bewijs of [null, { ...tegenbewijs, dag: "2025-02-01" }]) {
+    const { items } = c.zetTegenbewijs([i], () => bewijs);
+    assert.equal(c.kiesClaimKandidaten(items).length, 1);
+    assert.equal(items[0].zichtbaar, true);
+  }
+});

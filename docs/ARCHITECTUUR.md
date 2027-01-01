@@ -21,8 +21,15 @@ naar `data/<gemeente>/`. De website leest die bestanden alleen en rekent niets z
    De regio heeft een eigen job. Alleen de verwerkingsjob schrijft de resultaten voor haar gebied.
 4. De commitjob voegt de resultaten samen met `gereedschap/voeg-resultaten-samen.js`.
 
-- **Een gemeente die faalt** laat de andere ongemoeid (`fail-fast: false`) en houdt zijn vorige gegevens: een run die
-  niet slaagt levert geen artefact. Het samenvoegen weigert bovendien een artefact zonder geldige `berichten.json`.
+- **Controle per gemeente.** Voor de upload legt de verwerkingsjob alle bestandsnamen en SHA-256-controlesommen vast
+  in `run-bestanden.json`. De commitjob controleert in een tijdelijke map de volledige inhoud, de JSON-bestanden,
+  de gemeente, het runnummer, de poging en de tijd. Eerder gepubliceerde bestanden moeten er nog zijn, behalve
+  archiefdagen en oude daglogs die de archieffunctie in deze run daadwerkelijk heeft verwijderd. De paklijst
+  gaat na controle weg en komt niet in de sitegegevens.
+- **Herstel.** Een onvolledige levering houdt de vorige gegevens van die gemeente intact. De andere gemeenten gaan door.
+  De reden staat in `data/runcontrole.json`, in de samenvatting van de run en bij Bronstatus. De workflow probeert
+  één directe inhaalrun. De bewaking neemt een openstaande achterstand ook mee als de vorige gegevens nog recent zijn.
+  Een geslaagde levering wist alleen de achterstand van de betrokken gemeente.
 - **Een commit per cyclus**, niet per gemeente: parallelle jobs botsen dan niet bij het pushen en de geschiedenis groeit
   trager.
 - **Geen eigen AI-limiet.** Er is geen dagcap en niets wordt per gemeente verdeeld. Elke run vraagt wat hij nodig
@@ -155,15 +162,18 @@ geheugen verloren). Beide kunnen weg zodra alle omgevingen gemigreerd zijn.
 
 ## Ritme van een bron: actief, rustig, extreem rustig
 
-NH-ANP scrapet niet elke bron elke run. Hoe vaak een bron aan de beurt komt bepaalt `kern/basis/bronritme.js`
-zelf, per bron en bij elke run opnieuw. Er is niets per bron of per gemeente in te stellen: elke bron in elk
-bronbestand (van welke gemeente ook, of `_regio`) wordt vanzelf meegenomen, ook een bron die later wordt toegevoegd.
+De nieuwsdienst controleert nieuws- en signaleringsbronnen bij elke reguliere halfuurrun.
+Het actieve interval van 25 minuten voorkomt dubbel werk bij kort opeenvolgende runs.
+Het gemeten publicatietempo blijft beschikbaar voor de bronbewaking. Het vertraagt een
+gezonde nieuwsbron nooit. Dit geldt ook na toevoegen of herstellen. Na herhaalde fouten
+neemt de pauze toe tot maximaal zes uur. Agendabronnen behouden hun dagelijkse ritme.
 
-| Niveau | Hoe vaak | Wanneer |
-|---|---|---|
-| `actief` | elke run (uurlijks) | begin van elke bron, en zolang de bron regelmatig plaatst |
-| `rustig` | 2x per dag (elke 12 uur) | de bron plaatst weinig |
-| `extreem-rustig` | 1x per dag (elke 24 uur) | de bron plaatst nog minder |
+Bij RSS, WordPress en nieuwslijsten bewaren we waar mogelijk het bronveld, de tijdzone,
+de precisie en het ophaalmoment. Een datum zonder klok telt niet mee voor de gemeten
+vertraging. Een verschil van meer dan een uur zegt op zichzelf niets over de oorzaak.
+Bij een RSS-feed die Nederlandse tijd als UTC doorgeeft, moeten minstens drie verschillende
+artikelkoppen dezelfde fout bevestigen voor een blijvende instelling. De controle gebruikt
+de Nederlandse zomertijd en wintertijd. Recht bewaart uitspraak en publicatie apart.
 
 **De formule.** Bij elke geslaagde scrape telt NH-ANP de *nieuwe* berichten (nog niet eerder gezien, en niet ouder
 dan 3 dagen) per kalenderdag, en bewaart dat 28 dagen in `status.json` (`bronnen.<id>.ritme`). Daaruit komt een

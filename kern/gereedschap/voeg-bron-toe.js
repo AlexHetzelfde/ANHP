@@ -112,7 +112,8 @@ function bepaalNhanpProfiel({ id, rubriek, herkomst, agendaFilter, soort, geenHe
 
   const gekozenRubriek = kies(rubriek, huidig && huidig.rubriek, "ALG");
   const gekozenHerkomst = kies(herkomst, huidig && huidig.herkomst, "onbekend");
-  const gekozenFilter = soort === "agenda" ? kies(agendaFilter, huidig && huidig.agendaFilter, STANDAARD_AGENDAFILTER) : undefined;
+  const standaardFilter = gekozenRubriek === "GEM" && gekozenHerkomst === "officieel" ? "alles" : STANDAARD_AGENDAFILTER;
+  const gekozenFilter = soort === "agenda" ? kies(agendaFilter, huidig && huidig.agendaFilter, standaardFilter) : undefined;
   const mag = gekozenHerkomst === "officieel" || gekozenHerkomst === "organisatie";
   // Een bron zonder bruikbare tekst ("alleen kop en link") mag niet door de AI worden herschreven: er is niets om te herschrijven.
   const herschrijf = geenHerschrijf ? false : huidig && huidig.herkomst === gekozenHerkomst ? huidig.herschrijf === true && mag : mag;
@@ -171,7 +172,7 @@ async function verwerk(regel, basisCtx, uit) {
   const soort = regel.soort || instellingen.soort || "auto";
   // Een signaleringsbron is geen andere SCRAPER maar een ander DOEL: de bron wordt als nieuwsbron ontdekt en bewezen,
   // en daarna als signalering opgeslagen (lijst "signalering", alleenAgenda, herkomst signaal).
-  const signalering = soort === "signalering";
+  const signalering = soort === "signalering" || bestaand?.alleenAgenda === true;
   const codes = rubrieken.RUBRIEKEN.map((r) => r.code);
   if (!bestaand && (!rubriek || rubriek === "behouden")) {
     uit.status = "ongeldig";
@@ -189,6 +190,12 @@ async function verwerk(regel, basisCtx, uit) {
     return;
   }
 
+  const browserProbleem = require("./browsers").uitstel(bestaand);
+  if (browserProbleem) {
+    uit.status = "uitgesteld";
+    uit.reden = browserProbleem;
+    return;
+  }
   if (bestaand) {
     log.log(`Er bestaat al een bron met id "${id}" (${bestaand.type}, ${bestaand.url}). Controleren...`);
     const oordeel = await deps.testBron(bestaand, { siteUrl: bestaand.url });
@@ -200,6 +207,9 @@ async function verwerk(regel, basisCtx, uit) {
       uit.status = "uitgesteld";
       uit.reden = "Bestaande bron behouden. " + oordeel.redenen.join(" ");
       return;
+    }
+    if (oordeel.rssKlok && oordeel.rssKlok !== bestaand.rssKlok) {
+      uit.waarschuwingen.push("Afwijkende RSS-klok bevestigd. Gebruik Bron herstellen om deze broninstelling bij te werken.");
     }
     if (oordeel.geslaagd && !vervang && voorbeeld) {
       await werkDetailSelectorBij({ regel, voorbeeld, id, bestaand, oordeel, ctx, uit });
@@ -299,6 +309,12 @@ async function verwerk(regel, basisCtx, uit) {
   });
   if (ctx.breaker.zag429) ctx.breaker.gestopt = true;
 
+  const onvolledig = require("./browsers").uitstelOntdekking(gevonden);
+  if (onvolledig) {
+    uit.status = "uitgesteld";
+    uit.reden = onvolledig;
+    return;
+  }
   if (!gevonden.bron) {
     uit.status = gevonden.uitgesteld ? "uitgesteld" : "mislukt";
     uit.reden = gevonden.fout || "Geen enkele methode kon deze bron bewijsbaar ophalen.";
@@ -428,6 +444,9 @@ async function verwerk(regel, basisCtx, uit) {
     gevonden.bron.eersteRun = { issue: instellingen.issueNummer, sinds: new Date().toISOString().slice(0, 10) };
   }
 
+  if (bestaand?.rssKlok && gevonden.bron.type === "rss" && gevonden.bron.url === bestaand.url) {
+    gevonden.bron.rssKlok ||= bestaand.rssKlok;
+  }
   if (bestaand && bestaand.rustig && !gevonden.bron.rustig) gevonden.bron.rustig = true;
   if (bestaand && bestaand.filterTermen && !gevonden.bron.filterTermen) gevonden.bron.filterTermen = bestaand.filterTermen;
 
@@ -449,10 +468,10 @@ async function verwerk(regel, basisCtx, uit) {
   const doelMap = bestaand ? undefined : kiesMap(dekking);
   // Eén bestand per bron: de scraper, het profiel en de koppeling aan gemeenten worden in een keer geschreven.
   // Andermans artikelen: een signaleringsbron krijgt altijd herkomst "signaal" (alleen kop en link, nooit herschreven).
-  const nhanp = bepaalNhanpProfiel({ id, rubriek, herkomst: signalering ? "signaal" : herkomst, agendaFilter: instellingen.agendaFilter, soort: gevonden.bron.soort, geenHerschrijf: gevonden.lijstAlleen === true });
+  const nhanp = bepaalNhanpProfiel({ id, rubriek, herkomst: signalering ? "signaal" : herkomst, agendaFilter: gevonden.bron.type === "ibabs-kalender" ? "alles" : instellingen.agendaFilter, soort: gevonden.bron.soort, geenHerschrijf: gevonden.lijstAlleen === true });
   if (signalering) {
     gevonden.bron.alleenAgenda = true;
-    uit.info.push("Signaleringsbron: telt mee voor de agenda en de dossiers; de berichten komen niet in de nieuwsstroom.");
+    uit.info.push("Signaleringsbron voor agenda en dossiers. Vanaf twee verschillende media kan een overeenkomst meetellen voor samengesteld nieuws. Losse artikelen blijven buiten de nieuwsstroom.");
   }
   const { actie, bestand, map, dekking: koppeling } = await schrijfBron(gevonden.bron, gemeenten.STANDAARD_GEMEENTE, { doelMap, profiel: nhanp, ...(signalering ? { lijst: "signalering" } : {}), ...(dekking ? { dekking } : {}) });
 

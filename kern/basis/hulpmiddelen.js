@@ -49,11 +49,14 @@ const IBABS_VENSTER_DAGEN = RUIMER_VENSTER_DAGEN;
 
 // Alleen gewone nieuwslijsten inhalen na aantoonbare uitval. Het venster
 // blijft binnen de bewaartermijn zodat verlopen stukken niet opnieuw verschijnen.
-function metInhaalvenster(bron, vorig, nu) {
-  if (!vorig?.laatsteSucces || !(vorig.opeenvolgendFout || vorig.inhaalDagen) ||
-      bron.soort === "agenda" || bron.datumModus === "eerste-gezien" ||
+function metInhaalvenster(bron, vorig, nu, vorigeRun) {
+  // Bij volledige uitval stijgt geen enkele bronteller. Gebruik dan de
+  // laatste gemeenterun als grens, ook bij een bron die weinig publiceert.
+  const bronUitval = vorig?.opeenvolgendFout || vorig?.inhaalDagen || vorig?.browserUitgesteld;
+  const vanaf = bronUitval && vorig.laatsteSucces ? vorig.laatsteSucces : vorigeRun;
+  if (!vorig || !Number.isFinite(Date.parse(vanaf)) || bron.soort === "agenda" || bron.datumModus === "eerste-gezien" ||
       !["rss", "wp-rest", "wordpress-html", "gemini-recept", "generieke-lijst"].includes(bron.type)) return bron;
-  const dagen = dagVerschil(kalenderdagAmsterdam(vorig.laatsteSucces), kalenderdagAmsterdam(nu));
+  const dagen = dagVerschil(kalenderdagAmsterdam(vanaf), kalenderdagAmsterdam(nu));
   if (!(dagen > MAX_LEEFTIJD_DAGEN)) return bron;
   const max = require("./bewaartermijnen").NIEUWS_BEWAAR_DAGEN - 1;
   return { ...bron, inhaalDagen: Math.min(max, dagen) };
@@ -1163,15 +1166,21 @@ async function parseerRssTekst(tekst, bron) {
     const items = (feed.items || []).map((item) => {
       const foto = haalFotoUitRssItem(item);
       const tekst = rssInhoud(item);
+      const klok = require("./publicatietijd");
+      const tijd = klok.leesTijd(item.pubDate || item.isoDate, item.isoDate || item.pubDate, "rss");
+      if (bron.soort !== "agenda") {
+        tijd.samenvatting = tekst;
+        klok.corrigeerFeed(tijd, bron.rssKlok);
+      }
       return {
         bronId: bron.id,
         bronNaam: bron.naam,
         categorie: bron.categorie,
         titel: kiesRssTitel(item),
         url: item.link || "",
+        ...tijd,
         samenvatting: tekst,
         ...(tekst.length >= LIJSTTEKST_GENOEG_TEKENS ? { tekstBron: "rss" } : {}),
-        gepubliceerdOp: item.isoDate || item.pubDate || null,
         ...(foto ? { foto } : {}),
         opgehaaldOp: new Date().toISOString(),
       };
@@ -1337,8 +1346,9 @@ async function volgPaginas(bron, leesPagina, opties = {}) {
       break;
     }
     if (n === 1) eerstePaginaAantal = pagina.length;
-    const nieuw = pagina.filter((b) => b.url && !gezienBerichtUrls.has(b.url));
-    nieuw.forEach((b) => gezienBerichtUrls.add(b.url));
+    const sleutel = b => bron.soort === "agenda" ? b.url + "|" + kalenderdagAmsterdam(b.gepubliceerdOp) : b.url;
+    const nieuw = pagina.filter((b) => b.url && !gezienBerichtUrls.has(sleutel(b)));
+    nieuw.forEach((b) => gezienBerichtUrls.add(sleutel(b)));
     alle.push(...nieuw);
 
     log.log(`[${bron.id}] pagina ${n}: ${pagina.length} bericht(en), ${nieuw.length} nieuw; datums: ${beschrijfDatumVerdeling(pagina)}.`);
@@ -1465,6 +1475,7 @@ function haalTekstUitHtml(html, opties = {}) {
   if (!html || String(html).startsWith("%PDF-")) return null;
   const $ = cheerio.load(html);
 
+  const speeltijden = opties.agenda ? require("./agendakaart").speelTijden($, opties.titel) : [];
   let foto = haalFotoUitHtml($);
   // Een vastgelegde detailroute (bron.foto.route) vult alleen aan waar de gewone uitlezing niets vond.
   if (!foto && opties.fotoRoute && DETAIL_ROUTES.includes(opties.fotoRoute)) {
@@ -1518,8 +1529,9 @@ function haalTekstUitHtml(html, opties = {}) {
     tekst = kortAf(schoon, opties.maxTekens || ARTIKEL_MAX_TEKENS);
   }
 
-  if (!tekst && !foto) return null;
+  if (!tekst && !foto && !speeltijden.length) return null;
   return {
+    ...(speeltijden.length ? { speeltijden } : {}),
     tekst: tekst || "",
     methode: tekst ? "artikel" : "alleen-foto",
     ...(foto ? { foto } : {}),
@@ -1650,6 +1662,7 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
       const s = stat(b.bronId);
       if (hostGestopt) {
         s.overgeslagen++;
+        if (opties.bronVoor?.(b)?.soort === "agenda") b.detailUitgesteld = true;
         if (alleenVerbinding) {
           b.detailUitgesteld = true;
           s.naVerbindingsstop = (s.naVerbindingsstop || 0) + 1;
@@ -1660,6 +1673,7 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
       if (Date.now() > einde) {
         tijdOp = true;
         s.overgeslagen++;
+        if (opties.bronVoor?.(b)?.soort === "agenda") b.detailUitgesteld = true;
         if (!b.tekstBron) b.tekstBron = "lijst";
         continue;
       }
@@ -1671,10 +1685,11 @@ async function vulBerichtenAanMetTekst(berichten, opties = {}) {
         const leesTekst = bron?.ophaalroute === "chromium"
           ? (url, instellingen) => require("./chromium-ophalen").metChromium(bron, sessie => sessie.haalTekst(url, instellingen))
           : haalTekst;
-        const uit = await leesTekst(b.url, { titel: b.titel, detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
+        const uit = await leesTekst(b.url, { titel: b.titel, ...(bron?.soort === "agenda" ? { agenda: true } : {}), detailSelector, ...(fotoRoute ? { fotoRoute } : {}), ...(maxTekens ? { maxTekens } : {}) });
         netwerkFoutenAchtereen = 0;
         alleenVerbinding = true;
         oorzakenReeks.clear();
+        if (uit?.speeltijden) b.speeltijden = uit.speeltijden;
         if (uit && uit.foto && !b.foto) {
           b.foto = uit.foto;
         }

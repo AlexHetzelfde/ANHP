@@ -37,6 +37,7 @@
 //    die binnen het nieuwsvenster van de run vallen (circa twee dagen).
 
 const crypto = require("crypto");
+const { nieuwsSleutel } = require("../basis/publicatie-url");
 const { TZ, kalenderdagAmsterdam, vandaagAmsterdam, dagVerschil } = require("../basis/hulpmiddelen");
 const { profielVoor, RUBRIEKEN } = require("../basis/rubrieken");
 const gemeenten = require("../basis/gemeenten");
@@ -251,12 +252,17 @@ function maakAgendaItem(b, nu) {
   let heeftTijd = false;
   let tijdBron = "geen";
 
-  if (heeftEchteTijd(b.gepubliceerdOp)) {
+  const tijden = (b.speeltijden || []).filter(t => kalenderdagAmsterdam(t) === startDag);
+  if (!heeftEchteTijd(b.gepubliceerdOp) && tijden.length === 1 && !b.alleenEinddag) {
+    start = tijden[0];
+    heeftTijd = true;
+    tijdBron = "rooster";
+  } else if (heeftEchteTijd(b.gepubliceerdOp)) {
     start = new Date(b.gepubliceerdOp).toISOString();
     heeftTijd = true;
     tijdBron = "veld";
   } else {
-    const gevonden = tijdUitTekst(`${b.titel || ""} ${b.samenvatting || ""}`);
+    const gevonden = !b.losseSpeeldag && !b.alleenEinddag && !b.speeltijden?.length && tijdUitTekst(`${b.titel || ""} ${b.samenvatting || ""}`);
     if (gevonden) {
       start = amsterdamNaarIso(startDag, gevonden.start[0], gevonden.start[1]);
       if (gevonden.eind) eind = amsterdamNaarIso(startDag, gevonden.eind[0], gevonden.eind[1]);
@@ -274,14 +280,14 @@ function maakAgendaItem(b, nu) {
 
   // Een eindtijd van precies 00:00 op een latere dag betekent: einde van de vorige dag.
   let eindDag = eind ? kalenderdagAmsterdam(eind) : startDag;
-  if (eind && eindDag > startDag && amsterdamTijd(eind) === "00:00") eindDag = volgendeDag(eindDag, -1);
+  if (eind && !b.eindInclusief && eindDag > startDag && amsterdamTijd(eind) === "00:00") eindDag = volgendeDag(eindDag, -1);
   if (eindDag < startDag) eindDag = startDag;
 
   return {
     id: korteId(`${b.url}|${startDag}`),
     url: b.url,
-    kop,
-    plaats,
+    kop: b.alleenEinddag ? "Laatste dag " + kop : kop,
+    plaats: plaats || b.plaats || null,
     status: statusUitTitel(b.titel),
     rubriek: profiel.rubriek,
     herkomst: profiel.herkomst,
@@ -309,11 +315,21 @@ function negeertUrl(bronId, url) {
   return patronen.some((p) => typeof p === "string" && p.trim() && u.includes(p.trim().toLowerCase()));
 }
 
+function agendaFilterVoor(id, bron) {
+  return bron?.type === "ibabs-kalender" ? "alles" : profielVoor(id).agendaFilter;
+}
+
 function agendaItemsVanBronnen(ruweBerichten, bronPerId) {
   return ruweBerichten.filter((b) => {
     const bron = bronPerId[b.bronId];
     return bron && bron.soort === "agenda" && b.url && b.gepubliceerdOp && !negeertUrl(b.bronId, b.url);
   });
+}
+
+// Dezelfde URL en dag kunnen later een andere voorstelling krijgen.
+function zelfdeAgendaBeoordeling(oud, item, filter) {
+  return oud?.bronId === item.bronId && oud.kop === item.kop && !oud.inAfwachting &&
+    oud.relevantie?.regelVersie === REGEL_VERSIE && oud.relevantie.filter === filter;
 }
 
 /**
@@ -322,17 +338,17 @@ function agendaItemsVanBronnen(ruweBerichten, bronPerId) {
  * opgeslagen beoordeling ontbreekt of van een oudere REGEL_VERSIE is.
  * Voor die items haalt nh-anp.js eenmalig de detailtekst op, want een
  * lijstregel van 250 tekens is te weinig om "eerste editie" te zien.
- * Dichtstbijzijnde datum eerst, hooguit "max" stuks per run.
+ * Dichtstbijzijnde datum eerst, hooguit "max" unieke detailpagina’s per run.
  */
 function agendaTeVerrijken({ ruweBerichten, bronPerId, bestaand = [], max = 40, nu = new Date() }) {
   const vorige = new Map(bestaand.map((i) => [i.id, i]));
-  const vandaag = vandaagAmsterdam();
+  const vandaag = kalenderdagAmsterdam(nu.toISOString());
   const eersteDag = volgendeDag(vandaag, -AGENDA_TERUG_DAGEN);
   const laatsteDag = volgendeDag(vandaag, AGENDA_VOORUIT_DAGEN);
   const kandidaten = [];
   const gezien = new Set();
   for (const b of agendaItemsVanBronnen(ruweBerichten, bronPerId)) {
-    if (profielVoor(b.bronId).agendaFilter !== "eerste-of-jubileum") continue;
+    if (agendaFilterVoor(b.bronId, bronPerId[b.bronId]) !== "eerste-of-jubileum") continue;
     const item = maakAgendaItem(b, nu);
     if (!item || gezien.has(item.id)) continue; // dezelfde url op dezelfde dag staat soms dubbel in een lijst
     gezien.add(item.id);
@@ -341,19 +357,28 @@ function agendaTeVerrijken({ ruweBerichten, bronPerId, bestaand = [], max = 40, 
     if (item.eindDag < eersteDag || item.startDag > laatsteDag) continue;
     const oud = vorige.get(item.id);
     // Ook het filter moet kloppen: een item dat beoordeeld is toen de bron nog op "alles" stond, telt niet.
-    const geldig = oud && oud.relevantie && oud.relevantie.regelVersie === REGEL_VERSIE && oud.relevantie.filter === "eerste-of-jubileum" && !oud.inAfwachting;
-    if (!geldig) kandidaten.push({ b, item });
+    const geldig = zelfdeAgendaBeoordeling(oud, item, "eerste-of-jubileum");
+    const mistTijd = geldig && oud.zichtbaar && !oud.heeftTijd && !item.heeftTijd && !oud.tijdGecontroleerd && !b.alleenEinddag;
+    if (!geldig || mistTijd) kandidaten.push({ b, item, mistTijd });
   }
   // Eerst wat vandaag en straks komt (dichtstbijzijnde datum eerst), daarna
   // wat al geweest is (meest recente eerst).
   kandidaten.sort((x, y) => {
+    if (!!x.mistTijd !== !!y.mistTijd) return x.mistTijd ? 1 : -1;
     const xKomt = x.item.eindDag >= vandaag;
     const yKomt = y.item.eindDag >= vandaag;
     if (xKomt !== yKomt) return xKomt ? -1 : 1;
     if (xKomt) return x.item.startDag < y.item.startDag ? -1 : x.item.startDag > y.item.startDag ? 1 : 0;
     return x.item.startDag < y.item.startDag ? 1 : x.item.startDag > y.item.startDag ? -1 : 0;
   });
-  return kandidaten.slice(0, max).map((k) => k.b);
+  const paginas = new Set();
+  return kandidaten.map(k => k.b).filter(b => {
+    const sleutel = b.bronId + "|" + b.url;
+    if (paginas.has(sleutel)) return true;
+    if (paginas.size >= max) return false;
+    paginas.add(sleutel);
+    return true;
+  });
 }
 
 // Agendapunten en termijnen die uit berichten komen. Deze worden elke run
@@ -483,6 +508,7 @@ function zelfdeBegintijd(a, b) {
 // welke bron ze komen en of de link verschilt: sommige bronnen zetten één evenement onder twee links.
 // Dezelfde naam op een andere dag is een evenement dat vaker plaatsvindt en dus geen dubbel.
 function zelfdeBronEvenement(a, b) {
+  if (a.url !== b.url && [a, b].every(i => /\/Agenda\/Index\//i.test(i.url))) return false;
   if (!dagenOverlappen(a, b) || !zelfdeBegintijd(a, b)) return false;
   const sa = naamSleutel(a.kop);
   const sb = naamSleutel(b.kop);
@@ -619,8 +645,8 @@ function ontdubbelAgenda(items, teller = {}) {
  *       als die bron deze run wel iets opleverde, zodat een kapotte scraper
  *       of een bron die deze run niet draaide een agenda nooit leegmaakt.
  */
-function bouwAgenda({ ruweBerichten, bronPerId, bestaand = [], berichtRecords = [], cameraReeksen = [], nu = new Date() }) {
-  const vandaag = vandaagAmsterdam();
+function bouwAgenda({ ruweBerichten, bronPerId, onvolledig = new Set(), bestaand = [], berichtRecords = [], cameraReeksen = [], nu = new Date() }) {
+  const vandaag = kalenderdagAmsterdam(nu.toISOString());
   const eersteDag = volgendeDag(vandaag, -AGENDA_TERUG_DAGEN);
   const laatsteDag = volgendeDag(vandaag, AGENDA_VOORUIT_DAGEN);
   const vorige = new Map(bestaand.map((i) => [i.id, i]));
@@ -628,24 +654,35 @@ function bouwAgenda({ ruweBerichten, bronPerId, bestaand = [], berichtRecords = 
   const nieuw = new Map();
   const bronnenMetItems = new Set();
   for (const b of agendaItemsVanBronnen(ruweBerichten, bronPerId)) {
-    bronnenMetItems.add(b.bronId);
+    if (!onvolledig.has(b.bronId)) bronnenMetItems.add(b.bronId);
     const item = maakAgendaItem(b, nu);
     if (!item) continue;
     if (item.eindDag < eersteDag || item.startDag > laatsteDag) continue;
 
-    const filter = profielVoor(b.bronId).agendaFilter;
+    const filter = agendaFilterVoor(b.bronId, bronPerId[b.bronId]);
     const oud = vorige.get(item.id);
+    // De detailpagina wordt niet bij iedere ronde opnieuw opgehaald.
+    if (!item.heeftTijd && !b._verrijkt && !b.alleenEinddag && !b.losseSpeeldag &&
+        ["tekst", "rooster"].includes(oud?.tijdBron) && oud.bronId === b.bronId && oud.kop === item.kop) {
+      item.start = oud.start;
+      item.heeftTijd = true;
+      item.tijdBron = oud.tijdBron;
+      if (!item.eind && oud.eindDag === item.startDag) item.eind = oud.eind;
+    }
+    if (b._verrijkt || oud?.tijdGecontroleerd) item.tijdGecontroleerd = true;
     let relevantie;
     if (filter !== "eerste-of-jubileum") {
       relevantie = beoordeelAgendaRelevantie(item.kop, "", "alles");
-    } else if (oud && oud.relevantie && oud.relevantie.regelVersie === REGEL_VERSIE && oud.relevantie.filter === filter && !oud.inAfwachting) {
-      // Eenmalig: de eerste beoordeling blijft staan, mits regels en filter nog dezelfde zijn. Zet je een
-      // bron later pas op "eerste-of-jubileum", dan telt de beoordeling van toen ze op "alles" stond niet.
-      relevantie = oud.relevantie;
     } else if (b._verrijkt) {
-      // Een eerder AI-oordeel over hetzelfde fragment blijft gelden (verwerking/agenda-claim.js).
-      relevantie = neemAiOordeelOver(beoordeelAgendaRelevantie(b.titel, b.samenvatting, filter), oud && oud.relevantie);
-    } else if (oud && oud.relevantie && oud.relevantie.filter === filter && oud.relevantie.regel && !oud.inAfwachting) {
+      const nieuw = beoordeelAgendaRelevantie(b.titel, b.samenvatting, filter);
+      if (zelfdeAgendaBeoordeling(oud, item, filter) && nieuw.regel && nieuw.fragmentHash === oud.relevantie.fragmentHash) {
+        relevantie = oud.relevantie;
+      } else {
+        relevantie = neemAiOordeelOver(nieuw, oud?.bronId === item.bronId && oud.kop === item.kop ? oud.relevantie : null);
+      }
+    } else if (zelfdeAgendaBeoordeling(oud, item, filter)) {
+      relevantie = oud.relevantie;
+    } else if (oud?.bronId === item.bronId && oud.kop === item.kop && oud.relevantie?.filter === filter && oud.relevantie.regel && !oud.inAfwachting) {
       // De regels zijn veranderd (een andere regelversie), maar de detailtekst is deze run nog niet binnen. Een
       // item dat eerder een treffer was blijft zichtbaar tot het opnieuw is beoordeeld, zodat het afstellen van
       // config/agenda-filter.json geen uren een gat in de agenda geeft. agendaTeVerrijken haalt het item opnieuw op.
@@ -779,7 +816,7 @@ function kiesTag({ kop, tekst = "", aiTag = null, standaard = ONBEKEND }) {
 }
 
 function maakBerichtRecord(b, profiel, versie, tekst, nu, opties = {}) {
-  const groepId = korteId(b.url);
+  const groepId = opties.groepId || korteId(b.url);
   const isUpdate = versie > 1;
   const tag = kiesTag({ kop: b.titel, tekst, standaard: profiel.rubriek });
   const record = {
@@ -797,7 +834,10 @@ function maakBerichtRecord(b, profiel, versie, tekst, nu, opties = {}) {
     tijd: isUpdate ? nu.toISOString() : b.gepubliceerdOp,
     // Een datum uit de datumketen ("eerste gezien", zie basis/eerste-gezien.js) is het moment waarop wij het bericht zagen,
     // niet de publicatietijd: geen kloktijd tonen en het markeren, zodat niemand het voor een publicatiedatum aanziet.
-    heeftTijd: isUpdate ? true : b.datumBron === "eerste-gezien" ? false : heeftEchteTijd(b.gepubliceerdOp),
+    heeftTijd: isUpdate || (b.datumBron !== "eerste-gezien" &&
+      (b.publicatie ? b.publicatie.precisie === "minuut" : heeftEchteTijd(b.gepubliceerdOp))),
+    ...(b.publicatie && b.datumBron !== "eerste-gezien" ? { publicatie: { ...b.publicatie, tijd: b.gepubliceerdOp } } : {}),
+    ...(Number.isFinite(Date.parse(b.opgehaaldOp)) ? { opgehaaldOp: b.opgehaaldOp } : {}),
     ...(b.datumBron === "eerste-gezien" && !isUpdate ? { tijdGeschat: true } : {}),
     woorden: opties.seed || !tekst ? null : aantalWoorden(tekst),
     afgekapt: tekst.length >= AFGEKAPT_VANAF_TEKENS,
@@ -817,6 +857,7 @@ function maakBerichtRecord(b, profiel, versie, tekst, nu, opties = {}) {
   // geen checklist, termijnen of agendapunten uit patronen: de tekst is een
   // motie, geen bekendmaking.
   if (b.stemming) record.stemming = b.stemming;
+  if (b.itemId && /\/(?:Reports\/(?:Item|Document)|Document\/View)\//i.test(b.url)) record.ibabsItemId = b.itemId;
   if (b.aanbesteding) record.aanbesteding = b.aanbesteding; // TED/TenderNed (scrapers/ted.js, tenderned.js)
   if (b.vraag) record.vraag = b.vraag; // schriftelijke vragen (scrapers/schriftelijke-vragen.js): status gesteld of beantwoord
   if (b.camera) record.camera = b.camera; // cameratoezicht (scrapers/camera.js); de reeks staat in data/camera/reeksen.json
@@ -916,8 +957,9 @@ function wilOpnieuw(vorige, invoer) {
 function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = new Date() }) {
   const laatste = new Map();
   for (const r of bestaand) {
-    const v = laatste.get(r.url);
-    if (!v || r.versie > v.versie) laatste.set(r.url, r);
+    const sleutel = nieuwsSleutel(r.url);
+    const v = laatste.get(sleutel);
+    if (!v || r.versie > v.versie) laatste.set(sleutel, r);
   }
 
   const nieuwe = [];
@@ -926,15 +968,16 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
   const gezien = new Set();
 
   for (const b of vensterBerichten) {
-    if (!b.url || gezien.has(b.url)) continue;
-    gezien.add(b.url);
+    const sleutel = nieuwsSleutel(b.url);
+    if (!sleutel || gezien.has(sleutel)) continue;
+    gezien.add(sleutel);
 
     const profiel = profielVoor(b.bronId);
     const volledig = opschonen(b.samenvatting);
     // Alles in het bericht zelf (versies, woordental, kop-, tag- en checklistverzoek) werkt
     // met de tekst op AI_TEKST_MAX_TEKENS, zoals altijd; alleen de agenda-stap ziet de rest.
     const tekst = kapAf(volledig, AI_TEKST_MAX_TEKENS);
-    let vorige = laatste.get(b.url);
+    let vorige = laatste.get(sleutel);
     if (vorige?.detailHerstel) {
       // De eerste tekst was alleen een inleiding. Een aangevulde tekst onder
       // dezelfde kop is geen redactionele update en behoudt id en publicatietijd.
@@ -942,7 +985,7 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
       if (!b.detailUitgesteld) delete vorige.detailHerstel;
       if (b.tekstBron === "artikel" && b.bronId === vorige.bronId &&
           opschonen(b.titel) === opschonen(vorige.bronTitel) && tekst.length > vorige.bronLengte) {
-        const record = maakBerichtRecord(b, profiel, vorige.versie, tekst, nu);
+        const record = maakBerichtRecord(b, profiel, vorige.versie, tekst, nu, { groepId: vorige.groepId });
         record.tijd = vorige.tijd;
         record.eerstGezienOp = vorige.eerstGezienOp;
         nieuwe.push({ record, invoer: maakInvoer(record, b, profiel, tekst), agenda: maakAgendaInvoer(record, b, volledig) });
@@ -974,7 +1017,7 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
       stats.nieuw++;
     }
 
-    const record = maakBerichtRecord(b, profiel, versie, tekst, nu);
+    const record = maakBerichtRecord(b, profiel, versie, tekst, nu, { groepId: vorige?.groepId });
     if (!vorige && (b.detailVerbindingMislukt || b.detailUitgesteld)) record.detailHerstel = true;
     const archief = ["rechtspraak-noord-holland", "raad-van-state"].includes(b.bronId)
       ? {
@@ -995,11 +1038,12 @@ function planBerichten({ vensterBerichten, feedItems = [], bestaand = [], nu = n
   if (bestaand.length === 0) {
     const vandaag = vandaagAmsterdam();
     for (const item of feedItems) {
-      if (!item.url || gezien.has(item.url) || item.soort === "agenda") continue;
+      const sleutel = nieuwsSleutel(item.url);
+      if (!sleutel || gezien.has(sleutel) || item.soort === "agenda") continue;
       const leeftijd = dagVerschil(kalenderdagAmsterdam(item.gepubliceerdOp), vandaag);
       // 0 en 1 dag oud valt al in het venster van de run zelf.
       if (leeftijd === null || leeftijd < 2 || leeftijd > SEED_MAX_DAGEN) continue;
-      gezien.add(item.url);
+      gezien.add(sleutel);
       const profiel = profielVoor(item.bronId);
       const tekst = opschonen(item.samenvatting);
       nieuwe.push({
@@ -1259,12 +1303,21 @@ const IBABS_KAAL_MAX_WOORDEN = 15;
 
 function zonderKaleIbabsDubbels(lijst) {
   const sleutel = (r) => `${r.bronId}|${String(r.bronTitel || r.kop || "").trim().toLowerCase()}|${r.tijd}`;
-  const metDocument = new Set(
-    lijst.filter((r) => /\/(Document\/View|Reports\/Document)\//i.test(r.url || "")).map(sleutel)
-  );
-  return lijst.filter(
-    (r) => !(/\/Reports\/Item\//i.test(r.url || "") && (Number(r.woorden) || 0) < IBABS_KAAL_MAX_WOORDEN && metDocument.has(sleutel(r)))
-  );
+  const documenten = new Map();
+  for (const r of lijst) {
+    if (!/\/(Document\/View|Reports\/Document)\//i.test(r.url || "")) continue;
+    const k = sleutel(r);
+    if (!documenten.has(k)) documenten.set(k, new Map());
+    documenten.get(k).set(r.url, r);
+  }
+  return lijst.filter(r => {
+    const item = r.url?.match(/\/Reports\/Item\/([^?#/]+)/i);
+    if (!item || (Number(r.woorden) || 0) >= IBABS_KAAL_MAX_WOORDEN) return true;
+    const docs = documenten.get(sleutel(r));
+    if (docs?.size !== 1) return true;
+    const [doc] = docs.values();
+    return Boolean(doc.ibabsItemId && doc.ibabsItemId !== (r.ibabsItemId || item[1]));
+  });
 }
 
 function voegBerichtenSamen(bestaand, nieuwe, nu = new Date()) {
@@ -1305,6 +1358,7 @@ module.exports = {
   KOP_UITGESLOTEN_BRONNEN,
   controleerType,
   bouwAgenda,
+  agendaFilterVoor,
   agendaTeVerrijken,
   koppelAgendaAanBerichten,
   planBerichten,

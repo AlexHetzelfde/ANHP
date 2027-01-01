@@ -951,9 +951,9 @@ async function schrijfMeldingen(items, apiKey, cap, opties = {}) {
 // ---------------------------------------------------------------------------
 
 function bouwZelfdeBatchPrompt(paren) {
-  const blok = (x) => `Titel: ${x.titel || ""}\nBron: ${x.bronNaam || ""}\nTekst: ${(x.tekst || "").slice(0, 1500)}`;
+  const blok = (x) => `Titel: ${x.titel || ""}\nBron: ${x.bronNaam || ""}\nBerichttijd: ${x.tijd || "onbekend"}\nTekst: ${(x.tekst || "").slice(0, 1500)}`;
   return `Hieronder staan ${paren.length} paar(en) berichten uit ${context.regio()}. Beoordeel elk paar los van de andere: gaat het om HETZELFDE nieuwsfeit, dus dezelfde gebeurtenis of hetzelfde besluit, ook als ze anders zijn geschreven?
-Antwoord alleen "zelfde": true als het over dezelfde gebeurtenis gaat. Een vervolg, een reactie, een ander aspect of een soortgelijke maar andere gebeurtenis is "zelfde": false.
+Vergelijk de concrete gebeurtenis, locatie, betrokkenen en datum. De berichttijd kan afwijken van de datum van de gebeurtenis. Alleen een gedeelde plaatsnaam, bedrag of standaardkop is onvoldoende. Bij onvoldoende bewijs geef je false. Antwoord alleen "zelfde": true als het over dezelfde gebeurtenis gaat. Een vervolg, een reactie, een ander aspect of een soortgelijke maar andere gebeurtenis is "zelfde": false.
 
 ${paren
   .map((p, i) => `PAAR ${i + 1}\nBERICHT A\n${blok(p.a)}\n\nBERICHT B\n${blok(p.b)}`)

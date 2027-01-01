@@ -21,7 +21,7 @@
 
 "use strict";
 
-const CLAIM_PROMPT_VERSIE = "2026-12-11-claim-1";
+const CLAIM_PROMPT_VERSIE = "2026-12-31-claim-2";
 const OORDELEN = ["ja", "nee", "twijfel"];
 const CLAIM_REGELS = ["eerste-keer", "jubileum"];
 const MAX_REDEN_TEKENS = 200;
@@ -41,7 +41,7 @@ function neemAiOordeelOver(nieuw, oud) {
   if (!nieuw || !nieuw.regel || !oud || !oud.ai) return nieuw;
   if (oud.ai.promptVersie !== CLAIM_PROMPT_VERSIE) return nieuw;
   if (!oud.fragmentHash || oud.fragmentHash !== nieuw.fragmentHash) return nieuw;
-  return metOordeel(nieuw, oud.ai);
+  return metOordeel(oud.tegenbewijs ? { ...nieuw, tegenbewijs: oud.tegenbewijs } : nieuw, oud.ai);
 }
 
 function metOordeel(relevantie, ai) {
@@ -81,7 +81,10 @@ function zetTegenbewijs(items, zoek) {
     const huidig = item.relevantie.tegenbewijs || null;
     if (!gevonden && !huidig) return item;
     if (gevonden) aantal++;
+    if (gevonden && huidig && gevonden.titel === huidig.titel && gevonden.dag === huidig.dag) return item;
     const relevantie = { ...item.relevantie };
+    // Het bewijs is gewijzigd. Laat de zichtbaarheid staan tot de AI opnieuw heeft gekeken.
+    delete relevantie.ai;
     if (gevonden) relevantie.tegenbewijs = { titel: gevonden.titel, dag: gevonden.dag };
     else delete relevantie.tegenbewijs;
     return { ...item, relevantie };
@@ -97,16 +100,17 @@ const normaal = (t) =>
     .trim();
 
 /** Controleert een AI-oordeel tegen het fragment. Geeft { oordeel, soort, zin, reden, zinKlopt } of { fout }. */
-function controleerOordeel(ruw, fragment) {
+function controleerOordeel(ruw, fragment, woorden = "") {
   if (!ruw || typeof ruw !== "object") return { fout: "geen oordeel in het antwoord" };
   const oordeel = String(ruw.oordeel || "").toLowerCase().trim();
   if (!OORDELEN.includes(oordeel)) return { fout: `onbekend oordeel "${ruw.oordeel}"` };
   const zin = typeof ruw.zin === "string" && ruw.zin.trim() ? ruw.zin.trim() : null;
   const reden = typeof ruw.reden === "string" ? ruw.reden.trim().slice(0, MAX_REDEN_TEKENS) : "";
   const soort = ["eerste-keer", "jubileum", "geen"].includes(ruw.soort) ? ruw.soort : null;
-  const zinKlopt = zin ? normaal(fragment).includes(normaal(zin)) : false;
+  const citaat = normaal(zin);
+  const zinKlopt = /[\p{L}\d]/u.test(citaat) && normaal(fragment).includes(citaat) && citaat.includes(normaal(woorden));
   // Een "ja" moet een letterlijke zin uit de tekst hebben. Anders is het geen bewijs maar een bewering.
-  if (oordeel === "ja" && !zinKlopt) return { oordeel: "twijfel", soort, zin, reden: reden || "ja zonder letterlijke zin uit de tekst", zinKlopt: false };
+  if (oordeel === "ja" && !zinKlopt) return { oordeel: "twijfel", soort, zin, reden: "Geen letterlijk citaat met de gevonden woorden", zinKlopt: false };
   return { oordeel, soort, zin, reden, zinKlopt };
 }
 
@@ -124,7 +128,7 @@ function pasOordelenToe(items, oordelen, { nu = new Date(), model = null } = {})
       return item;
     }
     if (!isClaimItem(item)) return item;
-    const gecontroleerd = controleerOordeel(o, item.relevantie.fragment);
+    const gecontroleerd = controleerOordeel(o, item.relevantie.fragment, item.relevantie.woorden);
     if (gecontroleerd.fout) {
       stats.fout++;
       return item;

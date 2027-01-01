@@ -835,3 +835,65 @@ test("rij: een bron zonder datums wordt toegevoegd met zijn basis, en meldt dat 
   assert.match(o.voeg.maakResultaat(uit), /Zonder datums/);
   assert.deepEqual(o.valideerBronnen(o.gemeenten.gewoneBronnenAlle()), []);
 });
+
+test("Browseruitval stelt onbewezen toevoeging en herstel uit, een werkende feed gaat door", async t => {
+  const o = omgeving();
+  const oud = process.env.NHANP_BROWSER_UITVAL;
+  process.env.NHANP_BROWSER_UITVAL = "firefox";
+  t.after(() => {
+    if (oud === undefined) delete process.env.NHANP_BROWSER_UITVAL;
+    else process.env.NHANP_BROWSER_UITVAL = oud;
+    fs.rmSync(o.dir, { recursive: true, force: true });
+  });
+  const deps = nepDeps();
+  const ontdek = deps.ontdekBron;
+  deps.ontdekBron = async opties => opties.url.includes("dicht")
+    ? { bron: { id: opties.id, onbevestigd: true }, onbewezen: true }
+    : ontdek(opties);
+  const regels = rij(o, ["https://www.dicht.nl/nieuws", "https://www.open.nl/feed"], { gemeenten: ["zaanstad"] });
+  const uit = await o.voeg.verwerkRij(regels, instellingen(), { deps, log: stil, menu: o.gemeenten.gemeentenMenu(), pauzeMs: 0 });
+  assert.deepEqual(uit.map(u => u.status), ["uitgesteld", "toegevoegd"]);
+  assert.match(uit[0].reden, /firefox/);
+  assert.ok(!fs.existsSync(path.join(o.dir, "gemeenten/zaanstad/bronnen", uit[0].id + ".json")));
+  const herstel = await require("../gereedschap/herstel-bronnen").herstelEen(
+    { id: "voorbeeld", type: "rss", ophaalroute: "firefox" }, {}, { soort: "handmatig" });
+  assert.equal(herstel.uitkomst, "overgeslagen");
+  assert.match(herstel.detail, /instellingen behouden/);
+});
+
+test("toevoegen en herstellen van iBabs behoudt de vergaderrol en toont ook gewone vergaderingen", async () => {
+  const o = omgeving();
+  const bron = { id: "raad-test", naam: "Raad", categorie: "lokaal", type: "ibabs-kalender",
+    soort: "agenda", url: "https://raad.bestuurlijkeinformatie.nl/Calendar" };
+  for (const naam of ["Raad", "Raad hersteld"]) {
+    await o.schrijver.schrijfBron({ ...bron, naam }, "zaanstad", {
+      profiel: { ...PROF, agendaFilter: "eerste-of-jubileum" }, rollen: ["routine"],
+    });
+    const r = o.lees("gemeenten", "zaanstad", "bronnen", "raad-test.json");
+    assert.equal(r.lijst, "agenda");
+    assert.equal(r.scraper.naam, naam);
+    assert.deepEqual(r.rollen, ["routine", "vergaderkalender"]);
+    assert.equal(r.profiel.agendaFilter, "alles");
+  }
+});
+
+test("officiële gemeenteagenda toont standaard alle hoorzittingen, een expliciete keuze blijft gelden", () => {
+  const o = omgeving();
+  const bron = { id: "hoorzitting-test", rubriek: "GEM", herkomst: "officieel", soort: "agenda" };
+  assert.equal(o.voeg.bepaalNhanpProfiel(bron).agendaFilter, "alles");
+  assert.equal(o.voeg.bepaalNhanpProfiel({ ...bron, agendaFilter: "eerste-of-jubileum" }).agendaFilter, "eerste-of-jubileum");
+});
+
+test("een nieuwe signaleringsbron behoudt bij een andere ophaalmethode haar rol en afscherming", async (t) => {
+  const o = omgeving();
+  t.after(() => fs.rmSync(o.dir, { recursive: true, force: true }));
+  const bron = { id: "extra-medium", naam: "Extra medium", categorie: "lokaal", type: "rss", url: "https://voorbeeld.nl/rss" };
+  await o.schrijver.schrijfBron(bron, "zaanstad", { lijst: "signalering", profiel: PROF });
+  await o.schrijver.schrijfBron({ ...bron, url: "https://voorbeeld.nl/feed" }, "zaanstad");
+  const r = o.lees("gemeenten", "zaanstad", "bronnen", "extra-medium.json");
+  assert.ok(o.gemeenten.bronIdsSignaleringsmedia("zaanstad", { zonderBewijs: true }).includes(bron.id));
+  assert.equal(r.scraper.alleenAgenda, true);
+  assert.equal(r.profiel.herkomst, "signaal");
+  assert.equal(r.profiel.herschrijf, false);
+  assert.equal(r.scraper.url, "https://voorbeeld.nl/feed");
+});

@@ -22,6 +22,7 @@
 const fs = require("fs/promises");
 const path = require("path");
 
+const { nieuwsSleutel } = require("./publicatie-url");
 const bronnen = require("./gemeenten").bronnenVoor();
 const { metReserve } = require("./reservelijst");
 const { scraperVoorType } = require("../scrapers/scraper-register");
@@ -93,7 +94,8 @@ async function scrapeAlleBronnen(bronnenLijst = bronnen, opties = {}) {
 
     const startBron = Date.now();
     try {
-      const ophalen = () => bron.reserveLijst ? metReserve(bron, scraper, scraperVoorType) : scraper(bron);
+      const ophalen = () => bron.reserveLijst ? metReserve(bron, scraper, scraperVoorType) :
+        ["ibabs-kalender", "json-ld"].includes(bron.type) ? scraper(bron, { nu: opties.nu }) : scraper(bron);
       let berichten = await metTijdslimiet(
         opties.meet ? opties.meet(bron, ophalen) : ophalen(),
         timeoutMs,
@@ -192,11 +194,13 @@ function verwijderDubbelen(berichten) {
   const gezieneUrls = new Set();
   // Een cameraBesluit kan ook in de algemene bekendmakingenfeed staan. Dan wint de
   // camerascraper, want alleen die levert het veld `camera` (de reeks) mee.
-  const metCamera = new Set(berichten.filter((b) => b.camera && b.url).map((b) => b.url));
+  const metCamera = new Set(berichten.filter(b => b.camera && b.url).map(b => nieuwsSleutel(b.url)));
   return berichten.filter((b) => {
-    if (b.url && metCamera.has(b.url) && !b.camera) return false;
-    if (!b.url || gezieneUrls.has(b.url)) return false;
-    gezieneUrls.add(b.url);
+    if (!b.url) return false;
+    const sleutel = isAgendaItem(b) ? "agenda:" + b.url : nieuwsSleutel(b.url);
+    if (metCamera.has(sleutel) && !b.camera) return false;
+    if (gezieneUrls.has(sleutel)) return false;
+    gezieneUrls.add(sleutel);
     return true;
   });
 }

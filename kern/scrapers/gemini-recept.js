@@ -10,6 +10,7 @@
 // naast de tekststap in index.js: heeft de scraper al een foto, dan hoeft de
 // tekststap de pagina niet meer op te halen voor de foto.
 
+const { agendakaart } = require("../basis/agendakaart");
 const cheerio = require("cheerio");
 const { haalDatumUitTekst, haalDatumUitUrlPad, leesDatumEnEinde, volgPaginas, haalFotoUitItem, haalOp, maakAbsoluut } = require("../basis/hulpmiddelen");
 
@@ -124,7 +125,12 @@ function leesPagina($, bron, paginaUrl) {
     //
     // Bij een agenda kan de datum een bereik zijn ("30 sep 11 okt"): dan
     // bewaren we ook de eindDatum (zie binnenAgendaVenster in hulpmiddelen.js).
-    const gevonden = leesDatumEnEinde([[agenda ? datumTekstAlle : null, "streng"], [datumTekst, "streng"], [titel, "zoek"], [$(el).text(), "zoek"]], opties);
+    // Een evenementdatum in een titel is geen bewijs van publicatie. Als
+    // de bron de detailketen heeft, laat die het ontbrekende veld aanvullen.
+    const aanvullend = !agenda && bron.datumAanvullen?.includes("detail");
+    const kandidaten = [[agenda ? datumTekstAlle : null, "streng"], [datumTekst, "streng"]];
+    if (!aanvullend) kandidaten.push([titel, "zoek"], [$(el).text(), "zoek"]);
+    const gevonden = leesDatumEnEinde(kandidaten, opties);
     // Bronnen met datumUitUrl: true (zie de bronbestanden) zetten de datum compact in
     // het pad, zoals /artikel/20260528-titel. Alleen dan wordt daar gekeken.
     const gepubliceerdOp = gevonden.start
@@ -132,7 +138,7 @@ function leesPagina($, bron, paginaUrl) {
       || (bron.datumUitUrl ? haalDatumUitUrlPad(nieuweUrl) : null);
     const eindDatum = gevonden.start ? gevonden.eind : null;
 
-    berichten.push({
+    const bericht = {
       bronId: bron.id,
       bronNaam: bron.naam,
       categorie: bron.categorie,
@@ -140,10 +146,12 @@ function leesPagina($, bron, paginaUrl) {
       url: nieuweUrl,
       samenvatting, // leeg als er geen samenvattingSelector is; de tekststap in index.js vult dan aan
       ...(foto ? { foto } : {}),
-      gepubliceerdOp,
+      ...require("../basis/publicatietijd").leesTijd(datumTekst, gepubliceerdOp, "lijst"),
       ...(eindDatum ? { eindDatum } : {}),
       opgehaaldOp: new Date().toISOString(),
-    });
+    };
+    if (agenda) berichten.push(...agendakaart($, el, bericht, datumTekst));
+    else berichten.push(bericht);
   });
 
   return berichten;

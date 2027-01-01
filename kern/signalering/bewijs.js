@@ -372,6 +372,7 @@ async function haalBewijs(opties = {}) {
 
   for (const bron of bronnen) {
     const s = { gevonden: 0, nieuw: 0, fouten: [] };
+    const nieuwDezeRun = [];
     stats.bronnen[bron.id] = s;
     let verzameld;
     try {
@@ -398,6 +399,7 @@ async function haalBewijs(opties = {}) {
           pogingen: 0,
           ...(i.afgekapt ? { afgekapt: true } : {}),
         };
+        nieuwDezeRun.push(staat.items[key]);
         s.nieuw++;
         stats.nieuw++;
       } else {
@@ -437,13 +439,24 @@ async function haalBewijs(opties = {}) {
           it.titel = a.titel;
           delete it.afgekapt;
         }
-        if (a.datum) it.datum = a.datum;
+        if (a.datum) {
+          if (it.datum && it.datum !== a.datum && !it.lijstDatum) it.lijstDatum = it.datum;
+          it.datum = a.datum;
+          it.datumBron = "artikel";
+        }
       } catch (fout) {
         stats.artikelFouten++;
         log.warn(`[bewijs] artikel ${it.url} niet opgehaald: ${fout.message}`);
       }
       await pauze();
     }
+    // Alleen bevestigde artikeltijden, geen relatieve lijsttekst of geschatte klok.
+    const vertraging = nieuwDezeRun.filter(i => i.datumBron === "artikel")
+      .map(i => Math.round((Date.parse(i.gezienOp) - Date.parse(i.datum)) / 60000))
+      .filter(Number.isFinite);
+    const geldig = vertraging.filter(m => m >= 0);
+    s.publicatie = { gemeten: geldig.length, toekomst: vertraging.length - geldig.length,
+      langsteMinuten: geldig.length ? Math.max(...geldig) : null };
   }
 
   // Opruimen: stukken ouder dan BEWAAR_DAGEN vergeten.
