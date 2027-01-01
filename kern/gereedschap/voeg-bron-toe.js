@@ -303,6 +303,7 @@ async function verwerk(regel, basisCtx, uit) {
     soort: signalering ? "nieuws" : soort,
     apiKey: instellingen.apiKey,
     detailSelector: afgeleid ? afgeleid.selector : bestaand ? bestaand.detailSelector : undefined,
+    ...(bestaand?.rssTekstSelector && bestaand.url === regel.url ? { rssTekstSelector: bestaand.rssTekstSelector } : {}),
     voorbeeld: voorbeeld || undefined,
     extraHtml: instellingen.extraHtml && instellingen.extraHtml.length ? instellingen.extraHtml : undefined,
     log: kijkLog,

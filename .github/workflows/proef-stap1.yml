@@ -20,6 +20,12 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: node proef-stap1.cjs
+      - name: VNG opnieuw inlezen via Bron toevoegen
+        if: always()
+        run: |
+          BRON_ID=vng-nieuws SOORT=nieuws VERVANG=true BRON_URL=https://vng.nl/rss/nieuws.xml node gereedschap/voeg-bron-toe.js
+          git diff -- ../gemeenten
+          node gereedschap/valideer-bronnen.js
   dienst:
     strategy:
       fail-fast: false
@@ -51,5 +57,9 @@ jobs:
           const id=process.env.NHANP_GEMEENTE==='regio'?'vng-nieuws':'regiozaanstad'
           const b=require('../data/'+process.env.NHANP_GEMEENTE+'/bronstatus.json').bronnen[id]
           console.log('UITKOMST',JSON.stringify(b))
+          if(id==='vng-nieuws'){
+            const data=require('../data/regio/berichten.json')
+            console.log("VERSIES",Object.values(data).filter(Array.isArray).flat().filter(i=>i.bronId===id).map(i=>[i.versie,i.bronLengte,i.tijd]))
+          }
           if(b.status!=='gezond'||!b.gevonden)process.exitCode=1
           JS

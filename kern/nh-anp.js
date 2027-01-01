@@ -1082,7 +1082,12 @@ async function draaiBinnenRun(deps) {
       !vorige.ai &&
       !vorige.analyse;
     // Eén extra kans binnen het gewone venster, ook als de lijsttekst al door AI ging.
-    if ((jong && lang) || mislukt || vorige.detailHerstel === true) teTekst.push(b);
+    // Een bijgewerkt liveblog kan ouder zijn dan de gebruikelijke 24 uur.
+    // Alleen een nieuwe publicatietijd na de vorige controle, binnen het
+    // bestaande nieuwsvenster, mag de normale versiecontrole opnieuw starten.
+    const nieuwereFeed = b.tekstBron === "rss" && vorige.bronId === b.bronId &&
+      Date.parse(b.gepubliceerdOp) > Math.max(Date.parse(vorige.tijd), Date.parse(vorige.gecontroleerdOp || vorige.eerstGezienOp));
+    if (((jong || nieuwereFeed) && lang) || mislukt || vorige.detailHerstel === true) teTekst.push(b);
   }
   meetVerwerkingsfase("detailNodig", teTekst);
   const teTekstGekapt = teTekst.slice(0, inst.tekstMax);

@@ -248,7 +248,7 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
       statistieken.rssZonderVerzoek = zelfstandig;
       waarschuwingen.push(`Bij ${zelfstandig} van ${geldig.length} berichten volstaan RSS-tekst en foto volgens de dagelijkse selectie. Dit bewijst niet dat alle tekst is overgenomen.`);
       statistieken.feedTekst = { totaal: geldig.length, metInhoud, detailGetest: false };
-      waarschuwingen.push(`RSS bevat bij ${metInhoud} van ${geldig.length} berichten minstens ${LIJSTTEKST_GENOEG_TEKENS} tekens. Artikelpagina's zijn bij deze feedcontrole niet getest.`);
+      waarschuwingen.push(`RSS bevat bij ${metInhoud} van ${geldig.length} berichten minstens ${LIJSTTEKST_GENOEG_TEKENS} tekens.`);
     }
     if (rustig) waarschuwingen.push(`Slechts ${aantal} bericht(en) in de feed; de bron krijgt rustig: true zodat de dagelijkse run dit niet als fout meldt.`);
     return { geslaagd, twijfel: false, rustig, aantal, redenen, waarschuwingen, codes, dekking: 1.0, ontbrekend: [], geldig, statistieken, feedModus: true };
@@ -427,14 +427,21 @@ function typeMetEigenTekst(type) {
 }
 
 async function controleerTekst(oordeel, bron, opties = {}) {
-  const indexen = kiesSteekproef(oordeel.geldig, TEKST_STEEKPROEF);
+  const rss = bron.type === "rss" && bron.soort !== "agenda";
+  const indexen = kiesSteekproef(oordeel.geldig, opties.feedModus ? 3 : TEKST_STEEKPROEF);
   const monsters = indexen.map((i) => ({
     ...oordeel.geldig[i],
     bronId: bron.id,
     ...(bron.detailSelector ? { detailSelector: bron.detailSelector } : {}),
     ...(bron.foto && bron.foto.route ? { fotoRoute: bron.foto.route } : {}),
   }));
-  const haalTekst = opties.haalTekst || haalArtikelTekst;
+  const lees = opties.haalTekst || haalArtikelTekst;
+  const artikelen = new Map();
+  const haalTekst = rss ? async (url, instellingen) => {
+    const uit = await lees(url, { ...instellingen, maxTekens: 150_000 });
+    if (uit?.tekst?.length >= MIN_TEKST_TEKENS) artikelen.set(url, uit.tekst);
+    return uit;
+  } : lees;
   // Bronnen met een eigen tekstmethode (iBabs leest de pdf zelf, moties, camera, ...) of zonder tekstophalen
   // krijgen de tekst die hun scraper al meegeeft; er wordt dan niets bijgehaald dat die tekst overschrijft.
   const eigenTekst = typeMetEigenTekst(bron.type) || bron.geenTekstOphalen === true;
@@ -449,6 +456,19 @@ async function controleerTekst(oordeel, bron, opties = {}) {
 
   let metTekst = 0;
   if (bron.type === "rss" && bron.soort !== "agenda") {
+    const gelijk = t => String(t || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    let volledig = 0, viaArtikel = 0;
+    for (const i of indexen) {
+      const origineel = oordeel.geldig[i];
+      const tekst = artikelen.get(origineel.url);
+      if (rssVolstaat(origineel, bron.detailSelector)) volledig++;
+      else if (tekst && gelijk(tekst) && gelijk(origineel.samenvatting).includes(gelijk(tekst))) volledig++;
+      else if (tekst) viaArtikel++;
+    }
+    const totaal = indexen.length;
+    oordeel.statistieken.rssControle = { totaal, metVolledigeFeed: volledig, viaArtikel,
+      onbevestigd: totaal - volledig - viaArtikel, volledig: totaal > 0 && volledig === totaal };
+    oordeel.waarschuwingen.push(`RSS-steekproef van ${totaal} berichten. ${volledig} met overeenkomende tekst of bewezen tekstvak, ${viaArtikel} met afzonderlijke artikeltekst, ${totaal - volledig - viaArtikel} onbevestigd.`);
     const proef = require("../basis/publicatietijd").toetsFeed(monsters);
     if (proef.bewezen) {
       oordeel.rssKlok = "Europe/Amsterdam";
@@ -627,6 +647,15 @@ async function voerBrontestUit(bron, opties) {
     if (bron.type === "rss" && klok.toetsFeed(berichten).bewezen) oordeel.rssKlok = "Europe/Amsterdam";
   }
   if (detail && detail.steekproef > 0 && detail.fouten === detail.steekproef) oordeel.infra = true;
+  // Een uitdrukkelijk aangeleverde feed kan als lijst werken ook wanneer
+  // detailpagina’s onbereikbaar zijn. Rapporteer het tekstbewijs afzonderlijk.
+  if (oordeel.geslaagd && opties.feedModus && bron.type === "rss" && bron.soort !== "agenda" && !opties.zonderTekstControle) {
+    const proef = { ...oordeel, redenen: [], waarschuwingen: [], statistieken: {} };
+    await controleerTekst(proef, bron, opties);
+    oordeel.statistieken.rssControle = proef.statistieken.rssControle;
+    oordeel.statistieken.feedTekst.detailGetest = proef.statistieken.rssControle.totaal > oordeel.statistieken.rssZonderVerzoek;
+    oordeel.waarschuwingen.push(...proef.waarschuwingen);
+  }
   if (oordeel.geslaagd && bron.type !== "ibabs-kalender" && !opties.zonderTekstControle && !opties.feedModus) {
     try {
       await controleerTekst(oordeel, bron, opties);

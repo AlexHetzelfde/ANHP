@@ -2,6 +2,8 @@ const h=require('./basis/hulpmiddelen'), cheerio=require('cheerio'), assert=requ
 const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'')
 async function meet(id){
  const bron=require('./basis/gemeenten').alleBronnen().find(x=>x.bron.id===id).bron
+ let api
+ if(id==='regiozaanstad') api=JSON.parse(await h.haalOp(require('./scrapers/wp-rest').metEmbed(bron.url)))
  const items=await require('./gereedschap/bron-poort').draaiScraper(bron)
  console.log("METING",id,items.length,items.slice(0,4).map(b=>[b.gepubliceerdOp,b.url]))
  let n=0
@@ -21,6 +23,10 @@ async function meet(id){
  const intro=norm($('.rmn-article-lead').text()), inhoud=norm($('.rmn-article-content').text())
  const tijd=$('.rmn-article-header time').attr('datetime')
  const tekst=norm(h.haalTekstUitHtml(html,{detailSelector:bron.detailSelector,titel:b.titel}).tekst)
+ const post=api.find(x=>x.link===b.url)
+ const wp=norm(cheerio.load(post.content.rendered).text())
+ const excerpt=norm(cheerio.load(post.excerpt.rendered).text())
+ console.log('WP',wp.length,excerpt.length,wp===inhoud,excerpt===intro,wp===intro+inhoud)
  const ok=!!intro&&!!inhoud&&tekst===intro+inhoud&&Date.parse(tijd)===Date.parse(b.gepubliceerdOp)
  console.log("REGIO",b.titel,tekst.length,intro.length,inhoud.length,tijd,ok)
  if(ok)n++
