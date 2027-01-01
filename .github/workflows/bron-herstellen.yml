@@ -1,4 +1,5 @@
 name: Bron herstellen
+run-name: Bron herstellen · ${{ inputs.bron_id }} · ${{ inputs.modus }}
 
 # Een bron opnieuw onderzoeken en herstellen. Dit kan handmatig, en de stap
 # "Bronstatus melden" start deze workflow automatisch voor lege bronnen en direct bij een
@@ -19,6 +20,14 @@ on:
         description: "Bron-id uit de bronbestanden, of 'alle' voor alle herstelbare bronnen in deze gemeente"
         required: true
         type: string
+      modus:
+        description: "Normaal herstellen, opnieuw toevoegen in een kopie, of alleen opnieuw bij langdurige uitval"
+        type: choice
+        default: standaard
+        options:
+          - standaard
+          - opnieuw
+          - automatisch
       gemeente:
         description: "Gemeente-id van de run die de bronstatus heeft gemeld (bijvoorbeeld zaanstad of regio)"
         required: true
@@ -60,6 +69,7 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
 
       - name: Bron herstellen
+run-name: Bron herstellen · ${{ inputs.bron_id }} · ${{ inputs.modus }}
         working-directory: kern
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -69,6 +79,8 @@ jobs:
           # Optioneel: een relay voor sites die GitHub weigeren (zie relay/LEESMIJ.md). Leeg = geen relay.
           NHANP_RELAY_URL: ${{ secrets.NHANP_RELAY_URL }}
           NHANP_RELAY_TOKEN: ${{ secrets.NHANP_RELAY_TOKEN }}
+          HERSTEL_MODUS: ${{ inputs.modus }}
+          HERSTEL_OPNIEUW_UREN: ${{ vars.HERSTEL_OPNIEUW_UREN }}
           HERSTEL_BRON: ${{ inputs.bron_id }}
           NHANP_GEMEENTE: ${{ inputs.gemeente }}
         run: node gereedschap/herstel-bronnen.js
