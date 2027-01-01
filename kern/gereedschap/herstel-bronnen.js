@@ -14,10 +14,14 @@
 //    en leidde tot een groeiende backlog aan open issues. Rustige bronnen
 //    worden alleen nog op "leeg" gecontroleerd (de scraper vindt niets meer).
 
+const { isDeepStrictEqual } = require("node:util");
+const { schoon } = require("../basis/bronrecord");
 const { execFileSync } = require("child_process");
 const fs = require("fs/promises");
 const path = require("path");
 const os = require("os");
+const { magOpnieuw, massaleUitval } = require("../bronstatus/herstelbeleid");
+const { opnieuwToevoegen } = require("./opnieuw-toevoegen");
 const bronnen = require("../basis/gemeenten").gewoneBronnen();
 const { ontdekBron, maakRapport, schrijfStapSamenvatting } = require("./bron-ontdekking");
 const { schrijfBron, bronNaarTekst } = require("./bronnen-schrijver");
@@ -53,6 +57,9 @@ async function leesGezondheid() {
     const uit = {};
     for (const [id, b] of Object.entries((status && status.bronnen) || {})) {
       uit[id] = {
+        ...(duidingen[id]?.laatsteScrape === b.laatsteScrape ? duidingen[id] : {}),
+        laatsteScrape: b.laatsteScrape,
+        laatsteSucces: b.laatsteSucces || duidingen[id]?.laatsteSucces,
         gevonden: b.gevonden || 0,
         // Tel ontbrekende lijsten vanaf de eerste mislukte lezing, ook na een lange rustige periode.
         opeenvolgendGeenBerichten: b.meldtLijst && Number.isSafeInteger(b.opeenvolgendZonderLijst)
@@ -120,6 +127,7 @@ function aanleidingTekst(bron, aanleiding, gezondheid) {
   if (aanleiding.soort === "cloudflare-regel") {
     return `een Cloudflare-regel die het verzoek weigert (herkend in ${aanleiding.aantal || 1} run(s))`;
   }
+  if (aanleiding.soort === "opnieuw") return "is in een tijdelijke kopie verwijderd en opnieuw via Bron toevoegen onderzocht";
   if (aanleiding.soort === "handmatig") return "handmatig opnieuw onderzocht";
   if (aanleiding.soort === "venster") {
     const gevonden = (gezondheid[bron.id] && gezondheid[bron.id].gevonden) || 0;
@@ -292,6 +300,11 @@ async function maakIssue(oud, uit, gezondheid, reden, aanleiding) {
     console.log(`  [droog] zou issue maken: "${titel}"\n${body.split("\n").map((r) => `    | ${r}`).join("\n")}`);
     return "issue (droog)";
   }
+  const open = bestaatAlOpen(oud.id);
+  if (open) {
+    console.log("  " + (reden || uit?.fout || "Geen bewezen oplossing.") + " Bestaand " + open + " behouden.");
+    return open;
+  }
   const tmp = path.join(os.tmpdir(), `issue-${oud.id}.md`);
   await fs.writeFile(tmp, body, "utf-8");
   const uitvoer = gh("issue", "create", "--title", titel, "--body-file", tmp);
@@ -308,14 +321,19 @@ async function maakPullRequest(oud, nieuw, uit, gezondheid, aanleiding) {
 
   const origineleRef =
     git("rev-parse", "--abbrev-ref", "HEAD") === "HEAD" ? git("rev-parse", "HEAD") : git("rev-parse", "--abbrev-ref", "HEAD");
-  if (git("status", "--porcelain", "--", "gemeenten")) throw new Error("De map gemeenten/ heeft lokale wijzigingen; niet overschrijven.");
+  const paden = ["gemeenten", "gemeenten.json", ".github/ISSUE_TEMPLATE"];
+  if (git("status", "--porcelain", "--", ...paden) || git("diff", "--cached", "--name-only")) throw new Error("Lokale wijzigingen aanwezig, herstel gestopt.");
   const branch = `herstel/${oud.id}`;
   try {
-    git("checkout", "-B", branch);
+    git("checkout", "-b", branch);
     const { bestand } = await schrijfBron(nieuw);
-    git("add", bestand);
+    const controle = (...args) => execFileSync(process.execPath, args, { cwd: __dirname, stdio: "inherit" });
+    controle("valideer-bronnen.js");
+    controle("valideer-configuratie.js");
+    controle("bron-formulier.js", "--schrijf");
+    git("add", bestand, "gemeenten.json", ".github/ISSUE_TEMPLATE/bron-toevoegen.yml", ".github/ISSUE_TEMPLATE/bron-verwijderen.yml");
     git("commit", "-m", `Herstel bron ${oud.id}: nieuwe methode (${oud.type} -> ${nieuw.type})`);
-    git("push", "--force", "origin", branch);
+    git("push", "origin", branch);
     const tmp = path.join(os.tmpdir(), `pr-${oud.id}.md`);
     await fs.writeFile(tmp, body, "utf-8");
     try {
@@ -326,7 +344,10 @@ async function maakPullRequest(oud, nieuw, uit, gezondheid, aanleiding) {
       return await maakIssue(oud, uit, gezondheid, reden, aanleiding);
     }
   } finally {
-    git("checkout", origineleRef);
+    if (git("branch", "--show-current") === branch && branch !== origineleRef) {
+      git("restore", "--source=HEAD", "--staged", "--worktree", "--", ...paden);
+      git("checkout", origineleRef);
+    }
   }
 }
 
@@ -337,6 +358,7 @@ function isBestaandeBronBewezen(oordeel) {
     oordeel &&
       oordeel.geslaagd === true &&
       Number(oordeel.aantal) > 0 &&
+      !oordeel.uitgesteld &&
       !oordeel.twijfel &&
       !oordeel.onbewezen &&
       !oordeel.infra
@@ -350,15 +372,44 @@ function isBewezenHerstelResultaat(uit) {
       !uit.onbewezen &&
       !uit.bron.onbevestigd &&
       !uit.twijfelachtig &&
-      uit.oordeel &&
-      uit.oordeel.geslaagd === true &&
-      !uit.oordeel.infra &&
-      !uit.oordeel.onbewezen &&
-      !uit.oordeel.twijfel
+      !uit.lijstAlleen &&
+      !uit.bron.geenTekstOphalen &&
+      !uit.uitgesteld &&
+      isBestaandeBronBewezen(uit.oordeel)
   );
 }
 
-async function herstelEen(bron, gezondheid, aanleiding) {
+function invoerOpnieuw(bron, laatste) {
+  // Een opgeslagen overzicht gaat voor. Een specifieke feed zonder overzicht
+  // mag niet zomaar veranderen in alle berichten van de domeinhomepage.
+  const url = ontdekUrlVan(bron) || bron.url;
+  const artikel = laatste?.laatsteBericht?.url;
+  const voorbeeld = artikel && ontdekUrlVan({ url, ontdekUrl: artikel });
+  return { url, voorbeeld: voorbeeld || undefined };
+}
+
+function behoudInstellingen(oud, nieuw) {
+  for (const veld of ["alleenAgenda", "rustig", "filterTermen", "nooitVertragen", "eersteRun"]) {
+    if (oud[veld] !== undefined) nieuw[veld] = oud[veld];
+  }
+  if (oud.gezienBasis && nieuw.gezienBasis) nieuw.gezienBasis = oud.gezienBasis;
+  if (oud.type === "rss" && nieuw.type === "rss" && nieuw.url === oud.url) {
+    if (oud.rssKlok) nieuw.rssKlok ||= oud.rssKlok;
+  }
+}
+
+// Alleen instellingen die de scraper zelf gebruikt tellen mee.
+function zelfdeMethode(a, b) {
+  return isDeepStrictEqual(schoon(a), schoon(b));
+}
+
+async function herstelEen(bron, gezondheid, aanleiding, modus = "standaard") {
+  const laatste = gezondheid[bron.id];
+  const opnieuw = ["automatisch", "opnieuw"].includes(modus);
+  if (modus === "automatisch" && (!magOpnieuw(laatste) || massaleUitval(gezondheid) ||
+      laatste.url !== bron.url || laatste.type !== bron.type)) {
+    return { id: bron.id, uitkomst: "overgeslagen", detail: "De actuele bronstatus geeft geen aanleiding meer tot opnieuw toevoegen." };
+  }
   const aanleidingLabel =
     aanleiding.soort === "venster"
       ? `${aanleiding.aantal} run(s) niets binnen het venster`
@@ -377,7 +428,7 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     return { id: bron.id, uitkomst: "overgeslagen", detail: browserProbleem };
   }
   const bestaand = bestaatAlOpen(bron.id);
-  if (bestaand) {
+  if (bestaand && (bestaand.startsWith("pull request") || (!opnieuw && process.env.HERSTEL_BRON !== bron.id))) {
     console.log(`  Er staat al een open ${bestaand} voor deze bron; overgeslagen.`);
     return { id: bron.id, uitkomst: "overgeslagen", detail: `al open: ${bestaand}` };
   }
@@ -403,7 +454,7 @@ async function herstelEen(bron, gezondheid, aanleiding) {
   } catch (fout) {
     console.log(`  Test van de bestaande methode kon niet worden afgerond: ${fout.message}. Opnieuw ontdekken...`);
   }
-  if (!bron.onbevestigd && isBestaandeBronBewezen(bestaandeTest)) {
+  if (modus !== "opnieuw" && !bron.onbevestigd && isBestaandeBronBewezen(bestaandeTest)) {
     if (bron.type === "rss" && bestaandeTest.rssKlok && bron.rssKlok !== bestaandeTest.rssKlok) {
       const nieuw = { ...bron, rssKlok: bestaandeTest.rssKlok };
       const detail = await maakPullRequest(bron, nieuw, { oordeel: bestaandeTest, verslag: [] }, gezondheid, aanleiding);
@@ -416,7 +467,12 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     return { id: bron.id, uitkomst: "ongewijzigd", detail: melding };
   }
 
-  if (bestaandeTest?.uitgesteld || bestaandeTest?.verbinding || (bestaandeTest?.codes?.includes("artikelcontrole-onvolledig") && bestaandeTest.infra)) {
+  if (opnieuw && !bestaandeTest) {
+    return { id: bron.id, uitkomst: "overgeslagen", detail: "De bestaande methode kon niet worden gecontroleerd." };
+  }
+  const feedFout = opnieuw && bestaandeTest?.codes?.some(c => ["rss-xml", "rss-berichtverwerking", "rss-feedstructuur"].includes(c));
+  if ((bestaandeTest?.uitgesteld && !feedFout) || bestaandeTest?.verbinding ||
+      (bestaandeTest?.infra && (opnieuw || bestaandeTest.codes?.includes("artikelcontrole-onvolledig")))) {
     const detail = bestaandeTest.redenen.join(" ") + " De opgeslagen methode blijft behouden.";
     console.log("  " + detail);
     return { id: bron.id, uitkomst: "overgeslagen", detail };
@@ -428,19 +484,37 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, null, gezondheid, reden, aanleiding) };
   }
 
-  const uit = await ontdekBron({
-    url: zoekUrlVoor(bron),
-    id: bron.id,
-    naam: bron.naam,
-    categorie: bron.categorie,
-    soort: bron.alleenAgenda ? "nieuws" : bron.soort === "agenda" ? "agenda" : "auto",
-    apiKey: process.env.GEMINI_API_KEY,
-    detailSelector: bron.detailSelector,
-    // Een eerder bewezen browserinstelling hoort ook bij de nieuwe ontdekking (bijvoorbeeld de limiet voor Meer laden).
-    browser: bron.browser || undefined,
-    // Ook bij herstellen: klopt de foto-uitlezing, en zo niet, is er een route die wel werkt (zie foto-ladder.js)?
-    fotoLadder: true,
-  });
+  let uit;
+  if (opnieuw) {
+    aanleiding = { soort: "opnieuw" };
+    const { url, voorbeeld } = invoerOpnieuw(bron, laatste);
+    console.log("  Opnieuw toevoegen. Laatste diagnose: " + (laatste?.reden?.categorie || "handmatig") +
+      (laatste?.sinds ? " sinds " + laatste.sinds : "") + ".");
+    uit = await opnieuwToevoegen(bron.id, url, voorbeeld);
+    if (uit.bron) {
+      behoudInstellingen(bron, uit.bron);
+      // Test de uiteindelijke configuratie, dus ook het gekozen tekstvak en de filters.
+      uit.oordeel = await testBron(uit.bron);
+      if (uit.oordeel.uitgesteld || uit.oordeel.infra) {
+        return { id: bron.id, uitkomst: "overgeslagen", detail: uit.oordeel.redenen.join(" ") };
+      }
+    }
+  } else {
+    uit = await ontdekBron({
+      url: zoekUrlVoor(bron),
+      id: bron.id,
+      naam: bron.naam,
+      categorie: bron.categorie,
+      soort: bron.alleenAgenda ? "nieuws" : bron.soort === "agenda" ? "agenda" : "auto",
+      apiKey: process.env.GEMINI_API_KEY,
+      detailSelector: bron.detailSelector,
+      ...(bron.rssTekstSelector && zoekUrlVoor(bron) === bron.url ? { rssTekstSelector: bron.rssTekstSelector } : {}),
+      // Een eerder bewezen browserinstelling hoort ook bij de nieuwe ontdekking (bijvoorbeeld de limiet voor Meer laden).
+      browser: bron.browser || undefined,
+      // Ook bij herstellen: klopt de foto-uitlezing, en zo niet, is er een route die wel werkt (zie foto-ladder.js)?
+      fotoLadder: true,
+    });
+  }
 
   const onvolledig = require("./browsers").uitstelOntdekking(uit);
   if (onvolledig) {
@@ -451,34 +525,34 @@ async function herstelEen(bron, gezondheid, aanleiding) {
     uit.bron.ontdekUrl = bron.ontdekUrl;
   }
 
+  const bewezen = isBewezenHerstelResultaat(uit) && (!uit.bron.datumModus || bron.datumModus);
+  if (opnieuw && !bron.onbevestigd && isBestaandeBronBewezen(bestaandeTest) && !bewezen) {
+    return { id: bron.id, uitkomst: "ongewijzigd", detail: "De bestaande methode werkt met " +
+      bestaandeTest.aantal + " berichten. " + (uit.fout || "Geen betere methode bewezen.") };
+  }
   if (uit.uitgesteld) {
     console.log("  " + uit.fout);
     return { id: bron.id, uitkomst: "overgeslagen", detail: uit.fout };
   }
   if (!uit.bron) {
     console.log(`  Niets haalde de poort: ${uit.fout}`);
-    return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, uit, gezondheid, undefined, aanleiding) };
+    return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, uit, gezondheid, uit.fout, aanleiding) };
   }
 
-  if (!isBewezenHerstelResultaat(uit)) {
+  if (!bewezen) {
     const reden = [
       "De ontdekking leverde geen aantoonbaar werkende methode op. De huidige bronconfiguratie blijft daarom ongewijzigd; er wordt geen pull request gemaakt met een onbevestigde fallback.",
-      uit.onbewezenReden || null,
+      uit.bron.datumModus && !bron.datumModus ? "De nieuwe methode verliest de publicatiedatum." : uit.onbewezenReden || null,
+      ...(uit.oordeel?.redenen || []),
     ].filter(Boolean).join("\n\n");
     console.log("  Geen bewezen methode: de bestaande bronconfiguratie blijft ongewijzigd.");
     return { id: bron.id, uitkomst: "issue", detail: await maakIssue(bron, uit, gezondheid, reden, aanleiding) };
   }
 
-  if (bron?.rssKlok && uit.bron.type === "rss" && uit.bron.url === bron.url) {
-    uit.bron.rssKlok ||= bron.rssKlok;
-  }
-  if (bron.alleenAgenda) uit.bron.alleenAgenda = true;
-  if (bron.rustig && !uit.bron.rustig) uit.bron.rustig = true;
-  // De onderwerpkeuze hoort bij de bron, onafhankelijk van de nieuwe ophaalmethode.
-  if (bron.filterTermen && !uit.bron.filterTermen) uit.bron.filterTermen = bron.filterTermen;
+  if (!opnieuw) behoudInstellingen(bron, uit.bron);
 
-  if (bronNaarTekst(uit.bron) === bronNaarTekst(bron)) {
-    if (GELIJKE_BEWEZEN_METHODE_VOLDOET.has(aanleiding.soort)) {
+  if (zelfdeMethode(uit.bron, bron)) {
+    if (opnieuw || GELIJKE_BEWEZEN_METHODE_VOLDOET.has(aanleiding.soort)) {
       console.log("  De bestaande methode is opnieuw bewezen en de configuratie is gelijk; er is geen wijziging nodig.");
       return { id: bron.id, uitkomst: "ongewijzigd", detail: "de bestaande methode is opnieuw bewezen" };
     }
@@ -508,8 +582,13 @@ async function herstelEen(bron, gezondheid, aanleiding) {
 
 async function main() {
   const geforceerd = (process.env.HERSTEL_BRON || "").trim();
+  const modus = process.env.HERSTEL_MODUS || "standaard";
+  if (!["standaard", "opnieuw", "automatisch"].includes(modus)) throw new Error("Onbekende herstelmodus.");
+  if (modus !== "standaard" && (!geforceerd || geforceerd === "alle")) throw new Error("Kies één bron-id voor opnieuw toevoegen.");
   const gezondheid = await leesGezondheid();
-  const { doelen, reden, aanleidingen } = kiesDoelen(gezondheid, geforceerd);
+  const selectie = kiesDoelen(gezondheid, geforceerd);
+  const { doelen, aanleidingen } = selectie;
+  const reden = modus === "automatisch" ? "controle na aanhoudende storing bij " + geforceerd : selectie.reden;
 
   console.log(`Zelfherstel: ${reden.replace(/\.$/, "")}.`);
   if (doelen.length === 0) {
@@ -525,7 +604,9 @@ async function main() {
   const resultaten = [];
   for (const bron of teDoen) {
     try {
-      resultaten.push(await herstelEen(bron, gezondheid, aanleidingen[bron.id]));
+      const resultaat = await herstelEen(bron, gezondheid, aanleidingen[bron.id], modus);
+      console.log(`  ${modus} — ${resultaat.uitkomst}: ${resultaat.detail}`);
+      resultaten.push(resultaat);
     } catch (fout) {
       console.error(`  Herstel van ${bron.id} mislukte onverwacht: ${fout.message}`);
       resultaten.push({ id: bron.id, uitkomst: "fout", detail: fout.message });
@@ -537,7 +618,7 @@ async function main() {
   if (geforceerd && geforceerd !== "alle" && resultaten.some((r) => ["issue", "fout"].includes(r.uitkomst))) process.exit(1);
 }
 
-module.exports = { isBewezenHerstelResultaat, isBestaandeBronBewezen, ontdekUrlVan, zoekUrlVoor, kiesDoelen, aanleidingVoor, aanleidingTekst, leesGezondheid, herstelEen };
+module.exports = { zelfdeMethode, invoerOpnieuw, behoudInstellingen, isBewezenHerstelResultaat, isBestaandeBronBewezen, ontdekUrlVan, zoekUrlVoor, kiesDoelen, aanleidingVoor, aanleidingTekst, leesGezondheid, herstelEen };
 
 if (require.main === module) {
   main().catch((fout) => {

@@ -161,12 +161,12 @@ test("een controlepagina telt als artikeluitval en de RSS-inhoud blijft behouden
   assert.throws(()=>controleerArtikel('<html><title>Bad gateway</title></html>',null),/Storingspagina/);
 });
 
-test("een directe feed meldt de tekstlengte zonder de detailcontrole te claimen", async t=>{
+test("een directe feed meldt de tekstlengte en onderzoekt de artikelpagina’s", async t=>{
   const xml='<rss version="2.0"><channel><title>Nieuws</title>'+[1,2,3].map(i=>
     '<item><title>Plan voor het park in wijk '+i+'</title><link>https://site.invalid/'+i+'</link><description>'+("nieuws ".repeat(i===1?150:2))+'</description><pubDate>'+new Date().toUTCString()+'</pubDate></item>').join("")+'</channel></rss>';
   t.mock.method(global,"fetch",async()=>new Response(xml));
   const o=await testBron(bron,{feedModus:true});
-  assert.deepEqual(o.statistieken.feedTekst,{totaal:3,metInhoud:1,detailGetest:false});
+  assert.deepEqual(o.statistieken.feedTekst,{totaal:3,metInhoud:1,detailGetest:true});
   assert.ok(o.waarschuwingen.some(w=>w.includes("1 van 3")));
 });
 

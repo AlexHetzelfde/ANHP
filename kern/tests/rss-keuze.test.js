@@ -5,9 +5,9 @@ const {controleerArtikel} = require("../basis/antwoord");
 const inhoud = "Het nieuwe plan voor de buurt. ".repeat(30);
 const item = {bronId:"voorbeeld",tekstBron:"rss",samenvatting:inhoud,foto:"https://site.invalid/foto.jpg",url:"https://site.invalid/bericht"};
 
-test("RSS met foto kan zelfstandig werken, ook wanneer de website controles toont",async () => {
+test("RSS met bewezen tekstvak en foto kan zelfstandig werken, ook wanneer de website controles toont",async () => {
   let verzoeken = 0;
-  const {perBron} = await h.vulBerichtenAanMetTekst([{...item}],{haalTekst:async()=>{verzoeken++}});
+  const {perBron} = await h.vulBerichtenAanMetTekst([{...item,rssTekstvak:true}],{haalTekst:async()=>{verzoeken++}});
   assert.equal(verzoeken,0);
   assert.equal(perBron.voorbeeld.rssZonderVerzoek,1);
   assert.throws(()=>controleerArtikel("<html><title>Security verifications</title><p>Please wait</p></html>",null),/toegangscontrole/);
@@ -28,7 +28,7 @@ test("herontdekking van een directe feed behoudt het bestaande tekstvak",async t
   t.mock.method(global,"fetch",async()=>new Response(xml));
   const opties = {id:"voorbeeld",url:"https://voorbeeld.invalid/feed",soort:"nieuws"};
   const nieuw=await ontdekBron(opties);
-  assert.equal(nieuw.oordeel.statistieken.rssZonderVerzoek,3);
+  assert.equal(nieuw.oordeel.statistieken.rssZonderVerzoek,0);
   const herstel=await ontdekBron({...opties,detailSelector:".bericht"});
   assert.equal(herstel.bron.detailSelector,".bericht");
   assert.equal(herstel.oordeel.statistieken.rssZonderVerzoek,0);

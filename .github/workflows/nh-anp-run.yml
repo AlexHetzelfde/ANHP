@@ -312,6 +312,7 @@ jobs:
         working-directory: kern
         env:
           GH_TOKEN: ${{ github.token }}
+          HERSTEL_OPNIEUW_UREN: ${{ vars.HERSTEL_OPNIEUW_UREN }}
           GEMEENTEN: ${{ steps.controle.outputs.bijgewerkt }}
         run: |
           for gemeente in $GEMEENTEN; do

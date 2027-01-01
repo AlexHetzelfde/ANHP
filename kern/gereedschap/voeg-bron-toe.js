@@ -303,6 +303,7 @@ async function verwerk(regel, basisCtx, uit) {
     soort: signalering ? "nieuws" : soort,
     apiKey: instellingen.apiKey,
     detailSelector: afgeleid ? afgeleid.selector : bestaand ? bestaand.detailSelector : undefined,
+    ...(bestaand?.rssTekstSelector && bestaand.url === regel.url ? { rssTekstSelector: bestaand.rssTekstSelector } : {}),
     voorbeeld: voorbeeld || undefined,
     extraHtml: instellingen.extraHtml && instellingen.extraHtml.length ? instellingen.extraHtml : undefined,
     log: kijkLog,
@@ -320,6 +321,11 @@ async function verwerk(regel, basisCtx, uit) {
     uit.reden = gevonden.fout || "Geen enkele methode kon deze bron bewijsbaar ophalen.";
     uit.rapport = deps.maakRapport ? String(deps.maakRapport({ url: regel.url, id, verslag: gevonden.verslag, fout: gevonden.fout, platform: gevonden.platform, keuze: gevonden.keuze }) || "").slice(0, 6000) : "";
     (gevonden.info || []).forEach((t) => uit.info.push(t));
+    return;
+  }
+  if (gevonden.bron.type === "rss" && gevonden.oordeel?.statistieken?.rssControle?.onbevestigd > 0) {
+    uit.status = "uitgesteld";
+    uit.reden = "De feed levert links, maar niet voor elk getest bericht is de volledige tekst aangetoond. Probeer de nieuwspagina of geef een voorbeeldartikel mee.";
     return;
   }
   // Een onbereikbare website levert geen bewijs dat de opgeslagen methode verouderd is.

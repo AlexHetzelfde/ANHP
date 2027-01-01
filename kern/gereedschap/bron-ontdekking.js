@@ -113,7 +113,7 @@ function wordpressBijFeed(xml, url) {
   const basis = u.pathname.replace(/feed\/?$/, "");
   const site = cheerio.load(xml, { xmlMode:true })("channel > link").first().text().trim();
   if (!site || new URL(site).origin !== u.origin || new URL(site).pathname.replace(/\/?$/, "/") !== basis) return null;
-  return { type:"wp-rest", url:u.origin + basis + "wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt" };
+  return { type:"wp-rest", url:u.origin + basis + "wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt,content" };
 }
 
 function agendaAchtig(url) {
@@ -241,7 +241,7 @@ async function restKandidaten($, url) {
   const gerangschikt = rangschikRestTypes(types, pad, paginaTypeHints($));
 
   return gerangschikt.slice(0, MAX_KANDIDATEN_REST).map(
-    (t) => new URL(`wp/v2/${t.restBase}?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt`, apiRoot).toString()
+    (t) => new URL(`wp/v2/${t.restBase}?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt,content`, apiRoot).toString()
   );
 }
 
@@ -476,8 +476,13 @@ async function ontdekBronIntern(opties) {
       const basisVraag = analyse ? analyse.vraag : vraagGemini || (apiKey ? lus.maakStandaardVraag(apiKey, log) : null);
       const modelIndex = Math.max(0, Math.min(Number(process.env.BRON_SCHEIDSRECHTER_MODEL_INDEX || 0), lus.MODELLEN.length - 1));
       const vraag = basisVraag ? (prompt) => basisVraag({ model: lus.MODELLEN[modelIndex], modelIndex, prompt, poging: 0 }) : null;
+      // Een ruime lijst mag een gemiste artikeltekst niet wegstrepen.
+      const metArtikelen = geslaagden.filter(k => k.bron.type !== "rss" && k.oordeel.statistieken?.artikelPaginasMetTekst >= 2);
+      const kandidaten = !metArtikelen.length || agendaVoorkeur || soortKeuze === "agenda" ? geslaagden :
+        geslaagden.filter(k => k.bron.type !== "rss" || k.oordeel.statistieken?.rssControle?.volledig);
+      if (kandidaten.length < geslaagden.length) log.log("Voorkeur voor bewezen artikelpagina’s boven RSS met onvolledige tekstcontrole.");
       const keuze = await kiesBeste({
-        kandidaten: geslaagden,
+        kandidaten,
         url,
         platform: platformInfo && platformInfo.naam,
         soortKeuze,
@@ -669,7 +674,9 @@ async function ontdekBronIntern(opties) {
   log.log(`Controleren of ${url} een feed is...`);
   if (await isDirecteFeed(url, log)) {
     log.log(`  Ja — de URL is een RSS/Atom-feed. Direct testen als rss-bron (geen Gemini nodig).`);
-    const testBronConfig = { ...basis, type: "rss", url, ...(behoud.detailSelector ? behoud : {}) };
+    const testBronConfig = { ...basis, type: "rss", url, ...(behoud.detailSelector ? behoud : {}),
+      ...(opties.rssTekstSelector ? { rssTekstSelector: opties.rssTekstSelector } : {}),
+      ...(soortKeuze === "agenda" ? { soort: "agenda" } : {}) };
     const oordeel = await testBron(testBronConfig, { feedModus: true, siteUrl: url });
     if (oordeel.uitgesteld) {
       const fout = oordeel.redenen.join(" ");

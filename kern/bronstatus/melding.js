@@ -14,6 +14,7 @@
 //   node bronstatus/melding.js            (in kern/; HERSTEL_DROOG=true of --droog: alleen tonen)
 // De stap in nh-anp-run.yml draait ná het committen van de data en mag falen zonder de run te stoppen.
 
+const { magOpnieuw, massaleUitval } = require("./herstelbeleid");
 const { duiding } = require("./classificeer");
 
 const TITEL_VOORVOEGSEL = "Bron kapot: ";
@@ -97,7 +98,13 @@ function maakIssueTekst(b, { runLink } = {}) {
 // view: bronstatus.json. openIssues: [{ number, title }] ("Bron kapot: …" en eventueel andere).
 // bestaandeIds: alle bron-id's die nu in de bronbestanden staan. openHerstelPrs: Set van bron-id's met
 // een open pull request herstel/<id>. uur: het uur (UTC) van nu.
-function bepaalActies({ view, openIssues = [], bestaandeIds, openHerstelPrs = new Set(), uur = new Date().getUTCHours(), runLink = null }) {
+function kandidatenOpnieuw(view, nu = Date.now()) {
+  const bronnen = view?.bronnen || {};
+  if (massaleUitval(bronnen)) return new Set();
+  return new Set(Object.values(bronnen).filter(b => magOpnieuw(b, nu)).map(b => b.id));
+}
+
+function bepaalActies({ view, opnieuw = kandidatenOpnieuw(view), recent = new Set(), openIssues = [], bestaandeIds, openHerstelPrs = new Set(), uur = new Date().getUTCHours(), runLink = null }) {
   const bronnen = (view && view.bronnen) || {};
   const bestaand = bestaandeIds ? new Set(bestaandeIds) : null;
   const kapotteIssues = new Map(); // bron-id -> issue
@@ -119,7 +126,14 @@ function bepaalActies({ view, openIssues = [], bestaandeIds, openHerstelPrs = ne
     // Cloudflare wordt al bij de eerste mislukte run opnieuw onderzocht (status "letop").
     // Andere herstelredenen blijven bij de bestaande drempels en het vaste quota-venster.
     if (b.status !== "stuk" && !(cloudflareBlokkade && b.status === "letop")) continue;
-    if (kapotteIssues.has(b.id) || openHerstelPrs.has(b.id)) continue; // er is al een melding of voorstel
+    if (openHerstelPrs.has(b.id) || (bestaand && !bestaand.has(b.id))) continue;
+    // Een melding is nog geen oplossing. Bij langdurige uitval mag de bron ook
+    // buiten het ochtenduur opnieuw worden opgebouwd, maximaal eens per 24 uur.
+    if (opnieuw.has(b.id)) {
+      if (!recent.has(b.id)) herstelKandidaten.push({ id: b.id, prioriteit: 0, sinds: b.sinds });
+      continue;
+    }
+    if (kapotteIssues.has(b.id)) continue;
 
     const gewoonHerstelbaar = Boolean(b.kan && b.kan.herstellen) && b.reden && AUTOMATISCH_HERSTEL.has(b.reden.categorie);
     if (cloudflareBlokkade) {
@@ -136,7 +150,7 @@ function bepaalActies({ view, openIssues = [], bestaandeIds, openHerstelPrs = ne
 
   // JavaScriptuitdagingen krijgen voorrang omdat alleen die de Firefox-fallback kunnen gebruiken;
   // andere Cloudflare-regels worden daarnaast via feeds/relay opnieuw onderzocht.
-  herstelKandidaten.sort((a, b) => b.prioriteit - a.prioriteit);
+  herstelKandidaten.sort((a, b) => b.prioriteit - a.prioriteit || (a.sinds || "").localeCompare(b.sinds || ""));
   const herstel = herstelKandidaten.slice(0, HERSTEL_START_MAX).map((b) => b.id);
   return { aanmaken, sluiten, herstel };
 }
@@ -202,7 +216,18 @@ function uitvoeren() {
     const prs = proberen("Pull requests ophalen", () => JSON.parse(gh("pr", "list", "--state", "open", "--limit", "100", "--json", "headRefName")));
     openHerstelPrs = new Set((prs || []).filter((p) => String(p.headRefName).startsWith("herstel/")).map((p) => String(p.headRefName).slice("herstel/".length)));
   }
-  const { aanmaken, sluiten, herstel } = bepaalActies({ view, openIssues, bestaandeIds, openHerstelPrs, runLink });
+  const opnieuw = kandidatenOpnieuw(view);
+  const recent = new Set();
+  if (opnieuw.size && (!droog || process.env.GH_TOKEN)) {
+    const vanaf = new Date(Date.now() - 86400000).toISOString();
+    const runs = proberen("Recente herstelpogingen ophalen", () => JSON.parse(gh("run", "list",
+      "--workflow", "bron-herstellen.yml", "--created", ">=" + vanaf, "--limit", "100", "--json", "displayTitle")));
+    for (const id of opnieuw) {
+      // Geen extra pogingen als we het quotum niet kunnen controleren.
+      if (!runs || runs.length >= 100 || runs.some(r => r.displayTitle === `Bron herstellen · ${id} · automatisch`)) recent.add(id);
+    }
+  }
+  const { aanmaken, sluiten, herstel } = bepaalActies({ view, opnieuw, recent, openIssues, bestaandeIds, openHerstelPrs, runLink });
 
   for (const a of aanmaken) {
     console.log(`Issue aanmaken: ${a.titel}`);
@@ -217,16 +242,17 @@ function uitvoeren() {
     proberen(`Issue #${s.nummer} sluiten`, () => gh("issue", "close", String(s.nummer), "--comment", s.reden));
   }
   for (const id of herstel) {
-    console.log(`Herstel starten: ${id}`);
+    const modus = opnieuw.has(id) ? "automatisch" : "standaard";
+    console.log(`Herstel starten: ${id} (${modus})`);
     if (droog) continue;
     proberen(`Herstel ${id} starten`, () =>
-      gh("workflow", "run", "bron-herstellen.yml", "-f", `bron_id=${id}`, "-f", `gemeente=${gemeenten.STANDAARD_GEMEENTE}`)
+      gh("workflow", "run", "bron-herstellen.yml", "-f", `bron_id=${id}`, "-f", `gemeente=${gemeenten.STANDAARD_GEMEENTE}`, "-f", `modus=${modus}`)
     );
   }
   if (!aanmaken.length && !sluiten.length && !herstel.length) console.log("Geen meldingen nodig.");
 }
 
-module.exports = { bepaalActies, maakSamenvatting, maakIssueTekst, issueTitel, idUitTitel, TITEL_VOORVOEGSEL, HERSTEL_UUR_UTC };
+module.exports = { kandidatenOpnieuw, bepaalActies, maakSamenvatting, maakIssueTekst, issueTitel, idUitTitel, TITEL_VOORVOEGSEL, HERSTEL_UUR_UTC };
 
 if (require.main === module) {
   try {

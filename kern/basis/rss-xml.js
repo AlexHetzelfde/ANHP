@@ -54,7 +54,7 @@ async function leesFeed(maakParser, xml) {
   try {
     return { feed: await maakParser().parseString(xml), hersteld: false };
   } catch (e) {
-    if (/^(?:Unexpected close tag|Unmatched closing tag|Invalid character (?:in entity name|entity)|Unquoted attribute value|Invalid attribute name)/.test(e.message)) {
+    if (/^(?:Unexpected close tag|Unmatched closing tag|Invalid character (?:in entity name|entity)|Unquoted attribute value|Invalid attribute name|Duplicate attribute:)/.test(e.message)) {
       const herstel = isoleerHtml(xml);
       if (herstel) {
         try {

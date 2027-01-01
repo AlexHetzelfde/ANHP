@@ -58,6 +58,21 @@ function haalFotoUitWpItem(item) {
   return media.source_url || uitSizes || null;
 }
 
+// Als een artikelpagina tijdelijk uitvalt, kan de openbare API ook
+// de hele inhoud leveren. Een automatisch ingekort excerpt is geen lead.
+function berichtTekst(item) {
+  const intro = platteTekst(item.excerpt?.rendered);
+  if (!item.content?.rendered || item.content.protected) return intro.slice(0, 600);
+  const $ = cheerio.load(item.content.rendered);
+  $("script,style,noscript,iframe,form,nav,aside,.related,.share").remove();
+  $("p,br,li,h2,h3,blockquote,div").after("\n");
+  const tekst = $("body").text().split("\n").map(t => t.trim()).filter(Boolean).join("\n\n");
+  if (!tekst) return intro.slice(0, 600);
+  const apart = intro && !/(?:…|\.{3}|lees (?:meer|verder))[^\p{L}]*$/iu.test(intro) &&
+    !tekst.replace(/\s+/g," ").startsWith(intro);
+  return (apart ? intro + "\n\n" + tekst : tekst).slice(0, 150_000);
+}
+
 async function scrapeWpRest(bron) {
   const data = await require("../basis/antwoord").leesLijst(
     () => haalOp(metEmbed(bron.url)), JSON.parse, "Geen geldige JSON van de WordPress REST API"
@@ -76,7 +91,7 @@ async function scrapeWpRest(bron) {
         categorie: bron.categorie,
         titel: platteTekst(item.title && item.title.rendered),
         url: item.link || "",
-        samenvatting: platteTekst(item.excerpt && item.excerpt.rendered).slice(0, 600),
+        samenvatting: berichtTekst(item),
         ...(foto ? { foto } : {}),
         ...require("../basis/publicatietijd").leesTijd(datumGmt || item.date, datum, datumGmt ? "wp-gmt" : "wp-lokaal"),
         opgehaaldOp: new Date().toISOString(),
@@ -85,4 +100,4 @@ async function scrapeWpRest(bron) {
     .filter((b) => b.titel && b.url);
 }
 
-module.exports = { scrapeWpRest, platteTekst, metEmbed };
+module.exports = { berichtTekst, scrapeWpRest, platteTekst, metEmbed };

@@ -52,9 +52,9 @@ test("lange RSS-inhoud blijft behouden en korte of afgebroken tekst wordt aangev
   const gelezen = [];
   const { perBron } = await vulBerichtenAanMetTekst(items, {
     pauzeMs: 0,
-    haalTekst: async url => { gelezen.push(url); return { tekst: "b".repeat(900) }; },
+    haalTekst: async url => { gelezen.push(url); return { tekst: /[03]$/.test(url) ? lang : "b".repeat(900) }; },
   });
-  assert.deepEqual(gelezen, ["https://voorbeeld.test/1", "https://voorbeeld.test/2"]);
+  assert.deepEqual(gelezen, items.map(item => item.url));
   assert.deepEqual(items.map(i => i.tekstBron), ["rss", "artikel", "artikel", "rss"]);
   assert.equal(items[0].samenvatting, lang);
   assert.equal(items[3].samenvatting, lang + "\n\nSlot.");
