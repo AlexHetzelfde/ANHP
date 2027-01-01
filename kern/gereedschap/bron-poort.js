@@ -238,7 +238,7 @@ function beoordeelResultaat(bron, berichten, opties = {}) {
   statistieken.toekomst = metDatum.filter((b) => new Date(b.gepubliceerdOp).getTime() > nu + 12 * 3600 * 1000).length;
   statistieken.agendaUitDatums = agendaUitDatums(geldig).reden;
 
-  // Feed-modus: sla de dekking- en tekstchecks over.
+  // Een directe feed heeft geen aparte referentielijst. De artikelproef volgt in voerBrontestUit.
   if (opties.feedModus) {
     const geslaagd = redenen.length === 0;
     const rustig = geslaagd && aantal < WEINIG_BERICHTEN;
@@ -437,7 +437,9 @@ async function controleerTekst(oordeel, bron, opties = {}) {
   }));
   const lees = opties.haalTekst || haalArtikelTekst;
   const artikelen = new Map();
+  let aanvragen = 0;
   const haalTekst = rss ? async (url, instellingen) => {
+    aanvragen++;
     const uit = await lees(url, { ...instellingen, maxTekens: 150_000 });
     if (uit?.tekst?.length >= MIN_TEKST_TEKENS) artikelen.set(url, uit.tekst);
     return uit;
@@ -466,7 +468,7 @@ async function controleerTekst(oordeel, bron, opties = {}) {
       else if (tekst) viaArtikel++;
     }
     const totaal = indexen.length;
-    oordeel.statistieken.rssControle = { totaal, metVolledigeFeed: volledig, viaArtikel,
+    oordeel.statistieken.rssControle = { totaal, aanvragen, metVolledigeFeed: volledig, viaArtikel,
       onbevestigd: totaal - volledig - viaArtikel, volledig: totaal > 0 && volledig === totaal };
     oordeel.waarschuwingen.push(`RSS-steekproef van ${totaal} berichten. ${volledig} met overeenkomende tekst of bewezen tekstvak, ${viaArtikel} met afzonderlijke artikeltekst, ${totaal - volledig - viaArtikel} onbevestigd.`);
     const proef = require("../basis/publicatietijd").toetsFeed(monsters);
@@ -653,7 +655,7 @@ async function voerBrontestUit(bron, opties) {
     const proef = { ...oordeel, redenen: [], waarschuwingen: [], statistieken: {} };
     await controleerTekst(proef, bron, opties);
     oordeel.statistieken.rssControle = proef.statistieken.rssControle;
-    oordeel.statistieken.feedTekst.detailGetest = proef.statistieken.rssControle.totaal > oordeel.statistieken.rssZonderVerzoek;
+    oordeel.statistieken.feedTekst.detailGetest = proef.statistieken.rssControle.aanvragen > 0;
     oordeel.waarschuwingen.push(...proef.waarschuwingen);
   }
   if (oordeel.geslaagd && bron.type !== "ibabs-kalender" && !opties.zonderTekstControle && !opties.feedModus) {

@@ -50,3 +50,11 @@ test("een lange samenvatting met foto is geen bewijs, de volledige pagina wordt 
   assert.equal(b.tekstBron,"artikel");
   assert.ok(b.samenvatting.endsWith("Slot."));
 });
+
+test("WordPress geeft zowel de losse intro als de volledige tekst, zonder afgekorte of dubbele intro",()=>{
+  const {berichtTekst} = require("../scrapers/wp-rest");
+  const wp = (inleiding, tekst) => berichtTekst({excerpt:{rendered:inleiding},content:{rendered:tekst}});
+  assert.equal(wp(intro, "<p>"+inhoud+"</p>"), intro+"\n\n"+inhoud);
+  assert.equal(wp(intro, "<p>"+intro+"</p><p>"+inhoud+"</p>"), intro+"\n\n"+inhoud);
+  assert.equal(wp("De gemeente […]", "<p>"+inhoud+"</p>"), inhoud);
+});

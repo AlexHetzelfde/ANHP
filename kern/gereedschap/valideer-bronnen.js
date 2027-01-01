@@ -81,6 +81,10 @@ function valideerBronnen(lijst) {
       }
     }
 
+    if (bron.rssTekstSelector !== undefined && (bron.type !== "rss" ||
+        typeof bron.rssTekstSelector !== "string" || !bron.rssTekstSelector.trim() || !geldigeCssSelector(bron.rssTekstSelector))) {
+      fouten.push(`${label}: rssTekstSelector vereist een RSS-bron en een geldige CSS-selector.`);
+    }
     if (bron.detailSelector !== undefined && bron.detailSelector !== null) {
       if (typeof bron.detailSelector !== "string" || !bron.detailSelector.trim()) {
         fouten.push(`${label}: "detailSelector" moet een niet-lege CSS-selector zijn (${JSON.stringify(bron.detailSelector)}).`);

@@ -113,7 +113,7 @@ function wordpressBijFeed(xml, url) {
   const basis = u.pathname.replace(/feed\/?$/, "");
   const site = cheerio.load(xml, { xmlMode:true })("channel > link").first().text().trim();
   if (!site || new URL(site).origin !== u.origin || new URL(site).pathname.replace(/\/?$/, "/") !== basis) return null;
-  return { type:"wp-rest", url:u.origin + basis + "wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt" };
+  return { type:"wp-rest", url:u.origin + basis + "wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt,content" };
 }
 
 function agendaAchtig(url) {
@@ -241,7 +241,7 @@ async function restKandidaten($, url) {
   const gerangschikt = rangschikRestTypes(types, pad, paginaTypeHints($));
 
   return gerangschikt.slice(0, MAX_KANDIDATEN_REST).map(
-    (t) => new URL(`wp/v2/${t.restBase}?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt`, apiRoot).toString()
+    (t) => new URL(`wp/v2/${t.restBase}?per_page=20&orderby=date&order=desc&_fields=date_gmt,date,link,title,excerpt,content`, apiRoot).toString()
   );
 }
 

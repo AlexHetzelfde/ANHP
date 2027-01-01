@@ -31,6 +31,7 @@ async function meet(id){
  console.log('WP',wp.length,excerpt.length,wp===inhoud,excerpt===intro,wp===intro+inhoud,inhoud.slice(i,i+inhoud.length-wp.length),inhoud.replace('advertentie','')===wp)
  const nodes=$('.rmn-article-content').find('*').filter((_,el)=>norm($(el).text())==='advertentie')
  console.log('LABEL',nodes.toArray().map(el=>[el.tagName,el.attribs.class]))
+ console.log('API-TEKST',norm(b.samenvatting).length,norm(b.samenvatting)===intro+wp)
  const ok=!!intro&&!!inhoud&&tekst===intro+inhoud&&Date.parse(tijd)===Date.parse(b.gepubliceerdOp)
  console.log("REGIO",b.titel,tekst.length,intro.length,inhoud.length,tijd,ok)
  if(ok)n++
