@@ -192,7 +192,20 @@ for (const engine of [chromium, webkit]) {
           data["data/regio/dossiers.json"].modus = "uit";
           await page.evaluate(() => ververs());
           assert.equal(await page.locator("#tab-dossiers").isVisible(), false);
-          if (!mobiel) {
+          if (mobiel) {
+            data["data/regio/status.json"].gegenereerdOp = "2027-01-13T10:12:00Z";
+            await page.evaluate(() => ververs());
+            await klik("#tab-nieuwsdienst");
+            await klik(".wire-kolom.actief .bijgewerkt.achter");
+            assert.ok(await page.locator("#laatste-update.verouderd").isVisible());
+            await klik("#mobiel-menu > summary");
+            data["data/regio/berichten.json"].berichten = [];
+            data["data/regio/agenda.json"].items = [];
+            await page.evaluate(() => ververs());
+            assert.ok(await page.locator("#mobiel-zoek").isDisabled());
+            await klik("#tab-agenda");
+            assert.equal(await page.locator("#weekdagen button").count(), 0);
+          } else {
             await klik("#tab-nieuwsdienst");
             await page.setViewportSize({width: 390, height: 810});
             await page.locator("#mobiel-opties #bron-knop").waitFor({state:"attached"});

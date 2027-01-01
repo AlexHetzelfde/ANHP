@@ -1899,6 +1899,7 @@ function renderWire() {
     container.innerHTML = '<p class="leeg">De nieuwsdienst heeft nog geen berichten. Die verschijnen na de eerstvolgende run van de workflow.</p>';
     document.getElementById("kolom-tabs").innerHTML = "";
     document.getElementById("kolommen-opties").innerHTML = "";
+    mobiel?.zoekknop();
     return;
   }
   mobiel?.bewaarPosities();

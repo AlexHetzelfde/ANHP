@@ -125,7 +125,10 @@ globalThis.anhpMobiel = (() => {
     const code = state.mobileKolom;
     const balk = id("kolom-tabs");
     const wissel = [...balk.children].find(k => k.dataset.kolom === code);
-    if (!wissel) return;
+    if (!wissel) {
+      zoekknop();
+      return;
+    }
     const oud = document.querySelector(".wire-kolom.actief");
     if (oud && oud.dataset.kolom !== code) bewaarPosities();
     gemeente = state.gemeente;
@@ -238,7 +241,7 @@ globalThis.anhpMobiel = (() => {
   }
 
   function openBronnen(vak) {
-    if (maat.matches) return new Set([...vak.querySelectorAll("details[open]")].map(d => d.dataset.bron));
+    if (maat.matches) return new Set([...vak.querySelectorAll("details[data-bron][open]")].map(d => d.dataset.bron));
   }
 
   function bronnen(vak, s, open, stempel) {

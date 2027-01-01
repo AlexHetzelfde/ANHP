@@ -219,6 +219,12 @@ body {
   cursor: pointer;
 }
 
+/* Een uitgeschakeld onderdeel (bijvoorbeeld Dossiers) verdwijnt ook
+   wanneer de knoppen als flexbox worden opgemaakt. */
+.tab[hidden] {
+  display: none;
+}
+
 .tab:hover,
 .tab[aria-selected="true"] {
   color: var(--nhanp-actief);

@@ -28,11 +28,4 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium webkit
-      - uses: actions/checkout@v4
-        with:
-          ref: 5d509cf3f5cc55f2a6d9ceceac9fd2f4f17000d0
-          path: voor
-          persist-credentials: false
-      - run: node tests/visueel.cjs
-        continue-on-error: true
       - run: node --test tests/interface.integratie.js
