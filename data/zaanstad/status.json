@@ -1,7 +1,7 @@
 {
-  "gegenereerdOp": "2027-01-02T11:32:13.963Z",
+  "gegenereerdOp": "2027-01-02T11:43:50.769Z",
   "uitvoering": {
-    "id": "53291158851",
+    "id": "53292516932",
     "poging": "1",
     "gemeente": "zaanstad"
   },
@@ -454,11 +454,6 @@
           "gemeten": 0,
           "langsteMinuten": null
         },
-        "koppeling": {
-          "kandidaten": 1,
-          "gekoppeld": 1,
-          "uitgesteld": 0
-        },
         "verwerking": {
           "opgehaald": 150,
           "uniekNaSamenvoegen": 150,
@@ -475,6 +470,11 @@
           "zonderDatum": 0,
           "apart": false,
           "nieuwste": "2026-12-28T23:00:00.000Z"
+        },
+        "koppeling": {
+          "kandidaten": 1,
+          "gekoppeld": 1,
+          "uitgesteld": 0
         }
       },
       "laatsteSucces": "2027-01-02T11:30:37.883Z",
@@ -1044,11 +1044,6 @@
           "gemeten": 0,
           "langsteMinuten": null
         },
-        "koppeling": {
-          "kandidaten": 1,
-          "gekoppeld": 1,
-          "uitgesteld": 0
-        },
         "verwerking": {
           "opgehaald": 0,
           "uniekNaSamenvoegen": 0,
@@ -1064,6 +1059,11 @@
           "links": 0,
           "zonderDatum": 0,
           "apart": true
+        },
+        "koppeling": {
+          "kandidaten": 1,
+          "gekoppeld": 1,
+          "uitgesteld": 0
         }
       },
       "meldtLijst": true,
@@ -3679,8 +3679,8 @@
           "langsteMinuten": 21
         },
         "samengesteld": {
-          "stukken": 11,
-          "metTekst": 11,
+          "stukken": 9,
+          "metTekst": 9,
           "inGroep": 0
         },
         "verwerking": {
@@ -5436,7 +5436,7 @@
       }
     },
     "wormerveer-heeft-meer": {
-      "laatsteScrape": "2027-01-02T08:31:01.200Z",
+      "laatsteScrape": "2027-01-02T11:43:50.769Z",
       "ritme": {
         "niveau": "actief",
         "sinds": "2026-12-27T21:01:46.037Z",
@@ -5452,14 +5452,37 @@
       },
       "gevonden": 0,
       "diagnostiek": {
-        "laatstePoging": "2027-01-02T08:31:01.200Z",
+        "laatstePoging": "2027-01-02T11:43:50.769Z",
         "uitkomst": "scrape-fout",
         "ruweBerichten": 0,
-        "pogingen": 1,
+        "pogingen": 2,
+        "runnerHerstel": true,
+        "verbinding": {
+          "eersteFout": "ETIMEDOUT",
+          "verbindingsfouten": 3,
+          "hostsMetVerbindingsfout": 1,
+          "voorrondeMs": [
+            503,
+            254,
+            254
+          ],
+          "herstelMs": [
+            493
+          ],
+          "eersteNetwerk": [
+            "IPv4 ETIMEDOUT",
+            "IPv6 ENETUNREACH"
+          ],
+          "tweedeNetwerk": [
+            "IPv4 ETIMEDOUT",
+            "IPv6 ENETUNREACH"
+          ],
+          "tweedeFout": "ETIMEDOUT"
+        },
         "meldingen": [
-          "Generieke lijst-scraper mislukt: Wachtpagina in plaats van een lijst (HTML, 12060 bytes, wachtpagina)."
+          "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]"
         ],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/53272486423",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/53292516932",
         "publicatie": {
           "metTijd": 0,
           "alleenDag": 0,
@@ -5491,11 +5514,12 @@
         "url": "https://wormerveerheeftmeer.nl/1-oktober-truckrun-by-night-door-wormerveer/?utm_source=rss&utm_medium=rss&utm_campaign=1-oktober-truckrun-by-night-door-wormerveer",
         "tijd": "2026-10-16T09:39:45.000Z"
       },
-      "opeenvolgendLeeg": 5,
-      "opeenvolgendFout": 5,
+      "pogingen": 2,
+      "opeenvolgendLeeg": 6,
+      "opeenvolgendFout": 6,
       "laatsteFout": {
-        "tijd": "2027-01-02T08:32:01.621Z",
-        "bericht": "Generieke lijst-scraper mislukt: Wachtpagina in plaats van een lijst (HTML, 12060 bytes, wachtpagina).",
+        "tijd": "2027-01-02T11:43:50.769Z",
+        "bericht": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
         "duurSec": null
       }
     },
@@ -5723,7 +5747,7 @@
       }
     },
     "aliassen": {},
-    "verzoekenDezeRun": 3
+    "verzoekenDezeRun": 0
   },
   "clusterBeslissingen": {
     "1b07e93da3-v1|s-27a165cbba-v2": {
@@ -5975,10 +5999,10 @@
       "inAfwachting": 57
     },
     "berichten": {
-      "nieuw": 1,
+      "nieuw": 0,
       "update": 0,
       "opnieuw": 0,
-      "ongewijzigd": 6,
+      "ongewijzigd": 0,
       "seed": 0
     },
     "cluster": {
@@ -6022,13 +6046,13 @@
       "onzeker": 0
     },
     "agendaSignalering": {
-      "nieuw": 1,
-      "metSignaal": 1,
+      "nieuw": 0,
+      "metSignaal": 0,
       "zonderSignaal": 0,
       "wachtendVooraf": 0,
-      "aanAI": 1,
-      "klaar": 1,
-      "punten": 1,
+      "aanAI": 0,
+      "klaar": 0,
+      "punten": 0,
       "verledenGefilterd": 0,
       "teruggezet": 0,
       "fouten": 0,
@@ -6077,8 +6101,8 @@
       "formule": "v4-22806000",
       "routes": "r1-006a0530",
       "tekst": {
-        "werklijst": 1,
-        "lokaal": 1,
+        "werklijst": 0,
+        "lokaal": 0,
         "opgehaald": 0,
         "mislukt": 0,
         "uitgesteld": 0
@@ -6110,7 +6134,7 @@
         "metMeerStukken": 131,
         "bijgesneden": 3,
         "teGroot": 1,
-        "aiGevraagd": 1,
+        "aiGevraagd": 0,
         "aiBanden": 0,
         "metRoute": 1,
         "nieuwRood": 0,
@@ -6138,7 +6162,7 @@
     },
     "samengesteld": {
       "modus": "aan",
-      "stukken": 80,
+      "stukken": 78,
       "groepen": 7,
       "nieuw": 0,
       "bijgewerkt": 0,
@@ -6149,13 +6173,13 @@
       "afgekeurd": 0,
       "uitgesteld": 0,
       "geenAI": 0,
-      "uitArchief": 54,
+      "uitArchief": 59,
       "selectie": {
         "paren": 9,
-        "zelfdeMedium": 1132,
-        "buitenVenster": 48,
-        "onderDrempel": 1971,
-        "bijna": 3,
+        "zelfdeMedium": 1113,
+        "buitenVenster": 38,
+        "onderDrempel": 1843,
+        "bijna": 4,
         "viaIntro": 2,
         "deelOverlap": 0
       },
@@ -6187,7 +6211,7 @@
       "fouten": 0
     },
     "dossiers": {
-      "stubsNieuw": 1,
+      "stubsNieuw": 0,
       "stubsVerlopen": 0,
       "stubsTotaal": 834,
       "stubsSignalering": 662,
@@ -6203,24 +6227,10 @@
       "ankerAfgeleid": 0,
       "ankerOntbreekt": 0,
       "itemsOpgeruimd": 0,
-      "itemsToegevoegd": 1,
-      "agendaToegevoegd": 1,
+      "itemsToegevoegd": 0,
+      "agendaToegevoegd": 0,
       "regioItemsToegevoegd": 0,
       "dossiersActief": 33
-    },
-    "kwaliteit": {
-      "verzoeken": 1,
-      "berichten": 1,
-      "ok": 0,
-      "analyseOk": 1,
-      "cijfersAfgekeurd": 0,
-      "onvoldoende": 0,
-      "fout": 0,
-      "overgeslagen": 0,
-      "tagAi": 1,
-      "tagTrefwoord": 0,
-      "tagBron": 0,
-      "tagGeen": 0
     }
   }
 }

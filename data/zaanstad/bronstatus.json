@@ -1,5 +1,5 @@
 {
-  "gegenereerdOp": "2027-01-02T11:32:13.963Z",
+  "gegenereerdOp": "2027-01-02T11:43:50.769Z",
   "samenvatting": {
     "totaal": 57,
     "gezond": 51,
@@ -238,11 +238,6 @@
           "gemeten": 0,
           "langsteMinuten": null
         },
-        "koppeling": {
-          "kandidaten": 1,
-          "gekoppeld": 1,
-          "uitgesteld": 0
-        },
         "verwerking": {
           "opgehaald": 150,
           "uniekNaSamenvoegen": 150,
@@ -259,6 +254,11 @@
           "zonderDatum": 0,
           "apart": false,
           "nieuwste": "2026-12-28T23:00:00.000Z"
+        },
+        "koppeling": {
+          "kandidaten": 1,
+          "gekoppeld": 1,
+          "uitgesteld": 0
         },
         "laatsteFout": {
           "tijd": "2027-01-02T10:02:11.539Z",
@@ -661,11 +661,6 @@
           "gemeten": 0,
           "langsteMinuten": null
         },
-        "koppeling": {
-          "kandidaten": 1,
-          "gekoppeld": 1,
-          "uitgesteld": 0
-        },
         "verwerking": {
           "opgehaald": 0,
           "uniekNaSamenvoegen": 0,
@@ -681,6 +676,11 @@
           "links": 0,
           "zonderDatum": 0,
           "apart": true
+        },
+        "koppeling": {
+          "kandidaten": 1,
+          "gekoppeld": 1,
+          "uitgesteld": 0
         },
         "laatsteFout": {
           "tijd": "2027-01-02T10:02:11.539Z",
@@ -2181,8 +2181,8 @@
           "langsteMinuten": 21
         },
         "samengesteld": {
-          "stukken": 11,
-          "metTekst": 11,
+          "stukken": 9,
+          "metTekst": 9,
           "inGroep": 0
         },
         "verwerking": {
@@ -3670,30 +3670,53 @@
       "soort": "nieuws",
       "url": "https://wormerveerheeftmeer.nl/",
       "status": "stuk",
-      "sinds": "2027-01-02T08:32:01.621Z",
+      "sinds": "2027-01-02T11:43:50.769Z",
       "reden": {
-        "categorie": "wachtpagina",
-        "tekst": "Een laadscherm ontvangen in plaats van inhoud.",
-        "tijdelijk": false,
-        "nu": "Generieke lijst-scraper mislukt: Wachtpagina in plaats van een lijst (HTML, 12060 bytes, wachtpagina).",
-        "aantal": 5,
-        "oorzaak": "De server stuurde een wachtpagina. De reden is onbekend.",
-        "actie": "Vergelijk de volgende run voordat je de ophaalmethode wijzigt."
+        "categorie": "verbinding",
+        "tekst": "Er kwam geen verbinding tot stand met de site.",
+        "tijdelijk": true,
+        "nu": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+        "aantal": 6,
+        "oorzaak": "De verbinding is geweigerd of afgebroken. Er is geen HTTP-antwoord vastgesteld.",
+        "actie": "Dit houdt aan. Open de bron in je browser: werkt die daar wel, dan moet de scraper worden nagekeken."
       },
-      "laatsteScrape": "2027-01-02T08:31:01.200Z",
+      "laatsteScrape": "2027-01-02T11:43:50.769Z",
       "laatsteSucces": "2027-01-02T04:01:13.421Z",
       "gevonden": 0,
-      "opeenvolgendLeeg": 5,
-      "opeenvolgendFout": 5,
+      "opeenvolgendLeeg": 6,
+      "opeenvolgendFout": 6,
       "diagnostiek": {
-        "laatstePoging": "2027-01-02T08:31:01.200Z",
+        "laatstePoging": "2027-01-02T11:43:50.769Z",
         "uitkomst": "scrape-fout",
         "ruweBerichten": 0,
-        "pogingen": 1,
+        "pogingen": 2,
+        "runnerHerstel": true,
+        "verbinding": {
+          "eersteFout": "ETIMEDOUT",
+          "verbindingsfouten": 3,
+          "hostsMetVerbindingsfout": 1,
+          "voorrondeMs": [
+            503,
+            254,
+            254
+          ],
+          "herstelMs": [
+            493
+          ],
+          "eersteNetwerk": [
+            "IPv4 ETIMEDOUT",
+            "IPv6 ENETUNREACH"
+          ],
+          "tweedeNetwerk": [
+            "IPv4 ETIMEDOUT",
+            "IPv6 ENETUNREACH"
+          ],
+          "tweedeFout": "ETIMEDOUT"
+        },
         "meldingen": [
-          "Generieke lijst-scraper mislukt: Wachtpagina in plaats van een lijst (HTML, 12060 bytes, wachtpagina)."
+          "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]"
         ],
-        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/53272486423",
+        "actionsRunUrl": "https://github.com/AlexHetzelfde/ANHP/actions/runs/53292516932",
         "publicatie": {
           "metTijd": 0,
           "alleenDag": 0,
@@ -3719,9 +3742,9 @@
           "apart": false
         },
         "laatsteFout": {
-          "tijd": "2027-01-02T08:32:01.621Z",
-          "bericht": "Generieke lijst-scraper mislukt: Wachtpagina in plaats van een lijst (HTML, 12060 bytes, wachtpagina).",
-          "categorie": "wachtpagina",
+          "tijd": "2027-01-02T11:43:50.769Z",
+          "bericht": "Generieke lijst-scraper mislukt: fetch failed — oorzaak: AggregateError [ETIMEDOUT]",
+          "categorie": "verbinding",
           "duurSec": null,
           "actueel": true
         }
